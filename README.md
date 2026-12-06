@@ -42,8 +42,9 @@ RO Survivors 是一款受《Ragnarok Online》啟發的生存動作遊戲。選�
 - **夢羅克金字塔**：擊敗哥布林王座的 Goblin King 且 GS 達 370 後開放（Lv 41–44，12 分鐘）。不死系怪物波次，3 分鐘出 Ghostring、6 分鐘出 Deviling、9 分鐘出 MVP Osiris。地圖以普隆德拉下水道的格局重繪成砂岩色調，由 `scripts/build-pyramid-map.py` 產生。
 - **獸人村**：接續普隆德拉城堡劇情，追進獸人之地救回被 Orc Hero 擄走的公主。擊敗金字塔的 Osiris 且 GS 達 400 後開放（Lv 44–48，12 分鐘）。獸人與哥布林聯軍波次，3 分鐘出 High Orc、6 分鐘出 Goblin Leader、9 分鐘出 MVP Orc Hero，會召喚 Orc Warrior 增援。地圖以未使用的吉芬森林營地重繪成乾燥的獸人之地，關卡卡圖也一併轉色，由 `scripts/build-orc-village-map.py` 產生。
 - **迷宮森林**：Baphomet 盤踞的普隆德拉北方森林。擊敗獸人村的 Orc Hero 且 GS 達 430 後開放（Lv 48–52，12 分鐘）。森林與惡魔系怪物波次，後段混入 Baphomet Jr.；3 分鐘出 Giant Whisper、6 分鐘出 Cat o' Nine Tails、9 分鐘出 MVP Baphomet，會瞬移並召喚 Baphomet Jr.，掉落 Majestic Goat 與 Crescent Scythe。地圖以未使用的普隆德拉原野森林重繪成紫色夜林，關卡卡圖由普隆德拉原野夜景轉色，由 `scripts/build-labyrinth-map.py` 產生。
-  這三關開啟「更強的首領」難度時，Osiris、Orc Hero 與 Baphomet 各多一招紫色預警的高難度技能：金字塔封印、獸人之怒、深淵雷擊。
-- **Ms008 挑戰**：加入已有完整戰鬥實作的 Geffen Dragon Fly、舊版 Goblin Steamrider、Osiris、Orc Hero 與 Baphomet；其他僅有早期占位數值的頭目不加入。
+- **克雷斯特漢姆古城**：黑暗之王統治的廢墟古城。擊敗迷宮森林的 Baphomet 且 GS 達 460 後開放（Lv 52–56，12 分鐘）。骷髏與亡靈波次，後段出現 Ghoul、Wraith 與 Khalitzburg；3 分鐘出 Abysmal Knight、6 分鐘出 Skeleton General、9 分鐘出 MVP Dark Lord，會降下黑暗隕石並召喚亡靈騎士，掉落 Bone Helm、Eye of Dullahan 與 Mighty Staff。遊戲素材沒有黑暗之王與深淵騎士的圖，所以兩者以 Osiris 與 Soldier Skeleton 的圖放大並重新上色。地圖以普隆德拉城區重繪成月夜廢城，關卡卡圖由普隆德拉城堡轉色，由 `scripts/build-glast-heim-map.py` 產生。
+  這四關開啟「更強的首領」難度時，Osiris、Orc Hero、Baphomet 與 Dark Lord 各多一招紫色預警的高難度技能：金字塔封印、獸人之怒、深淵雷擊、黑暗審判。
+- **Ms008 挑戰**：加入已有完整戰鬥實作的 Geffen Dragon Fly、舊版 Goblin Steamrider、Osiris、Orc Hero、Baphomet 與 Dark Lord；其他僅有早期占位數值的頭目不加入。
 - **診斷工具**：在設定的畫面分頁開關效能統計，或查看此瀏覽器記錄的事故診斷。
 
 這些變更僅適用單機模式。缺少素材的 Shadow Niff、未完成職業素材、缺少武器型別與模型的 Waghnak，以及已退役的濃縮精煉礦沒有開放。原站帳號、交易與線上排行榜仍需要原站後端；單機塔只記錄本機最佳成績。

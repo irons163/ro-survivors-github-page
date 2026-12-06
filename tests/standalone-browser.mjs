@@ -302,7 +302,7 @@ try {
   report.bosses=await page.evaluate(async()=>{
     const t=window.__roTest;
     const outcomes=[];
-    for(const id of ['gef_dragon_fly','goblin_steamrider','osiris','orc_hero','baphomet','giant_whisper']){
+    for(const id of ['gef_dragon_fly','goblin_steamrider','osiris','orc_hero','baphomet','giant_whisper','abysmal_knight','dark_lord']){
       for(const position of ['center','edge']){
         const c=t.make('knight');await t.start(c,undefined,{...t.An,bank:1},'mvp_arena');
         const w=t.getWorld();await w.world3d.whenReady();w.god=true;w.nextBoss=w.script.bosses.length;
@@ -325,7 +325,7 @@ try {
         w.renderWorld();outcomes.push({id,position,skills:brain.skills.length});t.close();
       }
     }
-    for(const id of ['osiris','orc_hero','baphomet'])if(!t.stage('mvp_arena').bosses.some(b=>b.id===id))throw Error(id+' missing from the MVP challenge');
+    for(const id of ['osiris','orc_hero','baphomet','dark_lord'])if(!t.stage('mvp_arena').bosses.some(b=>b.id===id))throw Error(id+' missing from the MVP challenge');
     return outcomes;
   });
 
@@ -422,9 +422,42 @@ try {
   await page.evaluate(()=>window.__roTest.close());
   console.log('Labyrinth:',JSON.stringify(report.labyrinth));
 
+  report.glastHeim=await page.evaluate(async()=>{
+    const t=window.__roTest;t.close();
+    const stage=t.stage('glast_heim');
+    if(stage?.map!=='glast_01'||stage.bosses.map(b=>b.id).join()!=='abysmal_knight,skeleton_general,dark_lord')throw Error('Glast Heim stage definition is incomplete');
+    const c=t.make('knight');await t.start(c,undefined,{...t.An,bank:1},'glast_heim');
+    const w=t.getWorld();await w.world3d.whenReady();w.god=true;
+    if(w.map.name!=='glast_01'||!w.walk)throw Error('Glast Heim map did not load');
+    // Dark Lord borrows the Osiris sprite, which no other Glast Heim monster uses.
+    if(!t.scene().sheets.get('osiris'))throw Error('Dark Lord sprite was not preloaded');
+    w.waveTime=400;
+    for(let tick=0;tick<600;tick++){w.state='playing';w.tick(.05);}
+    const mobs=w.enemies.filter(e=>!e.dead&&!e.def.boss);
+    if(!mobs.some(e=>['ghoul','wraith','khalitzburg'].includes(e.def.id)))throw Error('Glast Heim waves did not spawn its undead');
+    const [x,y]=w.walk.nearestWalkable(w.player.x,w.player.y);
+    const damage={};
+    for(const id of ['abysmal_knight','skeleton_general','dark_lord']){
+      const boss=w.spawnBoss(id,x+80,y+80);if(!boss)throw Error('Glast Heim boss failed to spawn '+id);
+      damage[id]=boss.damage;boss.hp=boss.maxHp=1e9;
+    }
+    if(damage.abysmal_knight<damage.dark_lord*.5||damage.skeleton_general<damage.dark_lord*.5)throw Error('Glast Heim mini-bosses were not scaled: '+JSON.stringify(damage));
+    for(let tick=0;tick<1200;tick++){w.state='playing';w.tick(.05);}
+    const lord=w.bosses.find(b=>b.def.id==='dark_lord');
+    const nearest=w.walk.nearestWalkable(lord.x,lord.y);
+    if(!Number.isFinite(lord.x)||Math.hypot(nearest[0]-lord.x,nearest[1]-lord.y)>90)throw Error('Dark Lord left the castle');
+    const summoned=w.enemies.filter(e=>!e.dead&&['wraith','khalitzburg'].includes(e.def.id)).length;
+    w.renderWorld();
+    return {map:w.map.name,mobs:mobs.length,mobKinds:[...new Set(mobs.map(e=>e.def.id))],damage,summoned};
+  });
+  await page.waitForTimeout(1500);
+  await page.screenshot({path:fileURLToPath(new URL('glast-heim.png',results))});
+  await page.evaluate(()=>window.__roTest.close());
+  console.log('Glast Heim:',JSON.stringify(report.glastHeim));
+
   report.hardBosses=await page.evaluate(async()=>{
     const t=window.__roTest,outcomes=[];
-    for(const [stage,id,skill] of [['pyramid','osiris','Sello de la pirámide'],['orc_village','orc_hero','Furia orca'],['labyrinth','baphomet','Rayos del abismo']]){
+    for(const [stage,id,skill] of [['pyramid','osiris','Sello de la pirámide'],['orc_village','orc_hero','Furia orca'],['labyrinth','baphomet','Rayos del abismo'],['glast_heim','dark_lord','Juicio oscuro']]){
       t.close();
       const c=t.make('knight');await t.start(c,undefined,{...t.An,bank:1,bossUp:1},stage);
       const w=t.getWorld();await w.world3d.whenReady();
