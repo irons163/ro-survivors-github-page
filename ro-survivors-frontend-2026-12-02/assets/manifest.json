@@ -2169,7 +2169,10 @@
     "goblin_camp": "maps/goblin_camp/map.json",
     "goblin_pit": "maps/goblin_pit/map.json",
     "gef_fild08": "maps/gef_fild08/map.json",
-    "gef_fild09_sur": "maps/gef_fild09_sur/map.json"
+    "gef_fild09_sur": "maps/gef_fild09_sur/map.json",
+    "pyramid": "maps/pyramid/map.json",
+    "gef_fild10": "maps/gef_fild10/map.json",
+    "prt_maze03": "maps/prt_maze03/map.json"
   },
   "characters": {
     "bodies": {
