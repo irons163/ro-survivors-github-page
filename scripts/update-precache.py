@@ -25,6 +25,9 @@ def main():
                  "standalone-town.css", "standalone-town-config.json", "vendor/supabase-client.js"):
         if name not in paths:
             paths.append(name)
+    for name in ("standalone-party-protocol.js", "standalone-party-client.js", "standalone-party-combat.js", "standalone-party-ui.js", "standalone-party-config.json", "standalone-party.css"):
+        if name not in paths:
+            paths.append(name)
     entries = []
     digest = hashlib.sha256()
     for name in paths:

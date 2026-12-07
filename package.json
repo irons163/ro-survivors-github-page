@@ -9,6 +9,8 @@
     "test:town": "node --test tests/standalone-town.test.mjs && node tests/standalone-town-browser.mjs",
     "test:town:load": "node tests/standalone-town-load.mjs",
     "test:town:latency": "node tests/standalone-town-latency.mjs",
+    "party:server": "node server/party-server.mjs",
+    "test:party": "node --test tests/standalone-party-*.test.mjs && node tests/standalone-party-browser.mjs",
     "test:town:camera": "node --test tests/standalone-town.test.mjs && node tests/standalone-town-camera-browser.mjs",
     "test:update": "node --test tests/standalone-update.test.mjs && node tests/standalone-update-browser.mjs",
     "build:realtime": "node scripts/build-realtime-client.mjs",
@@ -21,6 +23,7 @@
     "playwright": "1.57.0"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.120.0"
+    "@supabase/supabase-js": "^2.120.0",
+    "ws": "^8.23.1"
   }
 }

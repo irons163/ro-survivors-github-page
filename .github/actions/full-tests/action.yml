@@ -24,6 +24,9 @@ runs:
     - name: Run standalone browser tests
       shell: bash
       run: npm run test:browser
+    - name: Run three-player party browser tests
+      shell: bash
+      run: node tests/standalone-party-browser.mjs
     - name: Run tower browser tests
       shell: bash
       run: npm run test:tower

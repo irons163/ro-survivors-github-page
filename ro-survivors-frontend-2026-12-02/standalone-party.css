@@ -1,0 +1,29 @@
+.standalone-party { display: grid; gap: 10px; color: #263b56; text-align: left; }
+.standalone-party p { margin: 0; }
+.standalone-party label { font-weight: 700; }
+.standalone-party input { box-sizing: border-box; width: 100%; min-height: 42px; padding: 8px 10px; border: 1px solid #6b80a5; border-radius: 4px; background: #f8faff; color: #263b56; font: inherit; }
+.standalone-party input:focus-visible { outline: 2px solid #385da5; outline-offset: 2px; }
+.standalone-party .party-note { color: #445878; font-size: 13px; }
+.standalone-party .error { color: #9b2f24; }
+.party-members { list-style: none; margin: 0; padding: 0; }
+.party-members li { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 40px; padding: 4px 0; border-bottom: 1px solid #bdcbe1; }
+.party-members strong { overflow-wrap: anywhere; }
+.party-members span { flex-shrink: 0; }
+.party-members small, .party-members .party-empty { color: #445878; font-size: 13px; }
+#npc-options .party-action, #town-party { min-height: 42px; color: #263b56; background: linear-gradient(#f9fbff, #dce6f7); }
+#npc-options .party-action.party-primary { color: #fff; background: linear-gradient(#3b65ac, #2f4e85); }
+#npc-options .party-action:disabled { color: #617087; background: #e3e9f4; opacity: 1; }
+#npc-options .party-action:focus-visible { outline: 2px solid #385da5; outline-offset: 2px; }
+body.in-standalone-party-battle #run-chat { bottom: calc(max(12px, env(safe-area-inset-bottom)) + 132px); }
+body.in-standalone-party-battle #run-chat .rc-form input { height: 42px; min-height: 42px; background: #fff; }
+body.in-standalone-party-battle #run-chat .rc-form input::placeholder { color: #52667b; }
+body.in-standalone-party-battle #run-chat .rc-form input:focus-visible { outline: 2px solid #385da5; outline-offset: 2px; }
+body.in-standalone-party-battle #run-chat .rc-form .chat-ch.party { min-height: 42px; color: #fff; background: linear-gradient(#2b7a54, #20623f); }
+@media (max-width: 600px) {
+  #south-gate-town .town-actions.has-party { top: 100px; left: max(8px, env(safe-area-inset-left)); right: auto; max-width: calc(100vw - 128px); flex-direction: row; flex-wrap: wrap; align-items: flex-start; gap: 6px; }
+}
+@media (max-width: 720px), (max-height: 500px) {
+  body.in-standalone-party-battle #run-chat { left: max(8px, env(safe-area-inset-left)); width: min(360px, calc(100vw - 16px)); }
+  body.in-standalone-party-battle #run-chat .rc-log { max-height: 48px; }
+  body.in-standalone-party-battle #run-chat.open .rc-log { max-height: min(160px, 30vh); }
+}

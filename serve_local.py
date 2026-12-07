@@ -2,6 +2,7 @@
 
 import argparse
 import errno
+import json
 from functools import partial
 from hashlib import sha256
 from http.client import HTTPConnection, HTTPException
@@ -11,6 +12,7 @@ import socket
 import sys
 from threading import Thread
 import webbrowser
+from urllib.parse import urlsplit
 
 
 HOST = "127.0.0.1"
@@ -58,12 +60,28 @@ class OfflineHandler(SimpleHTTPRequestHandler):
         return True
 
     def end_headers(self):
-        self.send_header("Content-Security-Policy", CSP)
+        policy = CSP
+        party_url = getattr(self.server, "party_server_url", None)
+        if party_url:
+            parsed = urlsplit(party_url)
+            origin = f"{parsed.scheme}://{parsed.netloc}"
+            websocket = origin.replace("https://", "wss://", 1).replace("http://", "ws://", 1)
+            policy = policy.replace("connect-src 'self'", f"connect-src 'self' {origin} {websocket}", 1)
+        self.send_header("Content-Security-Policy", policy)
         self.send_header("X-DNS-Prefetch-Control", "off")
         self.send_header("Referrer-Policy", "no-referrer")
         super().end_headers()
 
     def do_GET(self):
+        if self.path.split("?", 1)[0] == "/standalone-party-config.json" and getattr(self.server, "party_server_url", None):
+            payload = json.dumps({"enabled": True, "serverUrl": self.server.party_server_url}).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(payload)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(payload)
+            return
         if self.path != HEALTH_PATH:
             return super().do_GET()
         self.send_response(200)
@@ -94,9 +112,20 @@ def main():
     parser = argparse.ArgumentParser(description="啟動 RO Survivors 本機單機版")
     parser.add_argument("--port", type=int, default=DEFAULT_PORT, help="本機連接埠，預設為 8765")
     parser.add_argument("--no-browser", action="store_true", help="只啟動伺服器")
+    parser.add_argument("--party-server", help="本機測試用的獨立組隊服務網址")
     args = parser.parse_args()
     if not 0 <= args.port <= 65535:
         parser.error("連接埠必須介於 0 和 65535 之間")
+    if args.party_server:
+        parsed = urlsplit(args.party_server)
+        try:
+            valid_port = parsed.port is None or 1 <= parsed.port <= 65535
+        except ValueError:
+            valid_port = False
+        if (not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment
+                or any(char in args.party_server for char in "'\"; \r\n\t") or not valid_port
+                or not (parsed.scheme == "https" or parsed.scheme == "http" and parsed.hostname in ("127.0.0.1", "localhost"))):
+            parser.error("組隊服務需使用 HTTPS，或本機迴圈位址的 HTTP 網址")
     required = ("index.html", "assets/manifest.json", "status.json")
     if any(not (GAME_ROOT / path).is_file() for path in required):
         parser.exit(1, "遊戲檔案不完整，請確認此 Git 專案已完整下載。\n")
@@ -104,6 +133,7 @@ def main():
     handler = partial(OfflineHandler, directory=str(GAME_ROOT))
     try:
         server = OfflineServer((HOST, args.port), handler)
+        server.party_server_url = args.party_server
     except OSError as error:
         url = f"http://{HOST}:{args.port}/"
         if error.errno == errno.EADDRINUSE and is_running_here(args.port):
