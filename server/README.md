@@ -25,7 +25,9 @@ python3 serve_local.py --port 0 --party-server http://127.0.0.1:8787
 
 快取中的 v1 客戶端仍可使用舊版房間，但不能與 v2 房間混用；隊伍版本不同時需全員更新遊戲。
 
-irons163 的 v2 服務使用 `https://party.philforge.com/v2/`。舊容器維持 localhost:8787，新容器以獨立 Compose project 綁 localhost:8788；Caddy 將 `/v2/` 前綴移除後轉送，保留舊版連線入口。兩者都在原有 Oracle VM，沒有新增主機。一般部署仍預設 8787，可用 `PARTY_LOCAL_PORT` 指定平行版本的本機連接埠。
+遊戲預設連到 `https://party.philforge.com/v2/`（Oracle 亞洲節點），上游網頁版與各玩家的 GitHub Pages fork 共用同一個服務。v1 與 v2 平行部署時，v2 容器以獨立 Compose project 綁 localhost:8788，Caddy 將 `/v2/` 前綴移除後轉送，保留舊版連線入口。一般部署仍預設 8787，可用 `PARTY_LOCAL_PORT` 指定平行版本的本機連接埠。
+
+`ALLOWED_ORIGINS` 以逗號分隔，可寫完整來源（`https://ro.philforge.com`），或只在最左側一層使用萬用字元：`https://*.github.io` 允許每位玩家的 `<帳號>.github.io` fork，但不包含 `github.io` 本身或更深的子網域。萬用字元會讓任何 GitHub Pages 網站都能建立房間，請依實際流量調整 `MAX_ROOMS` 並搭配反向代理限流。
 
 `--party-server` 只覆寫本機 HTTP 回應與該開發頁面的連線白名單，原始的 `standalone-party-config.json` 保持關閉狀態。`--port 0` 會使用新連接埠，可避免先前的 Service Worker 開發快取。
 
@@ -47,6 +49,8 @@ docker compose --env-file server/.env -f server/compose.yml up -d --build
 ```
 
 在 `server/.env` 中設定實際遊戲來源的 `ALLOWED_ORIGINS`；來源只有協定、主機與連接埠，沒有路徑。`MAX_ROOMS` 是房間數硬上限，預設 32 不是吞吐保證，上線前仍需在實際 Oracle 機器壓測。
+
+更新 `standalone-party-protocol.js` 等共用協定檔後，戰鬥服務也要重建容器，否則舊服務仍以舊規則驗證封包（例如拒絕新開放的地圖或難度）。
 
 確認 `https://你的戰鬥域名/health` 可用，且瀏覽器 Origin 設定正確；若前端站點另設 Content Security Policy，也要讓 `connect-src` 允許該戰鬥服務的 HTTPS 與 WSS 網址。之後才將遊戲的 `standalone-party-config.json` 改為：
 

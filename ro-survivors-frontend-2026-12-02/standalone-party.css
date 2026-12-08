@@ -28,6 +28,14 @@
 .standalone-party .party-more-body { display: grid; gap: 8px; padding: 0 10px 10px; }
 .standalone-party .party-trip { display: grid; gap: 4px; padding: 8px 10px; border: 1px solid #b8c6dd; border-radius: 4px; background: #f3f6fc; line-height: 1.45; }
 .standalone-party .party-trip small { color: #445878; font-size: 13px; }
+.standalone-party .party-pending { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 12px; border: 1px solid #e1b8aa; border-left: 4px solid #b4533a; border-radius: 4px; background: #fdf3ef; }
+.standalone-party .party-pending-text { display: grid; gap: 2px; flex: 1 1 220px; min-width: 0; }
+.standalone-party .party-pending strong { color: #8c3d26; }
+.standalone-party .party-pending .party-note { color: #6b4a3f; }
+.standalone-party .party-abandon { flex: none; margin: 0; min-height: 40px; padding: 6px 16px; color: #8c3d26; background: linear-gradient(#fff, #fbe9e2); border-color: #d6a08f; box-shadow: 0 2px #e6c3b6, inset 0 1px #fff; }
+.standalone-party .party-abandon:hover:not(:disabled) { border-color: #b4533a; }
+.standalone-party .party-abandon:active:not(:disabled) { box-shadow: 0 0 #e6c3b6, inset 0 1px #fff; }
+.standalone-party .party-abandon:focus-visible { outline: 2px solid #b4533a; outline-offset: 2px; }
 .party-members { list-style: none; margin: 0; padding: 0; }
 .party-members li { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 40px; padding: 4px 0; border-bottom: 1px solid #bdcbe1; }
 .party-members strong { overflow-wrap: anywhere; }
@@ -41,8 +49,19 @@
 .town-captain-menu p { margin: 0 0 10px; }
 .in-south-gate-town .town-captain-name { cursor: pointer; pointer-events: auto; }
 .in-south-gate-town .town-captain-name:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
-#npc-options .party-action.party-primary { color: #fff; background: linear-gradient(#3b65ac, #2f4e85); }
-#npc-options .party-action:disabled { color: #617087; background: #e3e9f4; opacity: 1; }
+/* Party dialog buttons, grouped by standalone-party-ui.js into main / sub / quiet rows. */
+#npc-options .party-row { display: flex; flex: 1 1 100%; gap: 8px; min-width: 0; }
+#npc-options .party-row + .party-row { margin-top: 4px; }
+#npc-options .party-row .party-action { flex: 1 1 0; min-width: 0; margin: 0; padding: 6px 10px; white-space: nowrap; }
+#npc-options .party-row-main .party-action { min-height: 48px; font-size: 16px; letter-spacing: .04em; }
+#npc-options .party-action.party-primary { color: #fff; background: linear-gradient(#5f86d6, #3b65ac 55%, #2f4e85); border-color: #2a4479; text-shadow: 0 1px 0 #1d2d57; box-shadow: 0 2px #2a4479, inset 0 1px #ffffff66; }
+#npc-options .party-action.party-primary:active:not(:disabled) { box-shadow: 0 0 #2a4479, inset 0 1px #ffffff66; }
+#npc-options .party-row-quiet { justify-content: flex-end; padding-top: 6px; border-top: 1px solid #d3dbef; }
+#npc-options .party-row-quiet .party-action { flex: 0 0 auto; min-height: 36px; padding: 4px 14px; color: #445878; font-size: 14px; background: transparent; border-color: transparent; box-shadow: none; }
+#npc-options .party-row-quiet .party-action:hover:not(:disabled) { color: #263b56; background: #e3eaf7; border-color: #c3cee3; filter: none; }
+#npc-options .party-row-quiet .party-action[data-party-action="leave"] { margin-right: auto; color: #8c3d26; }
+#npc-options .party-row-quiet .party-action[data-party-action="leave"]:hover:not(:disabled) { background: #fbece7; border-color: #e1b8aa; }
+#npc-options .party-action:disabled { color: #7a879d; background: #e6ebf4; border-color: #cbd4e4; text-shadow: none; box-shadow: none; filter: none; opacity: 1; cursor: not-allowed; }
 #npc-options .party-action:focus-visible { outline: 2px solid #385da5; outline-offset: 2px; }
 body.in-standalone-party-battle #lobby-chat { zoom: 1; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 132px + var(--kb, 0px)); }
 body.in-standalone-party-battle #chat-log { color: #263b56; }
@@ -59,7 +78,8 @@ body.in-standalone-party-battle #chat-input::placeholder { color: #52667b; }
 body.in-standalone-party-battle #chat-input:focus-visible { outline: 2px solid #385da5; outline-offset: 2px; }
 body.in-standalone-party-battle #chat-toggle { top: auto; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 82px); }
 @media (max-width: 600px) {
-  #south-gate-town .town-actions.has-party { top: 100px; left: max(8px, env(safe-area-inset-left)); right: auto; max-width: calc(100vw - 128px); flex-direction: row; flex-wrap: wrap; align-items: flex-start; gap: 6px; }
+  /* standalone-party-ui.js measures the heading, which grows with extra town buttons. */
+  #south-gate-town .town-actions.has-party { top: calc(var(--town-heading-bottom, 92px) + 8px); left: max(8px, env(safe-area-inset-left)); right: auto; max-width: calc(100vw - 128px); flex-direction: row; flex-wrap: wrap; align-items: flex-start; gap: 6px; }
 }
 @media (max-width: 720px), (max-height: 500px) {
   body.in-standalone-party-battle #lobby-chat { left: max(8px, env(safe-area-inset-left)); right: auto; width: min(360px, calc(100vw - 16px)); }

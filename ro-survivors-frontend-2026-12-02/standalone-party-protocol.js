@@ -59,6 +59,8 @@ const challengeStages = new Set(["geffen","goblin_camp","goblin_throne"]);
 const challengeKeys = ["bossUp","revenge","totem","caster"];
 // Native party difficulty ceilings (solo allows higher values).
 export const PARTY_DIFF_LIMITS = Object.freeze({count:3,damage:1.5,hp:2,speed:1.5,events:2});
+// Battle speed multipliers the leader may choose (matches the solo x1/x2/x3 picker).
+export const PARTY_PACES = Object.freeze([1,2,3]);
 export const partyStageAllowed = stage => typeof stage === "string" && partyStages.has(stage);
 
 export function validatePartyTrip(value) {
@@ -81,8 +83,10 @@ export function validatePartyTrip(value) {
     if (!finite(value.diff.pick) || value.diff.pick < 0.1 || value.diff.pick > 10) return null;
     diff.pick = value.diff.pick;
   }
-  // Cooperative simulation uses real time, independent of solo speed settings.
-  diff.pace = 1;
+  // The leader picks the battle speed for the whole party (same steps as solo).
+  // Tier-3 challenge stages always run at real time, like the solo dialog.
+  if (value.diff.pace !== undefined && !PARTY_PACES.includes(value.diff.pace)) return null;
+  diff.pace = challengeStages.has(value.stage) ? 1 : value.diff.pace ?? 1;
   return {stage:value.stage,diff};
 }
 

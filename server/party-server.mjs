@@ -6,11 +6,27 @@ import { WebSocketServer, WebSocket } from "ws";
 import { PARTY_VERSION, PARTY_LIMIT, PARTY_MAX_PACKET, PARTY_DEFAULT_TRIP, PARTY_HOST_MESSAGES, PARTY_TO_HOST,
   validatePartyProfile, validatePartyTrip, validateBattleData, validateSharedPartyLoot, validRoomCode, partyText } from "../ro-survivors-frontend-2026-12-02/standalone-party-protocol.js";
 
+// An allowed origin is exact ("https://ro.example.com") or wildcards only its
+// leftmost DNS label ("https://*.github.io" matches each user's Pages site, not
+// github.io itself or deeper subdomains).
+export function partyOriginMatcher(entries) {
+  const label = "[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?";
+  const exact = new Set(), patterns = [];
+  for (const entry of entries) {
+    const match = /^(https?):\/\/(\*\.)?((?:[a-z0-9-]+\.)*[a-z0-9-]+)(:\d{1,5})?$/i.exec(entry);
+    if (!match || (match[2] && !match[3].includes("."))) throw new Error(`Invalid ALLOWED_ORIGINS entry: ${entry}`);
+    const scheme = match[1].toLowerCase(), host = match[3].toLowerCase(), port = match[4] ?? "";
+    if (!match[2]) { exact.add(`${scheme}://${host}${port}`); continue; }
+    patterns.push(new RegExp(`^${scheme}://${label}\\.${host.replace(/[.-]/g, "\\$&")}${port}$`));
+  }
+  return origin => typeof origin === "string" && (exact.has(origin.toLowerCase()) || patterns.some(pattern => pattern.test(origin.toLowerCase())));
+}
+
 export function createPartyServer({origins=[],allowLocal=true,maxRooms=32,reconnectMs=30000,roomLifetimeMs=6*60*60*1000,now=Date.now}={}) {
   if(!Number.isInteger(maxRooms)||maxRooms<1||maxRooms>1024)throw new RangeError("MAX_ROOMS must be an integer between 1 and 1024");
   if(!allowLocal&&!origins.length)throw new Error("ALLOWED_ORIGINS is required in production");
-  const rooms = new Map(), limits = new Map();
-  const allowedOrigin = origin => origins.includes(origin) || allowLocal && /^http:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?$/.test(origin ?? "");
+  const rooms = new Map(), limits = new Map(), listed = partyOriginMatcher(origins);
+  const allowedOrigin = origin => listed(origin) || allowLocal && /^http:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?$/.test(origin ?? "");
   const opaque = () => randomBytes(24).toString("base64url");
   const sameToken = (a,b) => typeof a === "string" && typeof b === "string" && /^[A-Za-z0-9_-]{32}$/.test(b) && a.length === b.length && timingSafeEqual(Buffer.from(a),Buffer.from(b));
   const errors = { bad_request:400, missing:404, full:409, started:409, name_taken:409, capacity:503, rate:429, upgrade_required:426 };

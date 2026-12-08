@@ -9,7 +9,7 @@ export async function verifyPyramidStatusPull(page) {
       t.close();
       await t.start(saved ? t.st("browser-test") : t.make("knight"), saved, { ...t.An, bank: 1 }, "pyramid");
       w = t.getWorld(); await w.world3d.whenReady();
-      w.god = true; w.localCombatBoost = false; w.bossArena = true; w.weapons = [];
+      w.god = true; w.bossArena = true; w.weapons = [];
       w.stats.burnCrit = 0; w.walk.updateFlow(w.player.x, w.player.y); w.bossBrains.clear();
       for (const boss of w.bosses) boss.speedMult = 0;
     };

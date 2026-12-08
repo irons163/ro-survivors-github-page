@@ -75,9 +75,8 @@ export async function verifyPyramidGameplay(page) {
     const restored = w.bosses.find(b => b.def.id === "osiris");
     const resumed = { walkable: w.walk.walkable(restored.x,restored.y), reachable: w.walk.reachable(restored.x,restored.y),
       hp: restored.hp, maxHp: restored.maxHp, level: restored.def.level, x: restored.x, y: restored.y };
-    // The shipped standalone boost is intentional. Disable it only in this
-    // isolated browser to exercise lethal hits and the normal failure path.
-    w.god = false; w.localCombatBoost = false; w.pickShieldUntil = 0; w.stats.revives = 0; w.hp = 1;
+    // Exercise lethal hits and the normal failure path in the isolated browser.
+    w.god = false; w.pickShieldUntil = 0; w.stats.revives = 0; w.hp = 1;
     w.hurtPlayer(w.stats.maxHp + 1, undefined, true);
     const died = w.player.dead;
     for (let i=0;i<35;i++) w.tick(.05);

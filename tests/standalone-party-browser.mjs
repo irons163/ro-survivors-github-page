@@ -161,10 +161,19 @@ try{
   await a.page.locator('#stg-close').click();await a.page.locator('.standalone-party .party-trip').waitFor();
   await a.page.locator('[data-party-action="trip"]').click();await a.page.locator('#stg-list .stg-card[data-i="0"]').click();await a.page.locator('#stg-go').click();
   await a.page.locator('#npc-dialog .diff').waitFor();
+  // The leader picks the battle speed for the whole party, like the solo dialog.
+  assert.deepEqual(await a.page.locator('#npc-dialog .diff [data-speed]').evaluateAll(nodes=>nodes.map(node=>node.dataset.speed)),["1","2","3"]);
+  await a.page.locator('#npc-dialog .diff [data-speed="2"]').click();
+  assert.equal(await a.page.locator('#npc-dialog .diff [data-speed].active').getAttribute('data-speed'),"2");
   await a.page.screenshot({path:fileURLToPath(new URL("party-difficulty.png",results)),animations:"disabled"});
   await a.page.locator('#npc-options button.primary').click();await a.page.locator('.standalone-party .party-trip').waitFor();
   report.leaderTripPicker=true;
-  for(const person of [a,b]){if(!await person.page.locator('[data-party-action="ready"]').isVisible())await openPartyUI(person);await person.page.locator('[data-party-action="ready"]').click();}
+  for(const person of people){
+    if(!await person.page.locator('[data-party-action="ready"]').isVisible())await openPartyUI(person);
+    await person.page.waitForFunction(()=>/x2/.test(document.querySelector('.standalone-party .party-trip-text')?.textContent??""),null,{timeout:15000});
+    if(person!==c)await person.page.locator('[data-party-action="ready"]').click();
+  }
+  report.partySpeedShownToMembers=true;
   // The third player readies from the party window's own chip, without the menu.
   {
     if(await c.page.locator('[data-party-action="close"]').isVisible())await c.page.locator('[data-party-action="close"]').click();
@@ -272,7 +281,7 @@ try{
     await person.page.locator('#hud #lobby-chat').waitFor();
     assert.equal(await person.page.locator('#chat-tabs .chat-tab').count(),2);
     assert.equal(await person.page.locator('#chat-tabs .party.on').count(),1);
-    assert.equal(await person.page.evaluate(()=>window.__partyTest.world().difficulty.pace),1);
+    assert.equal(await person.page.evaluate(()=>window.__partyTest.world().difficulty.pace),2,"every member runs at the leader's speed");
   }
   await a.page.evaluate(()=>window.dispatchEvent(new Event('ro-pause')));
   assert.equal(await a.page.locator('#btn-quit').textContent(),'離開戰鬥並返回南門');await a.page.locator('#btn-resume').click();
