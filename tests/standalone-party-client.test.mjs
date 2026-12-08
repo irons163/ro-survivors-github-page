@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {WebSocket} from "ws";
 import {createPartyServer} from "../server/party-server.mjs";
-import {openParty,partyServerURL} from "../ro-survivors-frontend-2026-12-02/standalone-party-client.js";
+import {openParty,partyErrorText,partyServerURL} from "../ro-survivors-frontend-2026-12-02/standalone-party-client.js";
 
 const profile=name=>({name:"玩家"+name,look:{job:"swordsman",gender:"m",equip:{}}});
 async function until(predicate){const end=Date.now()+5000;while(!predicate()){if(Date.now()>end)throw Error("party client did not converge");await new Promise(r=>setTimeout(r,10));}}
@@ -41,4 +41,16 @@ test("browser configuration permits secure endpoints and loopback development on
   assert.equal(partyServerURL("http://127.0.0.1:8787").protocol,"http:");
   for(const url of ["http://battle.example.com","javascript:alert(1)","https://user:password@battle.example.com","https://battle.example.com/?token=secret"])
     assert.throws(()=>partyServerURL(url));
+});
+
+test("unreachable battle service reports a clear reason instead of the generic failure",async()=>{
+  const offline=()=>Promise.reject(new TypeError("Failed to fetch"));
+  const denied=()=>Promise.resolve(new Response("",{status:403}));
+  const attempt=async(options)=>{try{await openParty({serverUrl:"https://battle.example.com/",profile:profile("甲"),...options});}catch(error){return error.message;}};
+  assert.equal(await attempt({fetchImpl:offline,pageHost:"127.0.0.1"}),"local_only");
+  assert.equal(await attempt({fetchImpl:denied,pageHost:"localhost"}),"local_only");
+  assert.equal(await attempt({fetchImpl:offline,pageHost:"irons163.github.io"}),"unreachable");
+  assert.equal(await attempt({fetchImpl:()=>Promise.resolve(new Response("<html>",{status:502})),pageHost:"irons163.github.io"}),"unreachable");
+  assert.equal(await attempt({fetchImpl:()=>Promise.resolve(Response.json({error:"full"},{status:409})),pageHost:"localhost"}),"full");
+  for(const code of ["local_only","unreachable","expired"])assert.notEqual(partyErrorText(code),partyErrorText("unknown"));
 });
