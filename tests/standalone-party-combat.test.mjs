@@ -4,8 +4,8 @@ import {capturePendingPartyDamage,takePendingPartyDamage,createSharedPartyLoot} 
 
 test("each participant receives one full copy and reconnect receipts cannot duplicate it",()=>{
   const players=Array.from({length:3},()=>{
-    const awards=[],viewing=new Set(),game={netGot:(...args)=>awards.push(args)};
-    return {awards,viewing,loot:createSharedPartyLoot(game,viewing)};
+    const awards=[],game={netGot:(...args)=>awards.push(args)};
+    return {awards,loot:createSharedPartyLoot(game)};
   });
   for(const kind of ["loot","card","egg","meat"]){
     const receipt={id:'shared-'+kind,kind,ref:1101,quality:2,value:10,src:'poring'};
@@ -13,7 +13,7 @@ test("each participant receives one full copy and reconnect receipts cannot dupl
       assert.equal(player.loot.receive(receipt),true);
       assert.equal(player.loot.receive({...receipt}),false);
       assert.deepEqual(player.awards.at(-1).slice(0,4),[kind,10,1101,2]);
-      player.awards.at(-1)[4].closed();assert.equal(player.viewing.size,0);
+      assert.deepEqual(player.awards.at(-1)[4],{sharedPartyLoot:true},"shared drops use the non-blocking corner feed");
     }
   }
   assert.deepEqual(players.map(player=>player.awards.length),[4,4,4]);
