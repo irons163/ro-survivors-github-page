@@ -8,8 +8,11 @@ const messages = {
   replaced:"這個角色已由另一個連線接手，本次連線已結束。",
   upgrade_required:"隊伍版本不同，請所有隊員更新遊戲後重新組隊。",
   bad_trip:"戰鬥服務尚未支援這個地圖或難度，請稍後再試。", already_running:"隊伍已經出發，無法更改地圖。",
+  unreachable:"無法連上戰鬥服務，請確認網路後再試。", expired:"戰鬥連線已中斷，請重新建立隊伍。",
+  local_only:"本機版本無法連到線上戰鬥服務。組隊請使用網頁版，或以 --party-server 連到本機戰鬥服務。",
 };
 export const partyErrorText = code => messages[code] ?? "戰鬥連線發生問題，請重新建立隊伍。";
+const loopback = host => ["127.0.0.1","localhost","[::1]"].includes(host);
 
 export function partyServerURL(address) {
   const url = new URL(address);
@@ -18,16 +21,26 @@ export function partyServerURL(address) {
   return url;
 }
 
-export async function openParty({serverUrl,profile,code=null,trip=PARTY_DEFAULT_TRIP,onRoom=()=>{},onStart=()=>{},onStatus=()=>{},onError=()=>{},onChat=()=>{},WebSocketImpl=globalThis.WebSocket,fetchImpl=globalThis.fetch}) {
+export async function openParty({serverUrl,profile,code=null,trip=PARTY_DEFAULT_TRIP,onRoom=()=>{},onStart=()=>{},onStatus=()=>{},onError=()=>{},onChat=()=>{},WebSocketImpl=globalThis.WebSocket,fetchImpl=globalThis.fetch,pageHost=globalThis.location?.hostname}) {
   const base=partyServerURL(serverUrl), own=validatePartyProfile(profile);
   if(!own)throw Error("bad_request");
   const normalized=code===null?null:String(code).trim().toUpperCase();
   if(normalized!==null&&!validRoomCode(normalized))throw Error("missing");
-  const response=await fetchImpl(new URL(normalized?`rooms/${normalized}/join`:"rooms",base),{
-    method:"POST",credentials:"omit",headers:{"content-type":"application/json"},body:JSON.stringify({v:PARTY_VERSION,profile:own,...normalized?{}:{trip}}),signal:AbortSignal.timeout(15000),
-  });
-  const credentials=await response.json();
-  if(!response.ok)throw Error(credentials.error ?? "bad_request");
+  // A local page cannot reach the hosted service: its CSP and the service's
+  // origin list both refuse it, and the browser reports only a network error.
+  const blocked=()=>Error(loopback(pageHost)&&!loopback(base.hostname)?"local_only":"unreachable");
+  let response,credentials=null;
+  try{
+    response=await fetchImpl(new URL(normalized?`rooms/${normalized}/join`:"rooms",base),{
+      method:"POST",credentials:"omit",headers:{"content-type":"application/json"},body:JSON.stringify({v:PARTY_VERSION,profile:own,...normalized?{}:{trip}}),signal:AbortSignal.timeout(15000),
+    });
+  }catch{throw blocked();}
+  try{credentials=await response.json();}catch{}
+  if(!response.ok){
+    if(typeof credentials?.error==="string")throw Error(credentials.error);
+    throw response.status===403||response.status>=500?blocked():Error("bad_request");
+  }
+  if(!credentials)throw Error("unreachable");
   if(credentials.v!==PARTY_VERSION)throw Error("upgrade_required");
   let socket=null,closed=false,welcomed=false,runJoined=false,callbacks=null,timer=null,timeout=null,retry=500,lastRun=null,fatalReason=null;
   let room=credentials.room, reconnectDeadline=0,lastPacketAt=Date.now();

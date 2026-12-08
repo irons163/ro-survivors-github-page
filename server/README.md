@@ -27,7 +27,7 @@ python3 serve_local.py --port 0 --party-server http://127.0.0.1:8787
 
 irons163 的 v2 服務使用 `https://party.philforge.com/v2/`。舊容器維持 localhost:8787，新容器以獨立 Compose project 綁 localhost:8788；Caddy 將 `/v2/` 前綴移除後轉送，保留舊版連線入口。兩者都在原有 Oracle VM，沒有新增主機。一般部署仍預設 8787，可用 `PARTY_LOCAL_PORT` 指定平行版本的本機連接埠。
 
-`--party-server` 只覆寫本機 HTTP 回應與該開發頁面的連線白名單，原始的 `standalone-party-config.json` 保持關閉狀態。`--port 0` 會使用新連接埠，可避免先前的 Service Worker 開發快取。
+`--party-server` 只覆寫本機 HTTP 回應與該開發頁面的連線白名單，不會改動原始的 `standalone-party-config.json`。未加這個參數時（包括 `npm run qa` 與 `start-local.command`），本機頁面仍讀到線上戰鬥服務網址，但本機 CSP 與服務的來源白名單都會拒絕連線；按「建立隊伍」會提示改用網頁版或以 `--party-server` 連到本機戰鬥服務。`--port 0` 會使用新連接埠，可避免先前的 Service Worker 開發快取。
 
 ## 測試
 
