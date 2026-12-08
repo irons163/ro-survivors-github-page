@@ -74,9 +74,12 @@ export function createQuickParty({ myId, getNetwork, getParty, canStart = () => 
     advertised = next; onPresence();
   }
   function show(text) {
-    if (!panel) return;
-    panel.hidden = !seek;
-    if (seek && text !== lastText) { line.textContent = text; lastText = text; }
+    const next = seek ? text : "";
+    if (panel) {
+      panel.hidden = !seek;
+      if (next !== lastText) line.textContent = next;
+    }
+    lastText = next;
   }
   function finish(message) {
     seek = null; creating = false; joining = false; inRoom = false; pairSince = 0; waitingFor = null;
@@ -158,13 +161,22 @@ export function createQuickParty({ myId, getNetwork, getParty, canStart = () => 
       // Wait for the leader's invitation; skip a leader that never sends one.
       if (waitingFor !== leader.id) { waitingFor = leader.id; waitingSince = now(); }
       else if (now() - waitingSince > QUICK_LEADER_PATIENCE) { skippedLeaders.add(leader.id); waitingFor = null; }
-      return show(`找到 ${others.length} 位也在找隊伍的玩家，等待 ${leader.name ?? "隊長"} 邀請…`);
+      // The leader's invitation is sent and accepted automatically; nobody presses anything.
+      return show(`找到 ${others.length} 位也在找隊伍的玩家，正在自動組隊…`);
     }
     inRoom = true;
     const me = room.members.find(member => member.mid === party.me);
     if (me && !me.ready && party.canReady) party.setReady(true);
     const count = room.members.length, label = `（${count}/${PARTY_LIMIT}）`;
-    if (room.leader !== party.me) return show(`已加入隊伍${label}，等待隊長出發。`);
+    // Members run the same 30-second clock from when they see two people in
+    // the room, so they can tell how long until the leader leaves.
+    if (count < 2) pairSince = 0;
+    else if (!pairSince) pairSince = now();
+    const left = pairSince ? Math.max(0, Math.ceil((QUICK_PARTY_WAIT - (now() - pairSince)) / 1000)) : 0;
+    if (room.leader !== party.me) {
+      if (count >= PARTY_LIMIT) return show(`隊伍已滿${label}，即將出發…`);
+      return show(left > 0 ? `已加入隊伍${label}，${left} 秒內沒有人加入就出發。` : `已加入隊伍${label}，等待出發…`);
+    }
     // Invite the earliest seekers into the free slots; a pending invitation
     // holds its slot until it is retried.
     const members = new Set(room.members.map(member => member.name));
@@ -177,10 +189,8 @@ export function createQuickParty({ myId, getNetwork, getParty, canStart = () => 
       invited.set(peer.id, now());
       void invite(peer.id, seek.key, room);
     }
-    if (count < 2) { pairSince = 0; return show(`已建立隊伍${label}，等待其他玩家加入…`); }
-    if (!pairSince) pairSince = now();
+    if (count < 2) return show(`已建立隊伍${label}，等待其他玩家加入…`);
     const allReady = room.members.every(member => member.online && member.ready);
-    const left = Math.max(0, Math.ceil((QUICK_PARTY_WAIT - (now() - pairSince)) / 1000));
     if (allReady && (count >= PARTY_LIMIT || left === 0)) {
       if (party.start()) return show(`隊伍${label}出發！`);
     }
@@ -192,6 +202,7 @@ export function createQuickParty({ myId, getNetwork, getParty, canStart = () => 
     start, cancel, wants, accept, tick, presence,
     get seeking() { return !!seek; },
     get key() { return seek?.key ?? null; },
+    get status() { return lastText; },
     destroy() { destroyed = true; stopEvery(timer); seek = null; panel?.remove(); },
   };
 }

@@ -107,10 +107,32 @@ test("two seekers wait thirty seconds for a third before leaving", async () => {
   assert.equal(room.phase, "lobby");
   assert.ok(a.quick.presence(), "the leader keeps advertising the free seat");
   assert.equal(b.quick.presence(), undefined);
-  world.advance(QUICK_PARTY_WAIT - 1000); await world.settle(2);
+  assert.equal(a.quick.status, "已有 2 人（2/3），30 秒內沒有人加入就出發。");
+  assert.equal(b.quick.status, "已加入隊伍（2/3），30 秒內沒有人加入就出發。", "members see the countdown too");
+  world.advance(12000); await world.settle(1);
+  assert.equal(b.quick.status, "已加入隊伍（2/3），18 秒內沒有人加入就出發。");
+  world.advance(QUICK_PARTY_WAIT - 13000); await world.settle(2);
   assert.equal(room.phase, "lobby");
+  assert.equal(b.quick.status, "已加入隊伍（2/3），1 秒內沒有人加入就出發。");
   world.advance(1000); await world.settle(2);
   assert.equal(room.phase, "running");
+});
+
+test("a seeker waiting for the leader's room is told matching is automatic", async () => {
+  const world = town();
+  const [a, b] = [world.add("a","甲"), world.add("b","乙")];
+  a.quick.start(tripA); world.advance(5); b.quick.start(tripA);
+  assert.equal(b.quick.status, "找到 1 位也在找隊伍的玩家，正在自動組隊…");
+  assert.doesNotMatch(b.quick.status, /邀請/);
+});
+
+test("a member whose clock runs out first waits to leave without a countdown", async () => {
+  const world = town();
+  const [a, b] = [world.add("a","甲"), world.add("b","乙")];
+  a.quick.start(tripA); b.quick.start(tripA);
+  await world.settle();
+  world.advance(QUICK_PARTY_WAIT); b.quick.tick();
+  assert.equal(b.quick.status, "已加入隊伍（2/3），等待出發…");
 });
 
 test("a third seeker arriving during the wait fills the party", async () => {

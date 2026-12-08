@@ -83,7 +83,7 @@ try{
   await quickFromCaptain(b);
   for(const value of [a,b])await value.page.waitForFunction(()=>/2\/3/.test(document.querySelector("#town-quick-party p")?.textContent??""),null,{timeout:20000});
   assert.match(await status(a),/秒內沒有人加入就出發/);
-  assert.match(await status(b),/等待隊長出發/);
+  assert.match(await status(b),/已加入隊伍（2\/3），\d+ 秒內沒有人加入就出發/,"members see the countdown");
   assert.equal(await b.page.locator("#town-party-invitation:not([hidden])").count(),0,"quick invitations never open the invitation panel");
   await a.page.screenshot({path:fileURLToPath(new URL("quick-party-two.png",results)),animations:"disabled"});
   // The status window sits clear of the heading and the action buttons.
