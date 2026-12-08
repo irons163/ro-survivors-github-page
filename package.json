@@ -12,6 +12,7 @@
     "test:browser": "node tests/standalone-browser.mjs",
     "test:presets": "node tests/standalone-presets-browser.mjs",
     "test:battle-controls": "node --test tests/battle-controls.test.mjs && node tests/battle-controls-browser.mjs",
+    "test:revive": "node --test tests/standalone-revive-perk.test.mjs && node tests/revive-perk-browser.mjs",
     "test:town": "node --test tests/standalone-town.test.mjs && node tests/standalone-town-browser.mjs",
     "test:town:load": "node tests/standalone-town-load.mjs",
     "test:town:latency": "node tests/standalone-town-latency.mjs",
