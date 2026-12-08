@@ -24,3 +24,11 @@ FORM: seed: none (pinned). User: “同一張地圖走動、聊天，頭上會�
 FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance.
 
 Extension documentation: compare with incumbent game code; preserve existing visual files and document the integration and bounds. No new or replaced visual world.
+
+## Title screen: today's updates
+
+Mode: Read alongside the primary play task. Preserve the existing logo artwork, size, typography, animated background, and native RO window treatment.
+
+The logo moves upward in the left column, with a single native window below it showing the current release's date, version, and player-facing notes from `release.json`. Its complete-history action opens the existing news window; both surfaces share the same request and release data.
+
+At narrow portrait widths, DOM and focus order remain logo, play, updates, footer. The title screen scrolls vertically; short screens keep the copyright footer in normal flow and the world backdrop fixed. The preview is hidden during character selection and native update/checking states, and title-screen scrolling resets when leaving. Loading or unavailable release data never blocks play.

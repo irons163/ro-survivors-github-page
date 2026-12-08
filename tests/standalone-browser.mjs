@@ -6,6 +6,18 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import { STANDALONE_GEAR_IDS } from "../ro-survivors-frontend-2026-12-02/standalone-content.js";
 import { verifyTalentGates } from "./talent-gates-browser.mjs";
+import { verifyFalcon } from "./falcon-browser.mjs";
+import { verifyPyramid } from "./pyramid-browser.mjs";
+import { verifyPyramidGameplay } from "./pyramid-gameplay-browser.mjs";
+import { verifyPyramidEdges } from "./pyramid-edge-browser.mjs";
+import { verifyPyramidModifiers } from "./pyramid-modifier-browser.mjs";
+import { verifyPyramidAssets } from "./pyramid-assets-browser.mjs";
+import { verifyPyramidNativeCombat } from "./pyramid-native-combat-browser.mjs";
+import { verifyPyramidSkillSafety } from "./pyramid-skill-safety-browser.mjs";
+import { verifyPyramidBoundaryResources } from "./pyramid-boundary-resources-browser.mjs";
+import { verifyPyramidStatusPull } from "./pyramid-status-pull-browser.mjs";
+import { verifyPyramidPlayerContinuity } from "./pyramid-player-continuity-browser.mjs";
+import { verifyPyramidPacking } from "./pyramid-packing-browser.mjs";
 
 const repo = fileURLToPath(new URL("../", import.meta.url));
 const results = new URL("../test-results/", import.meta.url);
@@ -26,7 +38,7 @@ const url = await new Promise((resolve, reject) => {
 // Instrument only the response in an isolated browser context. These helpers
 // are never written into the shipped game or the user's browser profile.
 const hook = `
-window.__roTest={
+window.__roTest={camera:ut,movementScale:pm,skillDeityMinimum:Hu.level,
  OI,II,BI,Aw,vg,yg,st,io,Yo,Pt,js,za,Wt,Ae,Zt,It,we,Gr,na,f_,PB,qB,QU,A3,
  Rw,ao,ob,Rk,ub,Lh,ig,kn,X5,Ta,Cn,Qs,ox,I1,e3,sC,MI,Bc,ww,D5,b9,g9,$h,ug,Rc,Lv,
  achievements:aC,saveAchievements:ad,closeStylist:t3,
@@ -43,7 +55,7 @@ window.__roTest={
  },
  classes:()=>za.map(j=>({id:j.id,base:j.base,skills:[...new Set(Object.values(It).filter(t=>t.job===j.id&&t.learn).map(t=>t.learn))]})),
  extended:()=>Wt.filter(j=>j.tier==='extended').map(j=>({id:j.id,skills:Object.values(we).filter(s=>s.job===j.id&&s.create).map(s=>s.id)})),
- stage:id=>pt[id],classDef:_e,
+ stage:id=>pt[id],classDef:_e,We,Ym,Xe,eb,gearDrops:qi,translate:d,getSpecialHitUntil:enemy=>B2.get(enemy)??0,
  setMode(fn){const previous=isStandaloneGame;isStandaloneGame=fn;return previous;}
 };`;
 
@@ -64,7 +76,13 @@ try {
   assert.equal(main.split(petRoll).length-1,1);
   // Deterministically exercise both RNG outcomes without changing production
   // randomness or writing any test controls into the shipped bundle.
-  const instrumented=main.replace(petRoll,"(window.__roPetDropRoll??ge())<un(!!e.def.boss)*c");
+  const gearRoll="ge()<ry(gear.id,gear.rate,f)*i";
+  assert.equal(main.split(gearRoll).length-1,1);
+  const pullRoll="const i=ge()*Math.PI*2,r=ge()*s*.18;";
+  assert.equal(main.split(pullRoll).length-1,1);
+  const instrumented=main.replace(petRoll,"(window.__roPetDropRoll??ge())<un(!!e.def.boss)*c")
+    .replace(gearRoll,"(window.__roGearDropRoll??ge())<ry(gear.id,gear.rate,f)*i")
+    .replace(pullRoll,"const i=(window.__roPullRoll??ge())*Math.PI*2,r=(window.__roPullRoll??ge())*s*.18;");
   await page.route("**/build/main-B5fPZH1M.js", route => route.fulfill({ contentType: "text/javascript", body: instrumented + hook }));
   const ready = async () => {
     await page.waitForFunction(() => window.__roTest && !document.querySelector("#sp-play").disabled, undefined, { timeout: 120000 });
@@ -78,6 +96,10 @@ try {
     throw error;
   }
 
+  if (process.env.RO_PACKING_BASELINE) {
+    report.pyramidPacking = await verifyPyramidPacking(page, url, process.env.RO_PACKING_BASELINE);
+    console.log("Pyramid packing:", JSON.stringify(report.pyramidPacking));
+  }
   report.migration = await page.evaluate(() => {
     const t = window.__roTest, outcomes = [];
     for (const job of t.classes()) {
@@ -102,6 +124,7 @@ try {
   });
   assert.equal(report.migration.length, 14);
   report.talentGates = await verifyTalentGates(page, context, url);
+  report.falcon = await verifyFalcon(page);
 
   report.combatRules = await page.evaluate(async () => {
     const t = window.__roTest, c = t.make('swordsman');
@@ -336,7 +359,7 @@ try {
   report.bosses=await page.evaluate(async()=>{
     const t=window.__roTest;
     const outcomes=[];
-    for(const id of ['gef_dragon_fly','goblin_steamrider']){
+    for(const id of ['gef_dragon_fly','goblin_steamrider','osiris','orc_hero','baphomet']){
       for(const position of ['center','edge']){
         const c=t.make('knight');await t.start(c,undefined,{...t.An,bank:1},'mvp_arena');
         const w=t.getWorld();await w.world3d.whenReady();w.god=true;w.nextBoss=w.script.bosses.length;
@@ -359,9 +382,123 @@ try {
         w.renderWorld();outcomes.push({id,position,skills:brain.skills.length});t.close();
       }
     }
-    if(t.stage('pyramid')||['orc_hero','osiris','baphomet'].some(id=>t.stage('mvp_arena').bosses.some(b=>b.id===id)))throw Error('Unfinished encounters were enabled');
+    for(const id of ['osiris','orc_hero','baphomet'])if(!t.stage('mvp_arena').bosses.some(b=>b.id===id))throw Error(id+' missing from the MVP challenge');
     return outcomes;
   });
+
+  report.pyramidPlayerContinuity=await verifyPyramidPlayerContinuity(page);
+  report.pyramidStatusPull=await verifyPyramidStatusPull(page);
+  report.pyramidBoundaryResources=await verifyPyramidBoundaryResources(page);
+  report.pyramidSkillSafety=await verifyPyramidSkillSafety(page);
+  report.pyramidNativeCombat=await verifyPyramidNativeCombat(page);
+  report.pyramidAssets=await verifyPyramidAssets(page);
+  report.pyramidModifiers=await verifyPyramidModifiers(page);
+  report.pyramidEdges=await verifyPyramidEdges(page);
+  await page.screenshot({path:fileURLToPath(new URL('pyramid-hard-mode.png',results))});
+  report.pyramidGameplay=await verifyPyramidGameplay(page);
+  report.pyramid=await verifyPyramid(page);
+  await page.waitForTimeout(1500);
+  await page.screenshot({path:fileURLToPath(new URL('pyramid.png',results))});
+  await page.evaluate(()=>{window.__roTest.close();window.__roTest.hideGameover();});
+  console.log('Pyramid:',JSON.stringify(report.pyramid.ending));
+
+  report.orcVillage=await page.evaluate(async()=>{
+    const t=window.__roTest;t.close();
+    const stage=t.stage('orc_village');
+    if(stage?.map!=='gef_fild10'||stage.bosses.map(b=>b.id).join()!=='high_orc,goblin_leader,orc_hero')throw Error('Orc Village stage definition is incomplete');
+    const c=t.make('knight');await t.start(c,undefined,{...t.An,bank:1},'orc_village');
+    const w=t.getWorld();await w.world3d.whenReady();w.god=true;
+    if(w.map.name!=='gef_fild10'||!w.walk)throw Error('Orc Village map did not load');
+    w.waveTime=400;
+    for(let tick=0;tick<600;tick++){w.state='playing';w.tick(.05);}
+    const mobs=w.enemies.filter(e=>!e.dead&&!e.def.boss);
+    if(!mobs.some(e=>e.def.id.startsWith('orc_')))throw Error('Orc Village waves did not spawn orcs');
+    if(mobs.some(e=>!e.def.id.startsWith('orc_')))throw Error('Orc Village spawned non-orc regulars: '+[...new Set(mobs.map(e=>e.def.id))]);
+    if(w.script.bgm!=='orc_village')throw Error('Orc Village is not using its native BGM');
+    for(const id of ['orc_baby','orc_archer']){const e=w.spawnEnemy(id,1,false,{x:w.player.x+60,y:w.player.y});if(!e)throw Error('Native '+id+' failed to spawn');}
+    const [x,y]=w.walk.nearestWalkable(w.player.x,w.player.y);
+    const damage={};
+    for(const id of ['high_orc','goblin_leader','orc_hero']){
+      const boss=w.spawnBoss(id,x+80,y+80);if(!boss)throw Error('Orc Village boss failed to spawn '+id);
+      damage[id]=boss.damage;boss.hp=boss.maxHp=1e9;
+    }
+    if(damage.high_orc<damage.orc_hero*.5||damage.goblin_leader<damage.orc_hero*.5)throw Error('Orc Village mini-bosses were not scaled: '+JSON.stringify(damage));
+    for(let tick=0;tick<1200;tick++){w.state='playing';w.tick(.05);}
+    const hero=w.bosses.find(b=>b.def.id==='orc_hero');
+    const nearest=w.walk.nearestWalkable(hero.x,hero.y);
+    if(!Number.isFinite(hero.x)||Math.hypot(nearest[0]-hero.x,nearest[1]-hero.y)>90)throw Error('Orc Hero left the village');
+    const summoned=w.enemies.filter(e=>!e.dead&&e.def.id==='orc_warrior').length;
+    w.renderWorld();
+    return {map:w.map.name,mobs:mobs.length,mobKinds:[...new Set(mobs.map(e=>e.def.id))],damage,orcWarriors:summoned};
+  });
+  await page.waitForTimeout(1500);
+  await page.screenshot({path:fileURLToPath(new URL('orc-village.png',results))});
+  await page.evaluate(()=>window.__roTest.close());
+  console.log('Orc Village:',JSON.stringify(report.orcVillage));
+
+  report.labyrinth=await page.evaluate(async()=>{
+    const t=window.__roTest;t.close();
+    const stage=t.stage('labyrinth');
+    if(stage?.map!=='prt_maze02'||stage.bosses.map(b=>b.id).join()!=='vagabond_wolf,ghostring,baphomet')throw Error('Labyrinth stage definition is incomplete');
+    const c=t.make('knight');await t.start(c,undefined,{...t.An,bank:1},'labyrinth');
+    const w=t.getWorld();await w.world3d.whenReady();w.god=true;
+    if(w.map.name!=='prt_maze02'||!w.walk)throw Error('Labyrinth map did not load');
+    if(w.script.bgm!=='labyrinth')throw Error('Labyrinth is not using its native BGM');
+    const natives=['stem_worm','side_winder','hunter_fly','mantis','killer_mantis','baphomet_jr'];
+    w.waveTime=400;
+    for(let tick=0;tick<600;tick++){w.state='playing';w.tick(.05);}
+    const mobs=w.enemies.filter(e=>!e.dead&&!e.def.boss);
+    if(!mobs.length)throw Error('Labyrinth waves did not spawn');
+    if(mobs.some(e=>!natives.includes(e.def.id)))throw Error('Labyrinth spawned non-native regulars: '+[...new Set(mobs.map(e=>e.def.id))]);
+    for(const id of natives.filter(id=>id!=='baphomet_jr')){const e=w.spawnEnemy(id,1,false,{x:w.player.x+60,y:w.player.y});if(!e)throw Error('Native '+id+' failed to spawn');}
+    const [x,y]=w.walk.nearestWalkable(w.player.x,w.player.y);
+    const damage={};
+    for(const id of ['vagabond_wolf','ghostring','baphomet']){
+      const boss=w.spawnBoss(id,x+80,y+80);if(!boss)throw Error('Labyrinth boss failed to spawn '+id);
+      damage[id]=boss.damage;boss.hp=boss.maxHp=1e9;
+    }
+    if(damage.vagabond_wolf<damage.baphomet*.5||damage.ghostring<damage.baphomet*.5)throw Error('Labyrinth mini-bosses were not scaled: '+JSON.stringify(damage));
+    for(let tick=0;tick<1200;tick++){w.state='playing';w.tick(.05);}
+    const bapho=w.bosses.find(b=>b.def.id==='baphomet');
+    const nearest=w.walk.nearestWalkable(bapho.x,bapho.y);
+    if(!Number.isFinite(bapho.x)||Math.hypot(nearest[0]-bapho.x,nearest[1]-bapho.y)>90)throw Error('Baphomet left the labyrinth');
+    const juniors=w.enemies.filter(e=>!e.dead&&e.def.id==='baphomet_jr').length;
+    if(!juniors)throw Error('Baphomet Jr. never appeared');
+    w.renderWorld();
+    return {map:w.map.name,mobs:mobs.length,mobKinds:[...new Set(mobs.map(e=>e.def.id))],damage,baphometJr:juniors};
+  });
+  await page.waitForTimeout(1500);
+  await page.screenshot({path:fileURLToPath(new URL('labyrinth.png',results))});
+  await page.evaluate(()=>window.__roTest.close());
+  console.log('Labyrinth:',JSON.stringify(report.labyrinth));
+
+
+  report.hardBosses=await page.evaluate(async()=>{
+    const t=window.__roTest,outcomes=[];
+    for(const [stage,id,skill] of [['pyramid','osiris','Anillos de la tumba'],['orc_village','orc_hero','Furia orca'],['labyrinth','baphomet','Rayos del abismo']]){
+      t.close();
+      const c=t.make('knight');await t.start(c,undefined,{...t.An,bank:1,bossUp:1},stage);
+      const w=t.getWorld();await w.world3d.whenReady();
+      if(!w.t3Boss)throw Error('Stronger bosses were not enabled on '+stage);
+      // Standalone runs make the player invulnerable; switch that off so the hit can be measured.
+      w.localCombatBoost=false;w.noSummons=true;
+      const [x,y]=w.walk.nearestWalkable(w.player.x,w.player.y);w.player.x=x;w.player.y=y;
+      const boss=w.spawnBoss(id,x+120,y);boss.hp=boss.maxHp=1e9;
+      const brain=w.bossBrain(boss);w.bossBrains.delete(boss);
+      const extra=brain.skills.find(k=>k.name===skill);
+      if(!extra)throw Error('Missing stronger-boss skill '+skill);
+      const before=w.hp;
+      boss.busyUntil=w.time+extra.run(w,boss,{aim:()=>({x,y}),rnd:()=>.25});
+      for(let tick=0;tick<120;tick++){w.state='playing';w.player.x=x;w.player.y=y;w.tick(.05);}
+      const nearest=w.walk.nearestWalkable(boss.x,boss.y);
+      if(!Number.isFinite(boss.x)||Math.hypot(nearest[0]-boss.x,nearest[1]-boss.y)>90)throw Error(id+' left the map');
+      if(!(w.hp<before))throw Error(skill+' never hit the player');
+      outcomes.push({stage,id,skill,skills:brain.skills.length,hpLost:+(1-w.hp/before).toFixed(2)});
+      t.close();
+    }
+    return outcomes;
+  });
+  console.log('Stronger bosses:',JSON.stringify(report.hardBosses));
 
   await page.reload({waitUntil:'domcontentloaded'});await ready();
   report.persisted=await page.evaluate(()=>{const t=window.__roTest,c=t.st('browser-test');return {job:c.job,cloth:c.look.cloth,pet:t.Bc().pets.dark_snake_lord,dyes:t.sC(),cards:Object.keys(t.Pt().cards)}});

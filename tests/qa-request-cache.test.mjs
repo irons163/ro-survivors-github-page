@@ -1,0 +1,82 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { test } from "node:test";
+import vm from "node:vm";
+
+const source=(await readFile(new URL("../qa-pages/network-only-sw.js",import.meta.url),"utf8"))
+  .replaceAll("__QA_NORMAL_ASSETS__","ro-assets-test").replaceAll("__QA_NORMAL_SHELL__","ro-shell-test");
+const scope="https://qa.test/game/qa/",asset=name=>new Request(`https://qa.test/game/assets/${name}`);
+function worker(fetcher,packs={}){
+  const handlers={},stores=new Map(),messages=[];let offset=0;
+  const caches={
+    async open(name){if(!stores.has(name))stores.set(name,new Map());return {put:async(req,response)=>stores.get(name).set(req.url,response)};},
+    async match(req,{cacheName}){return stores.get(cacheName)?.get(req.url)?.clone();},
+    async keys(){return [...stores.keys()];},async delete(name){return stores.delete(name);},
+  };
+  class Clock extends Date{static now(){return Date.now()+offset;}}
+  const self={registration:{scope},skipWaiting:async()=>{},clients:{claim:async()=>{},matchAll:async()=>[
+    {url:scope,postMessage:message=>messages.push(message)},
+    {url:"https://qa.test/game/",postMessage:()=>assert.fail("normal page received QA message")},
+  ]},addEventListener:(type,handler)=>{handlers[type]=handler;}};
+  vm.runInNewContext(source.replaceAll("__QA_ASSET_PACKS__",JSON.stringify(packs)),{self,caches,fetch:fetcher,URL,Request,Response,Date:Clock,setTimeout,clearTimeout,Map,Promise,atob,Uint8Array});
+  return {stores,caches,messages,advance:ms=>{offset+=ms;},
+    request(req){let result;handlers.fetch({request:req,respondWith:promise=>{result=promise;}});return result;},
+    activate(){let result;handlers.activate({waitUntil:promise=>{result=promise;}});return result;},
+  };
+}
+
+test("QA coalesces identical requests, reuses cached assets, and only reads normal caches",async()=>{
+  let calls=0;
+  const w=worker(async()=>{calls++;return new Response("asset");});
+  const responses=await Promise.all(Array.from({length:12},()=>w.request(asset("same.png"))));
+  assert.equal(calls,1);
+  for(const response of responses)assert.equal(await response.text(),"asset");
+  assert.equal(await (await w.request(asset("same.png"))).text(),"asset");assert.equal(calls,1);
+  await (await w.caches.open("ro-assets-test")).put(asset("normal.png"),new Response("normal"));
+  assert.equal(await (await w.request(asset("normal.png"))).text(),"normal");assert.equal(calls,1);
+  assert.equal(w.stores.get("ro-assets-test").size,1);
+  await w.caches.open(`qa-pages:${scope}:old`);await w.caches.open("qa-pages:https://qa.test/other/:old");
+  await w.activate();
+  assert.equal(w.stores.has(`qa-pages:${scope}:old`),false);
+  assert.equal(w.stores.has("ro-assets-test"),true);
+  assert.equal(w.stores.has("qa-pages:https://qa.test/other/:old"),true);
+});
+
+test("HTTP 429 honors Retry-After, stops requests without retry loops, and preserves usable cached assets",async()=>{
+  let calls=0;
+  const w=worker(async req=>{calls++;return req.url.endsWith("limited.png")&&calls<3
+    ?new Response("limited",{status:429,headers:{"Retry-After":"120"}}):new Response("ok");});
+  await w.request(asset("cached.png"));
+  assert.equal((await w.request(asset("limited.png"))).status,429);assert.equal(calls,2);
+  const blocked=await Promise.all(Array.from({length:10},(_,i)=>w.request(asset(`new-${i}.png`))));
+  assert.ok(blocked.every(response=>response.status===429));assert.equal(calls,2);
+  assert.equal((await w.request(asset("cached.png"))).status,200);assert.equal(calls,2);
+  assert.equal(w.messages.length,1);
+  assert.ok(![...w.stores.values()].some(store=>store.has(asset("limited.png").url)),"429 must never be cached");
+  w.advance(119000);assert.equal((await w.request(asset("limited.png"))).status,429);assert.equal(calls,2);
+  w.advance(2000);assert.equal((await w.request(asset("limited.png"))).status,200);assert.equal(calls,3);
+});
+
+test("cold asset requests are queued with bounded concurrency",async()=>{
+  let active=0,max=0;
+  const w=worker(async()=>{active++;max=Math.max(max,active);await new Promise(resolve=>setTimeout(resolve,500));active--;return new Response("asset");});
+  await Promise.all(Array.from({length:8},(_,i)=>w.request(asset(`cold-${i}.png`))));
+  assert.ok(max<=4&&max>=2,`expected bounded parallelism, got ${max}`);
+});
+
+test("many icon URLs share one versioned pack request and preserve each asset body",async()=>{
+  let calls=0;
+  const entries=Object.fromEntries(Array.from({length:30},(_,i)=>[`${i}.png`,{type:"image/png",body:Buffer.from(`icon-${i}`).toString("base64")}]));
+  const w=worker(async request=>{calls++;assert.equal(request.url,"https://qa.test/game/qa/icons-pack.json");return new Response(JSON.stringify(entries));},{icons:"icons-pack.json"});
+  const results=await Promise.all(Array.from({length:30},(_,i)=>w.request(asset(`icons/${i}.png`)).then(r=>r.text())));
+  assert.deepEqual(results,Array.from({length:30},(_,i)=>`icon-${i}`));assert.equal(calls,1);
+});
+
+test("a limited document request can use the cached QA entry instead of a rate-limit error page",async()=>{
+  const w=worker(async()=>new Response("limited",{status:429}));
+  const request=new Request(scope);
+  await (await w.caches.open(`qa-pages:${scope}:ro-shell-test`)).put(request,new Response("QA entry"));
+  const response=await w.request(request);
+  assert.equal(response.status,200);assert.equal(await response.text(),"QA entry");
+  assert.equal(w.messages.length,1);
+});

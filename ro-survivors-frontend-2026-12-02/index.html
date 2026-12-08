@@ -40,7 +40,9 @@
     <link rel="modulepreload" crossorigin href="./build/getPo2TextureFromSource-BiHw05bk.js">
     <link rel="stylesheet" crossorigin href="./build/main-hOcO6pzu.css">
     <link rel="stylesheet" href="./standalone-content.css">
+    <link rel="stylesheet" href="./standalone-splash.css">
     <link rel="stylesheet" href="./standalone-town.css">
+    <link rel="stylesheet" href="./standalone-party.css">
   </head>
   <body>
     <!-- Cloudflare no cifra los correos de la página (su script no corre en la ventana del aviso legal del juego) -->
@@ -60,6 +62,7 @@
         </div>
       </div>
       <div id="buffs"></div>
+      <div id="battle-controls" hidden></div>
       <div id="timer-box">
         <div id="timer">00:00</div>
         <div class="hud-chips">
@@ -833,6 +836,19 @@
           <small class="sp-status" id="sp-version"></small>
         </div>
       </div>
+      <section class="ro-window sp-today" id="sp-today" aria-labelledby="sp-today-title" aria-busy="true" lang="zh-Hant">
+        <div class="ro-title sp-today-heading">
+          <h2 id="sp-today-title">今日更新</h2>
+          <span class="sp-today-meta" data-sp-today-meta hidden></span>
+        </div>
+        <div class="ro-body sp-today-body" tabindex="0" aria-label="今日更新內容">
+          <p class="sp-today-state" data-sp-today-status role="status">正在讀取更新…</p>
+          <ul class="sp-today-list" data-sp-today-list hidden></ul>
+        </div>
+        <div class="sp-today-actions">
+          <button class="ro-btn" id="sp-today-more" type="button" aria-controls="news-popup">完整更新紀錄</button>
+        </div>
+      </section>
       <div class="sp-foot">
         <div class="sp-links"><a class="discord" target="_blank" rel="noopener">Discord</a></div>
         <p class="sp-legal">RO Survivors es un fan game no oficial y gratuito, sin anuncios ni compras. No está afiliado, patrocinado ni respaldado por Gravity Co., Ltd. ni por Lee Myoung-Jin (studio DTDS). Ragnarok Online y sus personajes, gráficos y músicas son propiedad de sus respectivos dueños. © Gravity Co., Ltd. &amp; Lee Myoung-Jin (studio DTDS).</p>

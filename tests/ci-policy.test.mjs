@@ -5,9 +5,30 @@ import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {execFileSync,spawnSync} from "node:child_process";
 import {fileURLToPath} from "node:url";
-import {ciPolicy,pullRequestFiles,UPSTREAM_REPOSITORY} from "../scripts/ci-policy.mjs";
+import {ciPolicy as decidePolicy,pullRequestFiles,UPSTREAM_REPOSITORY} from "../scripts/ci-policy.mjs";
+
+// Existing publication fixtures assume a confirmed game-content change.
+const ciPolicy=input=>decidePolicy({gameChanged:true,...input});
 
 const upstreamPR={repository:UPSTREAM_REPOSITORY,eventName:"pull_request",ref:"refs/pull/12/merge"};
+
+test("unchanged game content blocks deployment and full game tests on pushes and manual runs",()=>{
+  for(const repository of [UPSTREAM_REPOSITORY,"a/fork"]){
+    for(const eventName of ["push","workflow_dispatch"]){
+      assert.deepEqual(ciPolicy({repository,eventName,ref:"refs/heads/main",gameChanged:false}),{fullTests:false,deploy:false});
+    }
+  }
+});
+
+test("an unknown content comparison cannot authorize a deployment",()=>{
+  for(const eventName of ["push","workflow_dispatch"]){
+    const input={repository:UPSTREAM_REPOSITORY,eventName,ref:"refs/heads/main"};
+    assert.deepEqual(decidePolicy(input),{fullTests:true,deploy:false});
+    assert.equal(ciPolicy({...input,gameChanged:null}).deploy,false);
+    assert.equal(ciPolicy({...input,gameChanged:"true"}).deploy,false);
+    assert.deepEqual(ciPolicy({...input,gameChanged:false,skipFullTests:true}),{fullTests:false,deploy:false});
+  }
+});
 
 test("README, root Markdown, and documentation text and images keep PR validation lightweight",()=>{
   for(const changedFiles of [["README.md"],["CONTRIBUTING.md","README.zh-TW.md"],["README","LICENSE.txt"],["docs/guide.md","docs/images/github-sync-fork.png"],["docs/guide with\na newline.md"]]){
@@ -27,9 +48,9 @@ test("missing, empty, or malformed change lists never skip upstream PR full test
   }
 });
 
-test("documentation classification only changes PRs, not push or manual deployment policy",()=>{
+test("published content, not the current documentation file list, controls push and manual publication",()=>{
   for(const eventName of ["push","workflow_dispatch"]){
-    assert.deepEqual(ciPolicy({...upstreamPR,eventName,ref:"refs/heads/main",changedFiles:["README.md"]}),{fullTests:true,deploy:true});
+    assert.deepEqual(ciPolicy({...upstreamPR,eventName,ref:"refs/heads/main",changedFiles:["README.md"]}),{fullTests:true,deploy:eventName==="workflow_dispatch"});
   }
 });
 
@@ -112,9 +133,9 @@ test("upstream PRs receive full tests without a deployment, including PR merge r
   assert.deepEqual(ciPolicy({repository:UPSTREAM_REPOSITORY,eventName:"pull_request",ref:"refs/pull/12/merge"}),{fullTests:true,deploy:false});
 });
 
-test("upstream main updates run the full suite before publishing",()=>{
+test("upstream pushes only validate while manual runs can publish",()=>{
   for(const eventName of ["push","workflow_dispatch"]){
-    assert.deepEqual(ciPolicy({repository:UPSTREAM_REPOSITORY,eventName,ref:"refs/heads/main"}),{fullTests:true,deploy:true});
+    assert.deepEqual(ciPolicy({repository:UPSTREAM_REPOSITORY,eventName,ref:"refs/heads/main"}),{fullTests:true,deploy:eventName==="workflow_dispatch"});
   }
 });
 
@@ -123,26 +144,28 @@ test("an explicitly selected manual fast deployment skips full tests on the defa
 });
 
 test("the fast input cannot skip PR or push tests, or enable a feature-branch deployment",()=>{
-  for(const [eventName,ref,deploy] of [["pull_request","refs/pull/8/merge",false],["push","refs/heads/main",true],["workflow_dispatch","refs/heads/feature",false]]){
+  for(const [eventName,ref,deploy] of [["pull_request","refs/pull/8/merge",false],["push","refs/heads/main",false],["workflow_dispatch","refs/heads/feature",false]]){
     assert.deepEqual(ciPolicy({repository:UPSTREAM_REPOSITORY,eventName,ref,skipFullTests:true}),{fullTests:true,deploy});
   }
 });
 
-test("downstream Sync fork updates stay lightweight and remain deployable",()=>{
+test("downstream main only checks while published deploys without a default-branch change",()=>{
   for(const repository of ["irons163/ro-survivors-github-page","another-owner/custom-name"]){
-    assert.deepEqual(ciPolicy({repository,eventName:"push",ref:"refs/heads/main"}),{fullTests:false,deploy:true});
+    assert.deepEqual(ciPolicy({repository,eventName:"push",ref:"refs/heads/main"}),{fullTests:false,deploy:false});
+    assert.deepEqual(ciPolicy({repository,eventName:"push",ref:"refs/heads/published"}),{fullTests:false,deploy:true});
   }
 });
 
 test("downstream PRs never publish, and a manual Pages run keeps its deployment behavior",()=>{
   const repository="a/fork";
   assert.deepEqual(ciPolicy({repository,eventName:"pull_request",ref:"refs/pull/2/merge"}),{fullTests:false,deploy:false});
-  assert.deepEqual(ciPolicy({repository,eventName:"workflow_dispatch",ref:"refs/heads/main"}),{fullTests:false,deploy:true});
+  assert.deepEqual(ciPolicy({repository,eventName:"workflow_dispatch",ref:"refs/heads/main"}),{fullTests:false,deploy:false});
+  assert.deepEqual(ciPolicy({repository,eventName:"workflow_dispatch",ref:"refs/heads/published"}),{fullTests:false,deploy:true});
 });
 
 test("branch identity is portable and upstream matching is case-insensitive but exact",()=>{
-  assert.deepEqual(ciPolicy({repository:UPSTREAM_REPOSITORY.toUpperCase(),eventName:"push",ref:"refs/heads/release",defaultBranch:"release"}),{fullTests:true,deploy:true});
-  assert.deepEqual(ciPolicy({repository:UPSTREAM_REPOSITORY+"-copy",eventName:"push",ref:"refs/heads/main"}),{fullTests:false,deploy:true});
+  assert.deepEqual(ciPolicy({repository:UPSTREAM_REPOSITORY.toUpperCase(),eventName:"push",ref:"refs/heads/release",defaultBranch:"release"}),{fullTests:true,deploy:false});
+  assert.deepEqual(ciPolicy({repository:UPSTREAM_REPOSITORY+"-copy",eventName:"push",ref:"refs/heads/main"}),{fullTests:false,deploy:false});
   assert.deepEqual(ciPolicy({repository:UPSTREAM_REPOSITORY,eventName:"push",ref:"refs/heads/feature"}),{fullTests:false,deploy:false});
   assert.deepEqual(ciPolicy({repository:UPSTREAM_REPOSITORY,eventName:"workflow_dispatch",ref:"refs/heads/feature"}),{fullTests:true,deploy:false});
 });
@@ -152,7 +175,7 @@ test("the runner writes lowercase boolean outputs consumed by the workflow",()=>
   try{
     const output=join(directory,"outputs");
     const result=spawnSync(process.execPath,[fileURLToPath(new URL("../scripts/ci-policy.mjs",import.meta.url))],{
-      encoding:"utf8",env:{...process.env,GITHUB_OUTPUT:output,RO_CI_REPOSITORY:"irons163/ro-survivors-github-page",RO_CI_EVENT_NAME:"push",RO_CI_REF:"refs/heads/main",RO_CI_DEFAULT_BRANCH:"main"},
+      encoding:"utf8",env:{...process.env,GITHUB_OUTPUT:output,RO_CI_REPOSITORY:"irons163/ro-survivors-github-page",RO_CI_EVENT_NAME:"push",RO_CI_REF:"refs/heads/published",RO_CI_DEFAULT_BRANCH:"main",RO_CI_GAME_CHANGED:"true"},
     });
     assert.equal(result.status,0,result.stderr);
     assert.equal(readFileSync(output,"utf8"),"full_tests=false\ndeploy=true\n");
@@ -165,10 +188,22 @@ test("the workflow environment enables fast mode only for an explicit manual req
     for(const [eventName,input,fullTests] of [["workflow_dispatch","true",false],["workflow_dispatch","false",true],["push","true",true]]){
       const output=join(directory,`${eventName}-${input}`);
       const result=spawnSync(process.execPath,[fileURLToPath(new URL("../scripts/ci-policy.mjs",import.meta.url))],{
-        encoding:"utf8",env:{...process.env,GITHUB_OUTPUT:output,RO_CI_REPOSITORY:UPSTREAM_REPOSITORY,RO_CI_EVENT_NAME:eventName,RO_CI_REF:"refs/heads/main",RO_CI_DEFAULT_BRANCH:"main",RO_CI_SKIP_FULL_TESTS:input},
+        encoding:"utf8",env:{...process.env,GITHUB_OUTPUT:output,RO_CI_REPOSITORY:UPSTREAM_REPOSITORY,RO_CI_EVENT_NAME:eventName,RO_CI_REF:"refs/heads/main",RO_CI_DEFAULT_BRANCH:"main",RO_CI_GAME_CHANGED:"true",RO_CI_SKIP_FULL_TESTS:input},
       });
       assert.equal(result.status,0,result.stderr);
-      assert.equal(readFileSync(output,"utf8"),`full_tests=${fullTests}\ndeploy=true\n`);
+      assert.equal(readFileSync(output,"utf8"),`full_tests=${fullTests}\ndeploy=${eventName==="workflow_dispatch"}\n`);
     }
+  }finally{rmSync(directory,{recursive:true,force:true});}
+});
+
+test("the runner blocks both full tests and publication when the content gate reports unchanged",()=>{
+  const directory=mkdtempSync(join(tmpdir(),"ro-ci-unchanged-"));
+  try{
+    const output=join(directory,"outputs");
+    const result=spawnSync(process.execPath,[fileURLToPath(new URL("../scripts/ci-policy.mjs",import.meta.url))],{
+      encoding:"utf8",env:{...process.env,GITHUB_OUTPUT:output,RO_CI_REPOSITORY:UPSTREAM_REPOSITORY,RO_CI_EVENT_NAME:"push",RO_CI_REF:"refs/heads/main",RO_CI_GAME_CHANGED:"false"},
+    });
+    assert.equal(result.status,0,result.stderr);
+    assert.equal(readFileSync(output,"utf8"),"full_tests=false\ndeploy=false\n");
   }finally{rmSync(directory,{recursive:true,force:true});}
 });

@@ -61,3 +61,24 @@ test("forged acknowledgements cannot produce a false delivered state, and discon
   assert.deepEqual(await transport.send({ id: b }, "舊版玩家"), { ok: false, reason: "unsupported" });
   transport.close();
 });
+
+test("party invitations and replies are encrypted, recipient-bound, replay-safe and separate from chat", async () => {
+  const inboxes=new Map(),invites=[],messages=[],wire=[];
+  const make=(id,identity)=>createWhisperTransport({id,room,identity,getPeer:key=>peers.get(key),online:()=>true,
+    sendInbox:async(to,packet)=>{wire.push(packet);queueMicrotask(()=>void inboxes.get(to)?.receive(packet));return true;},
+    onWhisper:value=>messages.push(value),onParty:value=>invites.push({recipient:id,...value})});
+  const left=make(a,alice),right=make(b,bob),third=make(e,eve);
+  inboxes.set(a,left);inboxes.set(b,right);inboxes.set(e,third);
+  const data={type:"invite",inviteId:crypto.randomUUID(),code:"ABC234",expiresAt:Date.now()+60000};
+  assert.deepEqual(await left.send(peers.get(b),data,"party"),{ok:true});
+  assert.deepEqual(invites.map(({recipient,id,data})=>({recipient,id,data})),[{recipient:b,id:a,data}]);
+  const original=wire.find(packet=>packet.kind==='party');
+  assert.ok(!JSON.stringify(wire).includes(data.code));
+  await third.receive(original);await right.receive(original);
+  await right.receive({...original,kind:'message'});
+  assert.equal(invites.length,1);assert.equal(messages.length,0);
+  assert.deepEqual(await right.send(peers.get(a),{type:'reply',inviteId:data.inviteId,status:'accepted'},'party'),{ok:true});
+  assert.equal(invites[1].recipient,a);assert.equal(invites[1].data.status,'accepted');
+  assert.deepEqual(await left.send(peers.get(b),{...data,code:'../bad'},'party'),{ok:false,reason:'invalid'});
+  for(const transport of [left,right,third])transport.close();
+});

@@ -1,3 +1,4 @@
+import { FALCON_JOBS } from "./standalone-falcon.js";
 export const TOWN_MAP = "prt_fild08";
 export const TOWN_VERSION = 1;
 // Collision-grid coordinates, not screen pixels. This is the connected clearing
@@ -119,6 +120,7 @@ export function validateLook(value, jobs, equipment) {
     }
     const cart = value.equip.cart;
     if (Number.isInteger(cart) && cart >= 0 && cart < (equipment?.cartCount ?? 5)) result.equip.cart = cart;
+    if (value.equip.falcon === true && FALCON_JOBS.includes(value.job)) result.equip.falcon = true;
   }
   return result;
 }
@@ -173,5 +175,5 @@ export function parsePeer(value, id, area, jobs, equipment) {
   if (!name || !look || !motion) return null;
   const lookSeq = value.lookSeq ?? 0;
   if (!Number.isSafeInteger(lookSeq) || lookSeq < 0) return null;
-  return { id, name, look, lookSeq, motion, ...(validWhisperKey(value.whisperKey) ? { whisperKey: value.whisperKey } : {}) };
+  return { id, name, look, lookSeq, motion, partyInvites: value.partyInvites === 1, ...(validWhisperKey(value.whisperKey) ? { whisperKey: value.whisperKey } : {}) };
 }

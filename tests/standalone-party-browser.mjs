@@ -1,0 +1,258 @@
+import assert from "node:assert/strict";
+import {spawn} from "node:child_process";
+import {readFile,writeFile,mkdir} from "node:fs/promises";
+import {existsSync} from "node:fs";
+import {fileURLToPath} from "node:url";
+import {chromium} from "playwright";
+import {createPartyServer} from "../server/party-server.mjs";
+import {runPartyHealingChecks} from "./fixtures/party-healing-checks.mjs";
+import {townRealtimeFixture} from "./fixtures/town-realtime.mjs";
+import {PARTY_VERSION} from "../ro-survivors-frontend-2026-12-02/standalone-party-protocol.js";
+
+const root=new URL("../",import.meta.url),results=new URL("../test-results/party/",import.meta.url);
+await mkdir(results,{recursive:true});
+const battle=createPartyServer(),battleURL=await battle.listen();
+const server=spawn("python3",["serve_local.py","--no-browser","--port","0","--party-server",battleURL],{cwd:fileURLToPath(root)});
+const url=await new Promise((resolve,reject)=>{
+  let output="";const timer=setTimeout(()=>reject(Error("Local game did not start")),10000);
+  server.stdout.on("data",data=>{output+=data;const match=output.match(/http:\/\/127\.0\.0\.1:\d+\//);if(match){clearTimeout(timer);resolve(match[0]);}});server.once("error",reject);
+});
+const [main,clientSource]=await Promise.all([
+  readFile(new URL("../ro-survivors-frontend-2026-12-02/build/main-B5fPZH1M.js",import.meta.url),"utf8"),
+  readFile(new URL("../ro-survivors-frontend-2026-12-02/standalone-party-client.js",import.meta.url),"utf8"),
+]);
+const town=JSON.parse(await readFile(new URL("../ro-survivors-frontend-2026-12-02/standalone-town-config.json",import.meta.url),"utf8"));town.room+="-party-test-"+crypto.randomUUID().slice(0,8);
+const liveTown=process.argv.includes("--live-town"), directInvites=process.argv.includes("--direct-invites");
+const townBus=directInvites?await townRealtimeFixture():null;
+const townFixture=`export async function createTownNetwork(options){
+ let closed=false;
+ queueMicrotask(()=>{options.onStatus('online');options.onCount(1);});
+ return {get online(){return !closed;},sendMotion:async()=>true,sendLook:async()=>true,
+  peer:()=>undefined,sendWhisper:async()=>({ok:false,reason:'missing'}),
+  sendChat:async(text,channel)=>({ok:true,text,channel,messageId:crypto.randomUUID()}),sendEmote:async()=>true,resync(){},async close(){closed=true;}};
+}`;
+const hook=`
+window.__partyTest={
+ lobby:()=>ce,world:()=>W,launch:()=>standalonePartyLaunch,jobs:()=>[...Wt,...za].map(job=>job.id),mvpDuration:()=>tb,lootCatalog:()=>({card:Number(Object.keys(Zt)[0]),egg:Number(Object.keys(B5)[0])}),
+ character:()=>st(window.__partyCharacter),
+ make(name,job){const c={...OI(job),id:crypto.randomUUID(),name,slot:0,job,look:{gender:'m',hair:1,hairColor:0,cloth:0},record:II(),createdAt:Date.now(),level:1,jobLevel:1};io(c);window.__partyCharacter=c.id;window.dispatchEvent(new Event('ro-local-save-imported'));},
+ auto(){W.autoPick=true;W.autoChest=true;},
+ choose(){const choice=W.hand?.level?.[0];if(choice){rf();W.choose(choice);}},
+ end(win){W.events.onGameOver(win);}
+};`;
+const report={liveTown,errors:[],packetKinds:{},battleDestinations:[],sharedReceipts:[]};let browser;
+async function person(name,job,mobile=false,invitation=null){
+  const context=await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1280,height:900},isMobile:mobile,hasTouch:mobile,serviceWorkers:"block"});
+  if(townBus)await context.grantPermissions(["local-network-access"]);
+  const page=await context.newPage();
+  page.on("console",message=>{if(message.type()==="error"&&!/Content Security Policy|Service Worker|service worker:|Failed to load resource/.test(message.text()))console.error(name,message.text().slice(0,500));});
+  page.on("pageerror",error=>{report.errors.push(error.message);console.error(name,error.stack);});
+  page.on("websocket",socket=>socket.on("framesent",frame=>{try{const packet=JSON.parse(frame.payload);if(packet.t==="loot")report.sharedReceipts.push(packet.d);if(packet.t==="run"){report.packetKinds[packet.d.k]=(report.packetKinds[packet.d.k]??0)+1;if(!report.battleDestinations.includes(socket.url()))report.battleDestinations.push(socket.url());}}catch{}}));
+  await page.addInitScript(()=>{window.__partyErrors=[];Object.defineProperty(navigator,"share",{value:undefined});Object.defineProperty(navigator,"clipboard",{value:{writeText:async value=>{window.__copiedPartyInvite=value;}}});});
+  await page.route("**/build/main-B5fPZH1M.js",r=>r.fulfill({contentType:"text/javascript",body:main+hook}));
+  await page.route("**/standalone-party-client.js",r=>r.fulfill({contentType:"text/javascript",body:clientSource.replace('case "error": onError(message.error);break;','case "error": window.__partyErrors.push(message.error);onError(message.error);break;').replace('const ws=new WebSocketImpl(socketURL.href);socket=ws;','const ws=new WebSocketImpl(socketURL.href);socket=ws;window.__partyTestSocket=ws;')}));
+  await page.route("**/standalone-town-config.json",r=>r.fulfill({json:town}));
+  if(townBus)await page.route("**/vendor/supabase-client.js",r=>r.fulfill({contentType:"text/javascript",body:townBus.vendorSource}));
+  else if(!liveTown)await page.route("**/standalone-town-network.js",r=>r.fulfill({contentType:"text/javascript",body:townFixture}));
+  if(townBus)await page.route(url,async route=>{const response=await route.fetch();const headers={...response.headers()};headers['content-security-policy']=headers['content-security-policy'].replace("connect-src 'self'",`connect-src 'self' ${townBus.address}`);await route.fulfill({response,headers});});
+  await page.goto(invitation??url,{waitUntil:"domcontentloaded"});
+  await page.waitForFunction(()=>window.__partyTest&&!document.querySelector("#sp-play").disabled,null,{timeout:120000});
+  await page.locator("#sp-play").click();await page.locator("#charselect:not(.hidden)").waitFor();
+  await page.evaluate(({name,job})=>window.__partyTest.make(name,job),{name,job});if(invitation)assert.equal(await page.locator(".party-invite-hint").isVisible(),true);await page.locator("#btn-town").click();
+  await page.locator('#south-gate-town[data-connection="online"]').waitFor({timeout:20000});
+  await page.locator("#loading").waitFor({state:"hidden",timeout:120000});await page.locator("#town-party").waitFor();
+  console.log(`${name}: town ready`);return{page,context,name};
+}
+async function openPartyUI(person){if(!await person.page.locator(".standalone-party").isVisible())await person.page.locator("#town-party").click();await person.page.locator(".standalone-party").waitFor();}
+async function hostOf(people){for(const person of people)if(await person.page.evaluate(()=>window.__partyTest.world().coop.isHost))return person;throw Error("No active host");}
+try{
+  const chrome=process.env.CHROME_PATH??"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+  browser=await chromium.launch({...(existsSync(chrome)?{executablePath:chrome}:{}),headless:true,args:["--enable-unsafe-swiftshader",...(townBus?["--disable-features=LocalNetworkAccessChecks,LocalNetworkAccessChecksWebSockets"]:[]),"--disable-background-timer-throttling","--disable-renderer-backgrounding","--disable-backgrounding-occluded-windows"]});
+  const a=await person("三人測試甲","swordsman");
+  let directB=null;
+  if(directInvites){
+    directB=await person("三人測試乙","mage");
+    for(const person of [a,directB])await person.page.waitForFunction(()=>document.querySelectorAll('.town-player-name').length===1);
+    // No room yet: clicking a player creates one and sends a private invite.
+    await a.page.locator('.town-player-name').press('Enter');
+    await a.page.locator('[data-town-party="whisper"]').click();
+    assert.ok((await a.page.locator('#chat-input').inputValue()).includes(directB.name));
+    await a.page.locator('.town-player-name').click();await a.page.locator('[data-town-party="invite"]').click();
+    await directB.page.locator('#town-party-invitation:not([hidden])').waitFor();
+    await directB.page.screenshot({path:fileURLToPath(new URL('party-direct-invite-desktop.png',results)),animations:'disabled'});
+    for(const [label,size]of [['mobile',{width:390,height:844}],['landscape',{width:844,height:390}]]){
+      await directB.page.setViewportSize(size);const box=await directB.page.locator('#town-party-invitation').boundingBox();
+      assert.ok(box.x>=0&&box.y>=0&&box.x+box.width<=size.width+1&&box.y+box.height<=size.height+1);
+      await directB.page.screenshot({path:fileURLToPath(new URL(`party-direct-invite-${label}.png`,results)),animations:'disabled'});
+    }
+    await directB.page.setViewportSize({width:1280,height:900});
+    await directB.page.locator('[data-town-party="decline"]').press('Enter');
+    await a.page.getByText(/三人測試乙 已拒絕邀請/).first().waitFor();
+    // A repeated click is throttled; a later invitation can be accepted.
+    await a.page.waitForTimeout(10100);
+    await a.page.locator('.town-player-name').click();await a.page.locator('[data-town-party="invite"]').click();
+    await directB.page.locator('#town-party-invitation:not([hidden])').waitFor();
+    await directB.page.locator('[data-town-party="accept"]').dblclick();
+    await directB.page.locator('#party-current-code').waitFor();
+    report.directInviteAccepted=true;report.directInviteDeclined=true;
+  }
+  report.jobCatalog=await a.page.evaluate(()=>window.__partyTest.jobs());
+  await openPartyUI(a);if(!directInvites)await a.page.locator('[data-party-action="create"]').click();await a.page.locator("#party-current-code").waitFor();
+  const code=await a.page.locator("#party-current-code").inputValue();report.roomCode=code;
+  await a.page.locator('[data-party-action="share"]').click();
+  const invitation=await a.page.evaluate(()=>window.__copiedPartyInvite);assert.equal(new URL(invitation).hash,`#party=${code}`);
+  const b=directB??await person("三人測試乙","mage",false,invitation),c=await person("三人測試丙","acolyte",true,invitation),people=[a,b,c];
+  for(const person of [b,c])assert.equal(new URL(person.page.url()).hash,"");report.invitationLink=true;
+  await a.page.screenshot({path:fileURLToPath(new URL("party-room-empty.png",results)),animations:"disabled"});
+  await a.page.locator('[data-party-action="close"]').click();
+  for(const person of directInvites?[c]:[b,c]){
+    await openPartyUI(person);
+    if(person===(directInvites?c:b)){
+      await person.page.locator("#party-room-code").fill(code==="ZZZZZZ"?"YYYYYY":"ZZZZZZ");await person.page.locator('[data-party-action="join"]').click();
+      await person.page.getByRole("alert").waitFor();await person.page.screenshot({path:fileURLToPath(new URL("party-room-error.png",results)),animations:"disabled"});
+    }
+    await person.page.locator("#party-room-code").fill(code);await person.page.locator('[data-party-action="join"]').click();await person.page.locator("#party-current-code").waitFor();
+  }
+  report.invalidRoomRecovery=true;
+  const fourth=await fetch(battleURL+`/rooms/${code}/join`,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({v:PARTY_VERSION,profile:{name:"第四人",look:{job:"archer",gender:"m",equip:{}}}})});
+  assert.equal(fourth.status,409);assert.equal((await fourth.json()).error,"full");report.fourthRejected=true;
+  if(directInvites){assert.ok(!JSON.stringify(townBus.packets.filter(p=>p.event==="whisper")).includes(code));report.invitesEncrypted=true;}
+  await c.page.screenshot({path:fileURLToPath(new URL("party-room-mobile.png",results)),animations:"disabled"});
+  await openPartyUI(a);await a.page.screenshot({path:fileURLToPath(new URL("party-room-desktop.png",results)),animations:"disabled"});
+  for(const person of people){if(!await person.page.locator('[data-party-action="ready"]').isVisible())await openPartyUI(person);await person.page.locator('[data-party-action="ready"]').click();}
+  await a.page.waitForFunction(()=>!document.querySelector('[data-party-action="start"]').disabled);
+  await a.page.locator('[data-party-action="start"]').click();
+  for(const person of people){await person.page.waitForFunction(()=>window.__partyTest.world()?.coop,null,{timeout:60000});await person.page.evaluate(()=>window.__partyTest.auto());}
+  for(const person of people)await person.page.waitForFunction(()=>{const w=window.__partyTest.world();return w?.coop?.started&&w.coop.mates.size===2&&[...w.coop.mates.values()].every(m=>m.avatar.player);},null,{timeout:60000});
+  report.threePlayersInCombat=true;console.log("Three real game clients entered the shared battle");
+  for(const person of people){
+    assert.equal(await person.page.locator('[data-battle-control="speed"]').count(),0);
+    assert.equal(await person.page.locator('[data-battle-control="compact"]').count(),0);
+    assert.equal(await person.page.locator('[data-battle-control="autoPick"]').count(),1);
+    assert.equal(await person.page.locator('[data-battle-control="autoChest"]').count(),1);
+    assert.equal(await person.page.evaluate(()=>window.__partyTest.world().coop.rollUi===null),true);
+    if(await person.page.locator('#chat-toggle').isVisible())await person.page.locator('#chat-toggle').click();
+    await person.page.locator('#hud #lobby-chat').waitFor();
+    assert.equal(await person.page.locator('#chat-tabs .chat-tab').count(),1);
+    assert.equal(await person.page.evaluate(()=>window.__partyTest.world().difficulty.pace),1);
+  }
+  const input=a.page.locator('#chat-input');await input.focus();
+  await input.dispatchEvent('compositionstart');await input.fill('尚在輸入');await input.dispatchEvent('submit');
+  await a.page.locator('#chat-form').dispatchEvent('submit');await a.page.waitForTimeout(100);
+  assert.equal(await b.page.getByText('尚在輸入',{exact:true}).count(),0);
+  await input.dispatchEvent('compositionend');await input.fill('三人隊伍聊天驗證');await input.press('Enter');
+  for(const person of people)await person.page.locator('#chat-log .chat-line').filter({hasText:'三人隊伍聊天驗證'}).first().waitFor();
+  assert.equal(await a.page.locator('#chat-log .chat-line').filter({hasText:'三人隊伍聊天驗證'}).count(),1);
+  report.partySpeedAndSkipAbsent=true;report.nativeTownChat=true;
+  report.partyChatUsesBattleService=true;
+  for(const person of people)await person.page.evaluate(()=>{const w=window.__partyTest.world();w.spawn=()=>{};for(const weapon of w.weapons)weapon.timer=99999;});
+  await runPartyHealingChecks(people,report);
+  let host=await hostOf(people);
+  const bossId=await host.page.evaluate(()=>{const w=window.__partyTest.world(),id=w.script.bosses.at(-1).id;w.mvpUntil=w.time+window.__partyTest.mvpDuration();w.spawnBoss(id,w.player.x+320,w.player.y+160);return id;});
+  await host.page.waitForFunction(id=>window.__partyTest.world().enemies.some(e=>e.def.id===id&&e.nid),bossId);
+  const boss=await host.page.evaluate(id=>{const e=window.__partyTest.world().enemies.find(e=>e.def.id===id&&!e.dead);return{nid:e.nid,hp:e.hp};},bossId);
+  for(const person of people)await person.page.waitForFunction(nid=>window.__partyTest.world().enemies.some(e=>e.nid===nid),boss.nid);
+  const hitter=people.find(person=>person!==host);
+  await hitter.page.evaluate(nid=>{const w=window.__partyTest.world();w.damageEnemy(w.enemies.find(e=>e.nid===nid),10,{final:true,part:"party regression",bossTaken:true});},boss.nid);
+  for(const person of people)await person.page.waitForFunction(({nid,hp})=>window.__partyTest.world().enemies.some(e=>e.nid===nid&&e.hp<hp),boss);
+  report.sharedMonstersAndReplicaDamage=true;
+  const moverId=await a.page.evaluate(()=>window.__partyTest.world().coop.me),before=await a.page.evaluate(()=>window.__partyTest.world().player.x);
+  await a.page.keyboard.down("ArrowRight");await a.page.waitForTimeout(350);await a.page.keyboard.up("ArrowRight");
+  const pose=await a.page.evaluate(()=>({x:window.__partyTest.world().player.x,y:window.__partyTest.world().player.y}));assert.ok(Math.abs(pose.x-before)>20);
+  for(const person of [b,c])await person.page.waitForFunction(({id,pose})=>{const mate=window.__partyTest.world().coop.mates.get(id);return mate&&Math.hypot(mate.avatar.x-pose.x,mate.avatar.y-pose.y)<8;},{id:moverId,pose});
+  report.sharedMovement=true;
+  report.mobileBattleGeometry=await c.page.evaluate(()=>{
+    const rect=id=>{const r=document.getElementById(id).getBoundingClientRect();return{x:r.x,y:r.y,right:r.right,bottom:r.bottom};};
+    const input=document.querySelector("#chat-input"),style=getComputedStyle(input);
+    return{chat:rect("lobby-chat"),skills:rect("skillbar"),inputHeight:input.getBoundingClientRect().height,focusRule:[...document.styleSheets].filter(s=>s.href?.endsWith("standalone-party.css")).some(s=>[...s.cssRules].some(r=>r.selectorText?.includes(":focus-visible")))};
+  });
+  assert.ok(report.mobileBattleGeometry.chat.bottom<=report.mobileBattleGeometry.skills.y,"chat must clear the skill bar");
+  assert.ok(report.mobileBattleGeometry.inputHeight>=42);
+  assert.equal(report.mobileBattleGeometry.focusRule,true);
+  await a.page.screenshot({path:fileURLToPath(new URL("party-combat-desktop.png",results)),animations:"disabled"});
+  await c.page.screenshot({path:fileURLToPath(new URL("party-combat-mobile.png",results)),animations:"disabled"});
+  for(const [label,size] of [['landscape',{width:844,height:390}],['tablet',{width:768,height:1024}]]){
+    await c.page.setViewportSize(size);await c.page.waitForTimeout(200);
+    const box=await c.page.locator('#lobby-chat').boundingBox(),skills=await c.page.locator('#skillbar').boundingBox();
+    assert.ok(box.x>=0&&box.y>=0&&box.x+box.width<=size.width&&box.y+box.height<=size.height);
+    assert.ok(box.x+box.width<=skills.x||box.x>=skills.x+skills.width||box.y+box.height<=skills.y);
+    await c.page.screenshot({path:fileURLToPath(new URL(`party-combat-${label}.png`,results)),animations:'disabled'});
+  }
+  await c.page.setViewportSize({width:390,height:844});
+  // Remove fixture threats through the real host kill path before testing rescue.
+  host=await hostOf(people);await host.page.evaluate(()=>{const w=window.__partyTest.world();for(const e of [...w.enemies])if(!e.dead){e.hp=0;w.killEnemy(e);}for(const p of w.pickups)p.dead=true;});
+  for(const person of people)await person.page.evaluate(()=>{window.__partyTest.world().autoPick=false;});
+  await host.page.evaluate(()=>{const w=window.__partyTest.world();w.gainExp((w.expNext-w.exp+0.1)/w.coop.expMult(w.stats.expMult));});
+  for(const person of people)await person.page.waitForFunction(()=>window.__partyTest.world().state==="levelup");
+  for(const person of people){await person.page.evaluate(()=>window.__partyTest.choose());await person.page.waitForTimeout(100);}
+  for(const person of people)await person.page.waitForFunction(()=>window.__partyTest.world().state==="playing");
+  report.coordinatedLevelChoices=true;
+  for(const person of people)await person.page.evaluate(()=>{const w=window.__partyTest.world();w.hp=Math.max(1,w.stats.maxHp/2);});
+  const beforeHealing=await Promise.all(people.map(person=>person.page.evaluate(()=>window.__partyTest.world().hp)));
+  await host.page.evaluate(()=>window.__partyTest.world().collect({kind:'meat',value:10}));
+  for(const [index,person] of people.entries())await person.page.waitForFunction(before=>window.__partyTest.world().hp>before,beforeHealing[index]);
+  report.sharedHealingPickup=true;
+  await c.page.evaluate(()=>{const w=window.__partyTest.world();w.hurtPlayer(w.stats.maxHp*10,undefined,true);});
+  await c.page.waitForFunction(()=>window.__partyTest.world().player.dead);
+  const down=await c.page.evaluate(()=>({x:window.__partyTest.world().player.x,y:window.__partyTest.world().player.y}));
+  for(const person of [a,b])await person.page.evaluate(pos=>{const w=window.__partyTest.world();w.player.x=pos.x;w.player.y=pos.y;},down);
+  await c.page.waitForFunction(()=>{const w=window.__partyTest.world();return !w.player.dead&&w.hp>0;},null,{timeout:12000});report.revive=true;
+  host=await hostOf(people);const previousHost=host,others=people.filter(person=>person!==host);
+  // Close the real transport before the offline toggle, so browser-specific TCP
+  // timeout behavior cannot postpone server observation past the assertion.
+  await previousHost.page.evaluate(()=>new Promise(resolve=>{const ws=window.__partyTestSocket;ws.addEventListener("close",resolve,{once:true});ws.close(4000,"fixture network loss");}));
+  await previousHost.context.setOffline(true);
+  await previousHost.page.waitForFunction(()=>window.__partyTest.world().state==="partywait");
+  await Promise.any(others.map(person=>person.page.waitForFunction(()=>window.__partyTest.world().coop.isHost,null,{timeout:15000})));
+  await previousHost.context.setOffline(false);
+  await previousHost.page.waitForFunction(()=>{const w=window.__partyTest.world();return w.standaloneParty.client.online&&w.coop.mates.size===2&&!w.coop.isHost&&w.state==="playing";},null,{timeout:20000});
+  report.hostHandoffAndReconnect=true;console.log("Host handoff and original-slot reconnect passed");
+  host=await hostOf(people);
+  const inventories=await Promise.all(people.map(person=>person.page.evaluate(()=>window.__partyTest.character().inventory.length)));
+  // Catalog bindings are module-scoped; expose only the two fixture IDs through the existing test hook.
+  const lootCatalog=await host.page.evaluate(()=>window.__partyTest.lootCatalog());
+  for(const [kind,id] of [['loot',1101],['card',lootCatalog.card],['egg',lootCatalog.egg]]){
+    await host.page.evaluate(({kind,id})=>window.__partyTest.world().coop.lootRoll(kind,id,0),{kind,id});
+    for(const person of people){
+      await person.page.locator('#drop-reveal:not(.hidden) .dr-get').waitFor();
+      assert.equal(await person.page.locator('#drop-reveal .dr-roll').count(),0);
+    }
+    await host.page.waitForTimeout(650);
+    for(const person of people)await person.page.locator('#drop-reveal .dr-get').click();
+    for(const person of people)await person.page.waitForFunction(()=>window.__partyTest.world().state==='playing');
+  }
+  const receipt=report.sharedReceipts.find(item=>item.kind==='loot');
+  await host.page.evaluate(loot=>window.__partyTest.world().coop.link.shareLoot(loot),receipt);await host.page.waitForTimeout(150);
+  for(const person of people){const counts=await person.page.evaluate(()=>{const w=window.__partyTest.world();return[w.runLoot.filter(x=>x.id===1101).length,w.runCards.length,w.runEggs.length];});assert.deepEqual(counts,[1,1,1]);}
+  report.everyPlayerGetsEveryDrop=true;report.sharedLootReplayOnce=true;
+  await host.page.evaluate(()=>window.__partyTest.end(true));
+  for(const person of people)await person.page.locator("#gameover:not(.hidden)").waitFor();
+  for(const person of people)await person.page.evaluate(()=>{const w=window.__partyTest.world();w.coop.onData(w.coop.host,{k:"over",win:true});});
+  for(const [index,person]of people.entries()){
+    const saved=await person.page.evaluate(()=>window.__partyTest.character());
+    assert.equal(saved.record.runs,1,"settlement is applied once");assert.equal(saved.inventory.length,inventories[index]+1);
+    assert.deepEqual(await person.page.evaluate(()=>window.__partyErrors),[]);
+  }
+  report.localSettlementOnce=true;
+  for(const person of people){await person.page.locator("#btn-restart").click();await person.page.locator('#south-gate-town[data-connection="online"]').waitFor({timeout:60000});}
+  for(const person of people){
+    assert.equal(await person.page.locator('#lobby-ui #lobby-chat').count(),1);
+    assert.equal(await person.page.locator('#chat-log .chat-line').filter({hasText:'三人隊伍聊天驗證'}).count(),0);
+    assert.equal(await person.page.locator('.standalone-party').isVisible(),false);
+  }
+  report.returnToTown=true;
+  assert.deepEqual(report.battleDestinations,[battleURL.replace(/^http/,"ws")+"/socket"]);
+  assert.deepEqual(report.errors,[]);report.ok=true;
+}catch(error){
+  report.ok=false;report.error=error.stack;console.error(error);
+  report.debug=[];
+  for(const [index,context]of (browser?.contexts()??[]).entries())for(const page of context.pages()){
+    report.debug.push(await page.evaluate(()=>{const t=window.__partyTest,w=t?.world();return{partyErrors:window.__partyErrors,text:document.body.innerText.slice(-1800),world:w?{state:w.state,me:w.coop?.me,host:w.coop?.host,started:w.coop?.started,mates:w.coop?.mates.size}:null};}).catch(()=>null));
+    await page.screenshot({path:fileURLToPath(new URL(`failure-${index}.png`,results))}).catch(()=>{});
+  }
+  process.exitCode=1;
+}finally{
+  let timer;await Promise.race([browser?.close(),new Promise(resolve=>{timer=setTimeout(resolve,10000);})]);clearTimeout(timer);server.kill("SIGKILL");await battle.close();await townBus?.close();
+  await writeFile(new URL("report.json",results),JSON.stringify(report,null,2));
+}
+console.log(JSON.stringify(report,null,2));process.exit(process.exitCode??0);

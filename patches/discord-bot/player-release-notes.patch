@@ -1,0 +1,475 @@
+--- a/release_announcements.py
++++ b/release_announcements.py
+@@ -124,5 +124,5 @@
+             )
+
+-    def skip_same_revision(self, deployment):
++    def skip_deployment(self, deployment):
+         with self.db:
+             self._advance(deployment.id, deployment.sha)
+@@ -190,37 +190,19 @@
+
+
+-def commit_summary(message):
+-    lines = [line.strip() for line in message.splitlines() if line.strip()]
+-    if not lines:
+-        return "更新遊戲內容"
+-    summary = lines[0]
+-    if lines[0].startswith("Merge pull request "):
+-        for line in lines[1:]:
+-            if not line.lower().startswith(("co-authored-by:", "signed-off-by:")):
+-                summary = line
+-                break
+-    conventional = re.match(
+-        r"^(feat|fix|docs|perf|refactor|build|ci|test|style|chore|revert)"
+-        r"(?:\([^)]*\))?!?:\s*(.+)$", summary, re.IGNORECASE,
+-    )
+-    subject = conventional[2] if conventional else summary
+-    if re.search(r"[\u3400-\u4dbf\u4e00-\u9fff]", subject):
+-        return subject
+-    # English commit titles are developer records, not player release notes.
+-    # Use factual Chinese categories instead of pretending to translate details.
+-    categories = {
+-        "feat": "新增或調整功能",
+-        "fix": "修正已知問題",
+-        "docs": "更新說明文件與操作教學",
+-        "perf": "改善執行效能",
+-        "refactor": "調整程式結構",
+-        "build": "更新建置與部署流程",
+-        "ci": "調整自動化測試與部署流程",
+-        "test": "補強測試與驗證",
+-        "style": "調整程式格式",
+-        "chore": "更新維護設定",
+-        "revert": "回復先前版本變更",
+-    }
+-    return categories[conventional[1].lower()] if conventional else "更新遊戲內容與相關設定"
++def release_metadata(release):
++    """Read the same player-written notes used by the game's news window."""
++    if release.get("encoding") != "base64" or release.get("size", 0) > 12000:
++        raise ValueError("Invalid release.json encoding or size")
++    metadata = json.loads(base64.b64decode(release["content"], validate=False))
++    if not isinstance(metadata, dict):
++        raise ValueError("release.json must contain an object")
++    version, changes = metadata.get("version"), metadata.get("changes")
++    if not isinstance(version, str) or not version.strip() or len(version) > 80:
++        raise ValueError("release.json needs a version string of at most 80 characters")
++    if not isinstance(changes, list) or not 1 <= len(changes) <= 30 or any(
++        not isinstance(change, str) or not change.strip() for change in changes
++    ):
++        raise ValueError("release.json needs a nonempty changes list")
++    return version, [" ".join(change.split()) for change in changes]
+
+
+@@ -233,10 +215,12 @@
+     lines = []
+     for change in changes:
++        # Tags are badges in the game; Discord uses a short, natural sentence.
++        change = re.sub(r"^\[(?:新增|調整|改善|修正|新)\]\s*", "", str(change))
+         safe = _shorten(_plain(change), 160)
+         if safe and safe not in lines:
+             lines.append(safe)
+     if not lines:
+-        lines = ["更新遊戲內容"]
+-    shown = lines[-5:]
++        raise ValueError("An announcement needs player release notes")
++    shown = lines[:3]
+     text = (
+         "📣 **RO 倖存者更新已上線**\n"
+@@ -246,9 +230,8 @@
+     remaining = max(total or len(lines), len(lines)) - len(shown)
+     if remaining > 0:
+-        text += f"\n• 另有 {remaining} 筆變更，請見完整紀錄。"
++        text += "\n其餘更新請見遊戲內「最新消息」。"
+     text += f"\n\n🎮 **開始遊玩：** <{deployment.game_url}>"
+     if compare_url:
+         text += f"\n[完整變更](<{compare_url}>)"
+-    text += f"\n[部署紀錄](<{deployment.log_url}>)"
+     if len(text.encode("utf-16-le")) // 2 > 2000:
+         raise ValueError("Announcement exceeds Discord's message length limit")
+@@ -318,5 +301,4 @@
+
+     async def message(self, deployment, previous_sha):
+-        metadata_version = None
+         try:
+             release = await self.github.get(
+@@ -326,62 +308,31 @@
+             if error.status != 404:
+                 raise
+-            release = None
+-        if release:
+-            if release.get("encoding") != "base64" or release.get("size", 0) > 12000:
+-                raise ValueError("Invalid release.json encoding or size")
+-            metadata = json.loads(base64.b64decode(release["content"], validate=False))
+-            if not isinstance(metadata, dict):
+-                raise ValueError("release.json must contain an object")
+-            version, changes = metadata.get("version"), metadata.get("changes")
+-            if not isinstance(version, str) or not version.strip() or len(version) > 80:
+-                raise ValueError("release.json needs a version string of at most 80 characters")
+-            if not isinstance(changes, list) or not 1 <= len(changes) <= 30 or any(
+-                not isinstance(change, str) or not change.strip() for change in changes
+-            ):
+-                raise ValueError("release.json needs a nonempty changes list")
+-            metadata_version = version
+-            unchanged = False
+-            if previous_sha and release.get("sha"):
+-                try:
+-                    previous_release = await self.github.get(
+-                        f"/repos/{REPOSITORY}/contents/{RELEASE_FILE}?ref={previous_sha}"
+-                    )
+-                except GitHubError as error:
+-                    if error.status != 404:
+-                        raise
+-                else:
+-                    unchanged = previous_release.get("sha") == release["sha"]
+-            if not unchanged:
+-                return render_announcement(
+-                    deployment, changes, version=version,
+-                    compare_url=f"https://github.com/{REPOSITORY}/commit/{deployment.sha}",
++            return None
++        version, changes = release_metadata(release)
++        if previous_sha:
++            try:
++                previous_release = await self.github.get(
++                    f"/repos/{REPOSITORY}/contents/{RELEASE_FILE}?ref={previous_sha}"
+                 )
+-        if previous_sha:
+-            compare_path = f"/repos/{REPOSITORY}/compare/{previous_sha}...{deployment.sha}"
+-            try:
+-                comparison = await self.github.get(compare_path)
+             except GitHubError as error:
+                 if error.status != 404:
+                     raise
+             else:
+-                if comparison.get("status") == "ahead" and comparison.get("commits"):
+-                    commits = comparison["commits"]
+-                    summaries = list(dict.fromkeys(
+-                        commit_summary(c["commit"]["message"]) for c in commits
+-                    ))
+-                    if comparison.get("total_commits", len(commits)) > len(commits):
+-                        summaries.append("其餘更新與詳細內容，請見完整變更。")
+-                    return render_announcement(
+-                        deployment,
+-                        summaries,
+-                        version=metadata_version,
+-                        compare_url=f"https://github.com/{REPOSITORY}/compare/{previous_sha}...{deployment.sha}",
+-                    )
+-        commit = await self.github.get(f"/repos/{REPOSITORY}/commits/{deployment.sha}")
+-        changes = [commit_summary(commit["commit"]["message"])]
+-        if previous_sha:
+-            changes.insert(0, "已切換部署版本；請查看提交紀錄確認差異")
++                if release.get("sha") and previous_release.get("sha") == release["sha"]:
++                    return None
++                # Date/version-only edits must not announce the same player
++                # changes again. Invalid old notes do not block a corrected file.
++                try:
++                    _, previous_changes = release_metadata(previous_release)
++                except (ValueError, KeyError, TypeError):
++                    pass
++                else:
++                    # The game may retain older notes. Announce only entries
++                    # added or rewritten in this successful deployment.
++                    changes = [change for change in changes if change not in previous_changes]
++                    if not changes:
++                        return None
+         return render_announcement(
+-            deployment, changes, version=metadata_version,
++            deployment, changes, version=version,
+             compare_url=f"https://github.com/{REPOSITORY}/commit/{deployment.sha}",
+         )
+@@ -411,7 +362,11 @@
+                 return "no_change"
+             if deployment.sha == cursor["sha"]:
+-                self.store.skip_same_revision(deployment)
++                self.store.skip_deployment(deployment)
+                 return "same_revision"
+             body = await self.message(deployment, cursor["sha"])
++            if body is None:
++                self.store.skip_deployment(deployment)
++                log.info("Skipped deployment %s: no new player release notes", deployment.id)
++                return "no_player_notes"
+             if not self.store.claim(deployment, body):
+                 return "already_claimed"
+--- a/tests/test_release_announcements.py
++++ b/tests/test_release_announcements.py
+@@ -1,3 +1,4 @@
+ import base64
++import hashlib
+ import json
+ from pathlib import Path
+@@ -10,5 +11,5 @@
+ from release_announcements import (
+     Deployment, DeploymentAnnouncer, GAME_URL, GitHubError, PAGES_URL, RELEASE_FILE,
+-    REPOSITORY, ReleaseStore, commit_summary, render_announcement,
++    REPOSITORY, ReleaseStore, render_announcement,
+ )
+
+@@ -33,4 +34,14 @@
+         **extra,
+     }]
++
++
++def release_file(*, version="2026.12.06", changes=None):
++    raw = json.dumps({"version": version, "changes": changes if changes is not None else [
++        "修正騎士與十字軍天賦解鎖門檻",
++    ]}).encode()
++    return {
++        "sha": hashlib.sha1(raw).hexdigest(), "encoding": "base64", "size": len(raw),
++        "content": base64.b64encode(raw).decode(),
++    }
+
+
+@@ -54,4 +65,5 @@
+         self.routes[LIST] = [deployment(number, sha), deployment(100, A)]
+         self.routes[status_path(number)] = status(number)
++        self.routes[f"{ROOT}/contents/{RELEASE_FILE}?ref={sha}"] = release_file()
+         self.routes[f"{ROOT}/compare/{previous}...{sha}"] = {
+             "status": "ahead", "total_commits": 2,
+@@ -135,10 +147,10 @@
+         self.send.assert_awaited_once()
+
+-    async def test_no_existing_site_still_announces_first_future_success(self):
++    async def test_no_existing_site_announces_first_future_success_with_player_notes(self):
+         self.github.routes[LIST] = []
+         await self.baseline()
+         self.github.routes[LIST] = [deployment(200, B)]
+         self.github.routes[status_path(200)] = status(200)
+-        self.github.routes[f"{ROOT}/commits/{B}"] = {"commit": {"message": "首次發布遊戲"}}
++        self.github.routes[f"{ROOT}/contents/{RELEASE_FILE}?ref={B}"] = release_file(changes=["首次發布遊戲"])
+         self.assertEqual(await self.check(), "sent")
+         self.assertIn("首次發布遊戲", self.send.await_args.args[0])
+@@ -147,5 +159,5 @@
+         await self.baseline()
+         self.github.next_release()
+-        path = f"{ROOT}/compare/{A}...{B}"
++        path = f"{ROOT}/contents/{RELEASE_FILE}?ref={B}"
+         comparison = self.github.routes[path]
+         self.github.routes[path] = GitHubError(503, path)
+@@ -247,5 +259,5 @@
+         self.assertIsNone(self.store.pending())
+
+-    async def test_unchanged_release_file_uses_new_commit_notes_instead_of_stale_notes(self):
++    async def test_unchanged_player_notes_do_not_announce_commits_or_stale_notes(self):
+         await self.baseline()
+         self.github.next_release()
+@@ -257,13 +269,15 @@
+         for sha in (A, B):
+             self.github.routes[f"{ROOT}/contents/{RELEASE_FILE}?ref={sha}"] = metadata
+-        self.assertEqual(await self.check(), "sent")
+-        body = self.send.await_args.args[0]
+-        self.assertIn("v1.2.3-bbbbbbb", body)
+-        self.assertIn("修正騎士與十字軍天賦解鎖門檻", body)
+-        self.assertNotIn("舊版公告內容", body)
+-
+-    async def test_english_commit_notes_use_chinese_categories_without_duplicate_counts(self):
+-        await self.baseline()
+-        self.github.next_release()
++        self.assertEqual(await self.check(), "no_player_notes")
++        self.assertEqual(await self.check(), "no_change")
++        self.send.assert_not_awaited()
++        self.assertIsNone(self.store.pending())
++        self.assertEqual(self.store.cursor(), {"id": 200, "sha": B})
++        self.assertNotIn(f"{ROOT}/compare/{A}...{B}", self.github.calls)
++
++    async def test_missing_player_notes_do_not_generate_generic_commit_categories(self):
++        await self.baseline()
++        self.github.next_release()
++        del self.github.routes[f"{ROOT}/contents/{RELEASE_FILE}?ref={B}"]
+         self.github.routes[f"{ROOT}/compare/{A}...{B}"] = {
+             "status": "ahead", "total_commits": 4,
+@@ -275,21 +289,25 @@
+             ],
+         }
++        self.assertEqual(await self.check(), "no_player_notes")
++        self.send.assert_not_awaited()
++        self.assertNotIn(f"{ROOT}/compare/{A}...{B}", self.github.calls)
++
++    async def test_discord_shows_first_three_player_notes_in_editorial_order(self):
++        await self.baseline()
++        self.github.next_release()
++        changes = ["[新增] 玩家可建立公開房或密碼房", "[新增] 開放無盡之塔", "[修正] 騎士天賦解鎖", "[改善] 存檔匯出預覽"]
++        self.github.routes[f"{ROOT}/contents/{RELEASE_FILE}?ref={B}"] = release_file(changes=changes)
+         self.assertEqual(await self.check(), "sent")
+         body = self.send.await_args.args[0]
+-        self.assertEqual(body.count("更新說明文件與操作教學"), 1)
+-        self.assertIn("修正已知問題", body)
+-        self.assertIn("新增自動同步教學", body)
+-        self.assertNotIn("extra variable", body)
+-        self.assertNotIn("docs:", body)
+-        self.assertNotIn("另有", body)
+-
+-    async def test_truncated_commit_comparison_points_to_full_changes(self):
+-        await self.baseline()
+-        self.github.next_release()
+-        self.github.routes[f"{ROOT}/compare/{A}...{B}"]["total_commits"] = 300
+-        self.assertEqual(await self.check(), "sent")
+-        self.assertIn("其餘更新與詳細內容，請見完整變更。", self.send.await_args.args[0])
+-
+-    async def test_first_english_release_commit_uses_a_chinese_fallback(self):
++        self.assertEqual(body.count("• "), 3)
++        self.assertLess(body.index("公開房"), body.index("無盡之塔"))
++        self.assertLess(body.index("無盡之塔"), body.index("騎士天賦"))
++        self.assertNotIn("存檔匯出預覽", body)
++        self.assertNotIn("[新增]", body)
++        self.assertNotIn("部署紀錄", body)
++        self.assertIn("遊戲內「最新消息」", body)
++        self.assertNotIn(f"{ROOT}/compare/{A}...{B}", self.github.calls)
++
++    async def test_first_release_without_player_notes_is_silent(self):
+         self.github.routes[LIST] = []
+         await self.baseline()
+@@ -297,15 +315,89 @@
+         self.github.routes[status_path(200)] = status(200)
+         self.github.routes[f"{ROOT}/commits/{B}"] = {"commit": {"message": "Update the game content"}}
+-        self.assertEqual(await self.check(), "sent")
+-        self.assertIn("更新遊戲內容與相關設定", self.send.await_args.args[0])
+-        self.assertNotIn("Update the game content", self.send.await_args.args[0])
+-
+-    async def test_force_push_or_rollback_uses_current_commit_fallback(self):
++        self.assertEqual(await self.check(), "no_player_notes")
++        self.send.assert_not_awaited()
++        self.assertNotIn(f"{ROOT}/commits/{B}", self.github.calls)
++
++    async def test_rollback_announces_its_explicit_player_notes(self):
+         await self.baseline()
+         self.github.next_release()
+         self.github.routes[f"{ROOT}/compare/{A}...{B}"] = GitHubError(404, "comparison")
+         self.github.routes[f"{ROOT}/commits/{B}"] = {"commit": {"message": "回退不穩定版本"}}
++        self.github.routes[f"{ROOT}/contents/{RELEASE_FILE}?ref={B}"] = release_file(changes=["回退不穩定版本"])
+         self.assertEqual(await self.check(), "sent")
+         self.assertIn("回退不穩定版本", self.send.await_args.args[0])
++        self.assertNotIn(f"{ROOT}/compare/{A}...{B}", self.github.calls)
++
++    async def test_version_only_edit_does_not_repeat_the_same_player_notes(self):
++        await self.baseline()
++        self.github.next_release()
++        self.github.routes[f"{ROOT}/contents/{RELEASE_FILE}?ref={A}"] = release_file(version="v1.0.0")
++        self.github.routes[f"{ROOT}/contents/{RELEASE_FILE}?ref={B}"] = release_file(version="v1.0.1")
++        self.assertEqual(await self.check(), "no_player_notes")
++        self.send.assert_not_awaited()
++
++    async def test_date_or_whitespace_only_edit_does_not_repeat_player_notes(self):
++        await self.baseline()
++        self.github.next_release()
++        self.github.routes[f"{ROOT}/contents/{RELEASE_FILE}?ref={A}"] = release_file()
++        metadata = {"version": "2026.12.06", "date": "2026-12-07", "changes": ["  修正騎士與十字軍天賦解鎖門檻\n"]}
++        raw = json.dumps(metadata).encode()
++        self.github.routes[f"{ROOT}/contents/{RELEASE_FILE}?ref={B}"] = {
++            "encoding": "base64", "size": len(raw), "content": base64.b64encode(raw).decode(),
++        }
++        self.assertEqual(await self.check(), "no_player_notes")
++        self.send.assert_not_awaited()
++
++    async def test_new_player_notes_after_skipped_maintenance_still_send_once(self):
++        await self.baseline()
++        self.github.next_release()
++        del self.github.routes[f"{ROOT}/contents/{RELEASE_FILE}?ref={B}"]
++        self.assertEqual(await self.check(), "no_player_notes")
++        self.github.next_release(sha=C, previous=B, number=300)
++        self.assertEqual(await self.check(), "sent")
++        self.assertEqual(await self.check(), "no_change")
++        self.send.assert_awaited_once()
++        self.assertEqual(self.send.await_args.args[1], 300)
++
++    async def test_previous_notes_network_error_does_not_advance_or_send(self):
++        await self.baseline()
++        self.github.next_release()
++        path = f"{ROOT}/contents/{RELEASE_FILE}?ref={A}"
++        self.github.routes[path] = GitHubError(503, path)
++        with self.assertRaises(GitHubError):
++            await self.check()
++        self.assertEqual(self.store.cursor(), {"id": 100, "sha": A})
++        self.assertIsNone(self.store.pending())
++        self.send.assert_not_awaited()
++        del self.github.routes[path]
++        self.assertEqual(await self.check(), "sent")
++
++    async def test_corrected_notes_can_replace_a_previously_invalid_file(self):
++        await self.baseline()
++        self.github.next_release()
++        self.github.routes[f"{ROOT}/contents/{RELEASE_FILE}?ref={A}"] = release_file(changes=[])
++        self.assertEqual(await self.check(), "sent")
++        self.send.assert_awaited_once()
++
++    async def test_appended_player_note_is_shown_instead_of_three_old_highlights(self):
++        await self.baseline()
++        self.github.next_release()
++        old = ["開放無盡之塔", "新增收藏商店", "新增存檔預覽"]
++        self.github.routes[f"{ROOT}/contents/{RELEASE_FILE}?ref={A}"] = release_file(changes=old)
++        self.github.routes[f"{ROOT}/contents/{RELEASE_FILE}?ref={B}"] = release_file(changes=old + ["新增玩家聊天室，可建立公開房或密碼房"])
++        self.assertEqual(await self.check(), "sent")
++        body = self.send.await_args.args[0]
++        self.assertIn("公開房或密碼房", body)
++        for note in old:
++            self.assertNotIn(note, body)
++        self.assertEqual(body.count("• "), 1)
++
++    async def test_reordering_or_removing_old_notes_does_not_reannounce_them(self):
++        await self.baseline()
++        self.github.next_release()
++        self.github.routes[f"{ROOT}/contents/{RELEASE_FILE}?ref={A}"] = release_file(changes=["開放無盡之塔", "新增收藏商店", "新增存檔預覽"])
++        self.github.routes[f"{ROOT}/contents/{RELEASE_FILE}?ref={B}"] = release_file(changes=["新增存檔預覽", "開放無盡之塔"])
++        self.assertEqual(await self.check(), "no_player_notes")
++        self.send.assert_not_awaited()
+
+     async def test_discord_transport_enforces_nonce_and_disables_mentions(self):
+@@ -332,15 +424,12 @@
+         self.assertIn("2026.12.06", body)
+         self.assertNotIn("@everyone", body)
+-        self.assertIn("另有", body)
++        self.assertIn("其餘更新請見遊戲內「最新消息」", body)
+         self.assertIn(GAME_URL, body)
+
+-    def test_merge_title_prefers_human_release_summary(self):
+-        self.assertEqual(commit_summary("Merge pull request #4\n\n修正天賦\n\nCo-authored-by: name"), "修正天賦")
+-
+-    def test_commit_language_fallback_preserves_chinese_and_summarizes_english(self):
+-        self.assertEqual(commit_summary("docs: 更新操作說明"), "更新操作說明")
+-        self.assertEqual(commit_summary("docs: explain first-time setup"), "更新說明文件與操作教學")
+-        self.assertEqual(commit_summary("Merge pull request #7\n\nfeat: add automatic synchronization"), "新增或調整功能")
+-        self.assertEqual(commit_summary("Merge branch 'main'"), "更新遊戲內容與相關設定")
++    def test_empty_player_notes_cannot_render_a_generic_announcement(self):
++        release = Deployment(200, B, "2026-12-05T23:30:00Z", GAME_URL,
++                             f"https://github.com/{REPOSITORY}/actions/runs/200/job/300")
++        with self.assertRaises(ValueError):
++            render_announcement(release, [])
+
+     def test_state_scope_prevents_reusing_another_channels_history(self):
+--- a/README.md
++++ b/README.md
+@@ -21,8 +21,9 @@
+ ## 自動改版公告
+
+-Bot 每五分鐘檢查 `Unknown-ai-game/ro-survivors-github-page` 的 `main` 分支與 `github-pages` 部署環境。確認部署狀態為 `success` 後，在 `#版本更新`（`1578740387718373498`）發送版本號、更新內容與遊戲連結 [ro.philforge.com](https://ro.philforge.com/)，附上完整變更及部署紀錄連結。
++Bot 每五分鐘檢查 `Unknown-ai-game/ro-survivors-github-page` 的 `main` 分支與 `github-pages` 部署環境。確認部署狀態為 `success`，且 `release.json` 有新的玩家更新內容後，在 `#版本更新`（`1578740387718373498`）發送版本號、最多三項重點與遊戲連結 [ro.philforge.com](https://ro.philforge.com/)，附上完整變更連結。
+
+ - 失敗、取消、尚未完成的部署，以及其他分支、其他 fork 都不公告。同一提交重新部署時不重複公告；短時間連續部署時以最新成功版本為準。
+-- 預設版本號為台北日期加短提交碼，例如 `2026.12.06-e7207a6`。未提供新版公告內容時，保留中文提交摘要並移除 `docs:`、`fix:` 等前綴；純英文提交改用中文類別摘要，例如「更新說明文件與操作教學」，相同類別合併顯示。完整技術紀錄仍可從「完整變更」查看。
++- Discord 與遊戲內「最新消息」共用 `release.json` 的玩家說明；Discord 只取本次新增或改寫的項目，按原順序顯示前三項，更新標籤會轉成一般句子，其餘內容在遊戲內閱讀。舊重點不會因增補或重新排序而重貼。技術細節可從「完整變更」查看。
++- 沒有 `release.json` 或玩家 `changes` 未更新時，不發公告，也不把提交紀錄轉成「修正已知問題」「補強測試」等泛用句子。只改版本號、日期或空白也不重貼；下次有新的玩家內容仍會正常公告。
+ - 一般首次啟用時，把目前已成功部署的版本當作基準，略過歷史公告；既有基準與發送紀錄保存在 Docker 的 `announcements` 資料卷，重建容器也會保留。
+ - Discord 傳送使用固定的部署 nonce 與 `enforce_nonce`，且不提及成員或身分組。發送前先記錄待確認狀態；若回應遺失，會從該頻道最近 100 則訊息核對。無法確認結果時暫停自動重送並記錄錯誤，避免重複公告。
+@@ -30,7 +31,7 @@
+ 請給 Bot 在 `#版本更新` 的「檢視頻道」、「傳送訊息」與「讀取訊息歷史」權限。無須開放額外的公開連接埠或設定 GitHub 權杖。
+
+-### 自訂版本號與更新內容（選用）
++### 撰寫玩家更新內容
+
+-若要自行撰寫公告摘要，在**遊戲儲存庫**的 `ro-survivors-frontend-2026-12-02/release.json` 放入：
++每次要發布玩家公告時，在**遊戲儲存庫**的 `ro-survivors-frontend-2026-12-02/release.json` 寫下本次新增內容與玩家會感受到的影響：
+
+ ```json
+@@ -38,11 +39,11 @@
+   "version": "v1.2.3",
+   "changes": [
+-    "修正騎士與十字軍的天賦解鎖門檻",
+-    "調整技能與裝備平衡"
++    "新增玩家聊天室，可建立公開房或密碼房",
++    "改善南門更新體驗，聊天時不再被強制重新載入"
+   ]
+ }
+ ```
+
+-Bot 會讀取已部署提交中的這份檔案，版本號後仍會附上短提交碼。每次改版請同步撰寫新的中文 `changes`，讓公告使用具體的更新說明。若 `release.json` 沒有隨本次更新而變更，則保留版本號、改用新的中文提交摘要或中文類別，避免重貼舊更新內容；英文提交不會自動翻譯成具體功能描述。檔案格式錯誤時會暫停該次公告並記錄原因。
++Bot 只讀已成功部署的提交中的這份檔案，版本號後仍會附上短提交碼。`changes` 依重要性排序，每項一個主題、一至兩句，描述玩法與實際影響；測試、部署、程式重構留在提交紀錄。同一份資料也供遊戲內公告讀取，無須另外維護一份 Discord 文案。檔案格式錯誤時會暫停該次公告並記錄原因，不會用舊公告或提交摘要替代。
+
+ 「開始遊玩」預設使用 `https://ro.philforge.com/`。如需更換，將 VPS 的專用環境變數檔加上 `RO_GAME_URL=https://你的遊戲網址/` 後重建容器。GitHub 的部署網址必須對應設定中的遊戲網域，或本儲存庫原始的 `https://unknown-ai-game.github.io/ro-survivors-github-page/`；這也支援以自訂網域代理 Pages。GitHub 若回報上述網址的 HTTP 別名，公告仍使用設定中的 HTTPS 遊戲連結。其他網域或路徑不發公告。可設定 `RO_ANNOUNCEMENTS_ENABLED=0` 暫停版本監控，原有導覽與新人歡迎功能仍可使用。

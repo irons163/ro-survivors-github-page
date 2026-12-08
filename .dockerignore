@@ -1,0 +1,8 @@
+**
+!package.json
+!package-lock.json
+!server/
+!server/**
+server/.env
+!ro-survivors-frontend-2026-12-02/
+!ro-survivors-frontend-2026-12-02/standalone-party-protocol.js

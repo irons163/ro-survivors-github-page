@@ -1,0 +1,20 @@
+---
+description: irons163 開發用 fork 的分支、驗收與發布邊界
+alwaysApply: true
+---
+
+# 開發用 fork 工作流程
+
+以下適用於 origin 為 irons163/ro-survivors-github-page 的開發 checkout。
+
+- 下游預設分支為 dev；排程與 fork 專用設定由 dev 承載。此配置只屬於下游，不為此替上游建立 dev、修改上游工作流程或倉庫設定。
+- origin/main 是上游 main 的乾淨同步基準，不提交功能、整合或測試作弊；Auto Sync 只允許快轉。
+- 下游 main 已禁止強推與刪除；調整保護時須保留 Auto Sync 的正常快轉能力，不自行繞過保護或改寫鏡像歷史。
+- origin/dev 是開發整合及試玩驗收分支；fork Pages 網址只供開發者使用，由 dev 發布。
+- 從最新 upstream/main 建立 codex/功能名稱 短分支，一支 PR 只承擔一個目的。
+- 可將功能分支整合進 dev 驗收；修正回到原功能分支，送上游 PR 前核對完整提交與差異。
+- 不把整個 dev 或含其他實驗的 fork main 直接送上游。依賴尚未合併功能時，明確標示依賴或使用堆疊 PR。
+- 正常入口維持原本玩法。使用者另明確授權下游 Pages 的 /qa/ 入口：QA 原始碼放 qa-pages/ 與 tests/，只在 irons163/dev 部署時產生，開關預設關閉，存檔與載入控制獨立；不改正常遊戲目錄、不以 isStandaloneGame() 自動啟用，也不把 QA 檔案或專用部署設定送上游。npm run qa 仍可在本機回應注入。
+- 保留本地未提交檔案及其他工作樹；切換舊 main checkout 前先檢查，不使用 reset --hard 丟棄工作。
+- 同步與部署分開：Auto Sync 不自動更新 dev，不部署 main／published。dev 上游整合需明確檢查衝突。
+- 發布前說明目標 repo、分支、登入身分、網址與提交；不得把 fork 測試站描述為上游正式站。

@@ -27,17 +27,21 @@ export function pullRequestFiles(cwd = process.cwd()) {
   }
 }
 
-export function ciPolicy({ repository, eventName, ref, defaultBranch = "main", skipFullTests = false, changedFiles = null }) {
+export function ciPolicy({ repository, eventName, ref, defaultBranch = "main", skipFullTests = false, changedFiles = null, gameChanged = null, forkDevelopment = false }) {
   const upstream = repository.toLowerCase() === UPSTREAM_REPOSITORY.toLowerCase();
   const defaultRef = ref === `refs/heads/${defaultBranch}`;
+  const publicationRef = upstream ? defaultRef
+    : ref === (forkDevelopment === true ? "refs/heads/dev" : "refs/heads/published");
   const eligible = eventName === "pull_request" || eventName === "workflow_dispatch"
-    || (eventName === "push" && defaultRef);
+    || (eventName === "push" && (defaultRef || publicationRef));
   const fastDeployment = eventName === "workflow_dispatch" && defaultRef && skipFullTests === true;
   const documentationPR = eventName === "pull_request" && Array.isArray(changedFiles)
     && changedFiles.length > 0 && changedFiles.every(isDocumentationPath);
   return {
-    fullTests: eligible && upstream && !fastDeployment && !documentationPR,
-    deploy: eligible && defaultRef && eventName !== "pull_request",
+    fullTests: eligible && upstream && !fastDeployment && !documentationPR
+      && (eventName === "pull_request" || gameChanged !== false),
+    deploy: eligible && publicationRef && eventName !== "pull_request" && gameChanged === true
+      && (!upstream || eventName === "workflow_dispatch"),
   };
 }
 
@@ -49,6 +53,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     defaultBranch: process.env.RO_CI_DEFAULT_BRANCH ?? "main",
     skipFullTests: process.env.RO_CI_SKIP_FULL_TESTS === "true",
     changedFiles: process.env.RO_CI_EVENT_NAME === "pull_request" ? pullRequestFiles() : null,
+    gameChanged: process.env.RO_CI_GAME_CHANGED === "true" ? true : process.env.RO_CI_GAME_CHANGED === "false" ? false : null,
+    forkDevelopment: process.env.RO_FORK_DEVELOPMENT === "true",
   });
   if (process.env.GITHUB_OUTPUT) {
     appendFileSync(process.env.GITHUB_OUTPUT,

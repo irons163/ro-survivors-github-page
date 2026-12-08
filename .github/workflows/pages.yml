@@ -2,14 +2,6 @@ name: Deploy RO Survivors to GitHub Pages
 
 on:
   push:
-    paths:
-      - 'ro-survivors-frontend-2026-12-02/**'
-      - '.github/**'
-      - 'scripts/**'
-      - 'tests/**'
-      - 'package.json'
-      - 'package-lock.json'
-      - 'serve_local.py'
   # Keep Validate on every PR; documentation-only PRs skip the full game suite.
   pull_request:
   workflow_dispatch:
@@ -21,10 +13,12 @@ on:
 
 permissions:
   contents: read
+  deployments: read
 
 concurrency:
-  # A manual fast deployment need not wait behind a full main build.
-  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name == 'workflow_dispatch' && inputs.skip_full_tests && 'fast' || 'full' }}
+  # Serialize default-branch pushes and manual runs so identical content cannot
+  # pass the publication gate twice while an earlier deployment is still running.
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -33,12 +27,16 @@ jobs:
     if: >-
       github.event_name == 'pull_request' ||
       github.event_name == 'workflow_dispatch' ||
-      github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+      github.ref == format('refs/heads/{0}', github.event.repository.default_branch) ||
+      (github.repository != 'Unknown-ai-game/ro-survivors-github-page' &&
+       ((vars.RO_FORK_DEVELOPMENT != 'true' && github.ref == 'refs/heads/published') ||
+        (vars.RO_FORK_DEVELOPMENT == 'true' && github.ref == 'refs/heads/dev')))
     # Playwright 1.57.0 supports Ubuntu 24.04; ubuntu-latest can move ahead of it.
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     outputs:
       deploy: ${{ steps.policy.outputs.deploy }}
+      game_changed: ${{ steps.content.outputs.changed }}
     steps:
       - name: Check out the repository
         uses: actions/checkout@v6
@@ -54,6 +52,29 @@ jobs:
         uses: actions/setup-python@v6
         with:
           python-version: '3.13'
+      - name: Compare with the last successful game publication
+        id: content
+        if: >-
+          github.event_name != 'pull_request' &&
+          ((github.repository == 'Unknown-ai-game/ro-survivors-github-page' &&
+            github.ref == format('refs/heads/{0}', github.event.repository.default_branch)) ||
+           (github.repository != 'Unknown-ai-game/ro-survivors-github-page' &&
+            ((vars.RO_FORK_DEVELOPMENT != 'true' && github.ref == 'refs/heads/published') ||
+             (vars.RO_FORK_DEVELOPMENT == 'true' && github.ref == 'refs/heads/dev'))))
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RO_CI_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          RO_CI_ALL_PAGE_REFS: ${{ github.repository != 'Unknown-ai-game/ro-survivors-github-page' }}
+          RO_CI_INCLUDE_QA_PAGES: ${{ github.repository == 'irons163/ro-survivors-github-page' && vars.RO_FORK_DEVELOPMENT == 'true' && github.ref == 'refs/heads/dev' }}
+        run: node scripts/game-content.mjs
+      - name: Verify published maintenance keeps the already-live game
+        if: >-
+          github.repository == 'Unknown-ai-game/ro-survivors-github-page' &&
+          github.event_name == 'pull_request' && github.base_ref == 'published'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RO_CI_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: node scripts/game-content.mjs --require-live
       - name: Choose upstream or downstream checks
         id: policy
         env:
@@ -62,11 +83,24 @@ jobs:
           RO_CI_REF: ${{ github.ref }}
           RO_CI_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
           RO_CI_SKIP_FULL_TESTS: ${{ github.event_name == 'workflow_dispatch' && inputs.skip_full_tests }}
+          RO_CI_GAME_CHANGED: ${{ steps.content.outputs.changed }}
+          RO_FORK_DEVELOPMENT: ${{ vars.RO_FORK_DEVELOPMENT }}
         run: node scripts/ci-policy.mjs
       - name: Verify CI routing rules
-        run: node --test tests/ci-policy.test.mjs
+        run: node --test tests/ci-policy.test.mjs tests/game-content.test.mjs tests/release-channel.test.mjs tests/fork-development.test.mjs
+      - name: Verify downstream QA stays outside the published game
+        if: github.repository == 'irons163/ro-survivors-github-page'
+        run: node --test tests/qa-isolation.test.mjs
       - name: Run lightweight deployment checks
         run: python3 scripts/check-deployment.py
+      - name: Install downstream QA test dependencies
+        if: github.repository == 'irons163/ro-survivors-github-page' && vars.RO_FORK_DEVELOPMENT == 'true' && (github.base_ref == 'dev' || github.ref == 'refs/heads/dev')
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Verify downstream Pages QA in a browser
+        if: github.repository == 'irons163/ro-survivors-github-page' && vars.RO_FORK_DEVELOPMENT == 'true' && (github.base_ref == 'dev' || github.ref == 'refs/heads/dev')
+        run: npm run test:qa:pages
       # Step-level skipping keeps Validate successful on docs-only PRs and forks;
       # deploy never depends on a skipped full-test job.
       - name: Run upstream full test suite
@@ -77,7 +111,6 @@ jobs:
     needs: validate
     if: >-
       github.event_name != 'pull_request' &&
-      github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
       needs.validate.outputs.deploy == 'true'
     runs-on: ubuntu-latest
     permissions:
@@ -95,10 +128,22 @@ jobs:
         uses: actions/checkout@v6
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
+      - name: Set up Node.js for Pages staging
+        uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - name: Install downstream QA build dependencies
+        if: github.repository == 'irons163/ro-survivors-github-page' && vars.RO_FORK_DEVELOPMENT == 'true' && github.ref == 'refs/heads/dev'
+        run: npm ci
       - name: Stage the game
+        env:
+          RO_QA_PAGES: ${{ github.repository == 'irons163/ro-survivors-github-page' && vars.RO_FORK_DEVELOPMENT == 'true' && github.ref == 'refs/heads/dev' }}
         run: |
-          mkdir -p "$RUNNER_TEMP/pages"
-          rsync -a --exclude='/backup-info/' ro-survivors-frontend-2026-12-02/ "$RUNNER_TEMP/pages/"
+          if [ "$RO_QA_PAGES" = true ]; then
+            node scripts/stage-pages.mjs --output "$RUNNER_TEMP/pages" --qa
+          else
+            node scripts/stage-pages.mjs --output "$RUNNER_TEMP/pages"
+          fi
       - name: Upload the site
         uses: actions/upload-pages-artifact@v4
         with:
@@ -124,3 +169,33 @@ jobs:
         uses: actions/deploy-pages@v4
         with:
           artifact_name: ${{ env.PAGES_ARTIFACT_NAME }}
+
+  publish-release:
+    name: Publish released version for forks
+    needs: [validate, deploy]
+    if: >-
+      always() && !cancelled() &&
+      github.repository == 'Unknown-ai-game/ro-survivors-github-page' &&
+      github.event_name == 'workflow_dispatch' &&
+      github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
+      needs.validate.result == 'success' &&
+      (needs.deploy.result == 'success' ||
+       (needs.deploy.result == 'skipped' && needs.validate.outputs.game_changed == 'false'))
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      deployments: read
+    steps:
+      - name: Check out the validated release revision
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - name: Advance published only when this game content is live
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RO_CI_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: node scripts/publish-release.mjs

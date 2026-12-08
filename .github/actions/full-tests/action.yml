@@ -24,6 +24,12 @@ runs:
     - name: Run standalone browser tests
       shell: bash
       run: npm run test:browser
+    - name: Run standalone preset browser tests
+      shell: bash
+      run: npm run test:presets
+    - name: Run three-player party browser tests
+      shell: bash
+      run: node tests/standalone-party-browser.mjs --direct-invites
     - name: Run tower browser tests
       shell: bash
       run: npm run test:tower

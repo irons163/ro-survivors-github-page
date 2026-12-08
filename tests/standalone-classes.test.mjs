@@ -64,7 +64,7 @@ function fixture({ standalone = true } = {}) {
     PE: () => assert.fail("valid fixture talents must not be reset"),
     _r: () => 1, zi: () => assert.fail("valid fixture stats must not be reset"),
     io: (character) => writes.push(structuredClone(character)), Ah: () => null,
-    YI() {}, hB() {}, SI() {}, z_() {}, $o: (n) => n, hk: (n) => n,
+    YI() {}, hB() {}, SI() {}, wa: () => ({}), z_() {}, $o: (n) => n, hk: (n) => n,
     pt: {},
     W: null, Ht: null, Js: false, Ot: null, We: [],
     td() {}, Wf() {}, Tw() {}, bT() {}, ID: () => null, DC() {},

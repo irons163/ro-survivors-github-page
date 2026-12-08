@@ -1,9 +1,9 @@
 import { TOWN_MAP, TOWN_VERSION, CHAT_INTERVAL, cleanText, validPeerId, parsePeer, validateMotion, validateLook } from "./standalone-town-protocol.js";
 import { createWhisperIdentity, createWhisperTransport } from "./standalone-town-whisper.js";
 
-export async function createTownNetwork({ config, id, metadata, area, jobs, equipment, onPeer, onMotion, onLook = () => {}, onLeave, onChat, onWhisper = () => {}, onEmote = () => {}, onStatus, onCount, clientFactory, whisperIdentity }) {
+export async function createTownNetwork({ config, id, metadata, area, jobs, equipment, onPeer, onMotion, onLook = () => {}, onLeave, onChat, onWhisper = () => {}, onParty = () => {}, partyInvites = false, onEmote = () => {}, onStatus, onCount, clientFactory, whisperIdentity }) {
   const identity = await (whisperIdentity ?? createWhisperIdentity());
-  const snapshot = () => ({ ...metadata(), whisperKey: identity.publicKey });
+  const snapshot = () => ({ ...metadata(), whisperKey: identity.publicKey, partyInvites: partyInvites ? 1 : 0 });
   const createClient = clientFactory ?? (await import("./vendor/supabase-client.js")).createClient;
   const client = createClient(config.supabaseUrl, config.publishableKey, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
@@ -23,7 +23,7 @@ export async function createTownNetwork({ config, id, metadata, area, jobs, equi
     try { return (await target.httpSend("whisper", payload)).success === true; }
     finally { await client.removeChannel(target); }
   }
-  const whispers = createWhisperTransport({ id, room: channelName, identity, getPeer: peerId => peers.get(peerId), online: isCurrent, sendInbox, onWhisper });
+  const whispers = createWhisperTransport({ id, room: channelName, identity, getPeer: peerId => peers.get(peerId), online: isCurrent, sendInbox, onWhisper, onParty });
 
   function receiveMotion(peerId, value) {
     const peer = peers.get(peerId), motion = validateMotion(value, area);
@@ -193,6 +193,12 @@ export async function createTownNetwork({ config, id, metadata, area, jobs, equi
       return broadcast("look", { look, seq });
     },
     peer: peerId => peers.get(peerId),
+    async sendParty(peerId, data) {
+      const peer = peers.get(peerId);
+      if (!peer) return {ok:false,reason:"missing"};
+      if (!peer.partyInvites) return {ok:false,reason:"unsupported"};
+      return whispers.send(peer, data, "party");
+    },
     async sendWhisper(target, value) {
       const text = cleanText(value);
       if (!text || !isCurrent()) return { ok: false, reason: "offline" };

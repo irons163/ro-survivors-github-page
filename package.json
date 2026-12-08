@@ -3,17 +3,26 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "qa": "node tests/qa-play.mjs --lock-hp --speed 5",
+    "qa:normal": "node tests/qa-play.mjs",
+    "test:qa": "node --test tests/qa-isolation.test.mjs tests/qa-tools.test.mjs && node tests/qa-browser.mjs",
+    "test:qa:pages": "node --test tests/qa-pages.test.mjs tests/qa-request-cache.test.mjs && node tests/qa-pages-browser.mjs",
     "check:light": "python3 scripts/check-deployment.py",
     "test": "node --test tests/*.test.mjs",
     "test:browser": "node tests/standalone-browser.mjs",
+    "test:presets": "node tests/standalone-presets-browser.mjs",
+    "test:battle-controls": "node --test tests/battle-controls.test.mjs && node tests/battle-controls-browser.mjs",
     "test:town": "node --test tests/standalone-town.test.mjs && node tests/standalone-town-browser.mjs",
     "test:town:load": "node tests/standalone-town-load.mjs",
     "test:town:latency": "node tests/standalone-town-latency.mjs",
+    "party:server": "node server/party-server.mjs",
+    "test:party": "node --test tests/standalone-party-*.test.mjs && node tests/standalone-party-browser.mjs",
     "test:town:camera": "node --test tests/standalone-town.test.mjs && node tests/standalone-town-camera-browser.mjs",
     "test:update": "node --test tests/standalone-update.test.mjs && node tests/standalone-update-browser.mjs",
     "build:realtime": "node scripts/build-realtime-client.mjs",
     "test:talents": "node tests/talent-reachability.mjs",
     "test:tower": "node tests/standalone-tower-browser.mjs",
+    "test:splash": "node --test tests/standalone-news.test.mjs && node tests/splash-news-browser.mjs",
     "precache": "python3 scripts/update-precache.py"
   },
   "devDependencies": {
@@ -21,6 +30,7 @@
     "playwright": "1.57.0"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.120.0"
+    "@supabase/supabase-js": "^2.120.0",
+    "ws": "^8.23.1"
   }
 }

@@ -230,8 +230,8 @@ try {
       const box=s=>{const r=document.querySelector(s).getBoundingClientRect();return {x:r.x,right:r.right,y:r.y,bottom:r.bottom};};
       return {heading:box('.town-heading'),actions:box('.town-actions'),map:box('.town-minimap')};
     });
-    assert.ok(geometry.actions.x>=geometry.heading.right+4,'town character actions do not cover the place heading');
-    assert.ok(geometry.actions.right<=width && geometry.actions.bottom<=geometry.map.y,'town actions fit above the minimap');
+    assert.ok(geometry.actions.x>=geometry.heading.right+4||geometry.actions.y>=geometry.heading.bottom+4,'town character actions do not cover the place heading');
+    assert.ok(geometry.actions.right<=width&&(geometry.actions.bottom<=geometry.map.y||geometry.actions.right+4<=geometry.map.x),'town actions clear the minimap');
     await panelPage.screenshot({path:fileURLToPath(new URL(`character-entry-${label}.png`,results)),animations:'disabled'});
   }
   await panelPage.setViewportSize({width:1280,height:900});
@@ -407,6 +407,7 @@ try {
   assert.equal(await eve.page.locator("#chat-log .whisper").count(),0,"/r pins the sender session rather than a duplicate name");
   await eve.page.locator("#chat-tabs .general").click();
   await alice.page.locator(`.town-player-name[data-peer-id="${bobId}"]`).click();
+  await alice.page.locator('[data-town-party="whisper"]').click();
   assert.equal(await alice.page.locator("#chat-input").inputValue(), '/w "南門測試乙" ');
   await alice.page.waitForTimeout(1000);
   await alice.page.locator("#chat-input").pressSequentially("地圖點名密語");
@@ -415,9 +416,10 @@ try {
   await alice.page.locator("#chat-input").fill("");
   report.privateWhispers = true;
   report.replyTargetsExactPeer = true;
-  report.nameClicksStartWhisper = true;
+  report.playerMenuStartsWhisper = true;
   report.encryptedAgainstInboxEavesdropper = true;
   await alice.page.locator(`.town-player-name[data-peer-id="${bobId}"]`).click();
+  await alice.page.locator('[data-town-party="whisper"]').click();
   await alice.page.locator("#chat-tabs .general").click();
   await alice.page.locator("#chat-input").fill('/w ""');
   await alice.page.locator("#chat-input").press("Enter");
@@ -426,6 +428,7 @@ try {
   await alice.page.locator("#chat-log .system").getByText("請先點玩家名字選擇密語對象。",{exact:true}).waitFor();
   report.hiddenRecipientNeverUsed = true;
   await alice.page.locator(`.town-player-name[data-peer-id="${bobId}"]`).click();
+  await alice.page.locator('[data-town-party="whisper"]').click();
   await alice.page.waitForTimeout(1000);
   await alice.page.locator("#chat-emote").click();
   await alice.page.locator("#emote-panel .emote-cell").first().click();

@@ -1,0 +1,49 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const build = new URL("../ro-survivors-frontend-2026-12-02/build/", import.meta.url);
+const main = readFileSync(new URL("main-B5fPZH1M.js", build), "utf8");
+const soul = readFileSync(new URL("soul_linker-JI7_ZzFw.js", build), "utf8");
+
+const jobMaxByRank = Function(`return ${soul.match(/,XK=(\{1:50,2:50,3:70\}),/)[1]}`)();
+const jobRankOffset = Function("Oa", `${main.match(/function jobRankOffset\(a\)\{[^}]*\}/)[0]};return jobRankOffset`)(jobMaxByRank);
+
+const stages = [...main.matchAll(/\{id:"([a-z_]+)",name:"[^"]*",[^{}]{0,300}?tier:(\d)/g)]
+  .map(([, id, tier]) => ({ id, tier: Number(tier) }));
+const jobCap = id => Number(soul.match(new RegExp(`[,{]${id}:\\{map:"[^"]*",(?:[^{}]|\\{[^{}]*\\})*?jobCap:(\\d+)`))[1]);
+const stageRank = id => stages.find(stage => stage.id === id).tier >= 3 ? 2 : 1;
+
+// Mirrors the patched Iw: the stage cap and the character's level are compared on the cumulative job ladder.
+function jobMultiplier(stageId, charRank, jobLevel) {
+  const cap = jobCap(stageId) + jobRankOffset(stageRank(stageId)) - jobRankOffset(charRank);
+  const over = jobLevel - cap;
+  return over < 0 ? 1 : 0.1 ** (over + 1);
+}
+
+test("the run's job EXP cap is compared on the cumulative first + second job ladder", () => {
+  assert.match(main, /this\.jobCap=\(t\.jobCap\?\?1\/0\)\+jobRankOffset\(t\.jobRank\?\?1\)-jobRankOffset\(e\.job\?_e\(e\.job\)\.rank\?\?1:1\),/);
+  assert.match(main, /const n=this\.jobLevel-this\.jobCap,o=s\*NL\*this\.jobMult\*\(n<0\?1:tR\*\*\(n\+1\)\)/);
+  assert.match(main, /W\.charExp=new Iw\(a,\{jobCap:m\.jobCap,jobRank:stageJobRank\(s\),/);
+  assert.equal(jobRankOffset(1), 0);
+  assert.equal(jobRankOffset(2), 50);
+});
+
+test("second jobs get no job EXP from first-job stages and full job EXP on the Geffen arc", () => {
+  for (const { id, tier } of stages.filter(stage => stage.tier < 3 && stage.id !== "prt_castle")) {
+    assert.ok(jobMultiplier(id, 2, 1) < 0.0011, `${id} (tier ${tier}) still pays a fresh second job`);
+  }
+  assert.equal(jobMultiplier("payon_cave", 1, 45), 1);
+  assert.equal(jobMultiplier("geffen", 2, 1), 1);
+  assert.equal(jobMultiplier("orc_village", 2, 39), 1);
+  assert.equal(jobMultiplier("orc_village", 1, 49), 1);
+});
+
+test("second-job caps rise along the tier 3 stage order with Orc Village at Job Lv 42 and Labyrinth Forest at 46", () => {
+  const caps = stages.filter(stage => stage.tier === 3).map(stage => [stage.id, jobCap(stage.id)]);
+  assert.deepEqual(caps.map(([id]) => id), ["geffen", "goblin_camp", "goblin_throne", "pyramid", "orc_village", "labyrinth"]);
+  for (let i = 1; i < caps.length; i++) assert.ok(caps[i][1] > caps[i - 1][1], `${caps[i][0]} cap must exceed ${caps[i - 1][0]}`);
+  assert.equal(jobCap("orc_village"), 42);
+  assert.equal(jobCap("labyrinth"), 46);
+  assert.match(main, /stageJobRank\(t\.id\)>=2\?S\("2ª clase ","2nd job ","二轉 ","2ª classe ","二次職 "\):""/);
+});
