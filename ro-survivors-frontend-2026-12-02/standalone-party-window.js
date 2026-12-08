@@ -12,8 +12,8 @@ function saveCollapsed(collapsed) {
 
 // Classic party window for the south gate: members, leader and readiness at a
 // glance, collapsible to its title bar. Battle keeps its own teammate frame.
-export function mountPartyWindow({root, jobName = () => "", stageName = () => "", onOpen = () => {}, guard = () => {}, chat = () => document.getElementById("lobby-chat")}) {
-  let collapsed = readCollapsed(), state = {room:null, me:null, connection:"online"};
+export function mountPartyWindow({root, jobName = () => "", stageName = () => "", onOpen = () => {}, onReady = null, onLeave = null, guard = () => {}, chat = () => document.getElementById("lobby-chat")}) {
+  let collapsed = readCollapsed(), state = {room:null, me:null, connection:"online", canReady:false};
   const panel = document.createElement("aside");
   panel.id = "town-party-window"; panel.className = "ro-window"; panel.hidden = true;
   panel.setAttribute("aria-label", "隊伍成員");
@@ -28,13 +28,27 @@ export function mountPartyWindow({root, jobName = () => "", stageName = () => ""
   const trip = document.createElement("span"); trip.className = "pw-trip";
   const open = document.createElement("button");
   open.type = "button"; open.className = "ro-btn small"; open.textContent = "組隊選單"; open.dataset.partyWindow = "open";
-  footer.append(trip, open); body.append(list, footer); panel.append(title, body); root.append(panel);
+  const actions = document.createElement("div"); actions.className = "pw-actions";
+  const leave = document.createElement("button");
+  leave.type = "button"; leave.className = "ro-btn small pw-leave"; leave.dataset.partyWindow = "leave";
+  if (typeof onLeave === "function") actions.append(leave);
+  actions.append(open);
+  footer.append(trip, actions); body.append(list, footer); panel.append(title, body); root.append(panel);
 
   // Clicks on the window must not walk the character or reach the map.
   panel.addEventListener("pointerdown", event => { guard(); event.stopPropagation(); });
   panel.addEventListener("keydown", event => event.stopPropagation());
   toggle.onclick = () => { collapsed = !collapsed; saveCollapsed(collapsed); render(); };
   open.onclick = () => onOpen();
+  // Leaving takes two taps: the first arms it for a few seconds.
+  let armed = 0;
+  function disarm() { clearTimeout(armed); armed = 0; leave.classList.remove("armed"); leave.textContent = "退出"; leave.setAttribute("aria-label", "退出隊伍"); }
+  leave.onclick = () => {
+    if (!armed) { leave.classList.add("armed"); leave.textContent = "確定退出？"; leave.setAttribute("aria-label", "再按一次退出隊伍"); armed = setTimeout(disarm, 4000); return; }
+    disarm();
+    try { onLeave(); } catch {}
+  };
+  disarm();
 
   const text = value => { try { return String(value ?? ""); } catch { return ""; } };
   function memberRow(member, room) {
@@ -49,10 +63,21 @@ export function mountPartyWindow({root, jobName = () => "", stageName = () => ""
     if (member.mid === state.me) { const me = document.createElement("small"); me.textContent = "（你）"; name.append(me); }
     const job = document.createElement("span"); job.className = "pw-job";
     try { job.textContent = text(jobName(member.look)); } catch { job.textContent = ""; }
-    const status = document.createElement("span"); status.className = "pw-state";
     const key = !member.online ? "offline" : member.ready ? "ready" : "waiting";
+    // Your own chip is the ready toggle, so you can ready up without the menu.
+    const mine = member.mid === state.me && member.online && typeof onReady === "function";
+    const status = document.createElement(mine ? "button" : "span"); status.className = "pw-state";
     status.dataset.state = key;
     status.textContent = {offline:"重新連線中", ready:"已準備", waiting:"未準備"}[key];
+    if (mine) {
+      status.type = "button"; status.classList.add("pw-ready"); status.dataset.partyWindow = "ready";
+      status.textContent = member.ready ? "已準備 ✓" : "準備";
+      status.setAttribute("aria-pressed", String(!!member.ready));
+      status.setAttribute("aria-label", member.ready ? "已準備，按一下取消準備" : "準備");
+      status.title = member.ready ? "取消準備" : "準備";
+      status.disabled = !state.canReady;
+      status.onclick = () => { try { onReady(); } catch {} };
+    }
     row.append(leader, name, job, status);
     return row;
   }
@@ -65,13 +90,15 @@ export function mountPartyWindow({root, jobName = () => "", stageName = () => ""
     toggle.setAttribute("aria-expanded", String(!collapsed));
     toggle.setAttribute("aria-label", collapsed ? "展開組隊視窗" : "縮小組隊視窗");
     toggle.title = collapsed ? "展開" : "縮小";
-    if (!room) return;
+    if (!room) { disarm(); return; }
     const members = room.members ?? [];
     const ready = members.filter(member => member.online && member.ready).length;
     heading.textContent = collapsed && members.length > 1
       ? `組隊 ${members.length}/${PARTY_LIMIT}・準備 ${ready}/${members.length}`
       : `組隊 ${members.length}/${PARTY_LIMIT}`;
+    const refocus = document.activeElement?.dataset?.partyWindow === "ready" && panel.contains(document.activeElement);
     list.replaceChildren(...members.map(member => memberRow(member, room)));
+    if (refocus) list.querySelector('[data-party-window="ready"]:not(:disabled)')?.focus();
     let place = "";
     try { place = text(stageName(room.trip?.stage)); } catch {}
     trip.textContent = state.connection !== "online" ? "正在連線戰鬥服務…" : place ? `目的地：${place}` : "";
@@ -118,7 +145,7 @@ export function mountPartyWindow({root, jobName = () => "", stageName = () => ""
     update(next) { state = {...state, ...next}; render(); },
     get collapsed() { return collapsed; },
     destroy() {
-      cancelAnimationFrame(frame); observer?.disconnect(); classes.disconnect();
+      cancelAnimationFrame(frame); clearTimeout(armed); observer?.disconnect(); classes.disconnect();
       window.removeEventListener("resize", schedule); window.visualViewport?.removeEventListener("resize", schedule);
       panel.remove();
     },

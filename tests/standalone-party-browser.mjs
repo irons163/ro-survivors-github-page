@@ -164,7 +164,23 @@ try{
   await a.page.screenshot({path:fileURLToPath(new URL("party-difficulty.png",results)),animations:"disabled"});
   await a.page.locator('#npc-options button.primary').click();await a.page.locator('.standalone-party .party-trip').waitFor();
   report.leaderTripPicker=true;
-  for(const person of people){if(!await person.page.locator('[data-party-action="ready"]').isVisible())await openPartyUI(person);await person.page.locator('[data-party-action="ready"]').click();}
+  for(const person of [a,b]){if(!await person.page.locator('[data-party-action="ready"]').isVisible())await openPartyUI(person);await person.page.locator('[data-party-action="ready"]').click();}
+  // The third player readies from the party window's own chip, without the menu.
+  {
+    if(await c.page.locator('[data-party-action="close"]').isVisible())await c.page.locator('[data-party-action="close"]').click();
+    const chip=c.page.locator('#town-party-window .pw-member.is-me [data-party-window="ready"]');
+    await c.page.waitForFunction(()=>{const node=document.querySelector('#town-party-window .pw-member.is-me [data-party-window="ready"]');return node&&!node.disabled;});
+    assert.equal(await c.page.locator('#town-party-window [data-party-window="ready"]').count(),1,"only your own chip is a button");
+    assert.equal(await chip.getAttribute('aria-pressed'),'false');assert.equal((await chip.textContent()).trim(),'準備');
+    await chip.click();
+    await c.page.waitForFunction(()=>document.querySelector('#town-party-window .pw-member.is-me [data-party-window="ready"]')?.getAttribute('aria-pressed')==='true');
+    await c.page.screenshot({path:fileURLToPath(new URL("party-window-ready-chip.png",results)),animations:"disabled"});
+    await chip.click();
+    await c.page.waitForFunction(()=>document.querySelector('#town-party-window .pw-member.is-me [data-party-window="ready"]')?.getAttribute('aria-pressed')==='false');
+    await chip.click();
+    await c.page.waitForFunction(()=>document.querySelector('#town-party-window .pw-member.is-me [data-party-window="ready"]')?.getAttribute('aria-pressed')==='true');
+    report.partyWindowReady=true;
+  }
   await a.page.waitForFunction(()=>!document.querySelector('[data-party-action="start"]').disabled);
   // Classic south-gate party window: roster, leader, jobs and readiness; collapsible and remembered.
   for(const person of people){
@@ -223,6 +239,22 @@ try{
     await c.page.setViewportSize({width:390,height:844});
     if(await c.page.locator('#lobby-chat:not(.collapsed)').isVisible())await c.page.locator('#chat-toggle').click();
     await c.page.locator('#lobby-chat.collapsed').waitFor({state:'attached'});
+  }
+  // 退出 takes two taps: the first only arms it (and disarms after a moment), the second leaves.
+  {
+    const o=observer.page;
+    await openPartyUI(observer);await o.locator('[data-party-action="create"]').click();await o.locator('.party-members').waitFor();
+    await o.locator('[data-party-action="close"]').click();
+    const leave=o.locator('#town-party-window [data-party-window="leave"]');await leave.waitFor();
+    assert.equal((await leave.textContent()).trim(),'退出');
+    await leave.click();assert.equal((await leave.textContent()).trim(),'確定退出？');
+    assert.equal(await o.locator('#town-party-window').isVisible(),true,"first tap does not leave");
+    await o.screenshot({path:fileURLToPath(new URL("party-window-leave-armed.png",results)),animations:"disabled"});
+    await o.waitForFunction(()=>document.querySelector('#town-party-window [data-party-window="leave"]').textContent==='退出',null,{timeout:6000});
+    await leave.click();await leave.click();
+    await o.locator('#town-party-window').waitFor({state:'hidden'});
+    assert.equal((await o.locator('#town-party').textContent()).trim(),'組隊');
+    report.partyWindowLeave=true;
   }
   report.partyWindow=true;
   await a.page.locator('[data-party-action="start"]').click();
