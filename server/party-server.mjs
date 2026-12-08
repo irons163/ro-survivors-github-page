@@ -1,0 +1,204 @@
+import http from "node:http";
+import { randomBytes, timingSafeEqual } from "node:crypto";
+import { fileURLToPath } from "node:url";
+import { resolve } from "node:path";
+import { WebSocketServer, WebSocket } from "ws";
+import { PARTY_VERSION, PARTY_LIMIT, PARTY_MAX_PACKET, PARTY_DEFAULT_TRIP, PARTY_HOST_MESSAGES, PARTY_TO_HOST,
+  validatePartyProfile, validatePartyTrip, validateBattleData, validRoomCode, partyText } from "../ro-survivors-frontend-2026-12-02/standalone-party-protocol.js";
+
+export function createPartyServer({origins=[],allowLocal=true,maxRooms=32,reconnectMs=30000,roomLifetimeMs=6*60*60*1000,now=Date.now}={}) {
+  if(!Number.isInteger(maxRooms)||maxRooms<1||maxRooms>1024)throw new RangeError("MAX_ROOMS must be an integer between 1 and 1024");
+  if(!allowLocal&&!origins.length)throw new Error("ALLOWED_ORIGINS is required in production");
+  const rooms = new Map(), limits = new Map();
+  const allowedOrigin = origin => origins.includes(origin) || allowLocal && /^http:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?$/.test(origin ?? "");
+  const opaque = () => randomBytes(24).toString("base64url");
+  const sameToken = (a,b) => typeof a === "string" && typeof b === "string" && /^[A-Za-z0-9_-]{32}$/.test(b) && a.length === b.length && timingSafeEqual(Buffer.from(a),Buffer.from(b));
+  const errors = { bad_request:400, missing:404, full:409, started:409, name_taken:409, capacity:503, rate:429 };
+  const fail = code => { throw Object.assign(Error(code),{code}); };
+  const live = member => member?.ws?.readyState === WebSocket.OPEN;
+  function send(member, message) {
+    if (!live(member)) return false;
+    if (member.ws.bufferedAmount > PARTY_MAX_PACKET * 2) { member.ws.close(1008,"slow connection"); return false; }
+    member.ws.send(JSON.stringify(message));return true;
+  }
+  const memberView = member => ({mid:member.mid,name:member.profile.name,look:member.profile.look});
+  const view = room => ({v:PARTY_VERSION,code:room.code,phase:room.phase,leader:room.leader,host:room.host,
+    trip:room.trip,run:room.run,members:[...room.members.values()].map(member => ({...memberView(member),online:live(member),ready:member.ready}))});
+  const broadcast = (room,message,except=0) => {for(const member of room.members.values())if(member.mid!==except)send(member,message);};
+  const announce = room => broadcast(room,{t:"room",room:view(room)});
+  const active = room => [...room.members.values()].filter(member => member.running && live(member));
+  function limited(key, amount, maximum, windowMs) {
+    const time=now(), old=limits.get(key);
+    const entry=old && time-old.at<windowMs ? old : {at:time,count:0};
+    entry.count+=amount;limits.set(key,entry);
+    return entry.count>maximum;
+  }
+  function credentials(room, member) { return {v:PARTY_VERSION,code:room.code,mid:member.mid,token:member.token,room:view(room)}; }
+  function add(room, profile) {
+    if (room.phase!=="lobby") fail("started");
+    if (room.members.size>=PARTY_LIMIT) fail("full");
+    if ([...room.members.values()].some(member=>member.profile.name.toLowerCase()===profile.name.toLowerCase())) fail("name_taken");
+    const member={mid:room.nextMid++,profile,token:opaque(),ws:null,ready:false,running:false,disconnectedAt:now(),lastSeenAt:now()};
+    room.members.set(member.mid,member);return member;
+  }
+  function remove(room, member) {
+    if (!room.members.delete(member.mid)) return;
+    member.running=false;
+    broadcast(room,{t:"runLeave",mid:member.mid});
+    const candidates=active(room), online=[...room.members.values()].filter(live);
+    if (room.leader===member.mid) room.leader=(online[0] ?? [...room.members.values()][0])?.mid ?? 0;
+    if (room.host===member.mid && candidates.length) {
+      room.host=candidates[0].mid;broadcast(room,{t:"runHost",mid:room.host});
+    }
+    announce(room);
+    if(!room.members.size)rooms.delete(room.code);
+  }
+  function disconnected(room,member,socket) {
+    if(member.ws!==socket)return;
+    member.ws=null;member.disconnectedAt=now();member.ready=false;
+    const wasRunning=member.running;member.running=false;
+    if(wasRunning){
+      broadcast(room,{t:"runLeave",mid:member.mid});
+      if(room.host===member.mid){
+        const next=active(room)[0];
+        if(next){room.host=next.mid;broadcast(room,{t:"runHost",mid:next.mid});}
+      }
+    }
+    if(room.phase==="lobby" && room.leader===member.mid){const next=[...room.members.values()].find(live);if(next)room.leader=next.mid;}
+    announce(room);
+  }
+  async function body(request) {
+    let size=0, chunks=[];
+    for await(const chunk of request){size+=chunk.length;if(size>16384)fail("bad_request");chunks.push(chunk);}
+    try{return JSON.parse(Buffer.concat(chunks).toString("utf8"));}catch{fail("bad_request");}
+  }
+  const server=http.createServer(async(request,response)=>{
+    const origin=request.headers.origin;
+    if(origin && !allowedOrigin(origin)){response.writeHead(403);response.end();return;}
+    if(origin)response.setHeader("Access-Control-Allow-Origin",origin);
+    response.setHeader("Vary","Origin");response.setHeader("Cache-Control","no-store");
+    response.setHeader("Access-Control-Allow-Methods","GET, POST, OPTIONS");response.setHeader("Access-Control-Allow-Headers","content-type");
+    if(request.method==="OPTIONS"){response.writeHead(204);response.end();return;}
+    const json=(status,value)=>{response.writeHead(status,{"content-type":"application/json; charset=utf-8"});response.end(JSON.stringify(value));};
+    const path=new URL(request.url,"http://localhost").pathname;
+    if(request.method==="GET" && path==="/health"){json(200,{ok:true,v:PARTY_VERSION,limit:PARTY_LIMIT,rooms:rooms.size});return;}
+    try{
+      if(request.method!=="POST")fail("missing");
+      if(limited(`http:${request.socket.remoteAddress}`,1,60,60000))fail("rate");
+      const value=await body(request),profile=validatePartyProfile(value.profile);
+      if(!profile)fail("bad_request");
+      if(path==="/rooms"){
+        if(rooms.size>=maxRooms)fail("capacity");
+        const trip=validatePartyTrip(value.trip ?? PARTY_DEFAULT_TRIP);if(!trip)fail("bad_request");
+        let code;do{code=Array.from(randomBytes(6),n=>"ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[n%32]).join("");}while(rooms.has(code));
+        const room={code,phase:"lobby",trip,leader:1,host:1,nextMid:1,members:new Map(),createdAt:now(),run:null,final:null};
+        const member=add(room,profile);rooms.set(code,room);json(201,credentials(room,member));return;
+      }
+      const match=path.match(/^\/rooms\/([A-Z2-9]{6})\/join$/);
+      if(!match)fail("missing");
+      const room=rooms.get(match[1]);if(!room)fail("missing");
+      const member=add(room,profile);announce(room);json(201,credentials(room,member));
+    }catch(error){json(errors[error.code] ?? 500,{error:error.code ?? "internal"});}
+  });
+  const sockets=new WebSocketServer({noServer:true,maxPayload:PARTY_MAX_PACKET,perMessageDeflate:false});
+  server.on("upgrade",(request,socket,head)=>{
+    if(new URL(request.url,"http://localhost").pathname!=="/socket" || !allowedOrigin(request.headers.origin) || sockets.clients.size>=maxRooms*PARTY_LIMIT*2){
+      socket.write("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");socket.destroy();return;
+    }
+    sockets.handleUpgrade(request,socket,head,ws=>sockets.emit("connection",ws,request));
+  });
+  sockets.on("connection",ws=>{
+    let room=null,member=null;
+    ws.on("error",()=>{});
+    const helloTimer=setTimeout(()=>ws.close(1008,"hello timeout"),5000);helloTimer.unref();
+    ws.on("close",()=>{clearTimeout(helloTimer);if(room&&member)disconnected(room,member,ws);});
+    ws.on("message",(raw,binary)=>{
+      let packet;try{if(binary)throw Error();packet=JSON.parse(raw.toString());}catch{ws.close(1008,"invalid message");return;}
+      if(!packet || typeof packet!=="object" || Array.isArray(packet)){ws.close(1008,"invalid message");return;}
+      if(!member){
+        if(packet.t!=="hello" || packet.v!==PARTY_VERSION || !validRoomCode(packet.code)){ws.close(1008,"invalid hello");return;}
+        room=rooms.get(packet.code);
+        const candidate=room?.members.get(packet.mid);
+        if(!candidate || !sameToken(candidate.token,packet.token) || candidate.disconnectedAt>0&&now()-candidate.disconnectedAt>reconnectMs&&!live(candidate)){
+          ws.close(1008,"session expired");return;
+        }
+        // A valid reconnect fences a half-open transport without allocating a new slot.
+        const previous=candidate.ws;
+        member=candidate;member.ws=ws;member.disconnectedAt=0;member.lastSeenAt=now();
+        if(previous&&previous!==ws)previous.close(4001,"replaced");
+        clearTimeout(helloTimer);send(member,{t:"welcome",me:member.mid,room:view(room),reconnectMs});announce(room);return;
+      }
+      if(member.ws!==ws){ws.close(4001,"replaced");return;}
+      if(limited(`messages:${member.token}`,1,240,1000) || limited(`bytes:${member.token}`,raw.length,2097152,1000)){ws.close(1008,"rate limit");return;}
+      member.lastSeenAt=now();
+      const reject=reason=>send(member,{t:"error",error:reason});
+      if(packet.t==="ping"){send(member,{t:"pong",at:packet.at});return;}
+      if(packet.t==="leave"){remove(room,member);ws.close(1000,"left");return;}
+      if(packet.t==="runReady"){
+        if(room.phase!=="running" && room.phase!=="finished")return reject("not_running");
+        const others=active(room).filter(other=>other!==member);
+        const joinedBefore=member.running;
+        member.running=true;
+        if(room.phase==="running"&&!active(room).some(other=>other.mid===room.host)){room.host=member.mid;broadcast(room,{t:"runHost",mid:room.host},member.mid);}
+        send(member,{t:"runWelcome",me:member.mid,host:room.final?.from ?? room.host,mates:others.map(memberView)});
+        if(!joinedBefore)for(const other of others)send(other,{t:"runJoin",m:memberView(member)});
+        if(room.final)send(member,{t:"run",from:room.final.from,d:room.final.d});
+        return;
+      }
+      if(packet.t==="run"){
+        // Telemetry already in flight when the host settles is harmless.
+        if(room.phase==="finished")return;
+        if(room.phase!=="running" || !member.running || !validateBattleData(packet.d))return reject("invalid_battle_data");
+        const data=packet.d;
+        if(data.k==="bye"){remove(room,member);ws.close(1000,"left");return;}
+        if(PARTY_HOST_MESSAGES.has(data.k) && member.mid!==room.host)return reject("host_only");
+        if(data.k==="over"){room.phase="finished";room.final={from:member.mid,d:data};}
+        if(PARTY_TO_HOST.has(data.k))send(room.members.get(room.host),{t:"run",from:member.mid,d:data});
+        else for(const other of active(room))if(other!==member && (data.k!=="got" || other.mid===data.to))send(other,{t:"run",from:member.mid,d:data});
+        if(room.phase==="finished")announce(room);
+        return;
+      }
+      if(packet.t==="chat"){
+        const text=partyText(packet.text,160);if(!text || limited(`chat:${member.token}`,1,1,900))return reject("chat_wait");
+        const message={t:"chat",id:member.mid,name:member.profile.name,text};broadcast(room,message);return;
+      }
+      if(room.phase!=="lobby")return reject("already_running");
+      if(packet.t==="profile"){
+        const profile=validatePartyProfile(packet.profile);if(!profile)return reject("bad_profile");
+        if([...room.members.values()].some(other=>other!==member&&other.profile.name.toLowerCase()===profile.name.toLowerCase()))return reject("name_taken");
+        member.profile=profile;member.ready=false;
+      }else if(packet.t==="trip"){
+        if(member.mid!==room.leader)return reject("leader_only");
+        const trip=validatePartyTrip(packet.trip);if(!trip)return reject("bad_trip");
+        room.trip=trip;for(const other of room.members.values())other.ready=false;
+      }else if(packet.t==="ready")member.ready=packet.ready===true;
+      else if(packet.t==="start"){
+        if(member.mid!==room.leader)return reject("leader_only");
+        if(room.members.size<2 || [...room.members.values()].some(other=>!other.ready || !live(other)))return reject("not_ready");
+        room.phase="running";room.run=opaque();room.host=room.leader;
+        broadcast(room,{t:"start",room:view(room)});
+      }else return reject("unknown_message");
+      announce(room);
+    });
+  });
+  const sweep=setInterval(()=>{
+    for(const room of rooms.values()){
+      if(now()-room.createdAt>roomLifetimeMs){for(const member of room.members.values())member.ws?.close(1008,"room expired");rooms.delete(room.code);continue;}
+      for(const member of room.members.values()){
+        if(live(member)&&now()-member.lastSeenAt>15000)member.ws.terminate();
+        else if(!live(member)&&member.disconnectedAt>0&&now()-member.disconnectedAt>reconnectMs)remove(room,member);
+      }
+    }
+    for(const [key,entry]of limits)if(now()-entry.at>60000)limits.delete(key);
+  },1000);sweep.unref();
+  return {server,rooms,
+    async listen(port=0,host="127.0.0.1"){await new Promise((resolve,reject)=>{server.once("error",reject);server.listen(port,host,resolve);});return `http://${host}:${server.address().port}`;},
+    async close(){clearInterval(sweep);for(const ws of sockets.clients)ws.terminate();await new Promise(resolve=>sockets.close(resolve));await new Promise(resolve=>server.close(resolve));},
+  };
+}
+
+if(process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url)){
+  const app=createPartyServer({origins:(process.env.ALLOWED_ORIGINS??"").split(",").map(origin=>origin.trim()).filter(Boolean),allowLocal:process.env.NODE_ENV!=="production",maxRooms:Number(process.env.MAX_ROOMS??32)});
+  const address=await app.listen(Number(process.env.PORT??8787),process.env.HOST??"127.0.0.1");console.log(`Party room service listening at ${address}`);
+  for(const signal of ["SIGTERM","SIGINT"])process.once(signal,()=>app.close().then(()=>process.exit(0)));
+}

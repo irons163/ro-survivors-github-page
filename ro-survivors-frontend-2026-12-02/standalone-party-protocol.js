@@ -1,0 +1,102 @@
+export const PARTY_VERSION = 1;
+export const PARTY_LIMIT = 3;
+export const PARTY_MAX_PACKET = 262144;
+export const PARTY_DEFAULT_TRIP = Object.freeze({ stage: "prontera", diff: Object.freeze({count:1,damage:1,hp:1,speed:1,events:1,pace:1}) });
+export const PARTY_HOST_MESSAGES = new Set(["mobs", "cast", "t3", "chest", "bank", "win", "go", "roll", "rolled", "got", "over"]);
+export const PARTY_TO_HOST = new Set(["hits", "take", "rollPick"]);
+const kinds = new Set([...PARTY_HOST_MESSAGES, ...PARTY_TO_HOST, "me", "skills", "acts", "help", "inc", "bye"]);
+const jobs = new Set(["swordsman","mage","archer","acolyte","thief","merchant","taekwon","ninja","gunslinger","knight","crusader","wizard","sage","hunter","bard","priest","monk","assassin","rogue","blacksmith","alchemist","star_gladiator","soul_linker"]);
+const record = value => value !== null && typeof value === "object" && !Array.isArray(value);
+const finite = value => typeof value === "number" && Number.isFinite(value) && Math.abs(value) <= 1e12;
+export const partyText = (value, limit = 24) => typeof value === "string"
+  ? Array.from(value.normalize("NFC").replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g, " ").trim()).slice(0, limit).join("") : "";
+export const validRoomCode = value => typeof value === "string" && /^[A-Z2-9]{6}$/.test(value);
+
+export function validatePartyProfile(value) {
+  const name = partyText(value?.name,16), look = value?.look;
+  if (!/^[\p{L}\p{N} _-]{2,16}$/u.test(name) || !record(look) || !jobs.has(look.job) || !["m", "f"].includes(look.gender)) return null;
+  const result = {name, look:{job:look.job,gender:look.gender,equip:{}}};
+  for (const [key, max] of [["hair",83],["hairColor",31],["cloth",255]]) {
+    const n = look[key] ?? (key === "hair" ? 1 : 0);
+    if (!Number.isInteger(n) || n < 0 || n > max) return null;
+    result.look[key] = n;
+  }
+  if (look.promotion !== undefined) {
+    if (!jobs.has(look.promotion)) return null;
+    result.look.promotion = look.promotion;
+  }
+  if (look.peco === true) result.look.peco = true;
+  if (look.pet !== undefined) {
+    if (typeof look.pet !== "string" || !/^[a-z0-9_]{1,64}$/.test(look.pet)) return null;
+    result.look.pet = look.pet;
+  }
+  for (const key of ["headTop","headMid","headLow","weapon","shield","offhand","cart"]) {
+    const id = look.equip?.[key];
+    if (id === undefined) continue;
+    if (!Number.isSafeInteger(id) || id < (key === "cart" ? 0 : 1) || id > 9999999) return null;
+    result.look.equip[key] = id;
+  }
+  return result;
+}
+
+export function validatePartyTrip(value) {
+  if (!record(value) || value.stage !== "prontera" || !record(value.diff)) return null;
+  const diff = {};
+  for (const key of ["count","damage","hp","speed","events"]) {
+    const number = value.diff[key];
+    if (number !== 1) return null;
+    diff[key] = number;
+  }
+  for (const key of ["bank","easy"]) if (value.diff[key] !== undefined) {
+    if (![0,1].includes(value.diff[key])) return null;
+    diff[key] = value.diff[key];
+  }
+  if (value.diff.pick !== undefined) {
+    if (!finite(value.diff.pick) || value.diff.pick < 0.1 || value.diff.pick > 10) return null;
+    diff.pick = value.diff.pick;
+  }
+  // Cooperative simulation uses real time, independent of solo speed settings.
+  diff.pace = 1;
+  return {stage:value.stage,diff};
+}
+
+function boundedJSON(value, depth = 0, budget = {left:40000}) {
+  if (--budget.left < 0 || depth > 10) return false;
+  if (value === null || typeof value === "boolean") return true;
+  if (typeof value === "number") return finite(value);
+  if (typeof value === "string") return value.length <= 512;
+  if (Array.isArray(value)) return value.length <= 4000 && value.every(entry => boundedJSON(entry, depth + 1, budget));
+  if (!record(value)) return false;
+  const keys = Object.keys(value);
+  return keys.length <= 40 && keys.every(key => key.length <= 64 && !["__proto__","constructor","prototype"].includes(key) && boundedJSON(value[key],depth + 1,budget));
+}
+
+export function validateBattleData(value) {
+  if (!record(value) || !kinds.has(value.k) || !boundedJSON(value)) return false;
+  const lists = keys => keys.every(key => Array.isArray(value[key]));
+  const rows = (key,min,max=16) => Array.isArray(value[key]) && value[key].every(row => Array.isArray(row) && row.length>=min && row.length<=max);
+  const numbers = key => Array.isArray(value[key]) && value[key].every(finite);
+  switch (value.k) {
+    case "mobs": return rows("n",7) && value.n.every(row=>finite(row[0])&&typeof row[1]==="string"&&/^[a-z0-9_]{1,64}$/.test(row[1])&&row.slice(2).every(finite))
+      && rows("u",5) && value.u.every(row=>row.slice(0,5).every(finite)&&row.slice(5).every(n=>n===null||finite(n))) && numbers("d") && numbers("g")
+      && (value.pn===undefined || rows("pn",7)) && (value.pg===undefined || numbers("pg")) && (value.e===undefined || numbers("e")&&value.e.length===7);
+    case "hits": return lists(["h"]) && value.h.every(row => Array.isArray(row) && row.length === 2 && row.every(finite))
+      && (value.c===undefined || rows("c",7)) && (value.x===undefined || numbers("x")) && (value.z===undefined || rows("z",3));
+    case "me": return ["x","y","f","hp","mhp"].every(key => finite(value[key])) && Math.abs(value.x)<=1000000 && Math.abs(value.y)<=1000000;
+    case "acts": return rows("a",3,3);
+    case "skills": return lists(["s"]);
+    case "help": return finite(value.x) && finite(value.y) && record(value.h) && typeof value.h.src === "string";
+    case "cast": return ["nid","i","seed"].every(key => finite(value[key]));
+    case "t3": return lists(["n"]) && [0,1].includes(value.w);
+    case "take": return finite(value.nid) && (value.more === undefined || numbers("more"));
+    case "got": return finite(value.to) && typeof value.kind === "string" && finite(value.value)
+      && ["ref","quality"].every(key => value[key] === undefined || finite(value[key]));
+    case "roll": return ["id","ref","quality","secs"].every(key => finite(value[key])) && ["loot","card","egg"].includes(value.kind);
+    case "rollPick": return finite(value.id) && ["need","greed","pass"].includes(value.c);
+    case "rolled": return finite(value.id) && finite(value.win) && rows("r",3,3);
+    case "go": case "win": return finite(value.secs) && value.secs >= 0;
+    case "chest": return finite(value.cost) && value.cost >= 0;
+    case "over": return typeof value.win === "boolean";
+    default: return true;
+  }
+}
