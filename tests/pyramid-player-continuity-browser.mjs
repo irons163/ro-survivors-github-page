@@ -38,7 +38,7 @@ export async function verifyPyramidPlayerContinuity(page) {
         await prepare(i ? JSON.parse(JSON.stringify(w.snapshot())) : initial);
         resumes.push(state());
       }
-      w.god = false; w.localCombatBoost = false; w.hp = w.stats.maxHp;
+      w.god = false; w.hp = w.stats.maxHp;
       const fullHp = w.hp;
       w.hurtPlayer(10, undefined, true);
       const shieldProtected = w.hp === fullHp;

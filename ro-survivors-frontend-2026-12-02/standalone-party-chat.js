@@ -62,7 +62,7 @@ export function createNativePartyChat({createChat,send,name,releaseKeys,formatEm
   const nativeTabs=chat.showTabs.bind(chat);
   chat.showTabs=()=>{nativeTabs();const tab=chat.tabs.querySelector('.general');if(tab){tab.textContent='南門';tab.title='南門一般聊天（公開）';}if(chat.currentChannel==='general')chat.chBtn.textContent='南門';};
   chat.setParty(true);chat.selectChannel('party');
-  root.insertBefore(note,chat.form);root.style.top='auto';root.lang='zh-Hant';root.setAttribute('aria-label','隊伍與南門聊天室');
+  root.insertBefore(note,chat.form);root.style.top='auto';root.lang='zh-Hant';root.setAttribute('aria-label','隊伍與南門組隊聊天');
   chat.log.setAttribute('role','log');chat.log.setAttribute('aria-live','polite');chat.log.setAttribute('aria-label','聊天紀錄');
   const measure=()=>{if(!disposed)toggle.style.setProperty('--party-chat-height',`${root.getBoundingClientRect().height}px`);};
   const resizer=globalThis.ResizeObserver?new ResizeObserver(measure):null;resizer?.observe(root);measure();

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {WebSocket} from "ws";
-import {createPartyServer} from "../server/party-server.mjs";
+import {createPartyServer,partyOriginMatcher} from "../server/party-server.mjs";
 import {PARTY_VERSION} from "../ro-survivors-frontend-2026-12-02/standalone-party-protocol.js";
 
 const profile=name=>({name:"玩家"+name,look:{job:"swordsman",gender:"m",hair:1,hairColor:0,cloth:0,equip:{weapon:1101}}});
@@ -9,6 +9,18 @@ test("production configuration fails closed on missing origins or invalid admiss
   assert.throws(()=>createPartyServer({maxRooms:NaN}),/MAX_ROOMS/);
   assert.throws(()=>createPartyServer({maxRooms:0}),/MAX_ROOMS/);
   assert.throws(()=>createPartyServer({allowLocal:false}),/ALLOWED_ORIGINS/);
+});
+test("allowed origins accept exact sites and one-label wildcards such as every GitHub Pages fork",async t=>{
+  const allowed=partyOriginMatcher(["https://ro.philforge.com","https://*.github.io"]);
+  for(const origin of ["https://ro.philforge.com","https://irons163.github.io","https://unknown-ai-game.github.io","https://Some-Player.github.io"])assert.equal(allowed(origin),true,origin);
+  for(const origin of ["https://github.io","https://a.b.github.io","http://player.github.io","https://player.github.io.evil.example","https://evil-github.io","https://-bad.github.io","https://ro.philforge.com.evil.example",undefined,"null"])assert.equal(allowed(origin),false,String(origin));
+  for(const entry of ["*","https://*","https://*.io","https://*.*.github.io","https://a*.github.io","https://ro.philforge.com/path"])assert.throws(()=>partyOriginMatcher([entry]),/ALLOWED_ORIGINS/,entry);
+  // The wildcard also gates the real HTTP and WebSocket admission paths.
+  const app=createPartyServer({origins:["https://*.github.io"],allowLocal:false}),base=await app.listen(0,"127.0.0.1");t.after(()=>app.close());
+  const fork=await fetch(base+"/rooms",{method:"POST",headers:{origin:"https://player.github.io","content-type":"application/json"},body:JSON.stringify({v:PARTY_VERSION,profile:profile("甲")})});
+  assert.equal(fork.status,201);assert.equal(fork.headers.get("access-control-allow-origin"),"https://player.github.io");
+  const other=await fetch(base+"/rooms",{method:"POST",headers:{origin:"https://player.gitlab.io","content-type":"application/json"},body:JSON.stringify({v:PARTY_VERSION,profile:profile("乙")})});
+  assert.equal(other.status,403);
 });
 async function request(base,path,value){const r=await fetch(base+path,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({v:PARTY_VERSION,...value})});return {status:r.status,...await r.json()};}
 async function connect(base,credentials){

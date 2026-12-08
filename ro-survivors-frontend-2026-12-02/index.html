@@ -42,6 +42,7 @@
     <link rel="stylesheet" href="./standalone-content.css">
     <link rel="stylesheet" href="./standalone-splash.css">
     <link rel="stylesheet" href="./standalone-town.css">
+  <link rel="stylesheet" href="./standalone-town-rooms.css">
     <link rel="stylesheet" href="./standalone-party.css">
   </head>
   <body>
@@ -101,7 +102,7 @@
       <div id="lobby-labels"></div>
       <div id="lobby-place"><b>Prontera</b><small>Plaza de la fuente</small><small id="lobby-online"></small></div>
       <div id="lobby-actions">
-        <button class="ro-btn" id="lobby-town" type="button" lang="zh-Hant">南門聊天室</button>
+        <button class="ro-btn" id="lobby-town" type="button" lang="zh-Hant">南門組隊聊天</button>
         <button class="ro-btn" id="lobby-friends">Amigos <span id="lobby-friends-on" class="fr-badge on hidden"></span><span id="lobby-friends-n" class="fr-badge hidden"></span></button>
         <button class="ro-btn" id="lobby-char">Personaje <kbd class="desktop-only">C</kbd></button>
         <button class="ro-btn" id="lobby-switch">Cambiar personaje <kbd class="desktop-only">X</kbd></button>
@@ -240,7 +241,7 @@
             <button class="ro-btn" id="btn-options">⚙ Opciones</button>
             <span class="spacer"></span>
             <button class="ro-btn" id="btn-create">Crear</button>
-            <button class="ro-btn" id="btn-town" type="button" lang="zh-Hant" disabled>南門聊天室</button>
+            <button class="ro-btn" id="btn-town" type="button" lang="zh-Hant" disabled>南門組隊聊天</button>
             <button class="ro-btn primary" id="btn-play">Jugar</button>
           </div>
         </div>
@@ -786,7 +787,7 @@
             <div class="sp-feat"><img src="assets/items/2220.png" alt="" />A comerciar en la plaza y a jugar con tus personajes desde cualquier sitio.</div>
             <div class="sp-start-actions">
               <button class="ro-btn primary sp-submit" id="sp-play" disabled><i class="sp-fill"></i><span>Cargando…</span></button>
-              <button class="ro-btn sp-submit" id="sp-town" type="button" lang="zh-Hant" disabled>南門聊天室</button>
+              <button class="ro-btn sp-submit" id="sp-town" type="button" lang="zh-Hant" disabled>南門組隊聊天</button>
             </div>
             <!-- con la sesión de una cuenta guardada: cerrarla y volver a Invitado / Entrar / Crear cuenta -->
             <button class="ro-btn small sp-leave hidden" id="sp-leave" type="button">Salir</button>

@@ -61,6 +61,9 @@ class OfflineHandler(SimpleHTTPRequestHandler):
 
     def end_headers(self):
         policy = CSP
+        rooms_origin = getattr(self.server, "rooms_origin", None)
+        if rooms_origin:
+            policy = policy.replace("connect-src 'self'", f"connect-src 'self' {rooms_origin}", 1)
         party_url = getattr(self.server, "party_server_url", None)
         if party_url:
             parsed = urlsplit(party_url)
@@ -112,10 +115,20 @@ def main():
     parser = argparse.ArgumentParser(description="啟動 RO Survivors 本機單機版")
     parser.add_argument("--port", type=int, default=DEFAULT_PORT, help="本機連接埠，預設為 8765")
     parser.add_argument("--no-browser", action="store_true", help="只啟動伺服器")
+    parser.add_argument("--rooms-url", help="允許指定的 loopback 聊天室服務供本機開發")
     parser.add_argument("--party-server", help="本機測試用的獨立組隊服務網址")
     args = parser.parse_args()
     if not 0 <= args.port <= 65535:
         parser.error("連接埠必須介於 0 和 65535 之間")
+    rooms_origin = None
+    if args.rooms_url:
+        try:
+            rooms = urlsplit(args.rooms_url)
+            if rooms.scheme not in ("ws", "wss") or rooms.hostname not in ("127.0.0.1", "localhost") or rooms.username or rooms.password or not rooms.port:
+                raise ValueError()
+            rooms_origin = f"{rooms.scheme}://{rooms.hostname}:{rooms.port}"
+        except ValueError:
+            parser.error("--rooms-url 僅接受指定連接埠的 loopback WebSocket 網址")
     if args.party_server:
         parsed = urlsplit(args.party_server)
         try:
@@ -133,6 +146,7 @@ def main():
     handler = partial(OfflineHandler, directory=str(GAME_ROOT))
     try:
         server = OfflineServer((HOST, args.port), handler)
+        server.rooms_origin = rooms_origin
         server.party_server_url = args.party_server
     except OSError as error:
         url = f"http://{HOST}:{args.port}/"

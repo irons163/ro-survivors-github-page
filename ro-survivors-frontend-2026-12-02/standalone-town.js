@@ -7,6 +7,7 @@ import { installTownCameraGuard } from "./standalone-town-camera.js";
 import { createNativeTownChat } from "./standalone-town-chat.js";
 import { createWhisperIdentity } from "./standalone-town-whisper.js";
 import { createRemoteMotion, createMotionGate } from "./standalone-town-motion.js";
+import { createTownRooms } from "./standalone-town-rooms.js";
 import { mountTownPartyInvites } from "./standalone-town-party.js";
 import { mountStandaloneParty } from "./standalone-party-ui.js";
 import { mountPartyWindow } from "./standalone-party-window.js";
@@ -78,7 +79,7 @@ export async function mountSouthGateTown({ lobby, area, camera, tileSize, name, 
   const whisperIdentity = await createWhisperIdentity();
   const id = whisperIdentity.id, remote = new Map();
   const restoreCamera = installTownCameraGuard(lobby, area, camera, tileSize);
-  let disposed = false, network = null, bootGeneration = 0;
+  let disposed = false, network = null, bootGeneration = 0, rooms = null;
   let partyUI = null;
   let captainUI = null;
   let currentLook = look, lookSeq = 0;
@@ -90,9 +91,12 @@ export async function mountSouthGateTown({ lobby, area, camera, tileSize, name, 
   lobby.classDef = { ...lobby.classDef, speed: lobby.classDef.speed };
   lobby.nameLabel.classList.remove("guest");
   document.body.classList.add("in-south-gate-town");
-  const chatUI = createNativeTownChat({ lobby, createChat, getNetwork: () => network, name, formatEmote });
+  const chatUI = createNativeTownChat({ lobby, createChat, getNetwork: () => network, name, formatEmote,
+    roomCommand: text => rooms?.command(text) ?? false });
   lobby.chat = chatUI.chat;
   const ui = createUI(lobby, area, onExit, () => { partyUI?.editingCharacter(); onCharacter(); }, () => void boot(), chatUI);
+  rooms = createTownRooms({lobby,root:ui.root,identity:whisperIdentity,name,
+    stop:()=>{lobby.keys.clear();lobby.movePath=null;},notify:text=>chatUI.system(text)});
   const partyInvites = party ? mountTownPartyInvites({lobby,getNetwork:()=>network,getParty:()=>partyUI,system:chatUI.system,whisperTo:chatUI.whisperTo}) : null;
   const interactionBlocked=()=>[...document.querySelectorAll('.overlay:not(.hidden)')].some(node=>node.id!=='loading'&&!(node.id==='npc-dialog'&&node.querySelector('.standalone-party')));
   const partyWindow = party ? mountPartyWindow({root:ui.root,jobName:party.jobName,stageName:party.stageName,onOpen:()=>partyUI?.open(),onReady:()=>partyUI?.toggleReady(),onLeave:()=>partyUI?.quit(),guard:()=>{lobby.keys.clear();lobby.movePath=null;}}) : null;
@@ -176,6 +180,7 @@ export async function mountSouthGateTown({ lobby, area, camera, tileSize, name, 
       }));
       if (disposed || generation !== bootGeneration) return;
       if (!config.supabaseUrl?.startsWith("https://") || !config.publishableKey?.startsWith("sb_publishable_") || !/^[a-z0-9-]{1,80}$/.test(config.room)) throw new Error("Invalid town configuration");
+      rooms.connect(config);
       chatUI.source(config.room);
       const next = await createTownNetwork({ config, id, metadata, area, jobs, equipment, whisperIdentity, partyInvites: !!partyUI, onParty: message => partyInvites?.receive(message), onRelayStatus:chatUI.relayStatus, onPeer: addPeer, onMotion: setMotion, onLeave: leave,
         onLook: (peerId, nextLook) => { if (!disposed) lobby.others.get(peerId)?.setLook(nextLook); },
@@ -208,7 +213,7 @@ export async function mountSouthGateTown({ lobby, area, camera, tileSize, name, 
     }
   };
   const render = lobby.render.bind(lobby);
-  lobby.render = () => { render(); if (!disposed) ui.frame(); };
+  lobby.render = () => { render(); if (!disposed) {ui.frame();rooms.frame();} };
   // Reuse native avatar hit testing and menu positioning with standalone actions.
   lobby.openMenu = value => partyInvites ? partyInvites.openMenu(value) : chatUI.whisperTo(value.id,value.name);
   lobby.onlineEl.onclick = null;
@@ -240,6 +245,7 @@ export async function mountSouthGateTown({ lobby, area, camera, tileSize, name, 
   lobby.destroy = () => {
     if (!disposed) {
       disposed = true; bootGeneration++;
+      rooms.dispose();
       lobby.setAvatar = nativeSetAvatar;
       restoreCamera();
       window.removeEventListener("blur", stop); document.removeEventListener("visibilitychange", visibility);

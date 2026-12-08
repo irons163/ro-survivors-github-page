@@ -9,6 +9,7 @@
     "test:qa:pages": "node --test tests/qa-pages.test.mjs tests/qa-request-cache.test.mjs && node tests/qa-pages-browser.mjs",
     "check:light": "python3 scripts/check-deployment.py",
     "test": "node --test tests/*.test.mjs",
+    "test:ci": "node --test tests/ci-policy.test.mjs tests/game-content.test.mjs tests/release-channel.test.mjs tests/auto-sync.test.mjs tests/workflow-files.test.mjs",
     "test:browser": "node tests/standalone-browser.mjs",
     "test:presets": "node tests/standalone-presets-browser.mjs",
     "test:battle-controls": "node --test tests/battle-controls.test.mjs && node tests/battle-controls-browser.mjs",
@@ -21,9 +22,14 @@
     "test:update": "node --test tests/standalone-update.test.mjs && node tests/standalone-update-browser.mjs",
     "build:realtime": "node scripts/build-realtime-client.mjs",
     "test:talents": "node tests/talent-reachability.mjs",
+    "party:server": "node server/party-server.mjs",
+    "test:party": "node --test tests/standalone-party-*.test.mjs && node tests/standalone-party-browser.mjs",
     "test:tower": "node tests/standalone-tower-browser.mjs",
     "test:splash": "node --test tests/standalone-news.test.mjs && node tests/splash-news-browser.mjs",
     "precache": "python3 scripts/update-precache.py",
+    "start:rooms": "node services/town-rooms/server.mjs",
+    "test:rooms": "node --test tests/standalone-town-rooms.test.mjs && node tests/standalone-town-rooms-browser.mjs",
+    "test:rooms:load": "node tests/standalone-town-rooms-load.mjs",
     "test:captain": "node --test tests/standalone-town-captain.test.mjs && node tests/standalone-captain-browser.mjs"
   },
   "devDependencies": {
@@ -32,6 +38,6 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",
-    "ws": "^8.23.1"
+    "ws": "8.23.1"
   }
 }

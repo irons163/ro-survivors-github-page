@@ -91,7 +91,7 @@ async function participant(name, mobile = false, gender = "m", skew = 0, jitter 
       await page.locator("#cc-ok").click();
       await page.locator("#charselect:not(.hidden)").waitFor();
     }
-    assert.equal(await page.locator("#btn-play").textContent(),"進入南門聊天室");
+    assert.equal(await page.locator("#btn-play").textContent(),"進入南門組隊聊天");
     assert.equal(await page.locator("#btn-town").isVisible(),false,"avoid duplicate town actions in town destination mode");
     await page.locator("#btn-play").click();
   } else {
@@ -180,7 +180,7 @@ try {
   });
   await panelPage.locator('#town-character').press('Enter');
   await panelPage.locator('#charpanel:not(.hidden)').waitFor();
-  assert.equal(await panelPage.locator('#cp-back').textContent(),'返回南門聊天室');
+  assert.equal(await panelPage.locator('#cp-back').textContent(),'返回南門組隊聊天');
   const paused = await panelPage.evaluate(() => {
     const l=window.__townHarness.lobby();return {x:l.player.x,y:l.player.y,path:l.movePath};
   });
@@ -525,7 +525,7 @@ try {
   await mobile.page.locator("#charselect:not(.hidden)").waitFor();
   await alice.page.locator('#south-gate-town[data-players="1"]').waitFor({ timeout: 15000 });
   report.leave = true;
-  assert.equal(await mobile.page.locator("#btn-play").textContent(),"進入南門聊天室");
+  assert.equal(await mobile.page.locator("#btn-play").textContent(),"進入南門組隊聊天");
   await mobile.page.locator("#pb-exit").click();
   await mobile.page.locator("#sp-play").click();
   await mobile.page.locator("#charselect:not(.hidden)").waitFor();
@@ -544,12 +544,12 @@ try {
   report.mobilePlazaShortcut=true;
   await alice.page.locator("#town-exit").click();
   await alice.page.locator("#charselect:not(.hidden)").waitFor();
-  assert.equal(await alice.page.locator("#btn-play").textContent(),"進入南門聊天室");
+  assert.equal(await alice.page.locator("#btn-play").textContent(),"進入南門組隊聊天");
   await alice.page.locator("#pb-exit").click();
   await alice.page.locator("#sp-play").click();
   await alice.page.locator("#charselect:not(.hidden)").waitFor();
   assert.equal(await alice.page.locator("#btn-town").isVisible(),true);
-  assert.notEqual(await alice.page.locator("#btn-play").textContent(),"進入南門聊天室");
+  assert.notEqual(await alice.page.locator("#btn-play").textContent(),"進入南門組隊聊天");
   report.splashTownShortcut=true;
   report.normalStartRestored=true;
   await alice.page.locator("#btn-play").click();

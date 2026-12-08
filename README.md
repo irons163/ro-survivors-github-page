@@ -1,8 +1,9 @@
 # RO Survivors github page 網頁版
 
 RO Survivors 是一款受《Ragnarok Online》啟發的生存動作遊戲。選擇職業、迎戰一波波怪物，並在升級時挑選技能。這個版本可直接在瀏覽器用訪客模式單機遊玩，免安裝、免註冊。
+此版本主打每個人可自架網站，存檔可自由匯入匯出帶著走，不怕關服。
 
-**[開始遊戲（原專案網頁版）](https://ro.philforge.com/) （展示用，請玩自己的 github page，避免爆流量）**
+**[開始遊戲](https://ro.philforge.com/)**
 
 **[加入 Discord 討論區](https://discord.com/invite/gnExqbfnj)**
 
@@ -112,51 +113,85 @@ RO_PACKING_BASELINE=/path/to/baseline-assets npm run test:browser
 
 三個強化頭目招式（墓穴迴響、暗影之翼、墓穴環陣）是本作的玩法設計，客戶端沒有同名的完整技能動畫；其裝飾特效改用原版 `black_bubble/large/blackbubble_large.spr` 與 `.act`，保留原色與動畫節奏。範圍預警與傷害判定仍由遊戲程式控制。這次來源核對限於金字塔 PR 的新增或變更，原專案既有的選關封面不在此次範圍內。
 
-## Fork 後發布自己的網頁版
+在首頁按「開始遊戲」右側的「南門組隊聊天」後選擇人物，或在角色選擇畫面、噴泉廣場「好友」左側按「南門組隊聊天」，即可用目前角色進入同一個普隆德拉南門入口廣場。從噴泉廣場進入時，離開南門會返回噴泉廣場。
 
-照常 Fork `main`，不需要開終端機、建立分支或修改預設分支。Auto Sync 會替你建立並更新 `published` 正式版分支，網站只部署這個分支；你自己的 `main` 和客製修改保留。
+### 遠征隊長與三人組隊
+
+- 與南門的遠征隊長交談，可選「單人遠征」或「組隊」。單人遠征沿用原本的關卡、難度、解鎖與未完成存檔，結算或儲存退出後返回南門；已在隊伍時會先詢問是否離隊。
+- 點南門的玩家名字可「邀請組隊」或「密語」；對方以目前角色接受即可入隊，邀請 60 秒內有效。沒有隊伍時會先自動建立。
+- 組隊最多三人。隊長按「選擇地圖」沿用原本的選關畫面與組隊難度設定，可選原版 11 張可組隊關卡；難度設定裡也能選戰鬥速度 x1／x2／x3，整場全隊同步，隊員在組隊視窗看得到所選速度（吉芬、哥布林營地、哥布林王座等第三階關卡與單人一樣固定 x1）。更換後全員需重新準備，未達解鎖門檻的隊員無法準備。至少兩人且全員準備後，由隊長出發。
+- 戰鬥中共用怪物、升級選擇與救援，裝備、卡片與寵物蛋每人各一份；聊天分成「隊伍」與南門公開頻道。結算後返回南門。
+- 加入隊伍後，南門右下角有可縮小的組隊小視窗，列出隊員、隊長、職業與準備狀態。邀請連結與房號收在組隊視窗的「其他加入方式」，給還沒進南門的朋友使用。
+- 戰鬥服務使用 `party.philforge.com`，上游網頁版與各玩家的 GitHub Pages fork 共用，不需要另外設定。自行架設的方法見 [server/README.md](server/README.md)。
+
+## Fork 後發佈自己的網頁版
+
+用 GitHub 網頁介面就能完成。先 Fork 一份，再設定 GitHub Pages，並執行一次 Auto Sync。以下步驟都在**你自己的 fork** 操作。
 
 ### 1. 建立自己的 fork
 
-在右上角按 **Fork**，選自己的帳號與儲存庫名稱，保留 **Copy the main branch only**，再按 **Create fork**。
+1. 在右上角按 **Fork**。在 **Owner** 選自己的帳號，**Repository name** 可保留原名或改名。
+2. 保留 **Copy the main branch only**，再按 **Create fork**。
 
 ![GitHub 儲存庫右上角的 Fork 按鈕](https://docs.github.com/assets/cb-34352/images/help/repository/fork-button.png)
 
 ### 2. 設定 GitHub Pages
 
-1. 在自己的 fork 到 **Settings → Pages**，將 **Build and deployment → Source** 設成 **GitHub Actions**。
-2. 到 **Settings → Environments → github-pages**。若 **Deployment branches and tags** 只允許 `main`，加入允許部署的分支 `published`；保留其他保護規則，不必改預設分支。若沒有分支限制，這步可略過。
+1. 在你的 fork 上方按 **Settings**，再從左側選單點 **Pages**。
+2. 在 **Build and deployment** 底下打開 **Source** 選單，選 **GitHub Actions**。
 
 ![GitHub 儲存庫上方的 Settings 分頁](https://github.com/user-attachments/assets/d8148cc3-a834-4b39-905b-039ae3b50829)
 
-### 3. 啟用 Auto Sync 並開始第一次部署
+### 3. 執行第一次部署
 
-1. 到自己的 fork 的 **Actions**，若提示工作流程未啟用，先按啟用。
-2. 左側選 **Auto Sync**，若有停用提示，按 **Enable workflow**。
-3. 按 **Run workflow**，保留預設分支 `main`，再按彈出選單中的 **Run workflow**。
-4. Auto Sync 會自行建立 `published`，並啟動 **Deploy RO Survivors to GitHub Pages**。等其中的 **deploy** 成功後，到 **Settings → Pages → Visit site** 開啟網站。
+在你的 fork 上方按 **Actions**。如果 GitHub 提示工作流程尚未啟用，先按畫面上的啟用按鈕。
+
+![GitHub 儲存庫上方的 Actions 分頁](docs/images/github-actions-tab.png)
+
+1. 左側選 **Auto Sync**。若有停用提示，先按 **Enable workflow**。
+2. 按 **Run workflow**，在 **Branch** 保留 `main`，再按選單中的 **Run workflow**。
+3. 完成後會接著啟動 **Deploy RO Survivors to GitHub Pages**。到 Actions 點開這個流程，等 **deploy** 出現綠色勾勾。
 
 ![在 Actions 左側選擇 Auto Sync](docs/images/github-enable-workflow.png)
 
-第一次啟用需要手動操作，是因為 GitHub 預設停用新 fork 的排程工作流程；啟用後每六小時會自動檢查，不必每次再按按鈕。[GitHub 工作流程啟用說明](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/disable-and-enable-workflows)
+### 4. 開啟自己的遊戲網址
 
-## 更新遊戲與舊 fork
+部署成功後，回到 **Settings → Pages**，按 **Visit site** 就能開始玩。
 
-**新 fork**：完成上述設定後，Auto Sync 只讀上游 `published` 已發布版本，更新自己的同名分支並自動部署；`main` 的未發布內容不會直接上線。沒有新正式版本時不會重複啟動部署。排程可能延遲；要立即檢查可再按一次 **Auto Sync → Run workflow**。
+如果保留原本的儲存庫名稱，網址會是 `https://你的帳號.github.io/ro-survivors-github-page/`；改名後，網址最後一段會使用新的儲存庫名稱。
 
-**一般舊 fork**：先按一次 **Sync fork → Update branch** 取得新版 workflow，再啟用／執行 **Auto Sync**。不需要 Git 指令或改預設分支。更新 `main` 本身只跑檢查，不部署網站。如果 github-pages 環境仍只允許 `main`，依前面第二步加入 `published`。
+![GitHub Pages 發布成功後的網站網址和 Visit site 按鈕](https://github.com/user-attachments/assets/61e44a0a-001b-435a-8226-959319f3d812)
 
-**有客製修改的舊 fork**：Sync fork 若有衝突，請先處理或只移入新的同步／部署流程；不要按 **Discard commits** 捨棄自己的修改。新版 Auto Sync 不會覆寫你的 `main`。只有你自行修改 `published`，造成正式版分支分岔或超前上游時，才需要人工整合。
+### 之後如何更新？
 
-主專案仍由維護者手動發布；成功上線後才更新上游 `published`。下游自動部署只使用已發布版本。維護細節見[發布與同步說明](docs/ci-publication.md)。
+Auto Sync 啟用後，約每 20 分鐘會檢查一次（GitHub 排程可能延遲）。上游的 `main` 只放正式版本，有新版本時 Auto Sync 會把你的 `main` 更新到這個版本並重新部署。想立即更新時，到 **Actions → Auto Sync → Run workflow**，保留 `main` 執行即可。也可以直接在 **Code** 按 **Sync fork → Update branch**，網站會自動重新部署。
+
+想改自己的版本，直接改 `main` 就好，改完會自動部署。之後有新版本時，Auto Sync 會像 Sync fork 一樣把正式版合併進來；如果和你的修改衝突，會停下並在紀錄中提示，不會覆蓋你的修改。
+
+<details>
+<summary>已經有舊 fork？先更新一次同步工具</summary>
+
+在自己的 fork 回到 **Code**，按 **Sync fork → Update branch**，再照上面的第 3 步執行 Auto Sync。新版直接從 `main` 部署，不再需要設定 `published` 分支的部署許可；舊的 `published` 分支可以留著，也可以刪除。
+
+舊版的檢查排程是每 6 小時一次，更新後才會改成每 20 分鐘。
+
+![GitHub fork 首頁檔案列表上方的 Sync fork 選單](docs/images/github-sync-fork.png)
+
+如果有自己的修改而發生衝突，請先處理衝突；不要用 **Discard commits** 捨棄修改。詳細處理方式見[發布與同步說明](docs/ci-publication.md)。
+
+</details>
 
 ### 問題排除
 
-- **首次部署沒有啟動**：確認 Auto Sync 已啟用，並從預設分支 `main` 執行。從其他分支執行屬於驗證模式，只建立 `codex/published-validation` 並跑檢查，不部署正式網站。
-- **分支不允許部署**：在 **Settings → Environments → github-pages** 允許 `published`；workflow 的內建權杖無權替你更改這項管理設定。
-- **部署顯示 Skipped**：若日誌寫出遊戲內容未變，網站已是相同內容，不需要重發。手動執行 Pages workflow 時，正式網站請選 `published`，選 `main` 只會檢查。
-- **部署失敗後要重試**：修正設定後，再按一次 **Auto Sync → Run workflow**，保留 `main`。手動執行會補跑 Pages 檢查，不必自己選正式版分支；相同遊戲仍不會重發。
-- **網站暫時顯示 404**：部署成功後等幾分鐘，再從 **Settings → Pages → Visit site** 開啟。
-- **停止自動同步**：到 **Actions → Auto Sync → ⋯ → Disable workflow**。已啟動的流程需另行取消。
+- **找不到 Run workflow**：確認 Actions 已啟用，並在左側選擇 **Auto Sync**。
+- **部署失敗**：點開失敗紀錄查看原因；修正後，再執行一次 **Auto Sync → Run workflow**。若訊息指出 `published` 分支不允許部署，表示 fork 還是舊版同步工具，先照上方「已經有舊 fork？」更新一次。
+- **Auto Sync 失敗，紀錄寫 `without workflows permission`**：fork 還是舊版同步工具，而這次正式版更新了 workflow 檔，舊版無法自行更新，每次排程都會失敗。照上方「已經有舊 fork？」按一次 **Sync fork → Update branch**。
+- **Auto Sync 提示「更新了自動化設定」**：GitHub 不允許自動流程替你更新 workflow 檔。到 **Code → Sync fork → Update branch** 更新一次即可。
+- **Auto Sync 顯示「等待你處理」**：同一個正式版需要你處理（衝突、workflow 更新）時，只會失敗並寄通知一次，之後的排程顯示成功並在摘要提醒。按 **Sync fork** 處理後就會恢復。
+- **網站暫時顯示 404**：確認 deploy 已成功，等幾分鐘後再從 **Settings → Pages → Visit site** 開啟。
 
-[GitHub Fork 說明](https://docs.github.com/en/pull-requests/how-tos/work-with-forks/fork-a-repo)
+其他情況見[發布與同步說明](docs/ci-publication.md)。
+
+## 參與開發
+
+主專案在 `dev` 分支開發，`main` 只放已發布的正式版本。Pull request 請選 `dev` 作為目標分支；送到 `main` 的 PR 若包含尚未上線的遊戲內容，檢查會失敗。

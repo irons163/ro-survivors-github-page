@@ -35,7 +35,8 @@ def main():
                  "standalone-tower.js", "standalone-tower-runtime.js", "standalone-stage-state.js", "standalone-battle-controls.js",
                  "standalone-town.js", "standalone-town-captain.js", "standalone-town-network.js", "standalone-town-protocol.js", "standalone-town-camera.js",
                  "standalone-town-chat.js", "standalone-town-chat-feed.js", "standalone-town-chat-protocol.js", "standalone-town-whisper.js", "standalone-town-party.js", "standalone-town-party-protocol.js", "standalone-town-motion.js",
-                 "standalone-town.css", "standalone-town-config.json", "vendor/supabase-client.js"):
+                 "standalone-town.css", "standalone-town-config.json", "vendor/supabase-client.js",
+                 "standalone-town-rooms.js", "standalone-town-rooms-client.js", "standalone-town-rooms.css"):
         if name not in paths:
             paths.append(name)
     for name in ("standalone-party-protocol.js", "standalone-party-client.js", "standalone-party-combat.js", "standalone-party-loot-feed.js", "standalone-party-healing.js", "standalone-party-chat.js", "standalone-party-invite.js", "standalone-party-ui.js", "standalone-party-window.js", "standalone-party-config.json", "standalone-party.css"):

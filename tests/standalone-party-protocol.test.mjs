@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {validatePartyProfile,validatePartyTrip,validateBattleData,PARTY_DEFAULT_TRIP,PARTY_STAGES} from "../ro-survivors-frontend-2026-12-02/standalone-party-protocol.js";
+import {validatePartyProfile,validatePartyTrip,validateBattleData,PARTY_DEFAULT_TRIP,PARTY_STAGES,PARTY_PACES} from "../ro-survivors-frontend-2026-12-02/standalone-party-protocol.js";
 
 test("prototype accepts archived jobs and normal Prontera while rejecting malformed profile primitives",()=>{
   for(const job of ["swordsman","mage","acolyte","knight","soul_linker"])assert.ok(validatePartyProfile({name:"測試",look:{job,gender:"m",equip:{}}}));
@@ -23,6 +23,14 @@ test("party trips accept original co-op stages with party difficulty ceilings on
   for(const patch of [{count:3.5},{damage:1.75},{hp:0.5},{speed:"1"},{events:NaN},{bossUp:2},{easy:true}])
     assert.equal(validatePartyTrip({stage:"geffen",diff:{...PARTY_DEFAULT_TRIP.diff,...patch}}),null);
   assert.equal(validatePartyTrip({stage:"sewer",diff:{...PARTY_DEFAULT_TRIP.diff,count:1.2000000000000002}}).diff.count,1.2);
+});
+
+test("the leader's battle speed is shared by the party, except on tier-3 challenge stages",()=>{
+  for(const pace of PARTY_PACES)assert.equal(validatePartyTrip({stage:"sewer",diff:{...PARTY_DEFAULT_TRIP.diff,pace}}).diff.pace,pace);
+  const {pace,...withoutPace}=PARTY_DEFAULT_TRIP.diff;
+  assert.equal(validatePartyTrip({stage:"sewer",diff:withoutPace}).diff.pace,1);
+  for(const stage of ["geffen","goblin_camp","goblin_throne"])assert.equal(validatePartyTrip({stage,diff:{...PARTY_DEFAULT_TRIP.diff,pace:3}}).diff.pace,1);
+  for(const bad of [0,4,1.5,"2",null,NaN])assert.equal(validatePartyTrip({stage:"sewer",diff:{...PARTY_DEFAULT_TRIP.diff,pace:bad}}),null);
 });
 
 test("battle envelopes reject nested malformed tuples and unsafe numeric values",()=>{

@@ -61,7 +61,7 @@ export async function verifyPyramidSkillSafety(page) {
     const boss = w.spawnBoss("osiris", bossX, bossY);
     w.bossBrains.clear();
     const minion = w.spawnEnemy("mummy", 1, false, { x: w.player.x - 20, y: w.player.y });
-    w.god = false; w.localCombatBoost = false; w.pickShieldUntil = 0; w.stats.revives = 0;
+    w.god = false; w.pickShieldUntil = 0; w.stats.revives = 0;
     w.hp = w.stats.maxHp;
     const fullHp = w.hp;
     w.hurtPlayer(10, undefined, true);
@@ -83,7 +83,7 @@ export async function verifyPyramidSkillSafety(page) {
       for (let i = 0; i < 2; i++) {
         const snapshot = JSON.parse(JSON.stringify(w.snapshot()));
         await prepare(snapshot);
-        w.god = false; w.localCombatBoost = false; w.pickShieldUntil = 0; w.hp = 1;
+        w.god = false; w.pickShieldUntil = 0; w.hp = 1;
         w.hurtPlayer(w.stats.maxHp + 100, undefined, true);
         resumes.push({ deadline: w.closeAt, drops: signature(), hp: w.hp, dead: w.player.dead });
         w.tick(.05);

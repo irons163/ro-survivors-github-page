@@ -41,7 +41,7 @@ window.__battleTest={
 };`;
 let browser, page;
 try {
-  const chrome = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+  const chrome = process.env.CHROME_PATH ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
   browser = await chromium.launch({ ...(existsSync(chrome) ? { executablePath: chrome } : {}),
     headless: true, args: ["--enable-unsafe-swiftshader"] });
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale:"zh-TW", serviceWorkers: "block" });
