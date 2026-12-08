@@ -18,18 +18,15 @@ export function takePendingPartyDamage(enemy) {
 
 // Receipts come from the room service, including catch-up after reconnect.
 // Keep this set for the complete battle, across host handoffs and transports.
-export function createSharedPartyLoot(game, viewing) {
+// Drops show in the corner feed, so receiving one never pauses this player
+// or makes the rest of the party wait.
+export function createSharedPartyLoot(game) {
   const received = new Set();
   return {
     receive(loot) {
       if (!loot || received.has(loot.id)) return false;
       received.add(loot.id);
-      if (["loot","card","egg"].includes(loot.kind)) {
-        game.coop?.chat?.close();
-        viewing.add(loot.id);
-      }
-      game.netGot(loot.kind,loot.value,loot.ref,loot.quality,
-        {sharedPartyLoot:true,closed:()=>viewing.delete(loot.id)},loot.src??"");
+      game.netGot(loot.kind,loot.value,loot.ref,loot.quality,{sharedPartyLoot:true},loot.src??"");
       return true;
     },
   };
