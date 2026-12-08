@@ -10,7 +10,7 @@ export function captainSoloBlock(party){
   return null;
 }
 
-export function mountTownCaptain({lobby,area,getParty,onSolo,showDialog,optionsRoot,hasNewStage=()=>false}){
+export function mountTownCaptain({lobby,area,getParty,onSolo,showDialog,optionsRoot,hasNewStage=()=>false,onQuick=null,getQuick=()=>null}){
   let destroyed=false;
   const position=townCaptainPosition(area);
   const stop=()=>{lobby.keys.clear();lobby.movePath=null;lobby.talkTo=null;lobby.closeMenu();};
@@ -37,11 +37,14 @@ export function mountTownCaptain({lobby,area,getParty,onSolo,showDialog,optionsR
   function open(){
     if(destroyed)return;stop();
     const party=getParty();party?.hide();party?.editingCharacter();
-    showDialog('遠征隊長','<div class="town-captain-menu"><p>選擇單人遠征，或與隊友組隊遠征。</p><p>單人遠征可選擇你已解鎖的關卡、劇情與難度。</p></div>',[
+    // 快速組隊 matches players here who chose the same map and difficulty.
+    const quick=onQuick&&!party?.room&&!getQuick()?.seeking;
+    showDialog('遠征隊長',`<div class="town-captain-menu"><p>選擇單人遠征，或與隊友組隊遠征。</p><p>單人遠征可選擇你已解鎖的關卡、劇情與難度。</p>${quick?'<p>快速組隊：選好地圖與難度，自動和南門裡選了相同設定的玩家組隊出發。</p>':''}</div>`,[
       {label:'單人遠征',primary:!party?.room,disabled:!!party?.working,run:chooseSolo},
       {label:'組隊',primary:!!party?.room,disabled:!party||party.working,run:()=>party?.open()},
+      ...quick?[{label:'快速組隊',disabled:!party||party.working,run:onQuick}]:[],
       {label:'返回南門'},
-    ]);decorate(['solo','party','close'],party?.working?['solo','party']:!party?['party']:[],[party?.room?'party':'solo']);
+    ]);decorate(['solo','party',...quick?['quick']:[],'close'],party?.working?['solo','party','quick']:!party?['party','quick']:[],[party?.room?'party':'solo']);
   }
   lobby.addNpc('captain','npc_knight','遠征隊長','與遠征隊長交談',position.x-lobby.center.x,position.y-lobby.center.y,0,open);
   const npc=lobby.npcs.find(value=>value.id==='captain');

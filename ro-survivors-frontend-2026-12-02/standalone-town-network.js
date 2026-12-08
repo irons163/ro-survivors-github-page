@@ -117,6 +117,9 @@ export async function createTownNetwork({ config, id, metadata, area, jobs, equi
       else {
         receiveMotion(peerId, peer.motion);
         receiveLook(peerId, { look: peer.look, seq: peer.lookSeq });
+        // Quick-party seeking changes through Presence only.
+        const current = peers.get(peerId);
+        if (peer.quick) current.quick = peer.quick; else delete current.quick;
       }
       const buffered = pending.get(peerId);
       pending.delete(peerId);
@@ -201,6 +204,9 @@ export async function createTownNetwork({ config, id, metadata, area, jobs, equi
       return broadcast("look", { look, seq });
     },
     peer: peerId => peers.get(peerId),
+    peers: () => [...peers.values()],
+    // Re-publish Presence now (quick-party start/stop); routine updates stay on the timer.
+    refresh: () => track().catch(() => false),
     async sendParty(peerId, data) {
       const peer = peers.get(peerId);
       if (!peer) return {ok:false,reason:"missing"};

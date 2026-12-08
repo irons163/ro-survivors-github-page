@@ -5721,7 +5721,7 @@ async function startStandaloneParty(characterId, client, room, onBack) {
     console.warn("[party] Could not start", error.name);
   }
 }
-async function enterStandaloneSouthGate(characterId, onBack) {
+async function enterStandaloneSouthGate(characterId, onBack, options = {}) {
   if (southGateOpening || !isStandaloneGame()) return;
   const saved = st(characterId);
   if (!saved) { onBack(); return; }
@@ -5793,6 +5793,7 @@ async function enterStandaloneSouthGate(characterId, onBack) {
       },
       onCharacter: () => A3(characterId),
       onExit: leave,
+      quick: options.quickTrip ?? null,
     });
     H.music("field");
     await lobby.world3d.whenReady();
@@ -5870,6 +5871,23 @@ window.addEventListener("ro-perf-toggle",()=>{
   townEntry.onkeydown = event => {
     if (event.key === "Enter" || event.key === " ") event.stopPropagation();
   };
+  // Quick party from the central plaza: pick map and difficulty here, then
+  // match in the south gate with players who chose the same.
+  const quickEntry = document.getElementById("lobby-quick");
+  if (quickEntry) {
+    quickEntry.hidden = !isStandaloneGame();
+    quickEntry.onclick = () => {
+      if (ce?.map.name !== Hf || southGateOpening) return;
+      chooseStandalonePartyTrip(a, trip => {
+        const blocked = canStartStandaloneParty(a, trip);
+        if (blocked) { qe("快速組隊", `<p>${blocked}</p>`, [{ label: "確定", primary: true }]); return; }
+        void enterStandaloneSouthGate(a, () => void os(a), { quickTrip: trip });
+      }, () => {});
+    };
+    quickEntry.onkeydown = event => {
+      if (event.key === "Enter" || event.key === " ") event.stopPropagation();
+    };
+  }
 }async function tc(a){const e=st(a);!e||!ce||(ce.setAvatar(await Ta(Cn(e),e.look,Qs(e)),Yf(e),WA(e)),ce.setPet(Zn(e)&&oo(Zn(e))))}function Yf(a){return{job:a.job,...a.promotion?{promotion:a.promotion}:{},...cC(a)?{peco:!0}:{},gender:a.look.gender,hair:a.look.hair,hairColor:a.look.hairColor,cloth:a.look.cloth,equip:Qs(a),...Zn(a)?{pet:oo(Zn(a))}:{}}}function Ws(){ce&&(ve("npc-dialog"),ve("shop"),ve("chronicle"),ve("petkeeper"),ve("presets"),ve("festival"),ve("mailbox"),t3(),o3()),clearInterval(Dv),Dv=0,ce==null||ce.destroy(),ce=null,pc=null,w3(),document.body.classList.remove("in-lobby")}const BV=3e3,mE="ro-survivors.gl-reload";function DV(){const a=new Set;let e=0;const t=()=>{clearTimeout(e),a.size&&(document.hidden||(e=window.setTimeout(()=>{for(const n of a)n.isConnected||a.delete(n);if(!a.size)return;let s=0;try{s=Number(sessionStorage.getItem(mE))||0,sessionStorage.setItem(mE,String(Date.now()))}catch{}if(Date.now()-s<3e4){yt==null||yt.toast(d("Se han perdido los gráficos. Recarga la página para recuperarlos."));return}Ts(),ah("webgl"),location.reload()},BV)))};document.addEventListener("webglcontextlost",s=>{var n;Jo(`WebGL perdido (${(n=s.target.classList)!=null&&n.contains("world3d")?"mundo 3D":"capa 2D"})`),a.add(s.target),t()},!0),document.addEventListener("webglcontextrestored",s=>{Jo("WebGL recuperado"),a.delete(s.target),t()},!0),document.addEventListener("visibilitychange",t)}const V0=10;let om=null,W0=0,fE=0;function NV(a){if(Ot&&!a.standaloneParty&&Ht&&!Js&&a.state!=="over"){const e=performance.now();e>=fE&&(fE=e+V0*1e3,k3(Ht.id))}(om==null?void 0:om.deref())!==a&&(om=new WeakRef(a),W0=a.time+V0),!(a.state!=="playing"||a.time<W0)&&(W0=a.time+V0,Ts())}function Ts(){return Ot&&W&&!W.standaloneParty&&Ht&&!Js&&W.state!=="over"&&(W.player.dead?k3(Ht.id):$V(Ht.id,{...W.snapshot(),...Jx()})),Ot||!W||!Ht||Ht.id==="dev"||Js||W.state==="over"||W.player.dead||W.story||W.endless?!1:(kI(Ht.id,{...W.snapshot(),...Jx()}),!0)}function OV(a){const e=st(a);e&&(EG(e,t=>{var n;const s=st(a);if(s){if(ce!=null&&ce.inParty()&&((n=pt[t])!=null&&n.story))return qe(d("Grupo"),d("Las historias se juegan en solitario: sal del grupo para jugarla."),[{label:d("Vale"),primary:!0}]);if(ce!=null&&ce.inParty())return U1(s,t);K1(s,t)}},{canSkip:t=>P3(a,t),onSkip:t=>void aW(a,t)}),ce==null||ce.setNpcAlert("captain",!1))}function FV(a){const e=st(a);if(e){if(ce!=null&&ce.inParty())return U1(e,"louyang");K1(e,"louyang")}}function specialDungeonNpcName(){return isStandaloneGame()?S("Mazmorra especial","Special Dungeon","特殊副本","Masmorra especial","特殊ダンジョン"):aE}
 function specialDungeonPrizeClaimed(){try{return Pt().unlocks.includes(STANDALONE_ARENA_PRIZE_UNLOCK)}catch{return!1}}
 function openSpecialDungeons(a){

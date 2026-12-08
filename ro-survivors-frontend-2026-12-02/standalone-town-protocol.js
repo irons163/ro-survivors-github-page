@@ -1,3 +1,4 @@
+import { validQuickSeek } from "./standalone-town-quick-party.js";
 import { FALCON_JOBS } from "./standalone-falcon.js";
 export const TOWN_MAP = "prt_fild08";
 export const TOWN_VERSION = 1;
@@ -175,5 +176,6 @@ export function parsePeer(value, id, area, jobs, equipment) {
   if (!name || !look || !motion) return null;
   const lookSeq = value.lookSeq ?? 0;
   if (!Number.isSafeInteger(lookSeq) || lookSeq < 0) return null;
-  return { id, name, look, lookSeq, motion, partyInvites: value.partyInvites === 1, ...(validWhisperKey(value.whisperKey) ? { whisperKey: value.whisperKey } : {}) };
+  const quick = validQuickSeek(value.quick);
+  return { id, name, look, lookSeq, motion, partyInvites: value.partyInvites === 1, ...(validWhisperKey(value.whisperKey) ? { whisperKey: value.whisperKey } : {}), ...(quick && value.partyInvites === 1 ? { quick } : {}) };
 }

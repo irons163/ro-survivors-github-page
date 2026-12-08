@@ -1,0 +1,199 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {createQuickParty, quickPartyKey, validQuickSeek, quickLeader, QUICK_PARTY_WAIT} from "../ro-survivors-frontend-2026-12-02/standalone-town-quick-party.js";
+import {validTownPartyMessage} from "../ro-survivors-frontend-2026-12-02/standalone-town-party-protocol.js";
+import {PARTY_DEFAULT_TRIP, PARTY_LIMIT} from "../ro-survivors-frontend-2026-12-02/standalone-party-protocol.js";
+
+const tripA = {stage:"prontera",diff:{count:1,damage:1,hp:1,speed:1,events:1}};
+const tripB = {stage:"sewer",diff:{count:1,damage:1,hp:1,speed:1,events:1}};
+
+// A small in-memory South Gate: Presence is each player's live quick.presence(),
+// rooms follow the room service rules (lobby, three seats, leader starts).
+function town() {
+  let clock = 1000, nextCode = 0;
+  const rooms = new Map(), players = new Map();
+  const view = room => ({...room, members: room.members.map(member => ({...member}))});
+  function party(player) {
+    let code = null, mid = 0;
+    const current = () => code ? rooms.get(code) : null;
+    return {
+      get room() { const room = current(); return room ? view(room) : null; },
+      get me() { return mid; },
+      working: false,
+      get canReady() { return current()?.phase === "lobby"; },
+      async ensureRoom(trip) {
+        if (!code) {
+          code = `R${++nextCode}`; mid = 1;
+          rooms.set(code, {code, phase:"lobby", trip:JSON.parse(quickPartyKey(trip)), leader:1, nextMid:2, members:[{mid:1,name:player.name,online:true,ready:false}]});
+        }
+        return this.room;
+      },
+      async joinInvitation(value, options) {
+        assert.deepEqual(options, {quiet:true});
+        const room = rooms.get(value);
+        if (code || !room || room.phase !== "lobby" || room.members.length >= PARTY_LIMIT) return false;
+        code = value; mid = room.nextMid++;
+        room.members.push({mid, name:player.name, online:true, ready:false});
+        return true;
+      },
+      leave() {
+        const room = current(); if (!room) return true;
+        room.members = room.members.filter(member => member.mid !== mid);
+        if (room.leader === mid && room.members.length) room.leader = room.members[0].mid;
+        if (!room.members.length) rooms.delete(code);
+        code = null; mid = 0; return true;
+      },
+      setReady(value) { const member = current()?.members.find(entry => entry.mid === mid); if (member) member.ready = !!value; return true; },
+      start() {
+        const room = current();
+        if (!room || room.leader !== mid || room.members.length < 2 || !room.members.every(member => member.ready)) return false;
+        room.phase = "running"; return true;
+      },
+    };
+  }
+  function add(id, name, at = clock) {
+    const player = {id, name, messages:[]};
+    player.party = party(player);
+    player.network = {
+      online: true,
+      peers: () => [...players.values()].filter(other => other !== player).map(other => {
+        const seek = validQuickSeek(other.quick.presence());
+        return {id:other.id, name:other.name, partyInvites:true, ...(seek ? {quick:seek} : {})};
+      }),
+      peer: peerId => player.network.peers().find(peer => peer.id === peerId),
+    };
+    player.quick = createQuickParty({
+      myId:id, getNetwork:()=>player.network, getParty:()=>player.party, system:text=>player.messages.push(text),
+      now:()=>clock, every:()=>0, stopEvery:()=>{},
+      invite:async (peerId, key) => {
+        const target = players.get(peerId), room = player.party.room;
+        const invitation = {id, name};
+        if (!target.quick.wants(key, invitation)) return false;
+        return target.quick.accept(room.code, invitation);
+      },
+    });
+    players.set(id, player);
+    return player;
+  }
+  const settle = async (rounds = 6) => {
+    for (let round = 0; round < rounds; round++) {
+      for (const player of players.values()) player.quick.tick();
+      await new Promise(resolve => setImmediate(resolve));
+    }
+  };
+  return {add, settle, rooms, advance: ms => { clock += ms; }, get clock() { return clock; }};
+}
+
+test("three seekers with the same map and difficulty form one party and leave at once", async () => {
+  const world = town();
+  const players = ["a","b","c"].map((id, index) => world.add(id, `玩家${id}`));
+  for (const [index, player] of players.entries()) { world.advance(10 * index); assert.equal(player.quick.start(tripA), null); }
+  await world.settle();
+  assert.equal(world.rooms.size, 1);
+  const [room] = world.rooms.values();
+  assert.equal(room.members.length, 3);
+  assert.equal(room.phase, "running", "a full party starts without waiting");
+  assert.equal(room.members[0].name, "玩家a", "the earliest seeker leads");
+  for (const player of players) assert.equal(player.quick.presence(), undefined);
+});
+
+test("two seekers wait thirty seconds for a third before leaving", async () => {
+  const world = town();
+  const [a, b] = [world.add("a","甲"), world.add("b","乙")];
+  a.quick.start(tripA); world.advance(5); b.quick.start(tripA);
+  await world.settle();
+  const [room] = world.rooms.values();
+  assert.equal(room.members.length, 2);
+  assert.equal(room.phase, "lobby");
+  assert.ok(a.quick.presence(), "the leader keeps advertising the free seat");
+  assert.equal(b.quick.presence(), undefined);
+  world.advance(QUICK_PARTY_WAIT - 1000); await world.settle(2);
+  assert.equal(room.phase, "lobby");
+  world.advance(1000); await world.settle(2);
+  assert.equal(room.phase, "running");
+});
+
+test("a third seeker arriving during the wait fills the party", async () => {
+  const world = town();
+  const [a, b] = [world.add("a","甲"), world.add("b","乙")];
+  a.quick.start(tripA); b.quick.start(tripA);
+  await world.settle();
+  world.advance(10000);
+  const c = world.add("c","丙"); c.quick.start(tripA);
+  await world.settle();
+  const [room] = world.rooms.values();
+  assert.equal(room.members.length, 3);
+  assert.equal(room.phase, "running");
+});
+
+test("different trips never share a party", async () => {
+  const world = town();
+  const a = world.add("a","甲"), b = world.add("b","乙");
+  a.quick.start(tripA); b.quick.start(tripB);
+  await world.settle();
+  assert.equal(world.rooms.size, 2);
+  for (const room of world.rooms.values()) assert.equal(room.members.length, 1);
+});
+
+test("two seekers who both opened a room converge on the earlier one", async () => {
+  const world = town();
+  const a = world.add("a","甲"), b = world.add("b","乙");
+  a.quick.start(tripA); world.advance(5); b.quick.start(tripA);
+  // Stale views: both already hold a room of their own.
+  await a.party.ensureRoom(tripA); await b.party.ensureRoom(tripA);
+  await world.settle();
+  assert.equal(world.rooms.size, 1);
+  const [room] = world.rooms.values();
+  assert.deepEqual(room.members.map(member => member.name), ["甲","乙"]);
+});
+
+test("cancelling leaves the quick room and stops advertising", async () => {
+  const world = town();
+  const a = world.add("a","甲");
+  a.quick.start(tripA); await world.settle();
+  assert.equal(world.rooms.size, 1);
+  assert.ok(a.quick.presence());
+  assert.equal(a.quick.cancel(true), true);
+  assert.equal(world.rooms.size, 0);
+  assert.equal(a.quick.presence(), undefined);
+  assert.equal(a.quick.seeking, false);
+});
+
+test("start refuses an existing party, a blocked character and invalid trips", () => {
+  const world = town();
+  const a = world.add("a","甲");
+  assert.match(a.quick.start({stage:"pyramid",diff:{}}), /不開放組隊/);
+  const blocked = createQuickParty({myId:"x",getNetwork:()=>null,getParty:()=>({room:null}),canStart:()=>"請先完成單人戰鬥。",every:()=>0,stopEvery:()=>{}});
+  assert.equal(blocked.start(tripA), "請先完成單人戰鬥。");
+  const busy = createQuickParty({myId:"y",getNetwork:()=>null,getParty:()=>({room:{phase:"lobby"}}),every:()=>0,stopEvery:()=>{}});
+  assert.match(busy.start(tripA), /已有隊伍/);
+});
+
+test("Presence and invitations carry only a validated trip", () => {
+  assert.equal(validQuickSeek({trip:tripA,at:-1}), null);
+  assert.equal(validQuickSeek({trip:{stage:"nowhere",diff:{}},at:5}), null);
+  const seek = validQuickSeek({trip:tripA,at:5});
+  assert.equal(seek.key, quickPartyKey(tripA));
+  assert.equal(quickPartyKey(PARTY_DEFAULT_TRIP), quickPartyKey({...PARTY_DEFAULT_TRIP}));
+  assert.equal(quickLeader([{id:"b",at:5},{id:"a",at:5},{id:"c",at:1}]).id, "c");
+  assert.equal(quickLeader([{id:"b",at:5},{id:"a",at:5}]).id, "a");
+  const base = {type:"invite",inviteId:crypto.randomUUID(),code:"ABCDEF",expiresAt:Date.now()+1000};
+  assert.equal(validTownPartyMessage({...base,quick:quickPartyKey(tripA)}).quick, quickPartyKey(tripA));
+  assert.equal("quick" in validTownPartyMessage({...base,quick:'{"stage":"nowhere"}'}), false);
+  assert.equal("quick" in validTownPartyMessage({...base,quick:"not json"}), false);
+});
+
+test("leaving the matched party through the party window ends quick party", async () => {
+  const world = town();
+  const a = world.add("a","甲"), b = world.add("b","乙");
+  a.quick.start(tripA); b.quick.start(tripA);
+  await world.settle();
+  b.party.leave();
+  await world.settle();
+  assert.equal(b.quick.seeking, false);
+  assert.equal(b.quick.presence(), undefined);
+  assert.ok(b.messages.includes("已離開隊伍，快速組隊結束。"));
+  const [room] = world.rooms.values();
+  assert.equal(room.members.length, 1, "no new room is opened behind the player's back");
+  assert.equal(a.quick.seeking, true, "the leader keeps looking");
+});

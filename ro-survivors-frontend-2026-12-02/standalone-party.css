@@ -251,3 +251,33 @@ body.in-standalone-party-battle #chat-toggle { top: auto; bottom: calc(max(12px,
   .party-loot { animation: party-loot-fade 4.2s linear forwards; }
 }
 @keyframes party-loot-fade { 0%, 85% { opacity: 1; } 100% { opacity: 0; } }
+
+/* Quick party status: a section of the south-gate heading window. */
+#town-quick-party { max-width: 260px; color: #263b56; border-top: 1px solid #c3cfe6; }
+#town-quick-party[hidden] { display: none; }
+#town-quick-party .ro-title { padding: 3px 10px; font-size: 12px; }
+#town-quick-party .qp-body { display: flex; align-items: center; gap: 8px; padding: 6px 8px 8px 12px; background: #f4f7fc; }
+#town-quick-party p { flex: 1; min-width: 0; margin: 0; font-size: 12px; font-weight: 700; line-height: 1.4; }
+#town-quick-party .ro-btn.small { flex: none; margin: 0; min-height: 30px; color: #263b56; font-size: 12px; }
+#town-quick-party p::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: #4f8f6a;
+  vertical-align: 1px;
+  animation: quick-party-pulse 1.2s ease-in-out infinite alternate;
+}
+@keyframes quick-party-pulse { from { opacity: .35; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { #town-quick-party p::before { animation: none; } }
+@media (max-width: 600px) {
+  #town-quick-party { max-width: min(232px, calc(100vw - 132px)); }
+  #town-quick-party .ro-btn.small { min-height: 40px; }
+}
+/* Central plaza quick party: one click under the plaza name, clear of the
+   action row on every screen size. */
+#lobby-place #lobby-quick { display: block; margin: 4px auto 2px; padding: 4px 14px; min-height: 30px; pointer-events: auto; white-space: nowrap; }
+#lobby-place #lobby-quick[hidden] { display: none; }
+@media (pointer: coarse) { #lobby-place #lobby-quick { min-height: 40px; } }
