@@ -72,10 +72,16 @@ try{
 
   // Cancelling clears the seek and the room.
   await quickFromCaptain(a);
-  await a.page.waitForFunction(()=>/等待其他玩家加入/.test(document.querySelector("#town-quick-party p")?.textContent??""));
+  await a.page.waitForFunction(()=>/正在南門尋找/.test(document.querySelector("#town-quick-party p")?.textContent??""));
+  // Searching alone holds no party, and the ordinary party UI stays out of the way.
+  await a.page.waitForTimeout(1500);
+  assert.equal(await a.page.locator("#town-party").isVisible(),false,"the 組隊 button is hidden while quick party runs");
+  assert.equal(await a.page.locator("#town-party-window").isVisible(),false,"no party window while searching alone");
+  assert.match(await a.page.locator("#town-party").textContent(),/^組隊$/,"no room was opened");
   await a.page.locator('[data-quick-party="cancel"]').click();
   await a.page.locator("#town-quick-party").waitFor({state:"hidden"});
   assert.equal(await a.page.locator("#town-party").textContent(),"組隊");
+  assert.equal(await a.page.locator("#town-party").isVisible(),true,"the 組隊 button returns after cancelling");
   report.cancel=true;
 
   await quickFromCaptain(a);
@@ -83,8 +89,9 @@ try{
   await quickFromCaptain(b);
   for(const value of [a,b])await value.page.waitForFunction(()=>/2\/3/.test(document.querySelector("#town-quick-party p")?.textContent??""),null,{timeout:20000});
   assert.match(await status(a),/秒內沒有人加入就出發/);
-  assert.match(await status(b),/等待隊長出發/);
+  assert.match(await status(b),/已加入隊伍（2\/3），\d+ 秒內沒有人加入就出發/,"members see the countdown");
   assert.equal(await b.page.locator("#town-party-invitation:not([hidden])").count(),0,"quick invitations never open the invitation panel");
+  for(const value of [a,b])assert.equal(await value.page.locator("#town-party-window").isVisible(),false,`${value.name}: the matched party stays in the quick party window`);
   await a.page.screenshot({path:fileURLToPath(new URL("quick-party-two.png",results)),animations:"disabled"});
   // The status window sits clear of the heading and the action buttons.
   for(const [label,size] of [["desktop",{width:1280,height:900}],["mobile",{width:390,height:844}],["landscape",{width:844,height:390}]]){

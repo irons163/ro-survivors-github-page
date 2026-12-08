@@ -267,6 +267,9 @@ export async function mountSouthGateTown({ lobby, area, camera, tileSize, name, 
     myId:id,getNetwork:()=>network,getParty:()=>partyUI,root:ui.root.querySelector(".town-heading"),system:chatUI.system,
     canStart:trip=>party.canStart(trip),stageName:stage=>party.stageName?.(stage),
     onPresence:()=>{void network?.refresh?.();},
+    // Quick party keeps its own status window: the ordinary party window and
+    // the 組隊 button stay out of it until the search ends.
+    onSeeking:active=>ui.root.classList.toggle("quick-party-active",active),
     invite:(peerId,key,room)=>partyInvites.inviteQuick(peerId,key,room),
   });
   // Quick party from the captain: pick map and difficulty, then match here.

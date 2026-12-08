@@ -107,10 +107,32 @@ test("two seekers wait thirty seconds for a third before leaving", async () => {
   assert.equal(room.phase, "lobby");
   assert.ok(a.quick.presence(), "the leader keeps advertising the free seat");
   assert.equal(b.quick.presence(), undefined);
-  world.advance(QUICK_PARTY_WAIT - 1000); await world.settle(2);
+  assert.equal(a.quick.status, "已有 2 人（2/3），30 秒內沒有人加入就出發。");
+  assert.equal(b.quick.status, "已加入隊伍（2/3），30 秒內沒有人加入就出發。", "members see the countdown too");
+  world.advance(12000); await world.settle(1);
+  assert.equal(b.quick.status, "已加入隊伍（2/3），18 秒內沒有人加入就出發。");
+  world.advance(QUICK_PARTY_WAIT - 13000); await world.settle(2);
   assert.equal(room.phase, "lobby");
+  assert.equal(b.quick.status, "已加入隊伍（2/3），1 秒內沒有人加入就出發。");
   world.advance(1000); await world.settle(2);
   assert.equal(room.phase, "running");
+});
+
+test("a seeker waiting for the leader's room is told matching is automatic", async () => {
+  const world = town();
+  const [a, b] = [world.add("a","甲"), world.add("b","乙")];
+  a.quick.start(tripA); world.advance(5); b.quick.start(tripA);
+  assert.equal(b.quick.status, "找到 1 位也在找隊伍的玩家，正在自動組隊…");
+  assert.doesNotMatch(b.quick.status, /邀請/);
+});
+
+test("a member whose clock runs out first waits to leave without a countdown", async () => {
+  const world = town();
+  const [a, b] = [world.add("a","甲"), world.add("b","乙")];
+  a.quick.start(tripA); b.quick.start(tripA);
+  await world.settle();
+  world.advance(QUICK_PARTY_WAIT); b.quick.tick();
+  assert.equal(b.quick.status, "已加入隊伍（2/3），等待出發…");
 });
 
 test("a third seeker arriving during the wait fills the party", async () => {
@@ -131,8 +153,39 @@ test("different trips never share a party", async () => {
   const a = world.add("a","甲"), b = world.add("b","乙");
   a.quick.start(tripA); b.quick.start(tripB);
   await world.settle();
-  assert.equal(world.rooms.size, 2);
-  for (const room of world.rooms.values()) assert.equal(room.members.length, 1);
+  assert.equal(world.rooms.size, 0, "nobody opens a party while searching alone");
+  assert.ok(a.quick.presence() && b.quick.presence());
+});
+
+test("a lone seeker holds no party until someone else looks for the same trip", async () => {
+  const world = town();
+  const a = world.add("a","甲");
+  a.quick.start(tripA); await world.settle();
+  assert.equal(world.rooms.size, 0);
+  assert.equal(a.party.room, null);
+  assert.equal(a.quick.status, "正在南門尋找選了相同地圖與難度的隊友…");
+  world.advance(60000); await world.settle();
+  assert.equal(world.rooms.size, 0, "still no party after a long wait");
+  const b = world.add("b","乙"); b.quick.start(tripA);
+  await world.settle();
+  const [room] = world.rooms.values();
+  assert.deepEqual(room.members.map(member => member.name), ["甲","乙"]);
+});
+
+test("a leader left alone gives the party back and keeps searching", async () => {
+  const world = town();
+  const a = world.add("a","甲"), b = world.add("b","乙");
+  a.quick.start(tripA); world.advance(5); b.quick.start(tripA);
+  await world.settle();
+  assert.equal(b.quick.cancel(true), true);
+  await world.settle(2);
+  assert.equal(world.rooms.size, 1, "a short grace period covers invitations in flight");
+  world.advance(12000); await world.settle(2);
+  assert.equal(world.rooms.size, 0);
+  assert.equal(a.party.room, null);
+  assert.equal(a.quick.seeking, true);
+  assert.equal(a.quick.status, "正在南門尋找選了相同地圖與難度的隊友…");
+  assert.ok(!a.messages.some(text => /結束/.test(text)), "the search goes on quietly");
 });
 
 test("two seekers who both opened a room converge on the earlier one", async () => {
@@ -149,10 +202,11 @@ test("two seekers who both opened a room converge on the earlier one", async () 
 
 test("cancelling leaves the quick room and stops advertising", async () => {
   const world = town();
-  const a = world.add("a","甲");
-  a.quick.start(tripA); await world.settle();
+  const a = world.add("a","甲"), b = world.add("b","乙");
+  a.quick.start(tripA); b.quick.start(tripA); await world.settle();
   assert.equal(world.rooms.size, 1);
   assert.ok(a.quick.presence());
+  assert.equal(b.quick.cancel(true), true);
   assert.equal(a.quick.cancel(true), true);
   assert.equal(world.rooms.size, 0);
   assert.equal(a.quick.presence(), undefined);
@@ -196,4 +250,14 @@ test("leaving the matched party through the party window ends quick party", asyn
   const [room] = world.rooms.values();
   assert.equal(room.members.length, 1, "no new room is opened behind the player's back");
   assert.equal(a.quick.seeking, true, "the leader keeps looking");
+  world.advance(12000); await world.settle(2);
+  assert.equal(world.rooms.size, 0, "and gives back the party it no longer needs");
+});
+
+test("quick party reports when it starts and stops searching", async () => {
+  const world = town();
+  const a = world.add("a","甲"), seen = [];
+  const quick = createQuickParty({myId:"z",getNetwork:()=>a.network,getParty:()=>a.party,onSeeking:value=>seen.push(value),now:()=>world.clock,every:()=>0,stopEvery:()=>{}});
+  quick.start(tripA); quick.cancel(true); quick.cancel(true);
+  assert.deepEqual(seen, [true, false]);
 });

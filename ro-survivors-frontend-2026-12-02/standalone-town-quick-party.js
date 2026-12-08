@@ -7,6 +7,7 @@ import {PARTY_LIMIT, validatePartyTrip} from "./standalone-party-protocol.js";
 export const QUICK_PARTY_WAIT = 30000;
 export const QUICK_INVITE_RETRY = 12000;
 export const QUICK_LEADER_PATIENCE = 15000;
+const SEARCHING = "正在南門尋找選了相同地圖與難度的隊友…";
 
 export function quickPartyKey(trip) {
   const value = validatePartyTrip(trip);
@@ -28,10 +29,10 @@ export function quickLeader(entries) {
 }
 
 export function createQuickParty({ myId, getNetwork, getParty, canStart = () => null, stageName = () => "遠征地圖",
-  system = () => {}, onPresence = () => {}, invite = async () => false, root = null, now = Date.now,
+  system = () => {}, onPresence = () => {}, onSeeking = () => {}, invite = async () => false, root = null, now = Date.now,
   every = (run, ms) => setInterval(run, ms), stopEvery = timer => clearInterval(timer) }) {
   let seek = null, destroyed = false, creating = false, joining = false, inRoom = false;
-  let pairSince = 0, waitingFor = null, waitingSince = 0, advertised = false, lastText = "";
+  let pairSince = 0, waitingFor = null, waitingSince = 0, aloneSince = 0, advertised = false, lastText = "";
   const invited = new Map(), skippedLeaders = new Set();
 
   const panel = root ? document.createElement("aside") : null;
@@ -74,14 +75,20 @@ export function createQuickParty({ myId, getNetwork, getParty, canStart = () => 
     advertised = next; onPresence();
   }
   function show(text) {
-    if (!panel) return;
-    panel.hidden = !seek;
-    if (seek && text !== lastText) { line.textContent = text; lastText = text; }
+    const next = seek ? text : "";
+    if (panel) {
+      panel.hidden = !seek;
+      if (next !== lastText) line.textContent = next;
+    }
+    lastText = next;
   }
+  function notifySeeking() { try { onSeeking(!!seek); } catch {} }
   function finish(message) {
-    seek = null; creating = false; joining = false; inRoom = false; pairSince = 0; waitingFor = null;
+    const was = !!seek;
+    seek = null; creating = false; joining = false; inRoom = false; pairSince = 0; waitingFor = null; aloneSince = 0;
     invited.clear(); skippedLeaders.clear(); lastText = "";
     syncPresence(); show("");
+    if (was) notifySeeking();
     if (message) system(message);
   }
   function start(trip) {
@@ -94,7 +101,8 @@ export function createQuickParty({ myId, getNetwork, getParty, canStart = () => 
     let blocked = null; try { blocked = canStart(value); } catch { blocked = "目前無法組隊。"; }
     if (blocked) return blocked;
     seek = {trip: value, key: JSON.stringify(value), at: now()};
-    invited.clear(); skippedLeaders.clear(); pairSince = 0; waitingFor = null; lastText = ""; inRoom = false;
+    invited.clear(); skippedLeaders.clear(); pairSince = 0; waitingFor = null; aloneSince = 0; lastText = ""; inRoom = false;
+    notifySeeking();
     system(`開始快速組隊：${tripName()}。正在南門尋找選了相同地圖與難度的隊友。`);
     syncPresence(); tick();
     return null;
@@ -146,6 +154,9 @@ export function createQuickParty({ myId, getNetwork, getParty, canStart = () => 
       // Leaving the matched party (party window 退出) ends quick party.
       if (inRoom) { finish("已離開隊伍，快速組隊結束。"); return; }
       const others = seekers(network), leader = quickLeader([...others, {id: myId, at: seek.at}]);
+      // Nobody holds a party while searching alone: the room opens only once
+      // someone else is looking for the same trip.
+      if (!others.length) return show(SEARCHING);
       if (leader.id === myId) {
         creating = true;
         void party.ensureRoom(seek.trip).catch(() => null).then(created => {
@@ -158,13 +169,22 @@ export function createQuickParty({ myId, getNetwork, getParty, canStart = () => 
       // Wait for the leader's invitation; skip a leader that never sends one.
       if (waitingFor !== leader.id) { waitingFor = leader.id; waitingSince = now(); }
       else if (now() - waitingSince > QUICK_LEADER_PATIENCE) { skippedLeaders.add(leader.id); waitingFor = null; }
-      return show(`找到 ${others.length} 位也在找隊伍的玩家，等待 ${leader.name ?? "隊長"} 邀請…`);
+      // The leader's invitation is sent and accepted automatically; nobody presses anything.
+      return show(`找到 ${others.length} 位也在找隊伍的玩家，正在自動組隊…`);
     }
     inRoom = true;
     const me = room.members.find(member => member.mid === party.me);
     if (me && !me.ready && party.canReady) party.setReady(true);
     const count = room.members.length, label = `（${count}/${PARTY_LIMIT}）`;
-    if (room.leader !== party.me) return show(`已加入隊伍${label}，等待隊長出發。`);
+    // Members run the same 30-second clock from when they see two people in
+    // the room, so they can tell how long until the leader leaves.
+    if (count < 2) pairSince = 0;
+    else if (!pairSince) pairSince = now();
+    const left = pairSince ? Math.max(0, Math.ceil((QUICK_PARTY_WAIT - (now() - pairSince)) / 1000)) : 0;
+    if (room.leader !== party.me) {
+      if (count >= PARTY_LIMIT) return show(`隊伍已滿${label}，即將出發…`);
+      return show(left > 0 ? `已加入隊伍${label}，${left} 秒內沒有人加入就出發。` : `已加入隊伍${label}，等待出發…`);
+    }
     // Invite the earliest seekers into the free slots; a pending invitation
     // holds its slot until it is retried.
     const members = new Set(room.members.map(member => member.name));
@@ -177,10 +197,17 @@ export function createQuickParty({ myId, getNetwork, getParty, canStart = () => 
       invited.set(peer.id, now());
       void invite(peer.id, seek.key, room);
     }
-    if (count < 2) { pairSince = 0; return show(`已建立隊伍${label}，等待其他玩家加入…`); }
-    if (!pairSince) pairSince = now();
+    if (count < 2) {
+      // Everyone we matched with left or cancelled: give the room back and
+      // keep searching, after a grace period for invitations in flight.
+      if (seekers(network).length) { aloneSince = 0; return show(`找到隊友，正在自動組隊…`); }
+      if (!aloneSince) aloneSince = now();
+      if (now() - aloneSince < QUICK_INVITE_RETRY) return show(`找到隊友，正在自動組隊…`);
+      aloneSince = 0; inRoom = false; invited.clear(); party.leave();
+      return show(SEARCHING);
+    }
+    aloneSince = 0;
     const allReady = room.members.every(member => member.online && member.ready);
-    const left = Math.max(0, Math.ceil((QUICK_PARTY_WAIT - (now() - pairSince)) / 1000));
     if (allReady && (count >= PARTY_LIMIT || left === 0)) {
       if (party.start()) return show(`隊伍${label}出發！`);
     }
@@ -192,6 +219,7 @@ export function createQuickParty({ myId, getNetwork, getParty, canStart = () => 
     start, cancel, wants, accept, tick, presence,
     get seeking() { return !!seek; },
     get key() { return seek?.key ?? null; },
+    get status() { return lastText; },
     destroy() { destroyed = true; stopEvery(timer); seek = null; panel?.remove(); },
   };
 }
