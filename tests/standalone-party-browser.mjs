@@ -105,11 +105,17 @@ try{
     await a.page.locator('.town-player-name').click();await a.page.locator('[data-town-party="invite"]').click();
     await directB.page.locator('#town-party-invitation:not([hidden])').waitFor();
     await directB.page.locator('[data-town-party="accept"]').dblclick();
-    await directB.page.locator('#party-current-code').waitFor();
+    await directB.page.locator('.party-members').waitFor();
     report.directInviteAccepted=true;report.directInviteDeclined=true;
   }
   report.jobCatalog=await a.page.evaluate(()=>window.__partyTest.jobs());
-  await openPartyUI(a);if(!directInvites)await a.page.locator('[data-party-action="create"]').click();await a.page.locator("#party-current-code").waitFor();
+  await openPartyUI(a);if(!directInvites)await a.page.locator('[data-party-action="create"]').click();await a.page.locator(".party-members").waitFor();
+  // The link and room code are folded under 其他加入方式, closed by default.
+  assert.equal(await a.page.locator('.party-more').evaluate(node=>node.open),false);
+  assert.equal(await a.page.locator('#party-invite-link').isVisible(),false);
+  await a.page.locator('.party-more summary').click();await a.page.locator('#party-invite-link').waitFor();
+  await a.page.screenshot({path:fileURLToPath(new URL("party-other-join.png",results)),animations:"disabled"});
+  await a.page.locator('.party-more summary').click();await a.page.locator('#party-invite-link').waitFor({state:'hidden'});
   const code=await a.page.locator("#party-current-code").inputValue();report.roomCode=code;
   await a.page.locator('[data-party-action="share"]').click();
   const invitation=await a.page.evaluate(()=>window.__copiedPartyInvite);assert.equal(new URL(invitation).hash,`#party=${code}`);
@@ -123,13 +129,24 @@ try{
       await person.page.locator("#party-room-code").fill(code==="ZZZZZZ"?"YYYYYY":"ZZZZZZ");await person.page.locator('[data-party-action="join"]').click();
       await person.page.getByRole("alert").waitFor();await person.page.screenshot({path:fileURLToPath(new URL("party-room-error.png",results)),animations:"disabled"});
     }
-    await person.page.locator("#party-room-code").fill(code);await person.page.locator('[data-party-action="join"]').click();await person.page.locator("#party-current-code").waitFor();
+    if(await person.page.locator('.party-more').count()&&!await person.page.locator('.party-more').evaluate(node=>node.open))await person.page.locator('.party-more summary').click();
+    await person.page.locator("#party-room-code").fill(code);await person.page.locator('[data-party-action="join"]').click();await person.page.locator(".party-members").waitFor();
+    assert.equal(await person.page.locator('.party-more').evaluate(node=>node.open),false,"section folds again after joining");
   }
   report.invalidRoomRecovery=true;
   const fourth=await fetch(battleURL+`/rooms/${code}/join`,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({v:PARTY_VERSION,profile:{name:"第四人",look:{job:"archer",gender:"m",equip:{}}}})});
   assert.equal(fourth.status,409);assert.equal((await fourth.json()).error,"full");report.fourthRejected=true;
   if(directInvites){assert.ok(!JSON.stringify(townBus.packets.filter(p=>p.event==="whisper")).includes(code));report.invitesEncrypted=true;}
   const observer=await person("南門測試丁","swordsman");
+  // Without an invitation, joining by room code stays folded under 其他加入方式.
+  await openPartyUI(observer);
+  assert.equal(await observer.page.locator('.party-more').evaluate(node=>node.open),false);
+  assert.equal(await observer.page.locator('[data-party-action="join"]').count(),0,"join by code stays folded");
+  await observer.page.locator('.party-more summary').click();await observer.page.locator('#party-room-code').waitFor();
+  assert.equal(await observer.page.evaluate(()=>document.activeElement?.tagName),'SUMMARY');
+  await observer.page.locator('[data-party-action="join"]').waitFor();
+  await observer.page.screenshot({path:fileURLToPath(new URL("party-join-by-code.png",results)),animations:"disabled"});
+  await observer.page.locator('[data-party-action="close"]').click();
   const legacyClient=townBus?townBus.clientFactory():(await import('@supabase/supabase-js')).createClient(town.supabaseUrl,town.publishableKey,{auth:{persistSession:false,autoRefreshToken:false}});
   const legacyPose=await observer.page.evaluate(()=>({x:window.__partyTest.lobby().player.x,y:window.__partyTest.lobby().player.y}));
   legacyProbe=await createLegacyChatProbe(legacyClient,town.room,legacyPose);

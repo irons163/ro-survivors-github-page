@@ -19,6 +19,13 @@
 .standalone-party input:focus-visible { outline: 2px solid #385da5; outline-offset: 2px; }
 .standalone-party .party-note { color: #445878; font-size: 13px; }
 .standalone-party .error { color: #9b2f24; }
+.standalone-party .party-more { border: 1px solid #b8c6dd; border-radius: 4px; background: #f8faff; }
+.standalone-party .party-more summary { display: flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 10px; color: #2f4e85; font-weight: 700; cursor: pointer; list-style: none; }
+.standalone-party .party-more summary::-webkit-details-marker { display: none; }
+.standalone-party .party-more summary::before { content: "▸"; color: #445878; font-size: 12px; }
+.standalone-party .party-more[open] summary::before { content: "▾"; }
+.standalone-party .party-more summary:focus-visible { outline: 2px solid #385da5; outline-offset: 2px; }
+.standalone-party .party-more-body { display: grid; gap: 8px; padding: 0 10px 10px; }
 .standalone-party .party-trip { display: grid; gap: 4px; padding: 8px 10px; border: 1px solid #b8c6dd; border-radius: 4px; background: #f3f6fc; line-height: 1.45; }
 .standalone-party .party-trip small { color: #445878; font-size: 13px; }
 .party-members { list-style: none; margin: 0; padding: 0; }
