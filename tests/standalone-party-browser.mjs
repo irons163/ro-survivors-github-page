@@ -355,14 +355,16 @@ try{
   const lootCatalog=await host.page.evaluate(()=>window.__partyTest.lootCatalog());
   for(const [kind,id] of [['loot',1101],['card',lootCatalog.card],['egg',lootCatalog.egg]]){
     await host.page.evaluate(({kind,id})=>window.__partyTest.world().coop.lootRoll(kind,id,0),{kind,id});
+    // Shared drops land in the top-right feed without pausing anyone.
     for(const person of people){
-      await person.page.locator('#drop-reveal:not(.hidden) .dr-get').waitFor();
-      assert.equal(await person.page.locator('#drop-reveal .dr-roll').count(),0);
+      await person.page.locator('#party-loot-feed .party-loot').first().waitFor();
+      assert.equal(await person.page.locator('#drop-reveal:not(.hidden)').count(),0);
+      assert.equal(await person.page.evaluate(()=>window.__partyTest.world().state),'playing');
+      assert.equal(await person.page.evaluate(()=>window.__partyTest.world().coop.busy),false);
     }
-    await host.page.waitForTimeout(650);
-    for(const person of people)await person.page.locator('#drop-reveal .dr-get').click();
-    for(const person of people)await person.page.waitForFunction(()=>window.__partyTest.world().state==='playing');
   }
+  for(const person of people)assert.equal(await person.page.locator('#party-loot-feed .party-loot').count(),3);
+  report.sharedLootCornerFeed=true;
   const receipt=report.sharedReceipts.find(item=>item.kind==='loot');
   await host.page.evaluate(loot=>window.__partyTest.world().coop.link.shareLoot(loot),receipt);await host.page.waitForTimeout(150);
   for(const person of people){const counts=await person.page.evaluate(()=>{const w=window.__partyTest.world();return[w.runLoot.filter(x=>x.id===1101).length,w.runCards.length,w.runEggs.length];});assert.deepEqual(counts,[1,1,1]);}
