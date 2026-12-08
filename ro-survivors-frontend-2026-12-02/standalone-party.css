@@ -253,6 +253,8 @@ body.in-standalone-party-battle #chat-toggle { top: auto; bottom: calc(max(12px,
 @keyframes party-loot-fade { 0%, 85% { opacity: 1; } 100% { opacity: 0; } }
 
 /* Quick party status: a section of the south-gate heading window. */
+#south-gate-town.quick-party-active #town-party-window,
+#south-gate-town.quick-party-active #town-party { display: none; }
 #town-quick-party { max-width: 260px; color: #263b56; border-top: 1px solid #c3cfe6; }
 #town-quick-party[hidden] { display: none; }
 #town-quick-party .ro-title { padding: 3px 10px; font-size: 12px; }
