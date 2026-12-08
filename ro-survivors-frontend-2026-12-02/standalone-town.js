@@ -9,6 +9,7 @@ import { createWhisperIdentity } from "./standalone-town-whisper.js";
 import { createRemoteMotion, createMotionGate } from "./standalone-town-motion.js";
 import { mountTownPartyInvites } from "./standalone-town-party.js";
 import { mountStandaloneParty } from "./standalone-party-ui.js";
+import { mountPartyWindow } from "./standalone-party-window.js";
 import { mountTownCaptain } from "./standalone-town-captain.js";
 
 export function prepareSouthGateMap(source, cellSize, tileSize) {
@@ -94,7 +95,8 @@ export async function mountSouthGateTown({ lobby, area, camera, tileSize, name, 
   const ui = createUI(lobby, area, onExit, () => { partyUI?.editingCharacter(); onCharacter(); }, () => void boot(), chatUI);
   const partyInvites = party ? mountTownPartyInvites({lobby,getNetwork:()=>network,getParty:()=>partyUI,system:chatUI.system,whisperTo:chatUI.whisperTo}) : null;
   const interactionBlocked=()=>[...document.querySelectorAll('.overlay:not(.hidden)')].some(node=>node.id!=='loading'&&!(node.id==='npc-dialog'&&node.querySelector('.standalone-party')));
-  const partyReady = party ? mountStandaloneParty({...party,interactionBlocked,actions:ui.root.querySelector(".town-actions")}).then(controller => {
+  const partyWindow = party ? mountPartyWindow({root:ui.root,jobName:party.jobName,stageName:party.stageName,onOpen:()=>partyUI?.open(),guard:()=>{lobby.keys.clear();lobby.movePath=null;}}) : null;
+  const partyReady = party ? mountStandaloneParty({...party,interactionBlocked,actions:ui.root.querySelector(".town-actions"),onChange:state=>partyWindow?.update(state)}).then(controller => {
     if (disposed) controller?.destroy(); else partyUI = controller;
   }).catch(error => console.warn("[party] Could not mount", error.name)) : Promise.resolve();
   chatUI.system("歡迎來到南門入口廣場。請在小地圖標示的範圍內活動。");
@@ -245,7 +247,7 @@ export async function mountSouthGateTown({ lobby, area, camera, tileSize, name, 
       window.removeEventListener("offline", offline); window.removeEventListener("online", online);
       void network?.close(); network = null;
       remote.clear(); chatUI.destroy(); lobby.chat = null; ui.destroy(); document.body.classList.remove("in-south-gate-town");
-      captainUI?.destroy();partyInvites?.destroy();partyUI?.destroy();
+      captainUI?.destroy();partyInvites?.destroy();partyUI?.destroy();partyWindow?.destroy();
     }
     originalDestroy();
   };

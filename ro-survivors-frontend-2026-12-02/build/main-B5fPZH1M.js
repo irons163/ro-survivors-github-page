@@ -5769,6 +5769,7 @@ async function enterStandaloneSouthGate(characterId, onBack) {
         canStart: trip => canStartStandaloneParty(characterId,trip),
         describeTrip: trip => standalonePartyTripSummary(characterId,trip),
         stageName: stage => Th(stage),
+        jobName: look => La(_e(look.promotion ?? look.job), look.gender),
         chooseTrip: (done,cancel) => chooseStandalonePartyTrip(characterId,done,cancel),
         onStart: (client,room) => { void startStandaloneParty(characterId,client,room,onBack); },
         onError: text => { if (W?.standaloneParty) W.events.onLoot(text); },

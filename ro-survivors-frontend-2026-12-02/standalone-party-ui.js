@@ -5,7 +5,7 @@ import {consumePartyInvitation,partyInvitationURL} from "./standalone-party-invi
 const escape = value => String(value).replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
 
 // Extends the native NPC dialog and town action row; no second window system.
-export async function mountStandaloneParty({actions,profile,showDialog,hideDialog,dialogRoot,optionsRoot,canStart,onStart,onError=()=>{},interactionBlocked=()=>false,configLoader,describeTrip=null,stageName=null,chooseTrip=null}) {
+export async function mountStandaloneParty({actions,profile,showDialog,hideDialog,dialogRoot,optionsRoot,canStart,onStart,onError=()=>{},interactionBlocked=()=>false,configLoader,describeTrip=null,stageName=null,chooseTrip=null,onChange=()=>{}}) {
   let config;
   try {config=await (configLoader?configLoader():fetch(new URL("./standalone-party-config.json",import.meta.url)).then(r=>r.json()));}
   catch{return null;}
@@ -17,7 +17,9 @@ export async function mountStandaloneParty({actions,profile,showDialog,hideDialo
   actions.classList.add("has-party");
   button.onclick=()=>{opened=true;render();};
   const closeDialog=()=>{opened=false;hideDialog();};
-  const updateButton=()=>{button.textContent=room?`組隊 ${room.members.length}/${PARTY_LIMIT}`:"組隊";};
+  // Notifies the south-gate party window; battle uses its own teammate frame.
+  const changed=()=>{try{onChange({room:destroyed||starting?null:room,me:client?.me??null,connection});}catch{}};
+  const updateButton=()=>{button.textContent=room?`組隊 ${room.members.length}/${PARTY_LIMIT}`:"組隊";changed();};
   function showFailure(reason){error=partyErrorText(reason);if(!destroyed)render();else onError(error);}
   async function enter(join){
     if(busy||client||destroyed)return false;
@@ -25,12 +27,12 @@ export async function mountStandaloneParty({actions,profile,showDialog,hideDialo
     try{
       const next=await openParty({serverUrl:config.serverUrl,profile:profile(),code:join?code:null,trip:PARTY_DEFAULT_TRIP,
         onRoom:value=>{room=value;updateButton();render();},
-        onStatus:value=>{connection=value;render();},onError:showFailure,
+        onStatus:value=>{connection=value;changed();render();},onError:showFailure,
         onStart:value=>{
           if(destroyed||starting)return;
           const blocked=canStart(value.trip);
           if(blocked){error=blocked;client?.close();client=null;room=null;updateButton();render();return;}
-          starting=true;opened=false;hideDialog();onStart(client,value);
+          starting=true;opened=false;hideDialog();changed();onStart(client,value);
         },
       });
       if(destroyed){next.close();return;}
@@ -121,6 +123,6 @@ export async function mountStandaloneParty({actions,profile,showDialog,hideDialo
       code=value;opened=true;invited=true;return await enter(true);
     },
     editingCharacter(){if(client&&room?.phase==="lobby")client.ready(false);},
-    destroy(){destroyed=true;window.removeEventListener("hashchange",receiveInvitation);button.remove();actions.classList.remove("has-party");if(!starting)client?.close();},
+    destroy(){destroyed=true;changed();window.removeEventListener("hashchange",receiveInvitation);button.remove();actions.classList.remove("has-party");if(!starting)client?.close();},
   });
 }

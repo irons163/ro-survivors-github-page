@@ -149,11 +149,71 @@ try{
   report.leaderTripPicker=true;
   for(const person of people){if(!await person.page.locator('[data-party-action="ready"]').isVisible())await openPartyUI(person);await person.page.locator('[data-party-action="ready"]').click();}
   await a.page.waitForFunction(()=>!document.querySelector('[data-party-action="start"]').disabled);
+  // Classic south-gate party window: roster, leader, jobs and readiness; collapsible and remembered.
+  for(const person of people){
+    const panel=person.page.locator('#town-party-window');await panel.waitFor();
+    await person.page.waitForFunction(()=>document.querySelectorAll('#town-party-window .pw-state[data-state="ready"]').length===3);
+    assert.equal(await panel.locator('.pw-heading').textContent(),'組隊 3/3');
+    assert.deepEqual(await panel.locator('.pw-name').evaluateAll(nodes=>nodes.map(node=>node.firstChild.textContent)),people.map(p=>p.name));
+    assert.equal(await panel.locator('.pw-member').first().locator('.pw-leader').getAttribute('aria-label'),'隊長');
+    assert.equal(await panel.locator('.pw-member.is-me .pw-name').evaluate(node=>node.firstChild.textContent),person.name);
+    assert.ok((await panel.locator('.pw-job').allTextContents()).every(text=>text.trim().length>0));
+    assert.match(await panel.locator('.pw-trip').textContent(),/^目的地：/);
+    if(await person.page.locator('[data-party-action="close"]').isVisible())await person.page.locator('[data-party-action="close"]').click();
+    const size=person.page.viewportSize(),box=await panel.boundingBox();
+    assert.ok(box.x>=0&&box.y>=0&&box.x+box.width<=size.width+1&&box.y+box.height<=size.height+1);
+    assert.ok(box.x+box.width>size.width*0.6&&box.y+box.height>size.height*0.6,"party window sits bottom right");
+  }
+  await a.page.screenshot({path:fileURLToPath(new URL("party-window-desktop.png",results)),animations:"disabled"});
+  await c.page.screenshot({path:fileURLToPath(new URL("party-window-mobile.png",results)),animations:"disabled"});
+  const toggle=a.page.locator('#town-party-window .pw-toggle');
+  assert.equal(await toggle.getAttribute('aria-expanded'),'true');
+  const townPose=await a.page.evaluate(()=>({x:window.__partyTest.lobby().player.x,y:window.__partyTest.lobby().player.y}));
+  await toggle.click();
+  assert.equal(await toggle.getAttribute('aria-expanded'),'false');
+  assert.equal(await a.page.locator('#town-party-window .pw-body').isHidden(),true);
+  assert.equal(await a.page.locator('#town-party-window .pw-heading').textContent(),'組隊 3/3・準備 3/3');
+  assert.deepEqual(await a.page.evaluate(()=>JSON.parse(localStorage.getItem('ro-survivors.party-window.v1'))),{collapsed:true});
+  await a.page.screenshot({path:fileURLToPath(new URL("party-window-collapsed.png",results)),animations:"disabled"});
+  await a.page.waitForTimeout(300);
+  const townPoseAfter=await a.page.evaluate(()=>({x:window.__partyTest.lobby().player.x,y:window.__partyTest.lobby().player.y}));
+  assert.deepEqual(townPoseAfter,townPose,"clicking the window does not walk the character");
+  await toggle.press('Enter');assert.equal(await toggle.getAttribute('aria-expanded'),'true');
+  await a.page.locator('[data-party-window="open"]').click();await a.page.locator('.standalone-party').waitFor();
+  // Mobile portrait, short and landscape: with chat closed or open the window stays
+  // inside the viewport, clear of chat and the top-right controls, and its whole
+  // roster and party-menu button stay reachable (the body scrolls when space is short).
+  {
+    const apart=(p,q)=>!p||!q||p.x+p.width<=q.x+0.5||q.x+q.width<=p.x+0.5||p.y+p.height<=q.y+0.5||q.y+q.height<=p.y+0.5;
+    const visible=async selector=>{const node=c.page.locator(selector);return await node.isVisible()?await node.boundingBox():null;};
+    for(const [label,size]of [['portrait',{width:390,height:844}],['short',{width:568,height:320}],['landscape',{width:844,height:390}]]){
+      await c.page.setViewportSize(size);
+      for(const chatOpen of [false,true]){
+        if(chatOpen!==await c.page.locator('#lobby-chat:not(.collapsed)').isVisible())await c.page.locator('#chat-toggle').click();
+        await c.page.waitForTimeout(150);
+        const win=await visible('#town-party-window'),where=`${label} chat ${chatOpen?'open':'closed'}`;
+        assert.ok(win.x>=0&&win.y>=0&&win.x+win.width<=size.width+1&&win.y+win.height<=size.height+1,`party window inside viewport (${where})`);
+        if(chatOpen)assert.ok(apart(await visible('#lobby-chat'),win),`chat and party window do not overlap (${where})`);
+        for(const control of ['.town-actions','.town-minimap'])assert.ok(apart(await visible(control),win),`${control} and party window do not overlap (${where})`);
+        for(const target of ['#town-party-window .pw-toggle','#town-party-window .pw-member:last-child','[data-party-window="open"]']){
+          await c.page.locator(target).scrollIntoViewIfNeeded();
+          const reachable=await c.page.locator(target).evaluate(node=>{const r=node.getBoundingClientRect(),hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return r.bottom<=innerHeight+1&&r.top>=-1&&!!hit&&node.contains(hit);});
+          assert.ok(reachable,`${target} reachable (${where})`);
+        }
+        await c.page.screenshot({path:fileURLToPath(new URL(`party-window-${label}${chatOpen?'-chat':''}.png`,results)),animations:"disabled"});
+      }
+    }
+    await c.page.setViewportSize({width:390,height:844});
+    if(await c.page.locator('#lobby-chat:not(.collapsed)').isVisible())await c.page.locator('#chat-toggle').click();
+    await c.page.locator('#lobby-chat.collapsed').waitFor({state:'attached'});
+  }
+  report.partyWindow=true;
   await a.page.locator('[data-party-action="start"]').click();
   for(const person of people){await person.page.waitForFunction(()=>window.__partyTest.world()?.coop,null,{timeout:60000});await person.page.evaluate(()=>window.__partyTest.auto());}
   for(const person of people)await person.page.waitForFunction(()=>{const w=window.__partyTest.world();return w?.coop?.started&&w.coop.mates.size===2&&[...w.coop.mates.values()].every(m=>m.avatar.player);},null,{timeout:60000});
   report.threePlayersInCombat=true;console.log("Three real game clients entered the shared battle");
   for(const person of people){
+    assert.equal(await person.page.locator('#town-party-window').count(),0,"party window stays in the south gate");
     assert.equal(await person.page.locator('[data-battle-control="speed"]').count(),0);
     assert.equal(await person.page.locator('[data-battle-control="compact"]').count(),0);
     assert.equal(await person.page.locator('[data-battle-control="autoPick"]').count(),1);
