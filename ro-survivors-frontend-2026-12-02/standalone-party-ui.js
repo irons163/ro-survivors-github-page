@@ -18,7 +18,17 @@ export async function mountStandaloneParty({actions,profile,showDialog,hideDialo
   button.onclick=()=>{opened=true;render();};
   const closeDialog=()=>{opened=false;hideDialog();};
   // Notifies the south-gate party window; battle uses its own teammate frame.
-  const changed=()=>{try{onChange({room:destroyed||starting?null:room,me:client?.me??null,connection});}catch{}};
+  const readyBlocked=()=>{
+    if(!client||!room||room.phase!=="lobby"||connection!=="online"||busy||starting||destroyed)return true;
+    try{return !!canStart(room.trip);}catch{return true;}
+  };
+  const changed=()=>{try{onChange({room:destroyed||starting?null:room,me:client?.me??null,connection,canReady:!readyBlocked()});}catch{}};
+  // Shared by the dialog's 準備 button and the south-gate party window.
+  function toggleReady(){
+    if(readyBlocked()||interactionBlocked())return false;
+    const me=room.members.find(member=>member.mid===client.me);
+    client.setProfile(profile());return client.ready(!me?.ready)!==false;
+  }
   const updateButton=()=>{button.textContent=room?`組隊 ${room.members.length}/${PARTY_LIMIT}`:"組隊";changed();};
   function showFailure(reason){error=partyErrorText(reason);if(!destroyed)render();else onError(error);}
   async function enter(join){
@@ -95,7 +105,7 @@ export async function mountStandaloneParty({actions,profile,showDialog,hideDialo
       const full=room.members.length>=PARTY_LIMIT;
       html=`<div class="standalone-party">${full?"":'<p class="party-note">點南門玩家即可邀請入隊。</p>'}<div class="party-trip">${tripSummary(room.trip)}${chooseTrip&&!leader?'<p class="party-note">由隊長選擇地圖與難度。</p>':""}</div><ul class="party-members">${rows}</ul><p class="party-note" role="status">${notice|| (connection==="online"?"全員準備後，由隊長出發。":"戰鬥連線中斷，正在重連…")}</p>${blocked?`<p class="error">${escape(blocked)}</p>`:""}${error?`<p class="error" role="alert">${escape(error)}</p>`:""}<details class="party-more"${more?" open":""}><summary>其他加入方式</summary><div class="party-more-body"><label for="party-invite-link">邀請連結</label><input id="party-invite-link" class="ro-input" value="${escape(partyInvitationURL(document.baseURI,room.code))}" readonly><p class="party-note">不在南門的朋友開啟連結，選好自己的角色後就會加入。</p><label for="party-current-code">房號</label><input id="party-current-code" class="ro-input" value="${escape(room.code)}" readonly></div></details></div>`;
       buttons=[{label:me?.ready?"取消準備":"準備",primary:!me?.ready,key:"ready",disabled:connection!=="online"||!!blocked,
-        run:()=>{const ready=!me?.ready;client.setProfile(profile());client.ready(ready);}},
+        run:toggleReady},
         {label:navigator.share?"分享邀請連結":"複製邀請連結",key:"share",run:()=>void shareInvitation()},
         ...leader&&chooseTrip?[{label:"選擇地圖",key:"trip",disabled:connection!=="online",run:pickTrip}]:[],
         ...leader?[{label:"出發",primary:true,key:"start",disabled:!ready||connection!=="online",run:()=>client.start()}]:[],
@@ -123,6 +133,9 @@ export async function mountStandaloneParty({actions,profile,showDialog,hideDialo
     get working(){return busy||starting||destroyed;},
     get busy(){return busy||starting||destroyed||interactionBlocked();},
     open(){if(destroyed)return;opened=true;render();},
+    toggleReady,
+    // The party window's 退出: leaves and, if the menu is open, shows it without a party.
+    quit(){if(busy||starting||destroyed||!client)return false;leaveParty();return true;},
     hide(){opened=false;},
     leave(){if(busy||starting||destroyed)return false;opened=false;leaveParty();return true;},
     async ensureRoom(){if(!client)await enter(false);return room;},
