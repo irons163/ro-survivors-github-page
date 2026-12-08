@@ -5,7 +5,7 @@ const failures = {missing:"對方已離開南門。",unsupported:"對方尚未�
 
 // Guest invitations use south-gate session IDs, never a possibly duplicated name.
 // Room admission and the three-person limit remain enforced by the party server.
-export function mountTownPartyInvites({lobby,getNetwork,getParty,system,whisperTo}) {
+export function mountTownPartyInvites({lobby,getNetwork,getParty,system,whisperTo,getQuick=()=>null}) {
   let incoming=null,accepting=false,destroyed=false,sending=false;
   const outgoing=new Map(),seen=new Set(),cooldowns=new Map(),receivedAt=new Map();
   const panel=document.createElement("aside");panel.id="town-party-invitation";panel.className="ro-window";panel.hidden=true;
@@ -29,7 +29,7 @@ export function mountTownPartyInvites({lobby,getNetwork,getParty,system,whisperT
     if(incoming&&!accepting&&(Date.now()>=incoming.data.expiresAt||!getNetwork()?.peer(incoming.id))){
       void reply(incoming,"expired");system("組隊邀請已失效，請對方重新邀請。");clear();
     }
-    for(const [id,entry] of outgoing)if(Date.now()>=entry.expiresAt){outgoing.delete(id);system(`給 ${entry.name} 的邀請已過期。`);}
+    for(const [id,entry] of outgoing)if(Date.now()>=entry.expiresAt){outgoing.delete(id);if(!entry.quiet)system(`給 ${entry.name} 的邀請已過期。`);}
   }
   decline.onclick=()=>{if(!incoming||accepting)return;void reply(incoming,"declined");clear();};
   accept.onclick=async()=>{
@@ -69,12 +69,25 @@ export function mountTownPartyInvites({lobby,getNetwork,getParty,system,whisperT
     }catch{if(!destroyed)system("邀請傳送失敗，請改用分享連結。");}
     finally{sending=false;}
   }
+  // Quick party: no panel, no chat line; the room service still enforces the limit.
+  async function inviteQuick(peerId,key,room){
+    const network=getNetwork(),peer=network?.peer(peerId);
+    if(destroyed||!network?.online||!peer?.partyInvites||!room||room.phase!=="lobby"||room.members.length>=PARTY_LIMIT)return false;
+    const data={type:"invite",inviteId:crypto.randomUUID(),code:room.code,expiresAt:Date.now()+TOWN_INVITE_LIFETIME,quick:key};
+    outgoing.set(data.inviteId,{...data,id:peerId,name:peer.name,quiet:true});
+    try{
+      const result=await network.sendParty(peerId,data);
+      if(!result.ok)outgoing.delete(data.inviteId);
+      return result.ok===true;
+    }catch{outgoing.delete(data.inviteId);return false;}
+  }
   function receive(message){
     if(destroyed)return;
     const data=validTownPartyMessage(message.data);if(!data)return;
     if(data.type==="reply"){
       const entry=outgoing.get(data.inviteId);if(!entry||entry.id!==message.id)return;
       outgoing.delete(data.inviteId);
+      if(entry.quiet&&data.status!=="accepted")return;
       const status={accepted:"已接受邀請並加入隊伍",declined:"已拒絕邀請",busy:"目前正在組隊或操作其他視窗",expired:"的邀請已失效",unavailable:"未能加入，隊伍可能已滿或已出發"}[data.status];
       system(`${message.name} ${status}。`);return;
     }
@@ -82,6 +95,12 @@ export function mountTownPartyInvites({lobby,getNetwork,getParty,system,whisperT
     seen.add(data.inviteId);if(seen.size>500)seen.delete(seen.values().next().value);
     const invitation={...message,data},party=getParty();
     if(data.expiresAt<=Date.now()||data.expiresAt>Date.now()+TOWN_INVITE_LIFETIME+5000){void reply(invitation,"expired");return;}
+    const quick=getQuick();
+    if(data.quick&&quick){
+      if(!quick.wants(data.quick,invitation)){void reply(invitation,"busy");return;}
+      void quick.accept(data.code,invitation).then(joined=>reply(invitation,joined?"accepted":"unavailable"),()=>reply(invitation,"unavailable"));
+      return;
+    }
     if(!party||party.busy||party.room||incoming||accepting){void reply(invitation,"busy");return;}
     if(Date.now()-(receivedAt.get(message.id)??0)<10000){void reply(invitation,"busy");return;}
     receivedAt.set(message.id,Date.now());if(receivedAt.size>500)receivedAt.delete(receivedAt.keys().next().value);
@@ -105,5 +124,5 @@ export function mountTownPartyInvites({lobby,getNetwork,getParty,system,whisperT
     menu.querySelector("button").focus({preventScroll:true});
   }
   const timer=setInterval(expire,1000);
-  return {receive,openMenu,destroy(){destroyed=true;clearInterval(timer);panel.remove();outgoing.clear();seen.clear();cooldowns.clear();receivedAt.clear();}};
+  return {receive,openMenu,inviteQuick,destroy(){destroyed=true;clearInterval(timer);panel.remove();outgoing.clear();seen.clear();cooldowns.clear();receivedAt.clear();}};
 }
