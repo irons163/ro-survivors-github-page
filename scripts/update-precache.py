@@ -34,7 +34,7 @@ def main():
     for name in ("standalone-news.js", "standalone-splash.css", "release.json", "standalone-pyramid-player.js", "standalone-pyramid-status.js", "standalone-pyramid.js", "standalone-orc-village.js", "standalone-labyrinth.js", "standalone-falcon.js", "standalone-jeweler.js", "standalone-content.js", "standalone-content.css",
                  "standalone-tower.js", "standalone-tower-runtime.js", "standalone-stage-state.js", "standalone-battle-controls.js",
                  "standalone-town.js", "standalone-town-network.js", "standalone-town-protocol.js", "standalone-town-camera.js",
-                 "standalone-town-chat.js", "standalone-town-whisper.js", "standalone-town-party.js", "standalone-town-party-protocol.js", "standalone-town-motion.js",
+                 "standalone-town-chat.js", "standalone-town-chat-feed.js", "standalone-town-chat-protocol.js", "standalone-town-whisper.js", "standalone-town-party.js", "standalone-town-party-protocol.js", "standalone-town-motion.js",
                  "standalone-town.css", "standalone-town-config.json", "vendor/supabase-client.js"):
         if name not in paths:
             paths.append(name)

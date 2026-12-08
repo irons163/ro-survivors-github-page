@@ -2,6 +2,8 @@
 .DS_Store
 node_modules/
 server/.env
+server/.env.*
+server/.secrets/
 test-results/
 __pycache__/
 /.impeccable/review/

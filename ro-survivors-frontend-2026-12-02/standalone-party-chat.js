@@ -1,53 +1,99 @@
-// The same native controller and DOM used by south-gate chat, with a private
-// history and party-only transport. Restore the DOM before returning to town.
-export function createNativePartyChat({createChat,send,releaseKeys,formatEmote,root=document.getElementById("lobby-chat"),toggle=document.getElementById("chat-toggle"),hud=document.getElementById("hud")}) {
-  const placements=[root,toggle].map(node=>({node,parent:node.parentNode,next:node.nextSibling}));
-  const originalTop=root.style.top;
-  for(const {node} of placements)hud.append(node);
-  let composing=false,disposed=false,online=false;
-  const chat=createChat({
-    send(_channel,text){
-      const sent=!composing&&online&&send(text);
-      if(sent)chat.input.blur();
-      return sent;
+import {CHAT_INTERVAL} from "./standalone-town-protocol.js";
+import {createTownChatFeed,rememberTownChat,recentTownChat,nativeTownMessage} from './standalone-town-chat-feed.js';
+
+// Native chrome, separate drafts and transports for public and private chat.
+export function createNativePartyChat({createChat,send,name,releaseKeys,formatEmote,configLoader,
+  root=document.getElementById('lobby-chat'),toggle=document.getElementById('chat-toggle'),hud=document.getElementById('hud')}){
+  const placements=[root,toggle].map(node=>({node,parent:node.parentNode,next:node.nextSibling})),originalTop=root.style.top,originalHeight=toggle.style.getPropertyValue('--party-chat-height');
+  for(const {node}of placements)hud.append(node);
+  let composing=false,disposed=false,partyOnline=false,publicState='connecting',channel='party',feed=null,chat,lastPartySent=-Infinity;
+  const drafts={party:'',general:''};
+  const note=document.createElement('div');note.id='party-chat-status';note.setAttribute('role','status');
+  function restoreDraft(target,text){
+    if(disposed)return;
+    if(channel===target){if(!chat.input.value)chat.input.value=text;}
+    else if(!drafts[target])drafts[target]=text;
+  }
+  function partySend(text,restore=true){
+    if(composing)return true;
+    const now=performance.now(),waiting=now-lastPartySent<CHAT_INTERVAL;
+    if(!partyOnline||waiting){
+      if(restore)restoreDraft('party',text);
+      chat.push({ch:'party',name:'系統',text:waiting?'傳送過於頻繁，請稍後再試。':'隊伍連線中斷，訊息尚未送出。',self:true});return true;
+    }
+    const sent=send(text);
+    if(sent){lastPartySent=now;chat.input.blur();}
+    else if(restore)restoreDraft('party',text);
+    return true;
+  }
+  function publicSend(text,restore=true){
+    if(composing)return true;
+    if(!feed?.online){if(restore)restoreDraft('general',text);chat.push({ch:'general',name:'系統',text:'南門聊天連線中斷，訊息尚未送出。',self:true});return true;}
+    void feed.send(name(),text).then(result=>{
+      if(result.ok||disposed)return;
+      if(restore)restoreDraft('general',text);
+      const error={wait:'傳送過於頻繁，請稍後再試。',timeout:'未確認送達，請查看聊天紀錄後再決定是否重送。'}[result.reason]??'南門訊息尚未送出，請稍後再試。';
+      chat.push({ch:'general',name:'系統',text:error,self:true});
+    });return true;
+  }
+  function refresh(){
+    if(!chat||disposed)return;
+    const online=channel==='party'?partyOnline:publicState==='online';
+    chat.input.disabled=!online;chat.emoteBtn.disabled=!online;chat.chBtn.disabled=false;
+    chat.input.setAttribute('aria-label',channel==='party'?'隊伍聊天訊息':'南門公開聊天訊息');
+    chat.input.placeholder=channel==='party'?(online?'輸入隊伍訊息…':'隊伍重新連線中…'):(online?'輸入南門訊息（公開）…':'南門聊天重新連線中…');
+    const value=channel==='general'?(online?'南門一般聊天 · 公開':publicState==='connecting'?'南門聊天連線中…':(partyOnline?'南門聊天暫時中斷；隊伍聊天仍可使用':'南門聊天重新連線中…')):(online?'':publicState==='online'?'隊伍重新連線中；可使用南門聊天':'隊伍重新連線中…');
+    note.hidden=!value;if(note.textContent!==value)note.textContent=value;
+  }
+  chat=createChat({
+    send(selected,text){
+      if(composing)return true;
+      if(selected==='general')return publicSend(text);
+      return partySend(text);
     },
-    emote:value=>online&&send(formatEmote(value)),
-    command:()=>false,whisper:()=>false,pick(){},setLang(){},
-    onFocus:releaseKeys,
+    emote:value=>channel==='general'?publicSend(formatEmote(value),false):partySend(formatEmote(value),false),
+    command:()=>false,whisper:()=>false,pick(){},setLang(){},onFocus:releaseKeys,
+    channelChanged(next){
+      if(!chat)return;
+      if(next!==channel){drafts[channel]=chat.input.value;channel=next;chat.input.value=drafts[next]??'';chat.togglePanel(false);}
+      refresh();
+    },
   });
-  chat.setParty(true);chat.selectChannel("party");
-  root.style.top="auto";
-  root.lang="zh-Hant";root.setAttribute("aria-label","隊伍聊天室");
-  chat.input.setAttribute("aria-label","隊伍聊天訊息");
-  chat.log.setAttribute("role","log");chat.log.setAttribute("aria-live","polite");
-  chat.log.setAttribute("aria-label","隊伍聊天紀錄");
+  const nativeTabs=chat.showTabs.bind(chat);
+  chat.showTabs=()=>{nativeTabs();const tab=chat.tabs.querySelector('.general');if(tab){tab.textContent='南門';tab.title='南門一般聊天（公開）';}if(chat.currentChannel==='general')chat.chBtn.textContent='南門';};
+  chat.setParty(true);chat.selectChannel('party');
+  root.insertBefore(note,chat.form);root.style.top='auto';root.lang='zh-Hant';root.setAttribute('aria-label','隊伍與南門聊天室');
+  chat.log.setAttribute('role','log');chat.log.setAttribute('aria-live','polite');chat.log.setAttribute('aria-label','聊天紀錄');
+  const measure=()=>{if(!disposed)toggle.style.setProperty('--party-chat-height',`${root.getBoundingClientRect().height}px`);};
+  const resizer=globalThis.ResizeObserver?new ResizeObserver(measure):null;resizer?.observe(root);measure();
+  const feedAbort=new AbortController();
+  let source=null;
+  const feedTask=createTownChatFeed({configLoader,signal:feedAbort.signal,
+    onSource(value){if(disposed)return;source=value;const ids=new Set(chat.history.map(message=>message.messageId));for(const message of recentTownChat(value))if(!ids.has(message.messageId))chat.history.push(nativeTownMessage(message));if(chat.currentChannel==='general'){chat.shownTab=null;chat.showChannel();}},
+    onMessage(message){if(!disposed&&rememberTownChat(message))chat.push(nativeTownMessage(message));},
+    onStatus(value){if(!disposed){publicState=value;refresh();}},
+  }).then(value=>{if(disposed)void value?.close();else{feed=value;refresh();}}).catch(()=>{if(!disposed){publicState='unavailable';refresh();}});
   const start=()=>{composing=true;},end=()=>{composing=false;};
   const submit=event=>{if(composing){event.preventDefault();event.stopImmediatePropagation();}};
+  const compositionTab=event=>{if(composing&&(event.key==='Tab'||event.target?.closest?.('#chat-tabs button,#chat-channel'))){if(event.type!=='keydown')event.preventDefault();event.stopImmediatePropagation();}};
   const stop=event=>event.stopPropagation();
   const keyboard=event=>{
-    if(event.key!=="Enter"||chat.typing||event.target?.closest?.("input,textarea,[contenteditable=true]")||document.querySelector(".overlay:not(.hidden)"))return;
+    if(event.key!=='Enter'||chat.typing||event.target?.closest?.('input,textarea,[contenteditable=true]')||document.querySelector('.overlay:not(.hidden)'))return;
     event.preventDefault();chat.focus();
   };
-  chat.input.addEventListener("compositionstart",start);chat.input.addEventListener("compositionend",end);
-  chat.form.addEventListener("submit",submit,true);
-  for(const type of ["keydown","keyup","pointerdown","pointerup"])root.addEventListener(type,stop);
-  window.addEventListener("keydown",keyboard);
-  const controller={
-    get root(){return root;},get input(){return chat.input;},get typing(){return chat.typing;},
+  chat.input.addEventListener('compositionstart',start);chat.input.addEventListener('compositionend',end);chat.form.addEventListener('submit',submit,true);chat.input.addEventListener('keydown',compositionTab,true);root.addEventListener('pointerdown',compositionTab,true);root.addEventListener('click',compositionTab,true);
+  for(const type of ['keydown','keyup','pointerdown','pointerup'])root.addEventListener(type,stop);
+  window.addEventListener('keydown',keyboard);refresh();
+  return {
+    get root(){return root;},get input(){return chat.input;},get typing(){return chat.typing;},get publicSource(){return source;},
     open(){chat.focus();},close(){chat.input.blur();},
-    add(name,text,self){chat.push({ch:"party",name,text,self});},
-    system(text){chat.system(text);},
-    status(value){online=value;chat.input.disabled=!value;chat.chBtn.disabled=!value;chat.emoteBtn.disabled=!value;chat.input.placeholder=value?"輸入隊伍訊息…":"隊伍重新連線中…";},
+    add(name,text,self){if(!disposed)chat.push({ch:'party',name,text,self});},system(text){if(!disposed)chat.system(text);},status(value){if(!disposed){partyOnline=value;refresh();}},
     destroy(){
-      if(disposed)return;disposed=true;
-      chat.input.removeEventListener("compositionstart",start);chat.input.removeEventListener("compositionend",end);
-      chat.form.removeEventListener("submit",submit,true);
-      for(const type of ["keydown","keyup","pointerdown","pointerup"])root.removeEventListener(type,stop);
-      window.removeEventListener("keydown",keyboard);chat.destroy();
-      root.removeAttribute("aria-label");
-      root.style.top=originalTop;
-      for(const {node,parent,next} of placements)parent.insertBefore(node,next?.parentNode===parent?next:null);
+      if(disposed)return;disposed=true;feedAbort.abort();void feed?.close();void feedTask;
+      chat.input.removeEventListener('compositionstart',start);chat.input.removeEventListener('compositionend',end);chat.form.removeEventListener('submit',submit,true);chat.input.removeEventListener('keydown',compositionTab,true);root.removeEventListener('pointerdown',compositionTab,true);root.removeEventListener('click',compositionTab,true);
+      for(const type of ['keydown','keyup','pointerdown','pointerup'])root.removeEventListener(type,stop);
+      window.removeEventListener('keydown',keyboard);resizer?.disconnect();if(originalHeight)toggle.style.setProperty('--party-chat-height',originalHeight);else toggle.style.removeProperty('--party-chat-height');note.remove();chat.destroy();root.removeAttribute('aria-label');root.style.top=originalTop;
+      for(const {node,parent,next}of placements)parent.insertBefore(node,next?.parentNode===parent?next:null);
     },
   };
-  controller.status(false);return controller;
 }

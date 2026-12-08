@@ -1,7 +1,8 @@
+import {createTownChatFeed} from "./standalone-town-chat-feed.js";
 import { TOWN_MAP, TOWN_VERSION, CHAT_INTERVAL, cleanText, validPeerId, parsePeer, validateMotion, validateLook } from "./standalone-town-protocol.js";
 import { createWhisperIdentity, createWhisperTransport } from "./standalone-town-whisper.js";
 
-export async function createTownNetwork({ config, id, metadata, area, jobs, equipment, onPeer, onMotion, onLook = () => {}, onLeave, onChat, onWhisper = () => {}, onParty = () => {}, partyInvites = false, onEmote = () => {}, onStatus, onCount, clientFactory, whisperIdentity }) {
+export async function createTownNetwork({ config, id, metadata, area, jobs, equipment, onPeer, onMotion, onLook = () => {}, onLeave, onChat, onWhisper = () => {}, onRelayStatus = () => {}, onParty = () => {}, partyInvites = false, onEmote = () => {}, onStatus, onCount, clientFactory, whisperIdentity }) {
   const identity = await (whisperIdentity ?? createWhisperIdentity());
   const snapshot = () => ({ ...metadata(), whisperKey: identity.publicKey, partyInvites: partyInvites ? 1 : 0 });
   const createClient = clientFactory ?? (await import("./vendor/supabase-client.js")).createClient;
@@ -24,6 +25,13 @@ export async function createTownNetwork({ config, id, metadata, area, jobs, equi
     finally { await client.removeChannel(target); }
   }
   const whispers = createWhisperTransport({ id, room: channelName, identity, getPeer: peerId => peers.get(peerId), online: isCurrent, sendInbox, onWhisper, onParty });
+
+  const feedAbort=new AbortController();
+  const feedTask=createTownChatFeed({config,client,signal:feedAbort.signal,onMessage:message=>{
+    if(disposed||chatIds.has(message.messageId))return;
+    chatIds.add(message.messageId);if(chatIds.size>300)chatIds.delete(chatIds.values().next().value);
+    onChat(message);
+  },onStatus:value=>{if(!disposed)onRelayStatus(value);}}).catch(()=>{if(!disposed)onRelayStatus("unavailable");return null;});
 
   function receiveMotion(peerId, value) {
     const peer = peers.get(peerId), motion = validateMotion(value, area);
@@ -64,7 +72,7 @@ export async function createTownNetwork({ config, id, metadata, area, jobs, equi
     chatTimes.set(peerId, now);
     chatIds.add(value.messageId);
     if (chatIds.size > 300) chatIds.delete(chatIds.values().next().value);
-    onChat({ id: peerId, name: peer.name, text, channel, messageId: value.messageId, self: false });
+    onChat({ id: peerId, name: peer.name, text, channel, messageId: value.messageId, self: false, source:channelName, origin:"town" });
   }
   function receiveEmote(peerId, value) {
     if (!peers.has(peerId) || !Number.isInteger(value) || value < 0 || value > 97) return;
@@ -224,8 +232,9 @@ export async function createTownNetwork({ config, id, metadata, area, jobs, equi
       if (now - lastChat < CHAT_INTERVAL) return { ok: false, reason: "wait" };
       lastChat = now;
       const messageId = crypto.randomUUID();
+      chatIds.add(messageId);if(chatIds.size>300)chatIds.delete(chatIds.values().next().value);
       const ok = await broadcast("chat", { text, channel, messageId });
-      return { ok, text, channel, messageId, reason: ok ? null : "offline" };
+      return { ok, text, channel, messageId, source:channelName, reason: ok ? null : "offline" };
     },
     async sendEmote(value) {
       if (!isCurrent() || !Number.isInteger(value) || value < 0 || value > 97 || performance.now() - lastEmote < CHAT_INTERVAL) return false;
@@ -235,12 +244,13 @@ export async function createTownNetwork({ config, id, metadata, area, jobs, equi
     resync() { if (isCurrent()) void broadcast("hello", {}); },
     async close() {
       if (disposed) return;
-      disposed = true; online = false;
+      disposed = true; online = false;feedAbort.abort();
       whispers.close();
       clearInterval(trackingTimer); clearTimeout(connectTimer);
       const removal = client.removeAllChannels();
       client.realtime.disconnect();
       await removal;
+      const feed=await feedTask;await feed?.close();client.realtime.disconnect();
       peers.clear(); pending.clear(); awaitingState.clear(); chatTimes.clear(); chatIds.clear(); emoteTimes.clear();
     },
   });

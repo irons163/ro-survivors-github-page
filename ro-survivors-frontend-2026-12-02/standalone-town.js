@@ -170,11 +170,12 @@ export async function mountSouthGateTown({ lobby, area, camera, tileSize, name, 
       }));
       if (disposed || generation !== bootGeneration) return;
       if (!config.supabaseUrl?.startsWith("https://") || !config.publishableKey?.startsWith("sb_publishable_") || !/^[a-z0-9-]{1,80}$/.test(config.room)) throw new Error("Invalid town configuration");
-      const next = await createTownNetwork({ config, id, metadata, area, jobs, equipment, whisperIdentity, partyInvites: !!partyUI, onParty: message => partyInvites?.receive(message), onPeer: addPeer, onMotion: setMotion, onLeave: leave,
+      chatUI.source(config.room);
+      const next = await createTownNetwork({ config, id, metadata, area, jobs, equipment, whisperIdentity, partyInvites: !!partyUI, onParty: message => partyInvites?.receive(message), onRelayStatus:chatUI.relayStatus, onPeer: addPeer, onMotion: setMotion, onLeave: leave,
         onLook: (peerId, nextLook) => { if (!disposed) lobby.others.get(peerId)?.setLook(nextLook); },
         onStatus: value => { if (!disposed && generation === bootGeneration) ui.status(value); },
         onCount: number => { if (!disposed && generation === bootGeneration) ui.count(number); },
-        onChat: message => { if (!disposed) { chatUI.message(message); lobby.bubble(message.id, message.text); } },
+        onChat: message => { if (!disposed) { chatUI.message(message); if(message.origin!=="battle"&&remote.has(message.id))lobby.bubble(message.id, message.text); } },
         onWhisper: message => { if (!disposed) chatUI.whisper(message); },
         onEmote: (peerId, value) => { if (!disposed) lobby.showEmote(peerId, value); },
       });

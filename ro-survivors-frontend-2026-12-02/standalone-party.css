@@ -30,6 +30,10 @@
 #npc-options .party-action:focus-visible { outline: 2px solid #385da5; outline-offset: 2px; }
 body.in-standalone-party-battle #lobby-chat { zoom: 1; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 132px + var(--kb, 0px)); }
 body.in-standalone-party-battle #chat-log { color: #263b56; }
+body.in-standalone-party-battle #party-chat-status { padding: 4px 8px; background: #eef3fc; color: #445878; font-size: 12px; line-height: 1.4; }
+body.in-standalone-party-battle #party-chat-status[hidden] { display: none; }
+body.in-standalone-party-battle .chat-tab.on.general,
+body.in-standalone-party-battle .chat-ch.general { color: #fff; background: linear-gradient(#3b65ac, #2f4e85); }
 body.in-standalone-party-battle .chat-tab.on.party,
 body.in-standalone-party-battle .chat-ch.party { color: #fff; background: linear-gradient(#2b7a54, #20623f); }
 body.in-standalone-party-battle #chat-input,
@@ -61,6 +65,6 @@ body.in-standalone-party-battle #chat-toggle { top: auto; bottom: calc(max(12px,
   body.in-standalone-party-battle #chat-toggle {
     left: auto;
     right: calc(max(8px, env(safe-area-inset-right)) + min(280px, calc(50vw - 150px)) - 42px);
-    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 146px);
+    bottom: calc(max(12px, env(safe-area-inset-bottom)) + var(--party-chat-height, 190px) + 8px);
   }
 }
