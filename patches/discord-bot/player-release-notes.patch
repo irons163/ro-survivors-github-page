@@ -72,7 +72,7 @@
 -        lines = ["更新遊戲內容"]
 -    shown = lines[-5:]
 +        raise ValueError("An announcement needs player release notes")
-+    shown = lines[:3]
++    shown = lines[:6]
      text = (
          "📣 **RO 倖存者更新已上線**\n"
 @@ -246,9 +230,8 @@
@@ -283,10 +283,10 @@
 +        self.send.assert_not_awaited()
 +        self.assertNotIn(f"{ROOT}/compare/{A}...{B}", self.github.calls)
 +
-+    async def test_discord_shows_first_three_player_notes_in_editorial_order(self):
++    async def test_discord_shows_first_six_player_notes_in_editorial_order(self):
 +        await self.baseline()
 +        self.github.next_release()
-+        changes = ["[新增] 玩家可建立公開房或密碼房", "[新增] 開放無盡之塔", "[修正] 騎士天賦解鎖", "[改善] 存檔匯出預覽"]
++        changes = ["[新增] 玩家可建立公開房或密碼房", "[新增] 開放無盡之塔", "[修正] 騎士天賦解鎖", "[新增] 收藏商店", "[新增] 寶石製作", "[改善] 南門鏡頭", "[改善] 存檔匯出預覽"]
 +        self.github.routes[f"{ROOT}/contents/{RELEASE_FILE}?ref={B}"] = release_file(changes=changes)
          self.assertEqual(await self.check(), "sent")
          body = self.send.await_args.args[0]
@@ -305,9 +305,9 @@
 -        self.assertIn("其餘更新與詳細內容，請見完整變更。", self.send.await_args.args[0])
 -
 -    async def test_first_english_release_commit_uses_a_chinese_fallback(self):
-+        self.assertEqual(body.count("• "), 3)
++        self.assertEqual(body.count("• "), 6)
 +        self.assertLess(body.index("公開房"), body.index("無盡之塔"))
-+        self.assertLess(body.index("無盡之塔"), body.index("騎士天賦"))
++        self.assertLess(body.index("騎士天賦"), body.index("南門鏡頭"))
 +        self.assertNotIn("存檔匯出預覽", body)
 +        self.assertNotIn("[新增]", body)
 +        self.assertNotIn("部署紀錄", body)
@@ -440,11 +440,11 @@
  ## 自動改版公告
 
 -Bot 每五分鐘檢查 `Unknown-ai-game/ro-survivors-github-page` 的 `main` 分支與 `github-pages` 部署環境。確認部署狀態為 `success` 後，在 `#版本更新`（`1578740387718373498`）發送版本號、更新內容與遊戲連結 [ro.philforge.com](https://ro.philforge.com/)，附上完整變更及部署紀錄連結。
-+Bot 每五分鐘檢查 `Unknown-ai-game/ro-survivors-github-page` 的 `main` 分支與 `github-pages` 部署環境。確認部署狀態為 `success`，且 `release.json` 有新的玩家更新內容後，在 `#版本更新`（`1578740387718373498`）發送版本號、最多三項重點與遊戲連結 [ro.philforge.com](https://ro.philforge.com/)，附上完整變更連結。
++Bot 每五分鐘檢查 `Unknown-ai-game/ro-survivors-github-page` 的 `main` 分支與 `github-pages` 部署環境。確認部署狀態為 `success`，且 `release.json` 有新的玩家更新內容後，在 `#版本更新`（`1578740387718373498`）發送版本號、最多六項重點與遊戲連結 [ro.philforge.com](https://ro.philforge.com/)，附上完整變更連結。
 
  - 失敗、取消、尚未完成的部署，以及其他分支、其他 fork 都不公告。同一提交重新部署時不重複公告；短時間連續部署時以最新成功版本為準。
 -- 預設版本號為台北日期加短提交碼，例如 `2026.12.06-e7207a6`。未提供新版公告內容時，保留中文提交摘要並移除 `docs:`、`fix:` 等前綴；純英文提交改用中文類別摘要，例如「更新說明文件與操作教學」，相同類別合併顯示。完整技術紀錄仍可從「完整變更」查看。
-+- Discord 與遊戲內「最新消息」共用 `release.json` 的玩家說明；Discord 只取本次新增或改寫的項目，按原順序顯示前三項，更新標籤會轉成一般句子，其餘內容在遊戲內閱讀。舊重點不會因增補或重新排序而重貼。技術細節可從「完整變更」查看。
++- Discord 與遊戲內「最新消息」共用 `release.json` 的玩家說明；Discord 只取本次新增或改寫的項目，按原順序顯示前六項，更新標籤會轉成一般句子，其餘內容在遊戲內閱讀。舊重點不會因增補或重新排序而重貼。技術細節可從「完整變更」查看。
 +- 沒有 `release.json` 或玩家 `changes` 未更新時，不發公告，也不把提交紀錄轉成「修正已知問題」「補強測試」等泛用句子。只改版本號、日期或空白也不重貼；下次有新的玩家內容仍會正常公告。
  - 一般首次啟用時，把目前已成功部署的版本當作基準，略過歷史公告；既有基準與發送紀錄保存在 Docker 的 `announcements` 資料卷，重建容器也會保留。
  - Discord 傳送使用固定的部署 nonce 與 `enforce_nonce`，且不提及成員或身分組。發送前先記錄待確認狀態；若回應遺失，會從該頻道最近 100 則訊息核對。無法確認結果時暫停自動重送並記錄錯誤，避免重複公告。
