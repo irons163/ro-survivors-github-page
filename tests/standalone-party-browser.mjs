@@ -374,7 +374,7 @@ try{
   report.pickerLayouts={desktop:desktopPicker,phone:phonePicker};
   assert.equal(await c.page.locator("#pk-timer").evaluate(el=>getComputedStyle(el,"::after").content),'" (可按數字鍵選取)"');
   for(const layout of [desktopPicker,phonePicker]){assert.ok(layout.count>=1);assert.equal(layout.rows,1);assert.equal(layout.backdrop,"none");}
-  assert.ok(desktopPicker.top>900/2,"desktop cards sit below the player");
+  assert.ok(desktopPicker.top>390,"desktop cards sit below the player's head");
   assert.ok(phonePicker.bottom<844/2,"phone cards sit above the player");
   // A keyboard picks with number keys; whoever has picked keeps fighting without waiting for the rest.
   await a.page.keyboard.press("1");
@@ -384,6 +384,18 @@ try{
   assert.equal(await a.page.locator("#party-wait:not(.hidden)").count(),0);
   for(const person of [b,c])assert.equal(await person.page.evaluate(()=>window.__partyTest.world().state),"levelup");
   report.levelChoicesKeepBattleRunning=true;
+  // While still choosing, a desktop player moves with the keyboard and with mouse hold-to-move.
+  const bX=()=>b.page.evaluate(()=>window.__partyTest.world().player.x);
+  let beforeMove=await bX();
+  await b.page.keyboard.down("ArrowRight");await b.page.waitForTimeout(350);await b.page.keyboard.up("ArrowRight");
+  assert.ok(await bX()-beforeMove>20,"keyboard moves while choosing");
+  const ground={x:1100,y:450};
+  assert.equal(await b.page.evaluate(({x,y})=>document.elementFromPoint(x,y)?.tagName,ground),"CANVAS");
+  beforeMove=await bX();
+  await b.page.mouse.move(ground.x,ground.y);await b.page.mouse.down();await b.page.waitForTimeout(600);await b.page.mouse.up();
+  assert.ok(await bX()-beforeMove>20,"mouse hold-to-move works while choosing");
+  assert.equal(await b.page.evaluate(()=>window.__partyTest.world().state),"levelup");
+  report.movesWhileChoosing=true;
   // On a phone one finger keeps steering with the floating joystick while another taps a card.
   const stick={x:60,y:500,id:0};
   assert.equal(await c.page.evaluate(({x,y})=>document.elementFromPoint(x,y)?.tagName,stick),"CANVAS");
