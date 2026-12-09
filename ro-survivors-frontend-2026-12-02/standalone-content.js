@@ -12,6 +12,8 @@ export const STANDALONE_GEAR_IDS = Object.freeze([
 export const STANDALONE_CARD_IDS = Object.freeze([4003, 4007, 4085, 4143, 4144]);
 // Baphomet Card [Prize]: handed out by the Ms008 challenge, never dropped by a stage.
 export const MS008_PRIZE_CARD_ID = 4147;
+// Evil Snake Lord: not part of the stage's boss list; it appears when incense is burned.
+export const FESTIVAL_SECRET_BOSS_ID = "dark_snake_lord";
 
 const gearIds = new Set(STANDALONE_GEAR_IDS);
 const cardIds = new Set(STANDALONE_CARD_IDS);
@@ -357,7 +359,7 @@ export function createStandaloneFestivalWikiSection(adapters) {
     return ids.map((id) => `<li>${adapters.image(adapters.cardImage(id))} ${escapeHTML(adapters.cardName(id))}`
       + `${withBonus ? ` <span class="wk-star">${escapeHTML(adapters.cardBonusText(id))}</span>` : ""}</li>`).join("");
   };
-  const bossHtml = (boss) => {
+  const bossHtml = (boss, note = "") => {
     const ball = adapters.ballOf(boss.id);
     const skills = adapters.skillNames(boss.id);
     const traits = adapters.traits(boss.id);
@@ -365,8 +367,15 @@ export function createStandaloneFestivalWikiSection(adapters) {
     return `<div class="wk-gear"><div><b>👑 ${escapeHTML(adapters.monsterName(boss.id))}</b>`
       + `${traits ? `<small>${escapeHTML(traits)}</small>` : ""}`
       + `${skills.length ? `<small>${escapeHTML(tr("Ataques", "Attacks", "技能", "Ataques", "攻撃"))}: ${escapeHTML(skills.join(" · "))}</small>` : ""}`
-      + `${reward}</div></div>`;
+      + `${note ? `<small>${escapeHTML(note)}</small>` : ""}${reward}</div></div>`;
   };
+  const secretNote = tr(
+    "Aparece al quemar incienso (en grupo siempre aparece, sin gastar incienso). La primera vez que lo derrotas desbloqueas el tinte Shadow, y tiene un 1% de base de soltar su huevo de pet.",
+    "Appears when incense is burned (in a party it always appears, without using incense). Defeating it once unlocks the Shadow dye, and it has a 1% base chance to drop its pet egg.",
+    "點香後出現（組隊時一定出現，不會消耗香）。擊敗一次即可解鎖 Shadow 染色，並有 1% 基礎機率掉落寵物蛋。",
+    "Aparece ao queimar incenso (em grupo sempre aparece, sem gastar incenso). Derrotá-lo uma vez desbloqueia a tintura Shadow, e ele tem 1% de chance base de soltar seu ovo de pet.",
+    "お香を焚くと出現します（パーティでは必ず出現し、お香は消費しません）。1回倒すとShadow染色が解放され、基本1%の確率でペットの卵をドロップします。",
+  );
   return {
     id: "festival",
     name: () => tr("Festival de los Faroles", "Lantern Festival", "燈籠節頭目", "Festival das Lanternas", "灯籠祭り"),
@@ -389,6 +398,9 @@ export function createStandaloneFestivalWikiSection(adapters) {
       ))}${adapters.box(
         `${escapeHTML(tr("Jefes", "Bosses", "頭目", "Chefes", "ボス"))} <span class="wk-count">${list.length}</span>`,
         `<div class="wk-gears">${list.map(bossHtml).join("")}</div>`,
+      )}${adapters.box(
+        escapeHTML(tr("Jefe secreto", "Secret boss", "秘密頭目", "Chefe secreto", "シークレットボス")),
+        `<div class="wk-gears">${bossHtml({ id: FESTIVAL_SECRET_BOSS_ID }, secretNote)}</div>`,
       )}`;
     },
   };

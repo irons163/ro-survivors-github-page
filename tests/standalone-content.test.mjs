@@ -348,10 +348,10 @@ test("festival wiki section lists each boss with traits, attacks, ball and cards
     monsterName: (id) => `Boss <${id}>`,
     traits: (id) => (id === "bacsojin" ? "Demi-human · Water · Large" : ""),
     skillNames: (id) => (id === "bacsojin" ? ["Jade fan", "Paper cranes"] : []),
-    ballOf: (id) => ({ rabbit: 0, bacsojin: 1 })[id],
+    ballOf: (id) => ({ rabbit: 0, bacsojin: 1, dark_snake_lord: 2 })[id],
     ballName: (ball) => `Ball ${ball}`,
     ballIcon: (ball) => `ball-${ball}.png`,
-    cardsOfBall: (ball) => (ball === 0 ? [1, 2] : [3]),
+    cardsOfBall: (ball) => ({ 0: [1, 2], 1: [3], 2: [4] })[ball],
     cardName: (id) => `Card ${id}`,
     cardImage: (id) => `card-${id}.png`,
     cardBonusText: (id) => `bonus ${id}`,
@@ -365,5 +365,6 @@ test("festival wiki section lists each boss with traits, attacks, ball and cards
   assert.match(html, /Boss &lt;bacsojin&gt;[\s\S]*Demi-human · Water · Large[\s\S]*Jade fan · Paper cranes[\s\S]*Ball 1[\s\S]*Card 3[\s\S]*bonus 3/);
   assert.match(html, /Boss &lt;rabbit&gt;[\s\S]*Ball 0[\s\S]*Card 1[\s\S]*Card 2/);
   assert.doesNotMatch(html, /bonus 1/);
+  assert.match(html, /Secret boss[\s\S]*Boss &lt;dark_snake_lord&gt;[\s\S]*incense[\s\S]*Shadow dye[\s\S]*Ball 2[\s\S]*Card 4[\s\S]*bonus 4/);
   assert.equal(section.id, "festival");
 });
