@@ -1,19 +1,57 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { nextBattleSpeed, resolveBattleAutoChoice, canSimplifyBattleDrop, battleControlKeys } from "../ro-survivors-frontend-2026-12-02/standalone-battle-controls.js";
+import { nextBattleSpeed, resolveBattleAutoChoice, canSimplifyBattleDrop, battleControlKeys, pickSkillDeity, wantsAutoDeity } from "../ro-survivors-frontend-2026-12-02/standalone-battle-controls.js";
 
 test("party speed and skip controls stay absent before coop initialization while auto choices remain available",()=>{
-  assert.deepEqual(battleControlKeys({standaloneParty:{}}),["autoPick","autoChest"]);
-  assert.deepEqual(battleControlKeys({}),["speed","compact","autoPick","autoChest"]);
+  assert.deepEqual(battleControlKeys({standaloneParty:{}}),["autoPick","autoChest","autoDeity"]);
+  assert.deepEqual(battleControlKeys({}),["speed","compact","autoPick","autoChest","autoDeity"]);
 });
 
-test("auto chest keeps replacement-only and special choices manual", () => {
-  const game = {state:"levelup",autoChest:true,runItems:{slots:new Map([["artifact",{item:"old"}]])},
-    hand:{chest:[{slot:"artifact",item:"replacement"}]}};
+test("auto chest keeps replacement-only choices manual, even with a deity missing", () => {
+  const game = {state:"levelup",autoChest:true,autoDeity:true,runItems:{slots:new Map([["artifact",{item:"old"}]])},
+    hand:{chest:[{slot:"artifact",item:"replacement"}]},needsSkillDeity:()=>true,skillDeitySkills:()=>["bash"],
+    chooseSkillDeity:()=>assert.fail("Must not settle the deity under an open chest")};
   const unexpected = () => assert.fail("Must not consume the offer");
   assert.equal(resolveBattleAutoChoice(game,"autoChest",{pickChest:unexpected,closePicker:unexpected}),false);
-  game.hand={deity:["bash"]};game.autoPick=true;game.pendingLevelUps=1;
-  assert.equal(resolveBattleAutoChoice(game,"autoPick",{pickLevel:unexpected,closePicker:unexpected}),false);
+});
+
+const deityGame = extra => {
+  const game = {state:"levelup",hand:null,pendingLevelUps:0,focused:new Set(),
+    weapons:[{id:"bash",rank:3},{id:"magnum",rank:5},{id:"provoke",rank:5}],
+    needsSkillDeity:()=>!game.deity,skillDeitySkills:()=>["bash","magnum","provoke"],
+    chooseSkillDeity:id=>{game.deity=id;game.state="playing";},...extra};
+  return game;
+};
+
+test("auto deity goes to the most-upgraded skill, a marked one first among equals", () => {
+  const game = deityGame();
+  assert.equal(pickSkillDeity(game,["bash","magnum","provoke"],()=>0),"magnum");
+  assert.equal(pickSkillDeity(game,["bash","magnum","provoke"],()=>0.99),"provoke");
+  game.focused.add("provoke");
+  assert.equal(pickSkillDeity(game,["bash","magnum","provoke"],()=>0),"provoke");
+  game.focused=new Set(["bash"]);
+  assert.equal(pickSkillDeity(game,["bash","magnum","provoke"],()=>0),"magnum");
+  assert.equal(pickSkillDeity(game,[]),null);
+});
+
+test("the deity has its own auto switch: it settles the open picker or the pending slot", () => {
+  let closed=0;
+  const game = deityGame({autoDeity:true,focused:new Set(["magnum"])});
+  assert.equal(wantsAutoDeity(game),true);
+  assert.equal(resolveBattleAutoChoice(game,"autoDeity",{closePicker:()=>closed++}),true);
+  assert.deepEqual([game.deity,game.state,closed],["magnum","playing",1]);
+  const later = deityGame({autoDeity:true,state:"playing",focused:new Set(["provoke"])});
+  assert.equal(resolveBattleAutoChoice(later,"autoDeity",{closePicker:()=>assert.fail("No picker open")}),true);
+  assert.equal(later.deity,"provoke");
+  for (const key of ["autoPick","autoChest"]) {
+    const other = deityGame({[key]:true});
+    assert.equal(wantsAutoDeity(other),false, `${key} must not pick the deity`);
+    assert.equal(resolveBattleAutoChoice(other,key,{closePicker:()=>assert.fail()}),false);
+    assert.equal(other.deity,undefined);
+  }
+  const off = deityGame({state:"playing"});
+  assert.equal(resolveBattleAutoChoice(off,"autoDeity",{closePicker:()=>assert.fail()}),false);
+  assert.equal(off.deity,undefined);
 });
 
 test("auto choice uses the latest hand and matching item refinements", () => {

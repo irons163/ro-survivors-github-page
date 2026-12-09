@@ -57,7 +57,7 @@ try {
   assert.equal(await control("speed").count(), 1);
   assert.equal(await page.locator("#battle-controls > button").getAttribute("data-battle-control"), "speed");
   assert.equal(await page.locator("#battle-auto-title").textContent(), "自動");
-  assert.deepEqual(await page.locator(".battle-auto-controls .battle-control-label").allTextContents(), ["略過展示", "選取卡片", "選取寶箱"]);
+  assert.deepEqual(await page.locator(".battle-auto-controls .battle-control-label").allTextContents(), ["略過展示", "選取卡片", "選取寶箱", "選取神祇"]);
   assert.equal(await page.evaluate(() => window.__battleTest.speed()), 1);
 
   for (const expected of [2, 3, 1]) {
@@ -140,6 +140,72 @@ try {
   await page.locator("#drop-reveal").waitFor({state:"hidden"});
   assert.equal(await page.evaluate(() => window.__battleTest.world().state), "playing");
 
+  // Lv 20 deity: its own auto switch on the bar and in its picker; auto
+  // cards and auto chests leave it to the player.
+  const topSkills = () => page.evaluate(() => {
+    const w=window.__battleTest.world();w.level=20;
+    const rank=id=>w.weapons.find(x=>x.id===id)?.rank??0,skills=w.skillDeitySkills();
+    const best=Math.max(...skills.map(rank));
+    return skills.filter(id=>rank(id)===best);
+  });
+  const deityState = () => page.evaluate(() => {const w=window.__battleTest.world();
+    return {state:w.state,deity:w.runItems.skillDeity()?.item??null,pending:w.skillDeityPending,auto:w.autoDeity,
+      slot:!!document.querySelector("#runitems [data-pick-deity]"),
+      picker:!document.querySelector("#picker").classList.contains("hidden")};});
+  const deityAuto = page.locator("#pk-bar .pk-act", {hasText:"自動神祇"});
+
+  await control("autoPick").click();
+  await control("autoChest").click();
+  await topSkills();
+  assert.equal(await page.evaluate(() => window.__battleTest.world().askSkillDeity()), true);
+  await page.locator("#picker").waitFor({state:"visible"});
+  assert.equal(await deityAuto.count(), 1, "The deity picker offers its own auto button");
+  await page.waitForTimeout(1200);
+  await page.keyboard.press("1");
+  await page.locator("#picker").waitFor({state:"hidden"});
+  const picked = await deityState();
+  assert.deepEqual([picked.state, picked.pending, picked.auto], ["playing", false, false], JSON.stringify(picked));
+  assert.ok(picked.deity, JSON.stringify(picked));
+
+  await page.evaluate(() => window.__battleTest.start());
+  const fromMenu = await topSkills();
+  await page.evaluate(() => window.__battleTest.world().askSkillDeity());
+  await page.locator("#picker").waitFor({state:"visible"});
+  await page.waitForTimeout(1200);
+  await page.screenshot({path:fileURLToPath(new URL("deity-picker.png",artifacts))});
+  await deityAuto.click();
+  await page.locator("#picker").waitFor({state:"hidden"});
+  const menu = await deityState();
+  assert.deepEqual([menu.state, menu.auto], ["playing", true], JSON.stringify(menu));
+  assert.ok(fromMenu.includes(menu.deity), JSON.stringify({fromMenu,menu}));
+  // The bar refreshes with the HUD each frame; the test holds the ticker.
+  await page.evaluate(() => window.__battleTest.hud().update());
+  assert.equal(await control("autoDeity").getAttribute("aria-pressed"), "true");
+  const saved = await page.evaluate(() => window.__battleTest.world().snapshot());
+  assert.equal(saved.autoDeity, 1);
+  await page.evaluate(saved => window.__battleTest.start(saved), saved);
+  assert.equal(await control("autoDeity").getAttribute("aria-pressed"), "true");
+
+  await page.evaluate(() => window.__battleTest.start());
+  const waiting = await topSkills();
+  await page.evaluate(() => window.__battleTest.hud().update());
+  assert.equal((await deityState()).slot, true, "A missing deity shows the slot's pick button");
+  await control("autoDeity").click();
+  const filled = await deityState();
+  assert.deepEqual([filled.state, filled.picker, filled.auto], ["playing", false, true], JSON.stringify(filled));
+  assert.ok(waiting.includes(filled.deity), JSON.stringify({waiting,filled}));
+
+  await page.evaluate(() => window.__battleTest.start());
+  await control("autoDeity").click();
+  const top = await topSkills();
+  assert.equal(await page.evaluate(() => window.__battleTest.world().askSkillDeity()), true);
+  await page.evaluate(() => new Promise(resolve => queueMicrotask(resolve)));
+  const chosen = await deityState();
+  assert.deepEqual([chosen.state, chosen.picker, chosen.pending], ["playing", false, false], JSON.stringify(chosen));
+  assert.ok(top.includes(chosen.deity), JSON.stringify({top,chosen}));
+  await control("autoDeity").click();
+  await page.evaluate(() => window.__battleTest.start());
+
   // Native tower/story pickers and speed rules remain separate.
   await page.evaluate(() => {
     const t=window.__battleTest;t.close();
@@ -180,7 +246,8 @@ try {
     assert.ok(bounds.x>=0&&bounds.y>=0&&bounds.right<=width&&bounds.bottom<=height, JSON.stringify({name,bounds}));
     assert.deepEqual(bounds.overlaps, [], JSON.stringify({name,bounds}));
     assert.ok(bounds.width/bounds.zoom<=56, JSON.stringify({name,bounds}));
-    assert.ok(bounds.width*bounds.height/(bounds.zoom*bounds.zoom)<12500, JSON.stringify({name,bounds}));
+    // Five toggles: the four-button budget (12500) scaled by 5/4.
+    assert.ok(bounds.width*bounds.height/(bounds.zoom*bounds.zoom)<15600, JSON.stringify({name,bounds}));
     assert.ok(bounds.heights.every(h=>h/bounds.zoom>=(bounds.touch?43.9:31.9)), JSON.stringify({name,bounds}));
     const selected = await control("autoPick").evaluate(button => {
       const style=getComputedStyle(button);
@@ -198,7 +265,7 @@ try {
     }
   }
   assert.deepEqual(errors, []);
-  console.log("Battle controls passed: 1/2/3x simulation and keyboard, auto choices/payment, resume, compact rewards, exit, desktop/mobile/landscape layout.");
+  console.log("Battle controls passed: 1/2/3x simulation and keyboard, auto choices/payment, auto deity, resume, compact rewards, exit, desktop/mobile/landscape layout.");
 } catch (error) {
   if(page) {
     await page.screenshot({path:fileURLToPath(new URL("failure.png",artifacts))}).catch(()=>{});

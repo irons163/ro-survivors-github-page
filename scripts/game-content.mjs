@@ -5,6 +5,8 @@ import {fileURLToPath} from "node:url";
 import {resolve} from "node:path";
 
 export const GAME_DIRECTORY="ro-survivors-frontend-2026-12-02";
+// Staging fills in sw.js from this script, so changing it changes the published site.
+export const PUBLISHED_BUILD_INPUTS=["scripts/precache.py"];
 
 // Match the files staged by pages.yml, including removals and renamed assets.
 export function gameFingerprint(entries,{includeQa=false}={}){
@@ -17,7 +19,7 @@ export function gameFingerprint(entries,{includeQa=false}={}){
     const game=entry.path.startsWith(`${GAME_DIRECTORY}/`) && !entry.path.startsWith(`${GAME_DIRECTORY}/backup-info/`);
     const qa=includeQa===true && (entry.path.startsWith("qa-pages/") ||
       ["scripts/stage-pages.mjs","tests/qa/inject.mjs","package-lock.json"].includes(entry.path));
-    if((!game&&!qa) || entry.type==="tree")continue;
+    if((!game && !qa && !PUBLISHED_BUILD_INPUTS.includes(entry.path)) || entry.type==="tree")continue;
     if(entry.type!=="blob" || !["100644","100755","120000"].includes(entry.mode) || !/^[a-f0-9]{40}$/.test(entry.sha))throw new Error("Unsupported published game entry");
     if(seen.has(entry.path))throw new Error("Duplicate game path");
     seen.add(entry.path);

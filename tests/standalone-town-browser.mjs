@@ -228,10 +228,16 @@ try {
     await panelPage.waitForTimeout(300);
     const geometry=await panelPage.evaluate(()=>{
       const box=s=>{const r=document.querySelector(s).getBoundingClientRect();return {x:r.x,right:r.right,y:r.y,bottom:r.bottom};};
-      return {heading:box('.town-heading'),actions:box('.town-actions'),map:box('.town-minimap')};
+      return {heading:box('.town-heading'),actions:box('.town-actions'),character:box('#town-character'),exit:box('#town-exit'),map:box('.town-minimap'),inHeading:!!document.querySelector('.town-heading .town-actions')};
     });
-    assert.ok(geometry.actions.x>=geometry.heading.right+4||geometry.actions.y>=geometry.heading.bottom+4,'town character actions do not cover the place heading');
-    assert.ok(geometry.actions.right<=width&&(geometry.actions.bottom<=geometry.map.y||geometry.actions.right+4<=geometry.map.x),'town actions clear the minimap');
+    if(geometry.inHeading){
+      // Phones: the actions join the heading's own row and 離開 sits in its title bar.
+      for(const control of [geometry.character,geometry.exit])assert.ok(control.x>=geometry.heading.x&&control.right<=geometry.heading.right&&control.y>=geometry.heading.y&&control.bottom<=geometry.heading.bottom,'phone town actions sit inside the place heading');
+      assert.ok(geometry.heading.right+4<=geometry.map.x,'the place heading clears the minimap');
+    }else{
+      assert.ok(geometry.actions.x>=geometry.heading.right+4||geometry.actions.y>=geometry.heading.bottom+4,'town character actions do not cover the place heading');
+      assert.ok(geometry.actions.right<=width&&(geometry.actions.bottom<=geometry.map.y||geometry.actions.right+4<=geometry.map.x),'town actions clear the minimap');
+    }
     await panelPage.screenshot({path:fileURLToPath(new URL(`character-entry-${label}.png`,results)),animations:'disabled'});
   }
   await panelPage.setViewportSize({width:1280,height:900});

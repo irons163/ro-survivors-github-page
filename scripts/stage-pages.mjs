@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { cp, mkdir, readdir, readFile, realpath, writeFile } from "node:fs/promises";
 import { constants } from "node:fs";
 import { createHash } from "node:crypto";
@@ -11,7 +12,7 @@ export const QA_REPOSITORY = "irons163/ro-survivors-github-page";
 const root = fileURLToPath(new URL("../", import.meta.url));
 const hash = source => createHash("sha256").update(source).digest("hex").slice(0, 16);
 
-export async function buildQaPages({ gameRoot, output, repository, testHook = "" }) {
+export async function buildQaPages({ gameRoot, output, repository, testHook = "", normalWorker }) {
   if (repository !== QA_REPOSITORY) throw new Error("QA Pages 只允許建立於 irons163 下游");
   const { build, transform } = await import("esbuild");
   let html = await readFile(path.join(gameRoot, "index.html"), "utf8");
@@ -59,7 +60,8 @@ export async function buildQaPages({ gameRoot, output, repository, testHook = ""
     const body = JSON.stringify(entries), name = `asset-pack-${folder}-${hash(body)}.json`;
     packs[folder] = name; packFiles.push({ name, body });
   }
-  const normalWorker = await readFile(path.join(gameRoot, "sw.js"), "utf8");
+  // sw.js in git keeps placeholders; QA reuses the cache versions the published copy gets.
+  normalWorker ??= renderWorker(gameRoot);
   const assets = normalWorker.match(/const ASSETS = '(ro-assets-[a-f0-9]+)'/)?.[1];
   const shell = normalWorker.match(/const SHELL = '(ro-shell-[a-f0-9]+)'/)?.[1];
   if (!assets || !shell) throw new Error("QA 找不到正常遊戲的快取版本，拒絕產生未分版快取");
@@ -96,7 +98,16 @@ export async function stagePages({ output, repository = "", branch = "", qa = fa
   if ((await readdir(output)).length) throw new Error("Pages 輸出目錄必須為空，避免覆寫既有檔案");
   await cp(gameRoot, output, { recursive: true, mode: constants.COPYFILE_FICLONE,
     filter: entry => entry !== path.join(gameRoot, "backup-info") });
-  if (qa) await buildQaPages({ gameRoot, output: path.join(output, "qa"), repository });
+  // sw.js in git keeps placeholders; fill in the cache versions from the files
+  // actually published, before /qa/ is added so QA files never enter the precache.
+  const normalWorker = renderWorker(output);
+  await writeFile(path.join(output, "sw.js"), normalWorker);
+  if (qa) await buildQaPages({ gameRoot, output: path.join(output, "qa"), repository, normalWorker });
+}
+
+export function renderWorker(gameRoot) {
+  const script = fileURLToPath(new URL("./precache.py", import.meta.url));
+  return execFileSync("python3", [script, "--root", gameRoot], { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {

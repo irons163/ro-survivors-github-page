@@ -36,7 +36,11 @@
 [data-connection="online"] #town-connection { color: #206446; }
 [data-connection="error"] #town-connection,
 [data-connection="reconnecting"] #town-connection { color: #8c3d26; }
+.town-heading-tools { display: flex; gap: 6px; margin-top: 6px; }
+#south-gate-town .town-heading-tools .ro-btn { flex: 1 1 auto; margin: 0; }
 .town-actions { display: flex; gap: 8px; top: max(16px, env(safe-area-inset-top)); right: max(16px, env(safe-area-inset-right)); }
+/* Quick party: top centre, like the one under the central plaza sign. */
+#south-gate-town #town-quick { position: absolute; z-index: 2; top: max(16px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); margin: 0; min-height: 38px; padding-inline: 18px; white-space: nowrap; pointer-events: auto; }
 .town-actions .ro-btn { min-height: 38px; margin: 0; }
 .town-minimap { top: 66px; right: max(16px, env(safe-area-inset-right)); width: 144px; }
 .town-minimap .ro-title { display: flex; justify-content: space-between; gap: 6px; font-size: 12px; }
@@ -55,6 +59,15 @@
   .town-actions { top: max(8px, env(safe-area-inset-top)); right: max(8px, env(safe-area-inset-right)); }
   .town-actions .ro-btn { min-height: 42px; padding-inline: 10px; font-size: 13px; }
   .town-actions .desktop-only { display: none; }
+  /* standalone-town.js moves 人物/組隊 into the heading row and 離開 into its title bar. */
+  #south-gate-town .town-long { display: none; }
+  .town-heading-tools { margin-top: 4px; }
+  .town-heading-tools .town-actions { display: contents; }
+  #south-gate-town .town-heading-tools .ro-btn { min-height: 30px; padding: 2px 8px; font-size: 12px; line-height: 1.2; }
+  .town-heading > .ro-title { padding-right: 52px; }
+  #south-gate-town .town-heading > #town-exit { position: absolute; top: 4px; right: 5px; margin: 0; min-height: 0; height: 24px; padding: 0 9px; font-size: 12px; line-height: 1; }
+  /* The heading fills the top left: sit above the minimap, sharing its right edge and width. */
+  #south-gate-town #town-quick { top: max(8px, env(safe-area-inset-top)); left: auto; right: max(8px, env(safe-area-inset-right)); transform: none; box-sizing: border-box; width: 98px; min-height: 42px; padding-inline: 6px; font-size: 13px; }
   .town-minimap { top: 60px; right: max(8px, env(safe-area-inset-right)); width: 98px; }
   .town-minimap .ro-title { display: grid; justify-content: center; gap: 0; text-align: center; font-size: 11px; }
   .town-minimap-image { margin: 4px; }
@@ -62,6 +75,8 @@
 @media (max-width: 360px) {
   .town-actions { flex-direction: column; align-items: flex-end; gap: 6px; }
   .town-minimap { top: 112px; }
+  /* With a party the actions move to the left, so the minimap sits right under 快速組隊. */
+  #south-gate-town:has(.town-actions.has-party) .town-minimap { top: 60px; }
 }
 /* Keep the native chat controls; only adjust town-specific mobile placement. */
 .in-south-gate-town #lobby-chat { zoom: 1; }
@@ -81,3 +96,5 @@
 @media (max-height: 450px) {
   .in-south-gate-town .town-minimap { display: none; }
 }
+.in-south-gate-town .town-service-name { cursor: pointer; pointer-events: auto; }
+.in-south-gate-town .town-service-name:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }

@@ -11,7 +11,8 @@ export function createTownRooms({lobby,root,identity,name,stop,notify}) {
   const signs=new Map();
   const opener=button('聊天室連線中…');opener.id='town-room-open';opener.disabled=true;
   opener.setAttribute('aria-keyshortcuts','Alt+C');opener.title='開啟玩家聊天室（Alt+C，也可輸入 /chat）';
-  root.querySelector('.town-place-body').append(opener);
+  const openerSlot=root.querySelector('.town-heading-tools');
+  if(openerSlot)openerSlot.prepend(opener);else root.querySelector('.town-place-body').append(opener);
   const layer=document.createElement('div');layer.className='town-rooms-layer';root.append(layer);
   const panel=document.createElement('section');panel.className='ro-window town-room-panel';panel.hidden=true;
   panel.setAttribute('role','dialog');panel.setAttribute('aria-labelledby','town-room-title');
@@ -26,7 +27,8 @@ export function createTownRooms({lobby,root,identity,name,stop,notify}) {
   const nativeMenuOpen=lobby.menuOpen;
   lobby.menuOpen=function(){return !!current||nativeMenuOpen.call(lobby);};
   const refreshOpener=()=>{
-    opener.textContent=current?'我的聊天室':connection==='online'?'開聊天室':connection==='connecting'?'聊天室連線中…':'聊天室重新連線';
+    // Phones hide .town-long: 聊天室 / 聊天室… keep the heading row short.
+    opener.innerHTML=current?'<span class="town-long">我的</span>聊天室':connection==='online'?'<span class="town-long">開</span>聊天室':connection==='connecting'?'聊天室<span class="town-long">連線中</span>…':'聊天室<span class="town-long">重新連線</span>';
     opener.disabled=connection==='connecting';
   };
   function appendMessage(message){
