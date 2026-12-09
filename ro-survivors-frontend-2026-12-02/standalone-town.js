@@ -37,10 +37,10 @@ function createUI(lobby, area, onExit, onCharacter, onRetry, chatUI) {
   root.innerHTML = `
     <div class="town-heading ro-window">
       <div class="ro-title" role="heading" aria-level="1">普隆德拉南門</div>
-      <div class="town-place-body"><strong>南門入口廣場</strong><span id="town-connection" role="status">正在連線…</span><button class="ro-btn small" id="town-retry" type="button" hidden>重新連線</button></div>
+      <div class="town-place-body"><strong>南門入口廣場</strong><span id="town-connection" role="status">正在連線…</span><button class="ro-btn small" id="town-retry" type="button" hidden>重新連線</button><div class="town-heading-tools"></div></div>
     </div>
     <button class="ro-btn" id="town-quick" type="button" hidden>快速組隊</button>
-    <div class="town-actions"><button class="ro-btn" id="town-character" type="button" aria-keyshortcuts="C">人物 <kbd class="desktop-only">C</kbd></button><button class="ro-btn" id="town-exit" type="button">離開廣場</button></div>
+    <div class="town-actions"><button class="ro-btn" id="town-character" type="button" aria-keyshortcuts="C">人物 <kbd class="desktop-only">C</kbd></button><button class="ro-btn" id="town-exit" type="button">離開<span class="town-long">廣場</span></button></div>
     <aside class="town-minimap ro-window" aria-label="南門活動範圍小地圖">
       <div class="ro-title">活動範圍 <span id="town-count">0 人</span></div>
       <div class="town-minimap-image"><img src="assets/maps/prt_fild08/minimap.png" alt="普隆德拉南門地圖" draggable="false"><span class="town-map-bounds"></span><i class="town-map-self"></i></div>
@@ -54,6 +54,15 @@ function createUI(lobby, area, onExit, onCharacter, onRetry, chatUI) {
     if (event.key === "Enter" || event.key === " ") event.stopPropagation();
   });
   $("#town-retry").addEventListener("click", onRetry);
+  // Phones: 離開 sits in the heading's title bar and 人物/組隊 join the chat
+  // room button in one row inside the heading, instead of a second row below.
+  const compact = window.matchMedia("(max-width: 600px)");
+  const actions = $(".town-actions"), exit = $("#town-exit");
+  const layout = () => {
+    if (compact.matches) { $(".town-heading-tools").append(actions); $(".town-heading > .ro-title").after(exit); }
+    else { $(".town-minimap").before(actions); actions.append(exit); }
+  };
+  layout(); compact.addEventListener("change", layout);
   Object.assign($(".town-map-bounds").style, {
     left: `${area.bounds.x0 / area.w * 100}%`, top: `${area.bounds.y0 / area.h * 100}%`,
     width: `${(area.bounds.x1 - area.bounds.x0) / area.w * 100}%`, height: `${(area.bounds.y1 - area.bounds.y0) / area.h * 100}%`,
@@ -75,7 +84,7 @@ function createUI(lobby, area, onExit, onCharacter, onRetry, chatUI) {
       $("#town-coordinates").textContent = `${Math.floor(x / area.cellSize)}, ${area.h - 1 - Math.floor(y / area.cellSize)}`;
       root.dataset.x = String(Math.round(x)); root.dataset.y = String(Math.round(y));
     },
-    destroy() { root.remove(); },
+    destroy() { compact.removeEventListener("change", layout); root.remove(); },
   };
 }
 
