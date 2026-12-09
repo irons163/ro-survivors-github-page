@@ -339,3 +339,57 @@ export function createStandaloneWikiSection(adapters) {
     },
   };
 }
+
+/** Wiki section for the seasonal Lantern Festival stage. The wiki's stage list
+ * skips it, so its bosses (Bacsojin, the Snake Lord…), their traits, attacks and
+ * the capsule balls and cards they give were documented nowhere in the Librarian. */
+export function createStandaloneFestivalWikiSection(adapters) {
+  const tr = adapters.translate;
+  const stage = () => adapters.stage();
+  const bosses = () => {
+    const current = stage();
+    return current ? [...(current.minis ?? []), current.mvp].filter((boss) => boss?.id) : [];
+  };
+  const cardsLine = (ball) => {
+    const ids = adapters.cardsOfBall(ball);
+    if (!ids.length) return "";
+    const withBonus = ids.length === 1;
+    return ids.map((id) => `<li>${adapters.image(adapters.cardImage(id))} ${escapeHTML(adapters.cardName(id))}`
+      + `${withBonus ? ` <span class="wk-star">${escapeHTML(adapters.cardBonusText(id))}</span>` : ""}</li>`).join("");
+  };
+  const bossHtml = (boss) => {
+    const ball = adapters.ballOf(boss.id);
+    const skills = adapters.skillNames(boss.id);
+    const traits = adapters.traits(boss.id);
+    const reward = ball === undefined ? "" : `<ul><li>${adapters.image(adapters.ballIcon(ball))} <b>${escapeHTML(adapters.ballName(ball))}</b></li>${cardsLine(ball)}</ul>`;
+    return `<div class="wk-gear"><div><b>👑 ${escapeHTML(adapters.monsterName(boss.id))}</b>`
+      + `${traits ? `<small>${escapeHTML(traits)}</small>` : ""}`
+      + `${skills.length ? `<small>${escapeHTML(tr("Ataques", "Attacks", "技能", "Ataques", "攻撃"))}: ${escapeHTML(skills.join(" · "))}</small>` : ""}`
+      + `${reward}</div></div>`;
+  };
+  return {
+    id: "festival",
+    name: () => tr("Festival de los Faroles", "Lantern Festival", "燈籠節頭目", "Festival das Lanternas", "灯籠祭り"),
+    sub: () => tr("Jefes, sus bolas y cartas", "Bosses, their balls and cards", "頭目、扭蛋與卡片", "Chefes, suas bolas e cartas", "ボス、玉、カード"),
+    face: () => { const first = bosses()[0]; const ball = first && adapters.ballOf(first.id); return ball === undefined ? "" : adapters.image(adapters.ballIcon(ball)); },
+    render: () => {
+      const current = stage();
+      const list = bosses();
+      const info = current ? `${current.name} · ${current.place} · Lv ${current.levels} · Tier ${current.tier}` : "";
+      return `${adapters.banner(
+        tr("Festival de los Faroles", "Lantern Festival", "燈籠節頭目", "Festival das Lanternas", "灯籠祭り"),
+        info,
+        tr("Stage", "Stage", "季節關卡", "Fase", "ステージ"),
+      )}${adapters.paragraph(tr(
+        "Cada jefe suelta una bola del Festival: de ella salen cosméticos y la carta del jefe, muy rara vez. Las bolas se abren en la máquina de la plaza.",
+        "Each boss drops a Festival ball: cosmetics and the boss's card, very rarely, come out of it. Balls are opened at the machine in the plaza.",
+        "每個頭目都會掉落一顆節慶扭蛋，扭蛋中會開出造型，並以極低機率開出該頭目的卡片。扭蛋在廣場的機器開啟。",
+        "Cada chefe solta uma bola do Festival: dela saem cosméticos e a carta do chefe, muito raramente. As bolas se abrem na máquina da praça.",
+        "各ボスはフェスティバルの玉をドロップします。玉からはコスチュームと、ごくまれにそのボスのカードが出ます。玉は広場のマシンで開けます。",
+      ))}${adapters.box(
+        `${escapeHTML(tr("Jefes", "Bosses", "頭目", "Chefes", "ボス"))} <span class="wk-count">${list.length}</span>`,
+        `<div class="wk-gears">${list.map(bossHtml).join("")}</div>`,
+      )}`;
+    },
+  };
+}

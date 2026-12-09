@@ -339,3 +339,31 @@ test("wiki section lists collection-only gear, skipping stage drops, with equipp
   assert.match(html, /Card 4003[\s\S]*Collection shop/);
   assert.doesNotMatch(html, /Card 4007/);
 });
+
+test("festival wiki section lists each boss with traits, attacks, ball and cards", async () => {
+  const { createStandaloneFestivalWikiSection } = await import("../ro-survivors-frontend-2026-12-02/standalone-content.js");
+  const section = createStandaloneFestivalWikiSection({
+    translate: (_es, en) => en,
+    stage: () => ({ name: "Festival", place: "Louyang", levels: "26–30", tier: 2, minis: [{ id: "rabbit" }], mvp: { id: "bacsojin" } }),
+    monsterName: (id) => `Boss <${id}>`,
+    traits: (id) => (id === "bacsojin" ? "Demi-human · Water · Large" : ""),
+    skillNames: (id) => (id === "bacsojin" ? ["Jade fan", "Paper cranes"] : []),
+    ballOf: (id) => ({ rabbit: 0, bacsojin: 1 })[id],
+    ballName: (ball) => `Ball ${ball}`,
+    ballIcon: (ball) => `ball-${ball}.png`,
+    cardsOfBall: (ball) => (ball === 0 ? [1, 2] : [3]),
+    cardName: (id) => `Card ${id}`,
+    cardImage: (id) => `card-${id}.png`,
+    cardBonusText: (id) => `bonus ${id}`,
+    image: (src) => `<img src="${src}">`,
+    banner: (title, info) => `<banner>${title}${info}</banner>`,
+    paragraph: (text) => `<p>${text}</p>`,
+    box: (title, body) => `<box>${title}${body}</box>`,
+  });
+  const html = section.render();
+  assert.match(html, /Louyang/);
+  assert.match(html, /Boss &lt;bacsojin&gt;[\s\S]*Demi-human · Water · Large[\s\S]*Jade fan · Paper cranes[\s\S]*Ball 1[\s\S]*Card 3[\s\S]*bonus 3/);
+  assert.match(html, /Boss &lt;rabbit&gt;[\s\S]*Ball 0[\s\S]*Card 1[\s\S]*Card 2/);
+  assert.doesNotMatch(html, /bonus 1/);
+  assert.equal(section.id, "festival");
+});
