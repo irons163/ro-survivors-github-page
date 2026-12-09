@@ -364,7 +364,7 @@ try{
   const pickerLayout=page=>page.evaluate(()=>{
     const cards=[...document.querySelectorAll("#pk-cards .pk-card")].map(card=>card.getBoundingClientRect()),first=cards[0];
     const tops=cards.map(card=>card.top);
-    return{count:cards.length,rows:Math.max(...tops)-Math.min(...tops)<first.height/2?1:2,top:Math.min(...cards.map(card=>card.top)),bottom:Math.max(...cards.map(card=>card.bottom)),
+    return{count:cards.length,centre:(Math.min(...cards.map(card=>card.left))+Math.max(...cards.map(card=>card.right)))/2-innerWidth/2,rows:Math.max(...tops)-Math.min(...tops)<first.height/2?1:2,top:Math.min(...cards.map(card=>card.top)),bottom:Math.max(...cards.map(card=>card.bottom)),
       backdrop:getComputedStyle(document.getElementById("picker")).pointerEvents,card:{x:first.x+first.width/2,y:first.y+first.height/2},x:window.__partyTest.world().player.x};
   });
   await a.page.waitForTimeout(1800);
@@ -374,6 +374,7 @@ try{
   report.pickerLayouts={desktop:desktopPicker,phone:phonePicker};
   assert.equal(await c.page.locator("#pk-timer").evaluate(el=>getComputedStyle(el,"::after").content),'" (可按數字鍵選取)"');
   for(const layout of [desktopPicker,phonePicker]){assert.ok(layout.count>=1);assert.equal(layout.rows,1);assert.equal(layout.backdrop,"none");}
+  for(const layout of [desktopPicker,phonePicker])assert.ok(Math.abs(layout.centre)<12,"the card row is centred");
   assert.ok(desktopPicker.top>390,"desktop cards sit below the player's head");
   assert.ok(phonePicker.bottom<844/2,"phone cards sit above the player");
   // A keyboard picks with number keys; whoever has picked keeps fighting without waiting for the rest.
