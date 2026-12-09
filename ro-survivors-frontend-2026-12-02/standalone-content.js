@@ -10,6 +10,8 @@ export const STANDALONE_GEAR_IDS = Object.freeze([
   1950, 1954, 1958, 1964, 1217, 13006, 2322, 2527,
 ]);
 export const STANDALONE_CARD_IDS = Object.freeze([4003, 4007, 4085, 4143, 4144]);
+// Baphomet Card [Prize]: handed out by the Ms008 challenge, never dropped by a stage.
+export const MS008_PRIZE_CARD_ID = 4147;
 
 const gearIds = new Set(STANDALONE_GEAR_IDS);
 const cardIds = new Set(STANDALONE_CARD_IDS);
@@ -268,6 +270,27 @@ export function createStandaloneWikiSection(adapters) {
       ? tr("Todos los jobs", "All jobs", "所有職業", "Todas as classes", "全職業")
       : [...new Set(names)].join(" / ");
   };
+  const cardEntries = () => {
+    const dropped = adapters.droppedCardIds();
+    return [...STANDALONE_CARD_IDS, MS008_PRIZE_CARD_ID].flatMap((id) => {
+      const definition = adapters.cardDefinitions?.[id];
+      return isRecord(definition) && !dropped.has(id) ? [{ id, definition }] : [];
+    });
+  };
+  const cardSource = (id) => id === MS008_PRIZE_CARD_ID
+    ? tr("Premio del desafío de Ms008", "Ms008 challenge prize", "Ms008 挑戰獎勵", "Prêmio do desafio de Ms008", "Ms008チャレンジの報酬")
+    : tr("Tienda de colección", "Collection shop", "收藏商店", "Loja da coleção", "コレクションショップ");
+  const cardGroups = () => {
+    const list = cardEntries();
+    return adapters.cardGroupOrder.flatMap((group) => {
+      const items = list.filter((entry) => entry.definition.compound === group);
+      return items.length ? [{ title: adapters.cardGroupName(group), items }] : [];
+    });
+  };
+  const cardHtml = ({ id }) => `<div class="wk-gear wk-card">${adapters.image(adapters.cardImage(id))}<div>`
+    + `<b>${escapeHTML(adapters.cardName(id))}</b>`
+    + `<span class="wk-star">${escapeHTML(adapters.cardBonusText(id))}</span>`
+    + `<small>${escapeHTML(cardSource(id))}</small></div></div>`;
   const card = ({ id, definition }) => {
     const picture = adapters.itemIcon(id);
     return `<div class="wk-gear">${picture ? adapters.image(picture) : ""}<div><b>${escapeHTML(adapters.itemName(id))}</b>`
@@ -296,11 +319,11 @@ export function createStandaloneWikiSection(adapters) {
     render: () => {
       const list = entries();
       const note = tr(
-        "Se compra con Puntos Kafra en el Colección del comerciante de armas de la plaza: equipo común de tier 1. Cada pieza muestra los jobs que pueden llevarla.",
-        "Bought with Kafra Points in the weapon merchant's Collection shop in the plaza: common tier 1 gear. Each piece lists the jobs that can wear it.",
-        "在廣場的武器商人處用卡普拉點數於「收藏商店」購買：第 1 階普通品質裝備。每件裝備下方列出可使用的職業。",
-        "Compra-se com Pontos Kafra na Coleção do comerciante de armas da praça: equipamento comum do tier 1. Cada peça mostra as classes que podem usá-la.",
-        "広場の武器商人のコレクションでカプラポイントで購入します。Tier 1のコモン装備です。各装備を使える職業を表示します。",
+        "Equipo y cartas que no caen en los stages. Se compran con Puntos Kafra en el Colección del comerciante de armas de la plaza (equipo común de tier 1); la Baphomet Card [Premio] viene del desafío de Ms008. Cada pieza muestra los jobs que pueden llevarla.",
+        "Gear and cards that don't drop in stages. Bought with Kafra Points in the weapon merchant's Collection shop in the plaza (common tier 1 gear); the Baphomet Card [Prize] comes from the Ms008 challenge. Each piece lists the jobs that can wear it.",
+        "不會從關卡掉落的裝備與卡片。在廣場的武器商人處用卡普拉點數於「收藏商店」購買（第 1 階普通品質裝備）；巴風特卡片 [獎勵] 來自 Ms008 挑戰。每件裝備下方列出可使用的職業。",
+        "Equipamento e cartas que não caem nas fases. Compram-se com Pontos Kafra na Coleção do comerciante de armas da praça (equipamento comum do tier 1); a Baphomet Card [Prêmio] vem do desafio de Ms008. Cada peça mostra as classes que podem usá-la.",
+        "ステージでドロップしない装備とカード。広場の武器商人のコレクションでカプラポイントで購入します（Tier 1のコモン装備）。バフォメットカード［報酬］はMs008チャレンジの報酬です。各装備を使える職業を表示します。",
       );
       return `${adapters.banner(
         tr("Colección", "Collection", "收藏商店專屬", "Coleção", "コレクション"),
@@ -309,6 +332,9 @@ export function createStandaloneWikiSection(adapters) {
       )}${adapters.paragraph(note)}${groups(list).map((group) => adapters.box(
         `${escapeHTML(group.title)} <span class="wk-count">${group.items.length}</span>`,
         `<div class="wk-gears">${group.items.map(card).join("")}</div>`,
+      )).join("")}${cardGroups().map((group) => adapters.box(
+        `${escapeHTML(tr("Cartas", "Cards", "卡片", "Cartas", "カード"))} · ${escapeHTML(group.title)} <span class="wk-count">${group.items.length}</span>`,
+        `<div class="wk-gears">${group.items.map(cardHtml).join("")}</div>`,
       )).join("")}`;
     },
   };

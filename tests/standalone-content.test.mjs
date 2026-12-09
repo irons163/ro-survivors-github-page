@@ -314,6 +314,13 @@ test("wiki section lists collection-only gear, skipping stage drops, with equipp
     itemIcon: (id) => `icon-${id}.png`,
     canEquip: (character, definition) => !definition.jobs || definition.jobs.includes(character.job),
     droppedIds: () => new Set([2299]),
+    cardDefinitions: { 4003: { compound: "armor" }, 4007: { compound: "armor" }, 4147: { compound: "weapon" } },
+    droppedCardIds: () => new Set([4007]),
+    cardName: (id) => `Card ${id}`,
+    cardImage: (id) => `card-${id}.png`,
+    cardBonusText: (id) => `bonus ${id}`,
+    cardGroupOrder: ["weapon", "armor"],
+    cardGroupName: (group) => group,
     jobs: () => [{ key: "ninja", name: "Ninja" }, { key: "thief", name: "Thief" }],
     weaponTypeName: (wtype) => (wtype === "수리검" ? "Huuma" : null),
     slotName: (slot) => slot,
@@ -328,4 +335,7 @@ test("wiki section lists collection-only gear, skipping stage drops, with equipp
   assert.match(html, /<small>Ninja<\/small>/);
   assert.match(html, /All jobs/);
   assert.doesNotMatch(html, /Item &lt;2299&gt;/);
+  assert.match(html, /Card 4147[\s\S]*bonus 4147[\s\S]*Ms008 challenge prize/);
+  assert.match(html, /Card 4003[\s\S]*Collection shop/);
+  assert.doesNotMatch(html, /Card 4007/);
 });
