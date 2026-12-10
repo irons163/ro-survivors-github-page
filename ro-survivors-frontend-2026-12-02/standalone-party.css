@@ -101,13 +101,13 @@ body.in-standalone-party-battle #picker .pk-badge { top: -9px; padding: 1px 8px;
 body.in-standalone-party-battle #picker .pk-lines { margin-top: 4px; padding-top: 4px; gap: 2px; }
 body.in-standalone-party-battle #picker .pk-lines li { font-size: var(--fs-sm); line-height: 1.3; }
 body.in-standalone-party-battle #picker .pk-ribbon span { top: 10px; right: -40px; font-size: var(--fs-xs); }
-/* Long descriptions are cut at a max-height per layout below. The fade is set in
-   px at that cut, so a short list that fits stays fully clear. */
+/* Long descriptions are cut at a max-height per layout below: whole lines (4, 3
+   on short landscape) stay clear and the fade covers only the next half line. */
 /* Wide screens: a centred row above the skill bar, below the player. */
 @media (orientation: landscape) and (min-height: 501px) {
   body.in-standalone-party-battle #picker { align-items: flex-end; padding-top: 0; padding-bottom: calc(env(safe-area-inset-bottom) + 140px); }
   body.in-standalone-party-battle #picker .pk-slot { width: 144px; }
-  body.in-standalone-party-battle #picker .pk-lines { max-height: 76px; overflow: hidden; -webkit-mask-image: linear-gradient(#000 66px, transparent 76px); mask-image: linear-gradient(#000 66px, transparent 76px); }
+  body.in-standalone-party-battle #picker .pk-lines { max-height: 78px; overflow: hidden; -webkit-mask-image: linear-gradient(#000 69px, transparent 78px); mask-image: linear-gradient(#000 69px, transparent 78px); }
 }
 @media (orientation: portrait) {
   body.in-standalone-party-battle #picker { --party-pick-top: 236px; }
@@ -120,7 +120,7 @@ body.in-standalone-party-battle #picker .pk-ribbon span { top: 10px; right: -40p
   body.in-standalone-party-battle #picker .pk-slot { width: max(96px, calc((100vw - 48px) / var(--n, 3) / var(--ui) - 6px)); }
   body.in-standalone-party-battle #picker .pk-card { padding: 22px 5px 6px; }
   body.in-standalone-party-battle #picker .pk-art { display: none; }
-  body.in-standalone-party-battle #picker .pk-lines { max-height: 57px; overflow: hidden; -webkit-mask-image: linear-gradient(#000 47px, transparent 57px); mask-image: linear-gradient(#000 47px, transparent 57px); }
+  body.in-standalone-party-battle #picker .pk-lines { max-height: 71px; overflow: hidden; -webkit-mask-image: linear-gradient(#000 63px, transparent 71px); mask-image: linear-gradient(#000 63px, transparent 71px); }
   body.in-standalone-party-battle #picker .pk-name { font-size: var(--fs-md); }
   body.in-standalone-party-battle #picker .pk-sub, body.in-standalone-party-battle #picker .pk-lines li { font-size: var(--fs-xs); }
   /* Narrow cards: the key number sits in the top-right corner and the rarity
@@ -145,7 +145,7 @@ body.in-standalone-party-battle #picker .pk-ribbon span { top: 10px; right: -40p
   body.in-standalone-party-battle #picker #pk-cards { flex-wrap: wrap; max-width: calc(420px / var(--ui) + 8px); gap: 6px; padding: 10px 4px 4px; }
   body.in-standalone-party-battle #picker .pk-slot { width: max(96px, min(138px, calc(420px / var(--n, 3) / var(--ui) - 6px))); }
   body.in-standalone-party-battle #picker .pk-card { padding: 20px 6px 5px; }
-  body.in-standalone-party-battle #picker .pk-lines { max-height: 44px; overflow: hidden; -webkit-mask-image: linear-gradient(#000 34px, transparent 44px); mask-image: linear-gradient(#000 34px, transparent 44px); }
+  body.in-standalone-party-battle #picker .pk-lines { max-height: 56px; overflow: hidden; -webkit-mask-image: linear-gradient(#000 48px, transparent 56px); mask-image: linear-gradient(#000 48px, transparent 56px); }
   body.in-standalone-party-battle #picker .pk-name { font-size: var(--fs-md); }
   body.in-standalone-party-battle #picker .pk-sub, body.in-standalone-party-battle #picker .pk-lines li { font-size: var(--fs-xs); }
 }
