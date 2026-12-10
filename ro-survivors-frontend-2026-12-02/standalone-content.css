@@ -148,6 +148,8 @@
   cursor: pointer;
   touch-action: manipulation;
 }
+/* Speed reads as one short row: icon beside "2×". */
+#battle-controls .battle-control[data-battle-control="speed"] { flex-direction: row; gap: 3px; }
 .battle-control-icon { display: flex; }
 .battle-control-icon svg { width: 14px; height: 14px; }
 .battle-control-label { white-space: nowrap; }

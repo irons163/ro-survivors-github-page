@@ -78,12 +78,15 @@ export function mountBattleControls({ game, enabled, text, getSpeed, setSpeed,
   pickLevel, pickChest, closePicker, checkpoint, dropName, toast,
   root = document.getElementById("battle-controls"), storage }) {
   if (!root || !enabled || game.endless || game.isStory || game.coop && !game.standaloneParty) return null;
-  // The auto group starts collapsed; the player's last choice is remembered.
-  let compact = false, autoOpen = false, settingsStorage;
+  // The auto group starts open on desktop and collapsed on phones (touch or narrow screens),
+  // where it would cover the battle; the player's last choice is remembered either way.
+  let compact = false, settingsStorage;
+  let autoOpen = !globalThis.matchMedia?.("(pointer: coarse), (max-width: 720px)").matches;
   try {
     settingsStorage = storage ?? globalThis.localStorage;
     compact = !game.standaloneParty && settingsStorage?.getItem(COMPACT_KEY) === "1";
-    autoOpen = settingsStorage?.getItem(AUTO_OPEN_KEY) === "1";
+    const saved = settingsStorage?.getItem(AUTO_OPEN_KEY);
+    if (saved === "1" || saved === "0") autoOpen = saved === "1";
   } catch { /* Session-only setting. */ }
   const labels = {
     compact: () => text("Omitir presentación del botín", "Skip drop display", "略過掉落展示", "Pular exibição dos drops", "ドロップ表示を省略"),
@@ -97,7 +100,7 @@ export function mountBattleControls({ game, enabled, text, getSpeed, setSpeed,
     autoPick: () => text("Cartas", "Cards", "選取卡片", "Cartas", "スキル"),
     autoChest: () => text("Cofre", "Chest", "選取寶箱", "Baú", "宝箱"),
     autoDeity: () => text("Deity", "Deity", "選取神祇", "Deity", "神格"),
-    speed: () => text(`${getSpeed()}×`, `${getSpeed()}×`, `速度 ${getSpeed()}×`, `${getSpeed()}×`, `速度 ${getSpeed()}×`),
+    speed: () => `${getSpeed()}×`,
   };
   const hints = {
     compact: text("Omite la presentación del botín; conserva los premios.", "Show drops as brief notices; keep every reward.", "略過掉落展示，改用簡短提示；獎勵照常取得。", "Mostra drops em avisos curtos; mantém os prêmios.", "報酬をそのまま獲得し、表示を短い通知にします。"),
@@ -189,7 +192,8 @@ export function mountBattleControls({ game, enabled, text, getSpeed, setSpeed,
       const suffix = key === "speed" ? ` ${getSpeed()}×` : `${text(": ", ": ", "：", ": ", "：")}${active ? on : off}`;
       const fullLabel = labels[key]() + suffix;
       button.querySelector(".battle-control-label").textContent = shortLabels[key]();
-      button.setAttribute("aria-label", shortLabels[key]() + (key === "speed" ? "" : suffix));
+      // The speed button shows only "2×"; its accessible name still says what it is.
+      button.setAttribute("aria-label", key === "speed" ? fullLabel : shortLabels[key]() + suffix);
       button.title = `${fullLabel}\n${hints[key]}`;
       button.classList.toggle("active", active);
       button.disabled = game.player.dead;

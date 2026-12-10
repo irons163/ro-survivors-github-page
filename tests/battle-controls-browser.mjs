@@ -58,17 +58,16 @@ try {
   assert.equal(await page.locator("#battle-controls > button").getAttribute("data-battle-control"), "speed");
   const autoTitle = page.locator("#battle-auto-title");
   assert.equal(await autoTitle.textContent(), "自動");
-  assert.equal(await autoTitle.getAttribute("aria-expanded"), "false", "The auto group starts collapsed");
-  assert.equal(await control("autoPick").isVisible(), false);
-  await autoTitle.click();
-  assert.equal(await autoTitle.getAttribute("aria-expanded"), "true");
+  assert.equal(await autoTitle.getAttribute("aria-expanded"), "true", "Desktop starts with the auto group open");
   assert.equal(await control("autoPick").isVisible(), true);
   await autoTitle.click();
+  assert.equal(await autoTitle.getAttribute("aria-expanded"), "false");
   assert.equal(await control("autoPick").isVisible(), false);
   assert.equal(await page.evaluate(() => window.__battleTest.speed()), 1, "Collapsing does not touch battle state");
-  await autoTitle.click();
   await page.evaluate(() => window.__battleTest.start());
-  assert.equal(await autoTitle.getAttribute("aria-expanded"), "true", "The open group is remembered");
+  assert.equal(await autoTitle.getAttribute("aria-expanded"), "false", "The collapsed group is remembered");
+  await autoTitle.click();
+  assert.equal(await control("autoPick").isVisible(), true);
   assert.deepEqual(await page.locator(".battle-auto-controls .battle-control-label").allTextContents(), ["略過展示", "選取卡片", "選取寶箱", "選取神祇"]);
   assert.equal(await page.evaluate(() => window.__battleTest.speed()), 1);
 
@@ -84,7 +83,8 @@ try {
   await page.keyboard.press("Enter");
   assert.equal(await page.evaluate(() => window.__battleTest.speed()), 2);
   assert.equal(await page.locator("#speed-btn").isVisible(), false, "Keep a single speed indicator");
-  assert.equal(await control("speed").getAttribute("aria-label"), "速度 2×");
+  assert.equal(await control("speed").getAttribute("aria-label"), "戰鬥加速 2×");
+  assert.equal(await control("speed").locator(".battle-control-label").textContent(), "2×");
 
   await control("autoPick").click();
   await control("autoChest").click();
@@ -236,7 +236,8 @@ try {
       await page.goto(url,{waitUntil:"domcontentloaded"});
       await page.waitForFunction(()=>window.__battleTest&&!document.querySelector("#sp-play").disabled,undefined,{timeout:120000});
       await page.evaluate(()=>window.__battleTest.start());
-      await page.locator("#battle-auto-title")[touch?"tap":"click"]();
+      assert.equal(await page.locator("#battle-auto-title").getAttribute("aria-expanded"), String(!touch), "Phones start collapsed, desktops open");
+      if(touch) await page.locator("#battle-auto-title").tap();
       await control("speed")[touch?"tap":"click"]();
       await control("autoPick")[touch?"tap":"click"]();
       assert.equal(await page.evaluate(()=>window.__battleTest.speed()),2);
