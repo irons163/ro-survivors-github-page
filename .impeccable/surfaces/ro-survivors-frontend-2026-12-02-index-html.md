@@ -32,3 +32,21 @@ Mode: Read alongside the primary play task. Preserve the existing logo artwork, 
 The logo moves upward in the left column, with a single native window below it showing the current release's date, version, and player-facing notes from `release.json`. Its complete-history action opens the existing news window; both surfaces share the same request and release data.
 
 At narrow portrait widths, DOM and focus order remain logo, play, updates, footer. The title screen scrolls vertically; short screens keep the copyright footer in normal flow and the world backdrop fixed. The preview is hidden during character selection and native update/checking states, and title-screen scrolling resets when leaving. Loading or unavailable release data never blocks play.
+
+## South-gate librarian questions
+
+Mode: Operate, a scoped extension of the incumbent RO service windows.
+
+THESIS: Players can ask the librarian about this game's Wiki and their current character without leaving the south gate.
+
+OWN-WORLD: Preserve the established blue RO title bars, beveled buttons, light message surfaces, type stack and visible game terrain. The only new icon is an outlined book; no new raster assets or visual identity.
+
+STORY: Open the bottom-right entry, ask a gameplay question, read the answer and expand its Wiki/save evidence. Re-read current progress on every question. Refuse unrelated and project/code questions. Loading, unavailable service, retry and missing knowledge remain explicit.
+
+FIRST VIEWPORT: The compact book-and-label entry sits at the bottom right below the party window. Opening creates a bounded, scrollable service window directly above it, with a close button, transcript, source disclosure and a labeled composer. On phones it fits the viewport; landscape prioritizes the transcript and composer. Closing restores entry focus. Enter sends, Shift+Enter adds a line, Escape closes without opening character equipment.
+
+FORM: seed: none (pinned). User: “入口做在畫面右下角，僅限南門，且如果進入打怪時(人物離開南門)要隱藏。” The existing RO service-window form is retained. Town teardown removes the entry/window and cancels pending requests, including when battle starts; return mounts one fresh instance.
+
+FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance.
+
+Extension evidence: `standalone-guide-browser.mjs` captures desktop, portrait, landscape and battle, and verifies current-save reads, refusals, source disclosure, keyboard close, request cancellation, battle return, network retry and town exit. The established system is preserved; no DESIGN.md replacement or new shipping raster is involved.

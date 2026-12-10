@@ -12,3 +12,4 @@ server/.secrets/
 !ro-survivors-frontend-2026-12-02/standalone-town-chat-protocol.js
 !ro-survivors-frontend-2026-12-02/standalone-town-protocol.js
 !ro-survivors-frontend-2026-12-02/standalone-falcon.js
+!ro-survivors-frontend-2026-12-02/standalone-guide-progress.js

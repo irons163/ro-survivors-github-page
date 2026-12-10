@@ -1,0 +1,38 @@
+# Production: only Caddy and this service join the dedicated proxy network.
+# No host port is exposed; Caddy owns the existing /game-guide/ HTTPS path.
+services:
+  guide:
+    image: ro-game-guide:${GUIDE_VERSION:?Set the release version}
+    build:
+      context: ..
+      dockerfile: server/Dockerfile.guide
+    restart: unless-stopped
+    init: true
+    environment:
+      GUIDE_ALLOWED_ORIGINS: ${GUIDE_ALLOWED_ORIGINS:?Set the allowed game origins}
+      GUIDE_TRUST_PROXY: '1'
+      GUIDE_MODEL_ENDPOINT: ${GUIDE_MODEL_ENDPOINT:-}
+      GUIDE_MODEL: ${GUIDE_MODEL:-}
+      GUIDE_MODEL_API_KEY: ${GUIDE_MODEL_API_KEY:-}
+      NODE_OPTIONS: --max-old-space-size=128
+    networks:
+      proxy:
+        aliases:
+          - ro-game-guide
+    read_only: true
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 64
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    logging:
+      driver: json-file
+      options:
+        max-size: 5m
+        max-file: '2'
+networks:
+  proxy:
+    external: true
+    name: ${GUIDE_PROXY_NETWORK:?Set the dedicated proxy network}
