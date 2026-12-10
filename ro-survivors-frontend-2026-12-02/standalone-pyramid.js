@@ -107,3 +107,64 @@ export const PYRAMID_WAVES = Object.freeze([
   { from: 480, to: 600, pool: ["ancient_mummy", "mimic", "isis", "whisper", "mummy"], perSecond: 4.6, maxAlive: 248 },
   { from: 600, to: 720, pool: ["ancient_mummy", "isis", "mimic", "skeleton", "mummy"], perSecond: 5.6, maxAlive: 300 },
 ].map(wave => Object.freeze({ ...wave, pool: Object.freeze(wave.pool) })));
+
+// Party Pyramid: the native flow field starts from the local player only, so a
+// monster chasing a teammate behind a wall would walk toward the host instead.
+// Seed the field from every living party member and remember which member each
+// cell leads to, so a monster chases the member it can actually reach first.
+const UNREACHED = 65535;
+const STEPS = Object.freeze([[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]);
+const MULTI_FLOW = -2;
+
+function partyFlowSources(game) {
+  const allies = game.coop?.allies?.() ?? [];
+  if (!allies.length) return null;
+  return game.player.dead ? allies : [game.player, ...allies];
+}
+
+export function updatePyramidPartyFlow(game) {
+  const walk = game.walk;
+  if (game.stageId !== "pyramid" || !walk || !game.coop) return false;
+  const players = partyFlowSources(game);
+  if (!players) return false;
+  const cells = players.map(player => walk.cellOf(player.x, player.y));
+  const key = `${cells.join(",")}|${walk.warpsKey}`;
+  walk.flowPlayers = players;
+  if (walk.flowCell === MULTI_FLOW && walk.partyFlowKey === key) return true;
+  const { w, h, mask, dist, queue } = walk;
+  const owner = walk.flowOwner ?? (walk.flowOwner = new Uint8Array(w * h));
+  dist.fill(UNREACHED);
+  let head = 0, tail = 0;
+  cells.forEach((cell, index) => {
+    if (cell < 0 || dist[cell] === 0) return;
+    dist[cell] = 0; owner[cell] = index; queue[tail++] = cell;
+  });
+  while (head < tail) {
+    const cell = queue[head++], x = cell % w, y = (cell - x) / w, next = dist[cell] + 1, from = owner[cell];
+    for (const [dx, dy] of STEPS) {
+      const nx = x + dx, ny = y + dy;
+      if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+      const target = ny * w + nx;
+      if (!mask[target] || dist[target] <= next || dx && dy && (!mask[y * w + nx] || !mask[ny * w + x])) continue;
+      dist[target] = next; owner[target] = from; queue[tail++] = target;
+    }
+    for (const target of walk.links.get(cell) ?? []) {
+      if (dist[target] <= next) continue;
+      dist[target] = next; owner[target] = from; queue[tail++] = target;
+    }
+  }
+  walk.flowCell = MULTI_FLOW;
+  walk.partyFlowKey = key;
+  return true;
+}
+
+// The party member whose part of the flow field holds this monster, or null
+// outside party Pyramid (the caller keeps its straight-line choice).
+export function pyramidPartyChaseTarget(game, enemy) {
+  const walk = game.walk;
+  if (game.stageId !== "pyramid" || !walk || !game.coop || walk.flowCell !== MULTI_FLOW) return null;
+  const cell = walk.cellOf(enemy.x, enemy.y);
+  if (cell < 0 || walk.dist[cell] === UNREACHED) return null;
+  const target = walk.flowPlayers?.[walk.flowOwner[cell]];
+  return target && !target.dead ? target : null;
+}

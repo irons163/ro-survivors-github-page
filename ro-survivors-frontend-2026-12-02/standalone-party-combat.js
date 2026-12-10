@@ -31,3 +31,13 @@ export function createSharedPartyLoot(game) {
     },
   };
 }
+
+// Announcement for a battle-host change the room service made because the
+// host's tab went to the background. Returns null for other handoffs, which
+// keep their original "the leader left" wording.
+export function partyAwayHostText(why, role, name = "?") {
+  if (why !== "away") return null;
+  if (role === "took") return "隊友切到背景，改由你負責戰鬥運算。";
+  if (role === "gave") return `你切到背景，戰鬥運算已交給 ${name}。`;
+  return `負責運算的隊友切到背景，改由 ${name} 接手。`;
+}

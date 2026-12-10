@@ -1,4 +1,5 @@
-// Audited, fully registered items without an existing local acquisition route.
+// Audited, fully registered items that had no local acquisition route when the
+// shop opened. The knuckles and katars now also drop (standalone-weapon-drops.js).
 // Waghnak (1801), retired ores and the in-run Artifact identities stay excluded.
 export const STANDALONE_GEAR_IDS = Object.freeze([
   5038, 2299, 2256, 5013, 2234, 2311, 2353, 2367, 2515, 2507, 2418,
@@ -241,4 +242,74 @@ export function showStandaloneCollection({ characterId, onBack, ...adapters }) {
   }];
   render();
   return { close: cleanup, store };
+}
+
+/** Wiki section for gear that only the collection shop sells. The wiki's
+ * "Gear by slot" page lists stage drops, so these items (such as the Ninja's
+ * Huuma Shuriken) would otherwise be missing from the Librarian entirely. */
+export function createStandaloneWikiSection(adapters) {
+  const tr = adapters.translate;
+  const getGear = adapters.getGear ?? ((id) => adapters.gearDefinitions?.[id]);
+  const entries = () => {
+    const dropped = adapters.droppedIds();
+    return STANDALONE_GEAR_IDS.flatMap((id) => {
+      const definition = getGear(id);
+      if (!isRecord(definition) || definition.starter || dropped.has(id)
+          || !gearSlots.has(definition.slot)) return [];
+      return [{ id, definition }];
+    });
+  };
+  const jobNames = (definition) => {
+    const jobs = adapters.jobs();
+    const names = jobs.filter((job) => adapters.canEquip(
+      { job: job.key, look: { gender: definition.gender ?? "m" } }, definition,
+    )).map((job) => job.name);
+    return names.length === jobs.length
+      ? tr("Todos los jobs", "All jobs", "所有職業", "Todas as classes", "全職業")
+      : [...new Set(names)].join(" / ");
+  };
+  const card = ({ id, definition }) => {
+    const picture = adapters.itemIcon(id);
+    return `<div class="wk-gear">${picture ? adapters.image(picture) : ""}<div><b>${escapeHTML(adapters.itemName(id))}</b>`
+      + `<small>${escapeHTML(jobNames(definition))}</small></div></div>`;
+  };
+  const groups = (list) => {
+    const map = new Map();
+    for (const entry of list) {
+      const { slot, wtype } = entry.definition;
+      const key = slot === "weapon" ? `weapon:${wtype ?? ""}` : slot;
+      if (!map.has(key)) map.set(key, []);
+      map.get(key).push(entry);
+    }
+    return [...map.entries()].map(([key, items]) => ({
+      title: key.startsWith("weapon:")
+        ? (adapters.weaponTypeName(key.slice(7)) ?? tr("Otras", "Other", "其他", "Outras", "その他"))
+        : adapters.slotName(key),
+      items,
+    }));
+  };
+  return {
+    id: "collection",
+    name: () => tr("Colección", "Collection", "收藏商店專屬", "Coleção", "コレクション"),
+    sub: () => tr("Equipo que no cae en los stages", "Gear that doesn't drop in stages", "不會從關卡掉落的裝備", "Equipamento que não cai nas fases", "ステージでドロップしない装備"),
+    face: () => { const first = entries()[0]; return first ? adapters.image(adapters.itemIcon(first.id)) : ""; },
+    render: () => {
+      const list = entries();
+      const note = tr(
+        "Se compra con Puntos Kafra en el Colección del comerciante de armas de la plaza: equipo común de tier 1. Cada pieza muestra los jobs que pueden llevarla.",
+        "Bought with Kafra Points in the weapon merchant's Collection shop in the plaza: common tier 1 gear. Each piece lists the jobs that can wear it.",
+        "在廣場的武器商人處用卡普拉點數於「收藏商店」購買：第 1 階普通品質裝備。每件裝備下方列出可使用的職業。",
+        "Compra-se com Pontos Kafra na Coleção do comerciante de armas da praça: equipamento comum do tier 1. Cada peça mostra as classes que podem usá-la.",
+        "広場の武器商人のコレクションでカプラポイントで購入します。Tier 1のコモン装備です。各装備を使える職業を表示します。",
+      );
+      return `${adapters.banner(
+        tr("Colección", "Collection", "收藏商店專屬", "Coleção", "コレクション"),
+        tr("Equipo que no cae en los stages", "Gear that doesn't drop in stages", "不會從關卡掉落的裝備", "Equipamento que não cai nas fases", "ステージでドロップしない装備"),
+        tr("Botín", "Loot", "戰利品", "Saque", "戦利品"),
+      )}${adapters.paragraph(note)}${groups(list).map((group) => adapters.box(
+        `${escapeHTML(group.title)} <span class="wk-count">${group.items.length}</span>`,
+        `<div class="wk-gears">${group.items.map(card).join("")}</div>`,
+      )).join("")}`;
+    },
+  };
 }

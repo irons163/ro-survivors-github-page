@@ -9,6 +9,8 @@ const results = new URL("../test-results/updates/", import.meta.url);
 await mkdir(results, { recursive: true });
 const source = await updateControllerSource();
 let version = 1, browser;
+// Versions 4 and 5 are two deploys of the same release.json version.
+const releaseFor = value => `1.${Math.min(value, 4)}.0`;
 const report = { errors: [] };
 const controller = `
 const NC=false,y4=false,initialScene=new URL(location.href).searchParams.get('scene')??'town';
@@ -40,7 +42,7 @@ const server = createServer((request, response) => {
   response.setHeader("Cache-Control", "no-store");
   if (request.url === "/sw.js") {
     response.setHeader("Content-Type", "text/javascript; charset=utf-8");
-    response.end(`const version=${version};self.addEventListener('activate',event=>event.waitUntil(self.clients.claim()));self.addEventListener('message',event=>{if(event.data==='skip-waiting')self.skipWaiting();if(event.data==='version')event.ports[0].postMessage(version);});`);
+    response.end(`const version=${version};self.addEventListener('activate',event=>event.waitUntil(self.clients.claim()));self.addEventListener('message',event=>{if(event.data==='skip-waiting')self.skipWaiting();if(event.data==='version')event.ports[0].postMessage(version);if(event.data?.t==='release?')event.ports[0].postMessage({t:'release',release:${JSON.stringify(releaseFor(version))}});});`);
   } else if (request.url === "/controller.js") {
     response.setHeader("Content-Type", "text/javascript; charset=utf-8"); response.end(`${controller}\nwindow.pageVersion=${version};`);
   } else {
@@ -117,6 +119,25 @@ try {
   await page.waitForFunction(() => navigator.serviceWorker.controller);
   assert.equal(await currentVersion(page), 4);
   report.quietTitleActivates = true;
+
+  // A deploy that keeps the release.json version must not interrupt the town.
+  assert.equal(await page.evaluate(() => new URL(location.href).searchParams.get("scene")), null);
+  const noticesBefore = await page.evaluate(() => window.notices.length);
+  version = 5;
+  await page.evaluate(() => window.registration.update());
+  await page.waitForFunction(() => window.workerVersion("waiting").then(value => value === 5));
+  await page.waitForTimeout(500);
+  assert.equal(await page.locator("#npc-dialog").isVisible(), false);
+  assert.equal(await page.evaluate(() => window.notices.length), noticesBefore);
+  assert.equal(await currentVersion(page), 4, "the town keeps running its current code");
+  assert.equal(navigations, 3);
+  await page.evaluate(() => window.setScene("title"));
+  const sameReleaseNavigation = page.waitForNavigation();
+  assert.equal(await page.evaluate(() => window.__pwa.activate()), true);
+  await sameReleaseNavigation;
+  await page.waitForFunction(() => navigator.serviceWorker.controller);
+  assert.equal(await currentVersion(page), 5, "the title screen applies the waiting fix");
+  report.sameReleaseWaitsSilently = true;
   assert.deepEqual(report.errors, []);
   report.ok = true;
 } catch (error) {

@@ -1,14 +1,12 @@
+import {TOWN_PLAZA_LAYOUT,townPlazaPosition,soloLaunchBlock,requestSoloLaunch} from './standalone-town-services.js';
 // A second entrance to existing expedition and party flows. The NPC is local
 // map scenery, never a Presence participant or a separate copy of the rules.
+// He stands in the south gate's plaza arcs beside the other service NPCs.
 export function townCaptainPosition(area){
-  return area.nearest(area.spawn.x+area.cellSize*5,area.spawn.y-area.cellSize*3);
+  return townPlazaPosition(area,'captain');
 }
 
-export function captainSoloBlock(party){
-  if(party?.working)return '正在處理組隊或出發，請稍候。';
-  if(party?.room)return '請先離開目前隊伍，再進行單人遠征。';
-  return null;
-}
+export const captainSoloBlock=soloLaunchBlock;
 
 export function mountTownCaptain({lobby,area,getParty,onSolo,showDialog,optionsRoot,hasNewStage=()=>false,onQuick=null,getQuick=()=>null}){
   let destroyed=false;
@@ -21,32 +19,23 @@ export function mountTownCaptain({lobby,area,getParty,onSolo,showDialog,optionsR
   }
   function chooseSolo(){
     if(destroyed)return;
-    const party=getParty();
-    if(party?.working){showDialog('遠征隊長','<p>正在處理組隊或出發，請稍候再試。</p>',[{label:'返回南門'}]);return;}
-    if(party?.room){
-      showDialog('單人遠征','<p>你目前已有隊伍。進行單人遠征需要先離隊，隊友不會跟隨出發。</p>',[
-        {label:'留在隊伍',run:open},
-        {label:'離隊並選擇單人關卡',primary:true,run:()=>{
-          if(party.leave()){onSolo(()=>captainSoloBlock(getParty()));}
-          else showDialog('遠征隊長','<p>隊伍正在出發，請稍候。</p>',[{label:'確定'}]);
-        }},
-      ]);decorate(['cancel-solo','leave-solo'],[],['leave-solo']);return;
-    }
-    onSolo(()=>captainSoloBlock(getParty()));
+    const result=requestSoloLaunch({getParty,showDialog,title:'單人遠征',npcTitle:'遠征隊長',closeLabel:'返回南門',
+      text:'<p>你目前已有隊伍。進行單人遠征需要先離隊，隊友不會跟隨出發。</p>',leaveLabel:'離隊並選擇單人關卡',onStay:open,launch:onSolo});
+    if(result==='room')decorate(['cancel-solo','leave-solo'],[],['leave-solo']);
   }
   function open(){
     if(destroyed)return;stop();
     const party=getParty();party?.hide();party?.editingCharacter();
-    // 快速組隊 matches players here who chose the same map and difficulty.
+    // 快速組隊 matches players here who chose the same map.
     const quick=onQuick&&!party?.room&&!getQuick()?.seeking;
-    showDialog('遠征隊長',`<div class="town-captain-menu"><p>選擇單人遠征，或與隊友組隊遠征。</p><p>單人遠征可選擇你已解鎖的關卡、劇情與難度。</p>${quick?'<p>快速組隊：選好地圖與難度，自動和南門裡選了相同設定的玩家組隊出發。</p>':''}</div>`,[
+    showDialog('遠征隊長',`<div class="town-captain-menu"><p>選擇單人遠征，或與隊友組隊遠征。</p><p>單人遠征可選擇你已解鎖的關卡、劇情與難度。</p>${quick?'<p>快速組隊：選好地圖，自動和南門裡選了相同地圖的玩家組隊出發。難度固定為一般、細項為預設、速度 1x。</p>':''}</div>`,[
       {label:'單人遠征',primary:!party?.room,disabled:!!party?.working,run:chooseSolo},
       {label:'組隊',primary:!!party?.room,disabled:!party||party.working,run:()=>party?.open()},
       ...quick?[{label:'快速組隊',disabled:!party||party.working,run:onQuick}]:[],
       {label:'返回南門'},
     ]);decorate(['solo','party',...quick?['quick']:[],'close'],party?.working?['solo','party','quick']:!party?['party','quick']:[],[party?.room?'party':'solo']);
   }
-  lobby.addNpc('captain','npc_knight','遠征隊長','與遠征隊長交談',position.x-lobby.center.x,position.y-lobby.center.y,0,open);
+  lobby.addNpc('captain','npc_knight','遠征隊長','與遠征隊長交談',position.x-lobby.center.x,position.y-lobby.center.y,TOWN_PLAZA_LAYOUT.captain.dir,open);
   const npc=lobby.npcs.find(value=>value.id==='captain');
   const choose=event=>{
     if(event.type==='keydown'&&!['Enter',' '].includes(event.key))return;

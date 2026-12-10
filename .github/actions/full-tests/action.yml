@@ -33,6 +33,9 @@ runs:
     - name: Run south-gate expedition captain browser tests
       shell: bash
       run: npm run test:captain
+    - name: Run south-gate service NPC browser tests
+      shell: bash
+      run: npm run test:town-services
     - name: Run tower browser tests
       shell: bash
       run: npm run test:tower

@@ -38,7 +38,10 @@ const townFixture=`export async function createTownNetwork(options){
   sendChat:async(text,channel)=>({ok:true,text,channel,messageId:crypto.randomUUID()}),sendEmote:async()=>true,resync(){},async close(){closed=true;}};
 }`;
 const hook=`
+// Bound the rendering budget of each real client on shared CI workers.
+Be.fpsCap=true;Be.fpsLimit=15;
 window.__partyTest={
+ frameLimit:()=>Es.ticker.maxFPS,
  lobby:()=>ce,world:()=>W,launch:()=>standalonePartyLaunch,jobs:()=>[...Wt,...za].map(job=>job.id),mvpDuration:()=>tb,lootCatalog:()=>({card:Number(Object.keys(Zt)[0]),egg:Number(Object.keys(B5)[0])}),
  character:()=>st(window.__partyCharacter),
  make(name,job){const c={...OI(job),id:crypto.randomUUID(),name,slot:0,job,look:{gender:'m',hair:1,hairColor:0,cloth:0},record:II(),createdAt:Date.now(),level:1,jobLevel:1};io(c);window.__partyCharacter=c.id;window.dispatchEvent(new Event('ro-local-save-imported'));},
@@ -48,8 +51,10 @@ window.__partyTest={
 };`;
 const feedSource=await readFile(new URL("../ro-survivors-frontend-2026-12-02/standalone-town-chat-feed.js",import.meta.url),"utf8");
 const participants=[];
-const report={liveTown,errors:[],packetKinds:{},battleDestinations:[],sharedReceipts:[]};let browser;
+const assetCache=new Map();
+const report={liveTown,fixtureFPS:15,errors:[],packetKinds:{},battleDestinations:[],sharedReceipts:[]};let browser;
 async function person(name,job,mobile=false,invitation=null){
+  const loadingAt=performance.now();
   const context=await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1280,height:900},isMobile:mobile,hasTouch:mobile,serviceWorkers:"block"});
   if(townBus)await context.grantPermissions(["local-network-access"]);
   let personRef;
@@ -64,6 +69,18 @@ async function person(name,job,mobile=false,invitation=null){
   await page.route("**/standalone-town-config.json",r=>r.fulfill({json:town}));
   if(townBus)await page.route("**/vendor/supabase-client.js",r=>r.fulfill({contentType:"text/javascript",body:townBus.vendorSource}));
 
+  // Routing disables HTTP caching. Reuse exact repository asset bytes across
+  // clients; the standalone suite still checks static HTTP/offline delivery.
+  await page.route("**/assets/**",async route=>{
+    const relative=decodeURIComponent(new URL(route.request().url()).pathname.split('/assets/')[1]??'');
+    if(!relative||relative.split('/').includes('..'))return route.abort();
+    const asset=new URL('../ro-survivors-frontend-2026-12-02/assets/'+relative,import.meta.url);
+    const contentType={png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',webp:'image/webp',json:'application/json',mp3:'audio/mpeg',wav:'audio/wav',ogg:'audio/ogg',woff2:'font/woff2'}[relative.split('.').at(-1)]??'application/octet-stream';
+    try{if(!assetCache.has(asset.href))assetCache.set(asset.href,await readFile(asset));}
+    catch{return route.continue();}
+    await route.fulfill({body:assetCache.get(asset.href),contentType});
+  });
+
   if(townBus)await page.route(url,async route=>{const response=await route.fetch();const headers={...response.headers()};headers['content-security-policy']=headers['content-security-policy'].replace("connect-src 'self'",`connect-src 'self' ${townBus.address}`);await route.fulfill({response,headers});});
   await page.goto(invitation??url,{waitUntil:"domcontentloaded"});
   await page.waitForFunction(()=>window.__partyTest&&!document.querySelector("#sp-play").disabled,null,{timeout:120000});
@@ -71,9 +88,10 @@ async function person(name,job,mobile=false,invitation=null){
   await page.evaluate(({name,job})=>window.__partyTest.make(name,job),{name,job});if(invitation)assert.equal(await page.locator(".party-invite-hint").isVisible(),true);await page.locator("#btn-town").click();
   await page.locator('#south-gate-town[data-connection="online"]').waitFor({timeout:20000});
   await page.locator("#loading").waitFor({state:"hidden",timeout:120000});await page.locator("#town-party").waitFor();
-  const person={page,context,name,inBattle:false,receivedTownMotion:0};participants.push(person);
+  await page.waitForFunction(()=>Math.abs(window.__partyTest.frameLimit()-15)<0.1);
+  const person={page,context,name,job,inBattle:false,receivedTownMotion:0};participants.push(person);
   personRef=person;
-  console.log(`${name}: town ready`);return person;
+  console.log(`${name}: town ready (${Math.round(performance.now()-loadingAt)} ms)`);return person;
 }
 async function openPartyUI(person){if(!await person.page.locator(".standalone-party").isVisible())await person.page.locator("#town-party").click();await person.page.locator(".standalone-party").waitFor();}
 async function hostOf(people){for(const person of people)if(await person.page.evaluate(()=>window.__partyTest.world().coop.isHost))return person;throw Error("No active host");}
@@ -152,10 +170,10 @@ try{
   legacyProbe=await createLegacyChatProbe(legacyClient,town.room,legacyPose);
   await c.page.screenshot({path:fileURLToPath(new URL("party-room-mobile.png",results)),animations:"disabled"});
   await openPartyUI(a);await a.page.screenshot({path:fileURLToPath(new URL("party-room-desktop.png",results)),animations:"disabled"});
-  // The leader reuses the native stage picker, limited to original co-op stages.
+  // The leader reuses the native stage picker, limited to original co-op stages and Pyramid.
   assert.equal(await b.page.locator('[data-party-action="trip"]').count(),0);
   await a.page.locator('[data-party-action="trip"]').click();await a.page.locator('#stages:not(.hidden)').waitFor();
-  assert.deepEqual(await a.page.locator('#stg-list .stg-card').evaluateAll(cards=>cards.map(card=>Number(card.dataset.i))),[0,1,2,3,4,5,6,7,8,9,13]);
+  assert.deepEqual(await a.page.locator('#stg-list .stg-card').evaluateAll(cards=>cards.map(card=>Number(card.dataset.i))),[0,1,2,3,4,5,6,7,8,9,10,13]);
   assert.equal(await a.page.locator('#stg-list .stg-card').count(),PARTY_STAGES.length);
   await a.page.screenshot({path:fileURLToPath(new URL("party-stage-picker.png",results)),animations:"disabled"});
   await a.page.locator('#stg-close').click();await a.page.locator('.standalone-party .party-trip').waitFor();
@@ -236,7 +254,7 @@ try{
         const win=await visible('#town-party-window'),where=`${label} chat ${chatOpen?'open':'closed'}`;
         assert.ok(win.x>=0&&win.y>=0&&win.x+win.width<=size.width+1&&win.y+win.height<=size.height+1,`party window inside viewport (${where})`);
         if(chatOpen)assert.ok(apart(await visible('#lobby-chat'),win),`chat and party window do not overlap (${where})`);
-        for(const control of ['.town-actions','.town-minimap'])assert.ok(apart(await visible(control),win),`${control} and party window do not overlap (${where})`);
+        for(const control of ['.town-heading','.town-actions','.town-minimap'])assert.ok(apart(await visible(control),win),`${control} and party window do not overlap (${where})`);
         for(const target of ['#town-party-window .pw-toggle','#town-party-window .pw-member:last-child','[data-party-window="open"]']){
           await c.page.locator(target).scrollIntoViewIfNeeded();
           const reachable=await c.page.locator(target).evaluate(node=>{const r=node.getBoundingClientRect(),hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return r.bottom<=innerHeight+1&&r.top>=-1&&!!hit&&node.contains(hit);});
@@ -298,6 +316,10 @@ try{
     stopRelay:async()=>chatRelay.close(),startRelay:async()=>{chatRelay=await createTownChatRelay(relayOptions);}});
   for(const person of people)await person.page.evaluate(()=>{const w=window.__partyTest.world();w.spawn=()=>{};for(const weapon of w.weapons)weapon.timer=99999;});
   await runPartyHealingChecks(people,report);
+  // Weapons are off and an MVP is spawned next, so on a slow runner the boss and
+  // leftover mobs can wipe the party before the level-up step. Stay invulnerable
+  // until the rescue check deliberately downs one player.
+  for(const person of people)await person.page.evaluate(()=>{window.__partyTest.world().god=true;});
   let host=await hostOf(people);
   const bossId=await host.page.evaluate(()=>{const w=window.__partyTest.world(),id=w.script.bosses.at(-1).id;w.mvpUntil=w.time+window.__partyTest.mvpDuration();w.spawnBoss(id,w.player.x+320,w.player.y+160);return id;});
   await host.page.waitForFunction(id=>window.__partyTest.world().enemies.some(e=>e.def.id===id&&e.nid),bossId);
@@ -335,7 +357,62 @@ try{
   for(const person of people)await person.page.evaluate(()=>{window.__partyTest.world().autoPick=false;});
   await host.page.evaluate(()=>{const w=window.__partyTest.world();w.gainExp((w.expNext-w.exp+0.1)/w.coop.expMult(w.stats.expMult));});
   for(const person of people)await person.page.waitForFunction(()=>window.__partyTest.world().state==="levelup");
-  for(const person of people){await person.page.evaluate(()=>window.__partyTest.choose());await person.page.waitForTimeout(100);}
+  // Choosing never pauses a party battle: the picker's own clock keeps running,
+  // and whoever has already picked keeps fighting without waiting for the rest.
+  for(const person of people){const before=await person.page.evaluate(()=>window.__partyTest.world().time);await person.page.waitForFunction(t=>window.__partyTest.world().time>t+0.2,before);}
+  // The picker is a compact row that leaves the fight visible and only its buttons take input.
+  const pickerLayout=page=>page.evaluate(()=>{
+    const cards=[...document.querySelectorAll("#pk-cards .pk-card")].map(card=>card.getBoundingClientRect()),first=cards[0];
+    const tops=cards.map(card=>card.top);
+    return{count:cards.length,centre:(Math.min(...cards.map(card=>card.left))+Math.max(...cards.map(card=>card.right)))/2-innerWidth/2,rows:Math.max(...tops)-Math.min(...tops)<first.height/2?1:2,top:Math.min(...cards.map(card=>card.top)),bottom:Math.max(...cards.map(card=>card.bottom)),
+      backdrop:getComputedStyle(document.getElementById("picker")).pointerEvents,card:{x:first.x+first.width/2,y:first.y+first.height/2},x:window.__partyTest.world().player.x};
+  });
+  await a.page.waitForTimeout(1800);
+  const desktopPicker=await pickerLayout(a.page),phonePicker=await pickerLayout(c.page);
+  await a.page.screenshot({path:fileURLToPath(new URL("party-picker-desktop.png",results)),animations:"disabled"});
+  await c.page.screenshot({path:fileURLToPath(new URL("party-picker-mobile.png",results)),animations:"disabled"});
+  report.pickerLayouts={desktop:desktopPicker,phone:phonePicker};
+  assert.equal(await c.page.locator("#pk-timer").evaluate(el=>getComputedStyle(el,"::after").content),'" (可按數字鍵選取)"');
+  for(const layout of [desktopPicker,phonePicker]){assert.ok(layout.count>=1);assert.equal(layout.rows,1);assert.equal(layout.backdrop,"none");}
+  for(const layout of [desktopPicker,phonePicker])assert.ok(Math.abs(layout.centre)<12,"the card row is centred");
+  assert.ok(desktopPicker.top>390,"desktop cards sit below the player's head");
+  assert.ok(phonePicker.bottom<844/2,"phone cards sit above the player");
+  // A keyboard picks with number keys; whoever has picked keeps fighting without waiting for the rest.
+  await a.page.keyboard.press("1");
+  await a.page.waitForFunction(()=>window.__partyTest.world().state==="playing");
+  await a.page.waitForTimeout(300);
+  assert.equal(await a.page.evaluate(()=>window.__partyTest.world().state),"playing");
+  assert.equal(await a.page.locator("#party-wait:not(.hidden)").count(),0);
+  for(const person of [b,c])assert.equal(await person.page.evaluate(()=>window.__partyTest.world().state),"levelup");
+  report.levelChoicesKeepBattleRunning=true;
+  // While still choosing, a desktop player moves with the keyboard and with mouse hold-to-move.
+  const bX=()=>b.page.evaluate(()=>window.__partyTest.world().player.x);
+  let beforeMove=await bX();
+  await b.page.keyboard.down("ArrowRight");await b.page.waitForTimeout(350);await b.page.keyboard.up("ArrowRight");
+  assert.ok(await bX()-beforeMove>20,"keyboard moves while choosing");
+  const ground={x:1100,y:450};
+  assert.equal(await b.page.evaluate(({x,y})=>document.elementFromPoint(x,y)?.tagName,ground),"CANVAS");
+  beforeMove=await bX();
+  await b.page.mouse.move(ground.x,ground.y);await b.page.mouse.down();await b.page.waitForTimeout(600);await b.page.mouse.up();
+  assert.ok(await bX()-beforeMove>20,"mouse hold-to-move works while choosing");
+  assert.equal(await b.page.evaluate(()=>window.__partyTest.world().state),"levelup");
+  report.movesWhileChoosing=true;
+  // On a phone one finger keeps steering with the floating joystick while another taps a card.
+  const stick={x:60,y:500,id:0};
+  assert.equal(await c.page.evaluate(({x,y})=>document.elementFromPoint(x,y)?.tagName,stick),"CANVAS");
+  const touch=await c.page.context().newCDPSession(c.page);
+  await touch.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[stick]});
+  for(let step=1;step<=6;step++){await touch.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[{...stick,x:stick.x+step*12}]});await c.page.waitForTimeout(40);}
+  const held={...stick,x:stick.x+72};
+  await c.page.waitForFunction(x=>window.__partyTest.world().player.x>x+20,phonePicker.x);
+  assert.equal(await c.page.evaluate(()=>window.__partyTest.world().state),"levelup");
+  await touch.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[held,{x:phonePicker.card.x,y:phonePicker.card.y,id:1}]});
+  await c.page.waitForTimeout(60);
+  await touch.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[held]});
+  await c.page.waitForFunction(()=>window.__partyTest.world().state==="playing");
+  await touch.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
+  report.secondFingerPicksWhileSteering=true;
+  await b.page.evaluate(()=>window.__partyTest.choose());await b.page.waitForTimeout(100);
   for(const person of people)await person.page.waitForFunction(()=>window.__partyTest.world().state==="playing");
   report.coordinatedLevelChoices=true;
   for(const person of people)await person.page.evaluate(()=>{const w=window.__partyTest.world();w.hp=Math.max(1,w.stats.maxHp/2);});
@@ -343,11 +420,19 @@ try{
   await host.page.evaluate(()=>window.__partyTest.world().collect({kind:'meat',value:10}));
   for(const [index,person] of people.entries())await person.page.waitForFunction(before=>window.__partyTest.world().hp>before,beforeHealing[index]);
   report.sharedHealingPickup=true;
-  await c.page.evaluate(()=>{const w=window.__partyTest.world();w.hurtPlayer(w.stats.maxHp*10,undefined,true);});
+  await c.page.evaluate(()=>{const w=window.__partyTest.world();w.god=false;w.pickShieldUntil=0;w.hurtPlayer(w.stats.maxHp*10,undefined,true);});
   await c.page.waitForFunction(()=>window.__partyTest.world().player.dead);
   const down=await c.page.evaluate(()=>({x:window.__partyTest.world().player.x,y:window.__partyTest.world().player.y}));
   for(const person of [a,b])await person.page.evaluate(pos=>{const w=window.__partyTest.world();w.player.x=pos.x;w.player.y=pos.y;},down);
   await c.page.waitForFunction(()=>{const w=window.__partyTest.world();return !w.player.dead&&w.hp>0;},null,{timeout:12000});report.revive=true;
+  // Transport and loot checks must not race new combat deaths or the skills
+  // learned above. Keep the real networking and shared-monster paths active.
+  for(const person of people)await person.page.evaluate(()=>{
+    const w=window.__partyTest.world();w.god=true;
+    if(w.player.dead)w.revivePlayer(1);
+    w.hp=w.stats.maxHp;
+    for(const weapon of w.weapons)weapon.timer=99999;
+  });
   host=await hostOf(people);const previousHost=host,others=people.filter(person=>person!==host);
   // Close the real transport before the offline toggle, so browser-specific TCP
   // timeout behavior cannot postpone server observation past the assertion.
@@ -358,6 +443,37 @@ try{
   await previousHost.context.setOffline(false);
   await previousHost.page.waitForFunction(()=>{const w=window.__partyTest.world();return w.standaloneParty.client.online&&w.coop.mates.size===2&&!w.coop.isHost&&w.state==="playing";},null,{timeout:20000});
   report.hostHandoffAndReconnect=true;console.log("Host handoff and original-slot reconnect passed");
+  // A host whose tab goes to the background hands the battle to a foreground
+  // teammate while keeping its connection, then stays a replica on return.
+  host=await hostOf(people);const awayHost=host;
+  const setHidden=hidden=>awayHost.page.evaluate(hidden=>{
+    for(const [key,value] of [["visibilityState",hidden?"hidden":"visible"],["hidden",hidden]])Object.defineProperty(document,key,{configurable:true,get:()=>value});
+    document.dispatchEvent(new Event("visibilitychange"));
+  },hidden);
+  // Deaths remembered from earlier hosts must not hide what the new host spawns:
+  // the new host numbers past every death it saw, and everyone forgets them on a handoff.
+  await awayHost.page.evaluate(()=>{const dead=window.__partyTest.world().netDead;for(let nid=1;nid<=20000;nid++)dead.add(nid);});
+  for(const person of people.filter(person=>person!==awayHost))await person.page.evaluate(()=>window.__partyTest.world().netDead.add(50000));
+  await setHidden(true);
+  const awayTaker=await Promise.any(people.filter(person=>person!==awayHost).map(person=>person.page.waitForFunction(()=>window.__partyTest.world().coop.isHost,null,{timeout:10000}).then(()=>person)));
+  await awayHost.page.waitForFunction(()=>{const w=window.__partyTest.world();return !w.coop.isHost&&w.standaloneParty.client.online;});
+  await setHidden(false);
+  await awayTaker.page.evaluate(()=>{
+    const w=window.__partyTest.world(),before=new Set(w.enemies),id=w.script.bosses[0].id;
+    w.spawnBoss(id,w.player.x+240,w.player.y);
+    // Discarded actors can remain in the array until the next simulation tick.
+    window.__partyAwayBoss=w.enemies.find(enemy=>!before.has(enemy)&&enemy.def.id===id);
+    if(!window.__partyAwayBoss)throw Error('The handoff fixture did not create a new boss');
+  });
+  const awayBoss=await awayTaker.page.waitForFunction(()=>{const enemy=window.__partyAwayBoss;return enemy&&!enemy.dead&&!enemy.removed&&enemy.nid;}).then(handle=>handle.jsonValue());
+  await awayTaker.page.evaluate(()=>{delete window.__partyAwayBoss;});
+  report.backgroundBossNid=awayBoss;
+  assert.ok(awayBoss>50000,`the new host numbers past the deaths it saw (boss nid ${awayBoss})`);
+  for(const person of people.filter(person=>person!==awayTaker))await person.page.waitForFunction(nid=>window.__partyTest.world().enemies.some(e=>e.nid===nid&&!e.dead&&!e.removed),awayBoss,{timeout:10000});
+  assert.equal(await awayHost.page.evaluate(()=>window.__partyTest.world().coop.isHost),false,"a returning player does not take the battle back");
+  for(const person of people.filter(person=>person!==awayTaker))assert.equal(await person.page.evaluate(()=>window.__partyTest.world().coop.isHost),false);
+  await awayTaker.page.evaluate(()=>{const w=window.__partyTest.world();for(const e of [...w.enemies])if(!e.dead){e.hp=0;w.killEnemy(e);}});
+  report.backgroundHostHandoff=true;console.log("Background host handoff passed");
   host=await hostOf(people);
   const inventories=await Promise.all(people.map(person=>person.page.evaluate(()=>window.__partyTest.character().inventory.length)));
   // Catalog bindings are module-scoped; expose only the two fixture IDs through the existing test hook.
@@ -396,6 +512,54 @@ try{
   for(const person of people){if(!await person.page.locator('#chat-tabs .general').isVisible())await person.page.locator('#chat-toggle').click();await person.page.locator('#chat-tabs .general').click();await person.page.locator('#chat-log .chat-line.general').filter({hasText:'出團公開發話驗證'}).waitFor();}
   report.publicChatHistoryOnReturn=true;
   report.returnToTown=true;
+  // The team survives the battle: same three members back in the lobby, nobody ready,
+  // the leader still leads and can take everyone out again.
+  for(const person of people){
+    await person.page.waitForFunction(()=>document.querySelector('#town-party-window .pw-heading')?.textContent==='組隊 3/3'&&document.querySelectorAll('#town-party-window .pw-state[data-state="ready"]').length===0,null,{timeout:15000});
+    assert.deepEqual(await person.page.locator('#town-party-window .pw-name').evaluateAll(nodes=>nodes.map(node=>node.firstChild.textContent)),people.map(p=>p.name));
+    await person.page.locator('#chat-log .chat-line').filter({hasText:'隊伍仍保留'}).first().waitFor({state:'attached'});
+  }
+  // Reloading the page keeps the party slot: the leader comes back as the same
+  // member through the saved session, still leading, instead of joining again.
+  const savedSlot=()=>a.page.evaluate(()=>JSON.parse(sessionStorage.getItem("ro-party-session")??"null")?.mid);
+  const leaderSlot=await savedSlot();assert.equal(typeof leaderSlot,"number");
+  await a.page.reload({waitUntil:"domcontentloaded"});
+  await a.page.waitForFunction(()=>window.__partyTest&&!document.querySelector("#sp-play").disabled,null,{timeout:120000});
+  await a.page.locator("#sp-play").click();await a.page.locator("#charselect:not(.hidden)").waitFor();
+  await a.page.evaluate(({name,job})=>window.__partyTest.make(name,job),{name:a.name,job:a.job});await a.page.locator("#btn-town").click();
+  await a.page.locator('#south-gate-town[data-connection="online"]').waitFor({timeout:20000});await a.page.locator("#loading").waitFor({state:"hidden",timeout:120000});
+  for(const person of people)await person.page.waitForFunction(()=>document.querySelector('#town-party-window .pw-heading')?.textContent==='組隊 3/3',null,{timeout:20000});
+  assert.equal(await savedSlot(),leaderSlot,"the reloaded page reuses its slot");
+  report.reloadKeepsPartySlot=true;console.log("Reload keeps the party slot passed");
+  for(const person of people){await openPartyUI(person);await person.page.waitForFunction(()=>{const b=document.querySelector('[data-party-action="ready"]');return b&&!b.disabled;});await person.page.locator('[data-party-action="ready"]').click();}
+  await a.page.waitForFunction(()=>!document.querySelector('[data-party-action="start"]')?.disabled);
+  await a.page.locator('[data-party-action="start"]').click();
+  for(const person of people)await person.page.waitForFunction(()=>{const w=window.__partyTest.world();return w?.coop?.started&&w.coop.mates.size===2&&w.state!=="over";},null,{timeout:60000});
+  report.teamKeptAfterBattle=true;
+  // A member who drops and reloads mid-battle goes straight back into the
+  // running battle from the south gate, instead of waiting there for a start.
+  const dropped=people.find(person=>person!==a);
+  await dropped.page.reload({waitUntil:"domcontentloaded"});
+  for(const person of people.filter(person=>person!==dropped))await person.page.waitForFunction(()=>window.__partyTest.world().coop.mates.size===1,null,{timeout:20000});
+  await dropped.page.waitForFunction(()=>window.__partyTest&&!document.querySelector("#sp-play").disabled,null,{timeout:120000});
+  await dropped.page.locator("#sp-play").click();await dropped.page.locator("#charselect:not(.hidden)").waitFor();
+  await dropped.page.evaluate(({name,job})=>window.__partyTest.make(name,job),{name:dropped.name,job:dropped.job});await dropped.page.locator("#btn-town").click();
+  await dropped.page.waitForFunction(()=>{const w=window.__partyTest.world();return w?.standaloneParty&&w.coop?.started&&w.coop.mates.size===2&&w.state==="playing";},null,{timeout:60000});
+  for(const person of people)await person.page.waitForFunction(()=>{const w=window.__partyTest.world();return w.coop.mates.size===2&&w.state!=="over";},null,{timeout:20000});
+  assert.equal(await dropped.page.locator("#south-gate-town").isVisible().catch(()=>false),false,"the battle replaces the south gate");
+  report.reloadRejoinsRunningBattle=true;console.log("Reload rejoins the running battle passed");
+  // Going to the central plaza after the reload instead: the plaza offers the
+  // battle that is still running, and accepting it goes back through the south gate.
+  await dropped.page.reload({waitUntil:"domcontentloaded"});
+  for(const person of people.filter(person=>person!==dropped))await person.page.waitForFunction(()=>window.__partyTest.world().coop.mates.size===1,null,{timeout:20000});
+  await dropped.page.waitForFunction(()=>window.__partyTest&&!document.querySelector("#sp-play").disabled,null,{timeout:120000});
+  await dropped.page.locator("#sp-play").click();await dropped.page.locator("#charselect:not(.hidden)").waitFor();
+  await dropped.page.evaluate(({name,job})=>window.__partyTest.make(name,job),{name:dropped.name,job:dropped.job});await dropped.page.locator("#btn-play").click();
+  await dropped.page.locator("#npc-dialog:not(.hidden) #npc-name",{hasText:"組隊戰鬥"}).waitFor({timeout:120000});
+  await dropped.page.locator("#npc-options button",{hasText:"回到戰鬥"}).click();
+  await dropped.page.waitForFunction(()=>{const w=window.__partyTest.world();return w?.standaloneParty&&w.coop?.started&&w.coop.mates.size===2&&w.state==="playing";},null,{timeout:60000});
+  for(const person of people)await person.page.waitForFunction(()=>{const w=window.__partyTest.world();return w.coop.mates.size===2&&w.state!=="over";},null,{timeout:20000});
+  report.plazaOffersRunningBattle=true;console.log("Central plaza offers the running battle passed");
   assert.deepEqual(report.battleDestinations,[battleURL.replace(/^http/,"ws")+"/socket"]);
   assert.deepEqual(report.errors,[]);report.ok=true;
 }catch(error){

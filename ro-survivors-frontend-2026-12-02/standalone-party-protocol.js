@@ -50,12 +50,13 @@ export function validatePartyProfile(value) {
   return result;
 }
 
-// Original co-op stages only. Fork-only stages (pyramid, orc_village, labyrinth)
-// keep custom solo mechanics that have not been verified with party sync.
-export const PARTY_STAGES = Object.freeze(["prontera","sewer","sunken","byalan","payon","payon_cave","prt_castle","geffen","goblin_camp","goblin_throne","louyang"]);
+// Original co-op stages plus Pyramid, whose monsters path toward every party
+// member. Other stages with custom solo mechanics have not been verified with
+// party sync.
+export const PARTY_STAGES = Object.freeze(["prontera","sewer","sunken","byalan","payon","payon_cave","prt_castle","geffen","goblin_camp","goblin_throne","louyang","pyramid"]);
 const partyStages = new Set(PARTY_STAGES);
 // Tier-3 stages accept the optional challenge checks of the native difficulty dialog.
-const challengeStages = new Set(["geffen","goblin_camp","goblin_throne"]);
+const challengeStages = new Set(["geffen","goblin_camp","goblin_throne","pyramid"]);
 const challengeKeys = ["bossUp","revenge","totem","caster"];
 // Native party difficulty ceilings (solo allows higher values).
 export const PARTY_DIFF_LIMITS = Object.freeze({count:3,damage:1.5,hp:2,speed:1.5,events:2});

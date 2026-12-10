@@ -37,7 +37,7 @@ async function participant(name,mobile=false){
   await page.locator('#btn-town').click();
   await page.locator('#south-gate-town[data-connection="online"]').waitFor({timeout:120000});
   await page.locator('#loading').waitFor({state:'hidden',timeout:120000});
-  await page.getByRole('button',{name:'開聊天室',exact:true}).waitFor({timeout:15000});
+  await page.getByRole('button',{name:/^開?聊天室$/}).waitFor({timeout:15000});
   return person;
 }
 const shot=async(page,name)=>page.screenshot({path:fileURLToPath(new URL(name+'.png',results)),animations:'disabled'});
@@ -50,7 +50,7 @@ try{
   const a=await participant('聊天房主'),b=await participant('測試訪客'),e=await participant('房外玩家',true);
   for(const p of participants)await p.page.locator('#south-gate-town[data-players="3"]').waitFor({timeout:30000});
   const original=await a.page.evaluate(()=>{const l=window.__roomsTest.lobby();return{id:l.myId,x:l.player.x,y:l.player.y};});
-  await a.page.getByRole('button',{name:'開聊天室',exact:true}).press('Enter');
+  await a.page.getByRole('button',{name:/^開?聊天室$/}).press('Enter');
   await form(a.page).getByLabel('聊天室名稱',{exact:true}).fill('南門同樂會');
   await form(a.page).getByLabel('人數上限（包含房主）',{exact:true}).selectOption('2');
   for(const [label,w,h]of[['desktop',1280,900],['compact',800,540],['mobile',390,844],['narrow',320,700]]){

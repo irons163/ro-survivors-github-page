@@ -27,6 +27,13 @@ test("game byte changes, additions, deletions and renames all change the fingerp
   ])assert.notEqual(gameFingerprint(changed),gameFingerprint(base));
 });
 
+test("the script that fills in sw.js at staging is part of the published content",()=>{
+  const generator=[...base,blob("scripts/precache.py")];
+  assert.notEqual(gameFingerprint(generator),gameFingerprint(base));
+  assert.notEqual(gameFingerprint([...base,blob("scripts/precache.py",b)]),gameFingerprint(generator));
+  assert.throws(()=>gameFingerprint([blob("scripts/precache.py")]),/empty/);
+});
+
 test("executable permissions are ignored but file versus symlink behavior is preserved",()=>{
   assert.equal(gameFingerprint([blob(base[0].path,a,"100755"),...base.slice(1)]),gameFingerprint(base));
   assert.notEqual(gameFingerprint([blob(base[0].path,a,"120000"),...base.slice(1)]),gameFingerprint(base));

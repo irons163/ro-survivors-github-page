@@ -163,7 +163,7 @@ test("Pyramid waves include all imported monsters with continuous difficulty pro
 test("asset cache revision changes when terrain bytes change at the same URL", () => {
   const result = spawnSync("python3", ["-c", `
 import importlib.util, pathlib, tempfile
-spec = importlib.util.spec_from_file_location('precache', ${JSON.stringify(fileURLToPath(new URL("../scripts/update-precache.py", import.meta.url)))})
+spec = importlib.util.spec_from_file_location('precache', ${JSON.stringify(fileURLToPath(new URL("../scripts/precache.py", import.meta.url)))})
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
 with tempfile.TemporaryDirectory() as directory:
