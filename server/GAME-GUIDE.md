@@ -55,6 +55,8 @@ npm run check:light
 
 專用 key 存放在主機 `/opt/ro-game-guide/secrets/model-api-key`，擁有者 UID 1000、權限 0400 或 0600。正式 Compose 以唯讀 volume 掛載到 `/run/secrets/guide-model-key`，伺服器啟動時檢查檔案權限與是否為空。也可用 `GUIDE_MODEL_KEY_PATH` 指定其他專用檔案。將下列非機密設定寫入 `/opt/ro-game-guide/guide.env`，憑證準備完成後再建立新版本：
 
+在 Mac 終端機執行 `python3 scripts/install-guide-model-key.py` 可隱藏輸入專用 key，透過 SSH stdin 直接寫入上述主機檔案並設定 UID／權限。程式不把 key 放進命令參數、歷史、輸出或本機暫存檔，也不覆寫既有金鑰；此步驟不會啟用或重啟任何服務。完成後仍需真實模型驗收才能部署。
+
 ```dotenv
 GUIDE_MODEL_ENDPOINT=https://api.openai.com/v1/chat/completions
 GUIDE_MODEL=gpt-6-luna
