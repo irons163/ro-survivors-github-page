@@ -299,3 +299,33 @@ test("the dialog reports a stale unaffordable offer without modifying the accoun
   assert(dialog.latest().html.includes("卡普拉點數不足。"));
   assert.equal(f.commits(), 0);
 });
+
+test("wiki section lists collection-only gear, skipping stage drops, with equippable jobs", async () => {
+  const { createStandaloneWikiSection } = await import("../ro-survivors-frontend-2026-12-02/standalone-content.js");
+  const gearDefinitions = {
+    13301: { id: 13301, slot: "weapon", wtype: "수리검", jobs: ["ninja"] },
+    1124: { id: 1124, slot: "head_top" },
+    2299: { id: 2299, slot: "armor" },
+  };
+  const section = createStandaloneWikiSection({
+    translate: (_es, en) => en,
+    gearDefinitions,
+    itemName: (id) => `Item <${id}>`,
+    itemIcon: (id) => `icon-${id}.png`,
+    canEquip: (character, definition) => !definition.jobs || definition.jobs.includes(character.job),
+    droppedIds: () => new Set([2299]),
+    jobs: () => [{ key: "ninja", name: "Ninja" }, { key: "thief", name: "Thief" }],
+    weaponTypeName: (wtype) => (wtype === "수리검" ? "Huuma" : null),
+    slotName: (slot) => slot,
+    image: (src) => `<img src="${src}">`,
+    banner: (title) => `<banner>${title}</banner>`,
+    paragraph: (text) => `<p>${text}</p>`,
+    box: (title, body) => `<box>${title}${body}</box>`,
+  });
+  const html = section.render();
+  assert.match(html, /Huuma/);
+  assert.match(html, /Item &lt;13301&gt;/);
+  assert.match(html, /<small>Ninja<\/small>/);
+  assert.match(html, /All jobs/);
+  assert.doesNotMatch(html, /Item &lt;2299&gt;/);
+});

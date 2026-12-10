@@ -129,3 +129,16 @@ test('an asset-loading preparation gate still times out when a player never fini
  for(const peer of f.peers.slice(0,3)){peer.send({t:'runReady'});await peer.wait(m=>m.t==='runWelcome');}
  f.advance(120000);assert.equal(f.room.phase,'finished');assert.ok(f.room.pvp.view().cancelled);
 });
+
+test('background captains hand their arena only to a teammate, without crossing teams',async t=>{
+ const f=await fixture(t),[a,b,c,d]=f.peers;await f.start();
+ a.send({t:'away',away:true});await b.wait(m=>m.t==='runHost'&&m.mid===2&&m.why==='away');await f.barrier(a);
+ assert.equal(f.room.hosts[0],2);assert.equal(f.room.hosts[1],3);
+ assert.equal(c.messages.some(m=>m.t==='runHost'),false);
+ c.send({t:'away',away:true});await d.wait(m=>m.t==='runHost'&&m.mid===4&&m.why==='away');await f.barrier(c);
+ assert.equal(f.room.hosts[0],2);assert.equal(f.room.hosts[1],4);
+ assert.equal(a.messages.some(m=>m.t==='runHost'&&m.mid===4),false);
+ b.send({t:'pvpKills',kills:[{nid:70,monster}]});await b.wait(m=>m.t==='pvpKillsAck');f.advance(3000);
+ const wave=await d.wait(m=>m.t==='pvpWave');assert.equal(wave.d.monsters[0].hp,200);
+ assert.equal(c.messages.some(m=>m.t==='pvpWave'),false);
+});

@@ -152,7 +152,7 @@
 @media (max-width: 720px) and (orientation: portrait) {
   #battle-controls {
     --battle-target: 44px;
-    top: 108px;
+    top: max(108px, var(--battle-controls-top, 0px));
     left: max(8px, env(safe-area-inset-left));
     right: auto;
   }

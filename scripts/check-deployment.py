@@ -1,15 +1,16 @@
 """Check the deployable shell without npm dependencies or a browser."""
 
 import argparse
-import base64
-import hashlib
 from html.parser import HTMLParser
 import json
 from pathlib import Path
 import re
 import subprocess
 import sys
+import tempfile
 from urllib.parse import unquote, urlsplit
+
+import precache
 
 DEFAULT_ROOT = Path(__file__).resolve().parents[1] / "ro-survivors-frontend-2026-12-02"
 STATIC_IMPORT = re.compile(r'''\b(?:import|export)\s*(?:[^;'"\x60]*?\bfrom\s*)?['"](\.{1,2}/[^'"\n]+)['"]''')
@@ -56,35 +57,18 @@ def check(root):
     for name in ("app-manifest.json", "status.json", "assets/manifest.json"):
         json.loads((root / name).read_text())
 
-    worker = (root / "sw.js").read_text()
-    manifest = re.search(r"const PRECACHE = JSON\.parse\(atob\('([^']+)'\)\);", worker)
-    identity = re.search(r"const SHELL = 'ro-shell-([0-9a-f]{12})';", worker)
-    if not manifest or not identity:
-        raise DeploymentError("Cannot locate the offline shell manifest or identity")
-    entries = json.loads(base64.b64decode(manifest[1], validate=True))
-    if not isinstance(entries, list) or not entries:
-        raise DeploymentError("Offline shell manifest is empty or invalid")
-    cached, digest = set(), hashlib.sha256()
-    for entry in entries:
-        if not isinstance(entry, list) or len(entry) != 2:
-            raise DeploymentError("Invalid offline shell entry")
-        name, size = entry
-        if not isinstance(name, str) or type(size) is not int or size < 0:
-            raise DeploymentError("Invalid offline shell path or byte size")
-        if name in cached:
-            raise DeploymentError(f"Duplicate offline shell entry: {name}")
-        path = resource(root, root / "sw.js", name)
-        if path is None:
-            raise DeploymentError(f"Offline shell entry must be local: {name}")
-        body = path.read_bytes()
-        if len(body) != size:
-            raise DeploymentError(f"Stale precache size for {name}; run npm run precache")
-        cached.add(name)
-        digest.update(name.encode())
-        digest.update(b"\0")
-        digest.update(body)
-    if identity[1] != digest.hexdigest()[:12]:
-        raise DeploymentError("Stale offline shell identity; run npm run precache")
+    # sw.js keeps placeholders in git; check that they are intact and that the worker they become is valid.
+    try:
+        worker = precache.render(root)
+    except precache.TemplateError as error:
+        raise DeploymentError(str(error)) from error
+    cached = set(precache.shell_paths(root))
+    with tempfile.TemporaryDirectory() as directory:
+        rendered = Path(directory) / "sw.js"
+        rendered.write_text(worker)
+        result = subprocess.run(["node", "--check", str(rendered)], capture_output=True, text=True)
+        if result.returncode:
+            raise DeploymentError(f"Generated sw.js is not valid JavaScript:\n{result.stderr[-3000:]}")
 
     def require_cached(owner, url):
         target = resource(root, owner, url)

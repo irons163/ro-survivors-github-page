@@ -5,15 +5,26 @@ import { updateControllerSource } from "./helpers/update-controller.mjs";
 
 const source = await updateControllerSource();
 const target = () => ({ listeners: new Map(), addEventListener(name, callback) { this.listeners.set(name, callback); } });
-function fixture(scene = "town") {
+// A worker that answers the page's release question, like sw.js does.
+function worker(release, messages = [], state = "installed") {
+  return { state, release, postMessage(value, ports) {
+    if (value?.t === "release?") { if (this.release !== undefined) ports[0].postMessage({ t: "release", release: this.release }); return; }
+    messages.push(value);
+  } };
+}
+class MessageChannel {
+  constructor() { this.port1 = { onmessage: null }; this.port2 = { postMessage: data => queueMicrotask(() => this.port1.onmessage?.({ data })) }; }
+}
+const settle = () => new Promise(resolve => setImmediate(resolve));
+function fixture(scene = "town", { running = "1.0.0", next = "1.1.0" } = {}) {
   const messages = [], notices = [], timers = [], intervals = [], reloads = [];
-  const serviceWorker = { ...target(), controller: {} };
+  const serviceWorker = { ...target(), controller: worker(running, [], "activated") };
   const registration = { ...target(), waiting: null, updates: 0, async update() { this.updates++; } };
   const document = { ...target(), visibilityState: "visible", dialogHidden: true, getElementById() { return { classList: { contains: () => this.dialogHidden } }; } };
   const window = { ...target() };
   const context = {
     NC: false, y4: false, W: scene === "battle" ? {} : null, ce: scene === "town" ? {} : null,
-    navigator: { serviceWorker, onLine: true }, document, window,
+    navigator: { serviceWorker, onLine: true }, document, window, MessageChannel,
     d: value => value, qe: (...args) => notices.push(args), location: { reload() { reloads.push(true); } },
     setTimeout(callback, delay) { const timer = { callback, delay, cancelled: false }; timers.push(timer); return timer; },
     clearTimeout(timer) { if (timer) timer.cancelled = true; },
@@ -22,14 +33,14 @@ function fixture(scene = "town") {
   window.setTimeout = context.setTimeout;
   serviceWorker.register = async (_url, options) => { registration.options = options; return registration; };
   vm.runInNewContext(source, context);
-  const worker = { state: "installed", postMessage: value => messages.push(value) };
-  return { context, registration, worker, document, window, messages, notices, timers, intervals, reloads };
+  return { context, registration, worker: worker(next, messages), document, window, messages, notices, timers, intervals, reloads };
 }
 
 test("a ready update is announced in town without automatically replacing the running game", async () => {
   const f = fixture("town");
   await f.context.__pwa.register();
   f.context.__pwa.notify(f.worker);
+  await settle();
   assert.equal(f.notices.length, 1);
   assert.equal(f.notices[0][0], "Versión nueva");
   assert.deepEqual(f.messages, []);
@@ -38,6 +49,7 @@ test("a ready update is announced in town without automatically replacing the ru
 test("a battle or another dialog postpones the notice; the title screen can activate automatically", async () => {
   const f = fixture("battle");
   f.context.__pwa.notify(f.worker);
+  await settle();
   assert.equal(f.notices.length, 0);
   assert.equal(f.timers.at(-1).delay, 5000);
   f.context.W = null; f.context.ce = {};
@@ -94,6 +106,7 @@ test("a server request for fresh code cannot silently activate an update in town
   f.context.__pwa.requestFresh();
   await Promise.resolve(); await Promise.resolve();
   f.context.__pwa.notify(f.worker);
+  await settle();
   assert.deepEqual(f.messages, []);
   assert.equal(f.notices.length, 1);
   assert.equal(f.reloads.length, 0);
@@ -105,6 +118,7 @@ test("activation in another tab keeps the town running until its own player acce
   f.worker.state = "activated";
   f.context.navigator.serviceWorker.controller = f.worker;
   f.context.navigator.serviceWorker.listeners.get("controllerchange")();
+  await settle();
   assert.equal(f.reloads.length, 0);
   assert.equal(f.notices.length, 1);
   f.notices[0][2][1].run();
@@ -115,6 +129,7 @@ test("a waiting update reloads the consenting town only after activation", async
   const f = fixture();
   await f.context.__pwa.register();
   f.context.__pwa.notify(f.worker);
+  await settle();
   f.notices[0][2][1].run();
   assert.deepEqual(f.messages, ["skip-waiting"]);
   assert.equal(f.reloads.length, 0);
@@ -130,9 +145,46 @@ test("activation in another tab also preserves a battle and postpones its notice
   f.worker.state = "activated";
   f.context.navigator.serviceWorker.controller = f.worker;
   f.context.navigator.serviceWorker.listeners.get("controllerchange")();
+  await settle();
   assert.equal(f.reloads.length, 0);
   assert.equal(f.notices.length, 0);
   f.context.W = null; f.context.ce = {};
   f.timers.at(-1).callback();
   assert.equal(f.notices.length, 1);
+});
+
+test("a deploy that keeps the release.json version waits silently in town", async () => {
+  const f = fixture("town", { running: "1.3.0", next: "1.3.0" });
+  await f.context.__pwa.register();
+  f.context.__pwa.notify(f.worker);
+  await settle();
+  assert.equal(f.notices.length, 0, "a same-version fix does not interrupt the town");
+  assert.equal(f.timers.filter(timer => !timer.cancelled).length, 0, "and no notice is scheduled for later");
+  assert.deepEqual(f.messages, [], "the running game keeps its code");
+  f.context.ce = null;
+  assert.equal(f.context.__pwa.activate(), true, "the title screen still applies the waiting fix");
+  assert.deepEqual(f.messages, ["skip-waiting"]);
+});
+
+test("the release the page started with decides, even after another tab activates a newer worker", async () => {
+  const f = fixture("town", { running: "1.3.0", next: "1.4.0" });
+  await f.context.__pwa.register();
+  f.worker.state = "activated";
+  f.context.navigator.serviceWorker.controller = f.worker;
+  f.context.navigator.serviceWorker.listeners.get("controllerchange")();
+  await settle();
+  assert.equal(f.notices.length, 1);
+});
+
+test("an unknown release (an older worker or no answer) still announces the update", async () => {
+  for (const [running, next] of [[undefined, "1.3.0"], ["1.3.0", undefined]]) {
+    const f = fixture("town", { running, next });
+    f.timers.length = 0;
+    await f.context.__pwa.register();
+    f.context.__pwa.notify(f.worker);
+    await settle();
+    f.timers.filter(timer => timer.delay === 3000 && !timer.cancelled).forEach(timer => timer.callback());
+    await settle();
+    assert.equal(f.notices.length, 1, `running=${running} next=${next}`);
+  }
 });

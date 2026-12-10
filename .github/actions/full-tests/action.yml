@@ -30,9 +30,18 @@ runs:
     - name: Run three-player party browser tests
       shell: bash
       run: node tests/standalone-party-browser.mjs --direct-invites
+    - name: Run four-player PvP and preparation browser tests
+      shell: bash
+      run: node tests/standalone-pvp-browser.mjs
+    - name: Run cross-scene PvP build configuration browser tests
+      shell: bash
+      run: node tests/standalone-pvp-browser.mjs --build-only
     - name: Run south-gate expedition captain browser tests
       shell: bash
       run: npm run test:captain
+    - name: Run south-gate service NPC browser tests
+      shell: bash
+      run: npm run test:town-services
     - name: Run tower browser tests
       shell: bash
       run: npm run test:tower

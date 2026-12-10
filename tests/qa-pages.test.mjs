@@ -59,9 +59,17 @@ test("ordinary publication copies only the normal game and never generates QA",a
   try{
     await mkdir(path.join(temp,GAME_DIRECTORY));
     await writeFile(path.join(temp,GAME_DIRECTORY,"index.html"),"normal game");
+    const template="const SHELL = 'ro-shell-__SHELL__';\nconst ASSETS = 'ro-assets-__ASSETS__';\nconst PRECACHE = JSON.parse(atob('__PRECACHE__'));\nconst RELEASE = '__RELEASE__';\n";
+    await writeFile(path.join(temp,GAME_DIRECTORY,"sw.js"),template);
     const output=path.join(temp,"output");
     await stagePages({sourceRoot:temp,output,repository:"Unknown-ai-game/ro-survivors-github-page",branch:"main"});
-    assert.deepEqual(await readdir(output),["index.html"]);
+    assert.deepEqual((await readdir(output)).sort(),["index.html","sw.js"]);
     assert.equal(await readFile(path.join(output,"index.html"),"utf8"),"normal game");
+    // Only the published copy gets cache versions; the source keeps its placeholders.
+    const worker=await readFile(path.join(output,"sw.js"),"utf8");
+    assert.match(worker,/const SHELL = 'ro-shell-[0-9a-f]{12}';/);
+    assert.match(worker,/const ASSETS = 'ro-assets-[0-9a-f]{12}';/);
+    assert.deepEqual(JSON.parse(Buffer.from(worker.match(/atob\('([^']+)'\)/)[1],"base64")),[["index.html",11]]);
+    assert.equal(await readFile(path.join(temp,GAME_DIRECTORY,"sw.js"),"utf8"),template);
   }finally{await rm(temp,{recursive:true,force:true});}
 });

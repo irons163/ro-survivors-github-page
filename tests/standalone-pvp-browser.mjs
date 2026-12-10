@@ -202,6 +202,12 @@ try{
  await pages[3].setViewportSize({width:844,height:390});await pages[3].waitForTimeout(300);
  await pages[3].screenshot({animations:'disabled',path:fileURLToPath(new URL('pvp-battle-landscape.png',results))});
  await pages[3].setViewportSize({width:390,height:844});
+ // Resume the same dead player with the build used at the real start, not its next-match draft.
+ await pages[1].waitForTimeout(350);
+ await pages[1].reload({waitUntil:'domcontentloaded'});await pages[1].waitForFunction(()=>window.__pvpTest&&!document.querySelector('#sp-play').disabled,null,{timeout:120000});
+ await pages[1].locator('#sp-play').click();await pages[1].locator('#charselect:not(.hidden)').waitFor();await pages[1].locator('#btn-town').click();
+ await pages[1].waitForFunction(()=>{const g=window.__pvpTest.world();return g?.pvp&&g.coop.started&&g.player.dead;},null,{timeout:120000});
+ assert.equal(await pages[1].evaluate(()=>window.__pvpTest.world().coop.me),2);report.checks.push('a dead player reloads into its original PVP slot without reviving');
  await pages[0].evaluate(()=>{const g=window.__pvpTest.world();g.hp=0;g.player.die();g.coop.updateDown(120);if(g.state==='over')throw Error('All-down ended PVP');});
  await pages[0].waitForTimeout(300);assert.equal(room.phase,'running');assert.equal(room.pvp.view().teams[0].survivors,0);report.checks.push('a wiped team waits for the full match clock');
  // Migration keeps B's doubled stats and idempotent receipts.
@@ -223,4 +229,8 @@ try{
 
  }
  assert.deepEqual(report.errors,[]);console.log(JSON.stringify({checks:report.checks,errors:report.errors},null,2));
-}finally{await writeFile(new URL(buildOnly?'report-build.json':'report.json',results),JSON.stringify(report,null,2));await browser?.close();server.kill('SIGTERM');await app.close();}
+}finally{
+ const trace=message=>{if(process.env.PVP_CLEANUP_TRACE)console.log('PVP cleanup:',message);};
+ await writeFile(new URL(buildOnly?'report-build.json':'report.json',results),JSON.stringify(report,null,2));trace('report saved');
+ await browser?.close();trace('browser closed');server.kill('SIGTERM');trace('static server stopped');await app.close();trace('battle server closed');
+}

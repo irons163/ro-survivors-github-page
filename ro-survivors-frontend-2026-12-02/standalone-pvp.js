@@ -101,6 +101,7 @@ export function mountPvpBattle({game,coop,client,room,jobName,onFinish,onAbort,o
     if(destroyed)return;
     if(message.t==="pvp"){
       snapshot=message.d;receivedAt=performance.now();render();
+      if(snapshot.teams[team].players.find(p=>p.mid===client.me)?.down&&!game.player.dead){game.hp=0;game.player.die();}
       coop.nextNid=Math.max(coop.nextNid,snapshot.teams[team].lastNid+1);
       if(snapshot.cancelled&&!finished){finished=true;coop.over=true;game.state="over";onAbort(snapshot.cancelled);}
       if(snapshot.result&&!finished){

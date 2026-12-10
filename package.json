@@ -22,17 +22,16 @@
     "test:update": "node --test tests/standalone-update.test.mjs && node tests/standalone-update-browser.mjs",
     "build:realtime": "node scripts/build-realtime-client.mjs",
     "test:talents": "node tests/talent-reachability.mjs",
-    "party:server": "node server/party-server.mjs",
-    "test:party": "node --test tests/standalone-party-*.test.mjs && node tests/standalone-party-browser.mjs",
     "test:tower": "node tests/standalone-tower-browser.mjs",
     "test:splash": "node --test tests/standalone-news.test.mjs && node tests/splash-news-browser.mjs",
-    "precache": "python3 scripts/update-precache.py",
     "start:rooms": "node services/town-rooms/server.mjs",
     "test:rooms": "node --test tests/standalone-town-rooms.test.mjs && node tests/standalone-town-rooms-browser.mjs",
     "test:rooms:load": "node tests/standalone-town-rooms-load.mjs",
-    "test:pvp:build": "node --test tests/standalone-pvp-builds.test.mjs tests/standalone-pvp-build-access.test.mjs && node tests/standalone-pvp-browser.mjs --build-only",
+    "test:captain": "node --test tests/standalone-town-captain.test.mjs && node tests/standalone-captain-browser.mjs",
+    "test:party:snake": "node tests/standalone-party-snake-browser.mjs",
+    "test:town-services": "node --test tests/standalone-town-services.test.mjs && node tests/standalone-town-services-browser.mjs",
     "test:pvp": "node --test tests/standalone-pvp.test.mjs tests/standalone-pvp-builds.test.mjs tests/standalone-pvp-build-access.test.mjs && node tests/standalone-pvp-browser.mjs",
-    "test:captain": "node --test tests/standalone-town-captain.test.mjs && node tests/standalone-captain-browser.mjs"
+    "test:pvp:build": "node --test tests/standalone-pvp-builds.test.mjs tests/standalone-pvp-build-access.test.mjs && node tests/standalone-pvp-browser.mjs --build-only"
   },
   "devDependencies": {
     "esbuild": "^0.28.2",

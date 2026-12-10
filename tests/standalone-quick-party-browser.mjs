@@ -50,10 +50,14 @@ async function person(name,job,{mobile=false,central=false}={}){
   }
   const value={page,context,name};people.push(value);console.log(`${name}: ready`);return value;
 }
+// Quick party asks only for the map: no difficulty dialog follows.
 async function pickProntera(page){
   await page.locator("#stages:not(.hidden)").waitFor();
+  // Quick party does not offer the sewer (1), Byalan (3) or Prontera Castle (6).
+  for(const index of [1,3,6])assert.equal(await page.locator(`#stg-list .stg-card[data-i="${index}"]`).count(),0,`stage ${index} is hidden from quick party`);
   await page.locator('#stg-list .stg-card[data-i="0"]').click();await page.locator("#stg-go").click();
-  await page.locator("#npc-dialog .diff").waitFor();await page.locator("#npc-options button.primary").click();
+  await page.waitForTimeout(300);
+  assert.equal(await page.locator("#npc-dialog .diff").count(),0,"quick party never opens the difficulty dialog");
 }
 async function quickFromCaptain(value){
   await value.page.locator("[data-town-captain]").click();
@@ -119,7 +123,30 @@ try{
   const sizes=await Promise.all([a,b,c].map(value=>value.page.evaluate(()=>window.__qpTest.world().coop.mates.size)));
   assert.deepEqual(sizes,[2,2,2]);
   assert.deepEqual(await Promise.all([a,b,c].map(value=>value.page.evaluate(()=>window.__qpTest.world().stageId))),["prontera","prontera","prontera"]);
+  // Normal mode, default details and 1x speed on every client.
+  const difficulties=await Promise.all([a,b,c].map(value=>value.page.evaluate(()=>{const d=window.__qpTest.world().difficulty;return{count:d.count,damage:d.damage,hp:d.hp,speed:d.speed,events:d.events,easy:d.easy??0,bank:d.bank??0,pace:d.pace,challenges:["bossUp","revenge","totem","caster"].filter(key=>d[key]===1)};})));
+  for(const value of difficulties)assert.deepEqual(value,{count:1,damage:1,hp:1,speed:1,events:1,easy:0,bank:0,pace:1,challenges:[]});
+  report.fixedDifficulty=difficulties[0];
   report.threeFromCaptainAndCentral=true;
+  // A quick-party match lasts one battle: back in the south gate nobody is in
+  // a party any more, unlike a party the players built themselves.
+  const people3=[a,b,c];let host=null;
+  for(const value of people3)if(await value.page.evaluate(()=>window.__qpTest.world().coop.isHost)){host=value;break;}
+  assert.ok(host,"one player hosts the battle");
+  await host.page.evaluate(()=>window.__qpTest.world().events.onGameOver(true));
+  for(const value of people3)await value.page.locator("#gameover:not(.hidden)").waitFor({timeout:30000});
+  for(const value of people3)await value.page.evaluate(()=>{const w=window.__qpTest.world();w.coop.onData(w.coop.host,{k:"over",win:true});});
+  for(const value of people3){await value.page.locator("#btn-restart").click();await value.page.locator('#south-gate-town[data-connection="online"]').waitFor({timeout:60000});}
+  for(const value of people3){
+    await value.page.locator('#chat-log .chat-line').filter({hasText:'隊伍已解散'}).first().waitFor({state:'attached',timeout:15000});
+    assert.equal(await value.page.locator('#chat-log .chat-line').filter({hasText:'隊伍仍保留'}).count(),0,`${value.name}: the quick party is not kept`);
+    assert.equal(await value.page.locator("#town-party-window").isVisible(),false,`${value.name}: no party window`);
+    assert.equal(await value.page.locator("#town-quick-party").isVisible(),false,`${value.name}: quick party is not searching again`);
+    assert.equal(await value.page.locator("#town-party").textContent(),"組隊",`${value.name}: the 組隊 button shows no party`);
+    assert.equal(await value.page.evaluate(()=>sessionStorage.getItem("ro-party-session")),null,`${value.name}: no saved party slot to restore`);
+  }
+  await a.page.screenshot({path:fileURLToPath(new URL("quick-party-disbanded.png",results)),animations:"disabled"});
+  report.disbandsAfterBattle=true;
   assert.deepEqual(report.errors,[]);
   report.ok=true;console.log(JSON.stringify(report,null,2));
 }catch(error){

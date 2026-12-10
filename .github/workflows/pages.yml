@@ -135,6 +135,10 @@ jobs:
       - name: Install downstream QA build dependencies
         if: github.repository == 'irons163/ro-survivors-github-page' && vars.RO_FORK_DEVELOPMENT == 'true' && github.ref == 'refs/heads/dev'
         run: npm ci
+      - name: Set up Python for the Service Worker cache versions
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
       - name: Stage the game
         env:
           RO_QA_PAGES: ${{ github.repository == 'irons163/ro-survivors-github-page' && vars.RO_FORK_DEVELOPMENT == 'true' && github.ref == 'refs/heads/dev' }}

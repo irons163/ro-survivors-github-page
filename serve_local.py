@@ -2,6 +2,7 @@
 
 import argparse
 import errno
+import importlib.util
 import json
 from functools import partial
 from hashlib import sha256
@@ -10,7 +11,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import socket
 import sys
-from threading import Thread
+from threading import Lock, Thread
 import webbrowser
 from urllib.parse import urlsplit
 
@@ -18,6 +19,7 @@ from urllib.parse import urlsplit
 HOST = "127.0.0.1"
 DEFAULT_PORT = 8765
 GAME_ROOT = Path(__file__).resolve().parent / "ro-survivors-frontend-2026-12-02"
+PRECACHE_SCRIPT = Path(__file__).resolve().parent / "scripts" / "precache.py"
 HEALTH_PATH = "/__offline__/health"
 SERVER_ID = ("ro-survivors-offline-v1:" + sha256(str(GAME_ROOT).encode("utf-8")).hexdigest()).encode("ascii")
 CSP = (
@@ -33,6 +35,32 @@ CSP = (
     "object-src 'none'; "
     "base-uri 'self'"
 )
+
+
+def load_precache():
+    spec = importlib.util.spec_from_file_location("ro_precache", PRECACHE_SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class ServiceWorker:
+    """sw.js with its cache versions filled in, regenerated only when a file it reads has changed."""
+
+    def __init__(self, precache, root):
+        self.precache = precache
+        self.root = root
+        self.lock = Lock()
+        self.signature = None
+        self.body = None
+
+    def get(self):
+        with self.lock:
+            signature = self.precache.inputs_signature(self.root)
+            if signature != self.signature:
+                self.body = self.precache.render(self.root).encode("utf-8")
+                self.signature = signature
+            return self.body
 
 
 class OfflineServer(ThreadingHTTPServer):
@@ -76,6 +104,20 @@ class OfflineHandler(SimpleHTTPRequestHandler):
         super().end_headers()
 
     def do_GET(self):
+        if self.path.split("?", 1)[0] == "/sw.js":
+            try:
+                payload = self.server.service_worker.get()
+            except (ValueError, OSError) as error:
+                self.log_error("Cannot generate sw.js: %s", error)
+                self.send_error(500)
+                return
+            self.send_response(200)
+            self.send_header("Content-Type", "text/javascript; charset=utf-8")
+            self.send_header("Content-Length", str(len(payload)))
+            self.send_header("Cache-Control", "no-cache")
+            self.end_headers()
+            self.wfile.write(payload)
+            return
         if self.path.split("?", 1)[0] == "/standalone-party-config.json" and getattr(self.server, "party_server_url", None):
             payload = json.dumps({"enabled": True, "serverUrl": self.server.party_server_url}).encode("utf-8")
             self.send_response(200)
@@ -97,6 +139,13 @@ class OfflineHandler(SimpleHTTPRequestHandler):
     def log_request(self, code="-", size="-"):
         if str(code).startswith(("4", "5")):
             super().log_request(code, size)
+
+
+def warm(service_worker):
+    try:
+        service_worker.get()
+    except (ValueError, OSError) as error:
+        print(f"無法產生 sw.js：{error}", file=sys.stderr, flush=True)
 
 
 def is_running_here(port):
@@ -139,15 +188,17 @@ def main():
                 or any(char in args.party_server for char in "'\"; \r\n\t") or not valid_port
                 or not (parsed.scheme == "https" or parsed.scheme == "http" and parsed.hostname in ("127.0.0.1", "localhost"))):
             parser.error("組隊服務需使用 HTTPS，或本機迴圈位址的 HTTP 網址")
-    required = ("index.html", "assets/manifest.json", "status.json")
-    if any(not (GAME_ROOT / path).is_file() for path in required):
+    required = ("index.html", "sw.js", "assets/manifest.json", "status.json")
+    if any(not (GAME_ROOT / path).is_file() for path in required) or not PRECACHE_SCRIPT.is_file():
         parser.exit(1, "遊戲檔案不完整，請確認此 Git 專案已完整下載。\n")
+    service_worker = ServiceWorker(load_precache(), GAME_ROOT)
 
     handler = partial(OfflineHandler, directory=str(GAME_ROOT))
     try:
         server = OfflineServer((HOST, args.port), handler)
         server.rooms_origin = rooms_origin
         server.party_server_url = args.party_server
+        server.service_worker = service_worker
     except OSError as error:
         url = f"http://{HOST}:{args.port}/"
         if error.errno == errno.EADDRINUSE and is_running_here(args.port):
@@ -163,6 +214,8 @@ def main():
         url = f"http://{HOST}:{server.server_port}/"
         print(f"單機版已啟動 {url}", flush=True)
         print("按 Ctrl+C 停止伺服器。", flush=True)
+        # Hashing the game files takes a few seconds; do it before the browser asks for sw.js.
+        Thread(target=warm, args=(service_worker,), daemon=True).start()
         if not args.no_browser:
             Thread(target=webbrowser.open, args=(url,), daemon=True).start()
         try:

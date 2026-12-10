@@ -19,6 +19,7 @@ import { verifyPyramidBoundaryResources } from "./pyramid-boundary-resources-bro
 import { verifyPyramidStatusPull } from "./pyramid-status-pull-browser.mjs";
 import { verifyPyramidPlayerContinuity } from "./pyramid-player-continuity-browser.mjs";
 import { verifyPyramidPacking } from "./pyramid-packing-browser.mjs";
+import { verifyPyramidPartyFlow } from "./pyramid-party-flow-browser.mjs";
 
 const repo = fileURLToPath(new URL("../", import.meta.url));
 const results = new URL("../test-results/", import.meta.url);
@@ -388,6 +389,7 @@ try {
     return outcomes;
   });
 
+  report.pyramidPartyFlow=await verifyPyramidPartyFlow(page);
   report.pyramidPlayerContinuity=await verifyPyramidPlayerContinuity(page);
   report.pyramidStatusPull=await verifyPyramidStatusPull(page);
   report.pyramidBoundaryResources=await verifyPyramidBoundaryResources(page);
