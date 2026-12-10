@@ -1,3 +1,4 @@
+import { sanitizeGuideProgress } from "../standalone-guide-progress.js";
 import { consumePartySupport } from "../standalone-party-healing.js";
 import { installPartyInvitationHint } from "../standalone-party-invite.js";
 import { createNativePartyChat } from "../standalone-party-chat.js";
@@ -5881,6 +5882,20 @@ async function enterStandaloneSouthGate(characterId, onBack, options = {}) {
     document.body.classList.add("in-lobby");
     await mountSouthGateTown({
       lobby, area, camera: ut, tileSize: dt, name: character.name, look: Yf(character),
+      guide: { readProgress: () => {
+        const saved=st(characterId); if(!saved)return null;
+        const account=Pt(),gs=hl(saved);
+        return sanitizeGuideProgress({job:d(_e(saved.job).name),level:saved.level,jobLevel:saved.jobLevel,gearScore:gs,
+          stats:saved.stats,talents:saved.talents,record:saved.record,kafra:account.kafra,dust:account.dust,
+          inventoryCount:account.inventory.length,cards:account.cards,materials:account.materials,jewels:account.jewels,
+          resources:[...Object.entries(account.cards).map(([id,count])=>({kind:'card',name:kt(Number(id)),count})),...Object.entries(account.materials??{}).map(([id,count])=>({kind:'material',name:kt(Number(id)),count}))],
+          learnedTalents:Object.entries(saved.talents??{}).map(([id,rank])=>({name:d(It[id]?.name??id),rank})),
+          pets:Object.entries(Ln().pets).map(([id,pet])=>({name:d(Aa(id)),intimacy:pet.intimacy,accessory:!!pet.acc,active:saved.pet===id})),
+          equipment:zo(saved).map(({slot,inst})=>({slot,name:kt(inst.itemId),refine:inst.refine,cards:inst.cards.map(id=>id?kt(id):'').filter(Boolean)})),
+          stages:We.map((stage,index)=>{const status=Ym(saved,index,gs);return {id:stage.id,name:d(stage.name),gsMin:stage.gsMin,jobLvMin:stage.jobLvMin,
+            unlocked:status.unlocked&&!status.closed&&status.storyOk,cleared:status.cleared,mvpOk:status.mvpOk,storyOk:status.storyOk,
+            needMvp:status.needMvp?d(Xe[status.needMvp.mvp.id]?.name??status.needMvp.mvp.id):''};})});
+      } },
       formatEmote: value => zM(value),
       createChat: actions => new mG(actions, { guest: true, channels: ["general", "whisper"], defaultChannel: "general", separateWhispers: true, links: false, maxLength: 160, whisper: true, resetWhisper: true, nameAction: "密語給", phrases: nG.filter(text => text !== "¿Comerciamos?") }),
       jobs: new Set([...Wt, ...za].map(job => job.id)),
@@ -6146,3 +6161,33 @@ function cW(a){return d({auth:"Tu sesión ha caducado: vuelve a entrar en tu cue
     h=!!result&&i&&n.startWave+n.cleared<=Wc(st(o)??s);
     m(Math.max(l,n.startWave),n.cleared,n.points,result?S("Progreso guardado en este navegador.","Progress saved in this browser.","進度已儲存在這個瀏覽器。","Progresso salvo neste navegador.","このブラウザに進行を保存しました。"):localTowerMessage({code:"storage"}));return;
   }const g=Math.max(l,n.startWave);m(g,n.cleared,n.points,d("Registrando la partida en el servidor…"));const y=Gg(n);f.finish(y).then(p=>{const b=i&&n.startWave+n.cleared>Wc(s);h=i&&!b&&(p==="pending"||p==="empty");const v=b&&(p==="pending"||p==="empty")?d("Has superado todos los pisos abiertos. Supera más stages para abrir los siguientes."):i&&h?d("Sigues en el piso {n} con tu Deity y tus cartas.",{n:n.startWave+n.cleared}):p==="pending"?d("Partida registrada: el servidor la comprobará a lo largo del día. Los puntos y el ladder se apuntan al comprobarla."):p==="cheat"?d("Partida anulada por el servidor"):p==="empty"?d("Partida sin jugar: no cuenta."):f.gone?d("La conexión con el servidor se cortó demasiado rato y cerró la partida: cuenta lo que le llegó antes del corte."):d("El servidor no ha confirmado el final: cuenta lo que le llegó antes de cortarse.");m(g,n.cleared,n.points,v),s1(o).then(x=>{u=x.progress.earned-x.progress.spent,m(g,n.cleared,n.points,v)},()=>{})})}function zv(a){return!a.dev&&a.id!=="dev"&&!!ws()}function R3(a,e){const t=pt[e],s=[];if(!t)return s;if(t.reward&&!a.promotion&&!(a.stagesCleared??[]).includes(e)){const n=xn(e);s.push({id:t.reward,quality:Fr,affixes:Sh(Fr,n,t.reward,a.job),ilvl:Ch(e),tier:n})}return t.jobWeapon&&s.push(...lC(a,e)),zv(a)?s.map(n=>({...n,affixes:[],unid:!0})):s}function cl(){document.body.classList.remove("in-standalone-party-battle");const party=standalonePartyLaunch;standalonePartyLaunch=null;if(party?.client.backToLobby()){standalonePartyResume?.client.close();standalonePartyResume={client:party.client,characterId:party.characterId};}ah("ok");const a=t=>{try{t()}catch(s){console.error("[endGame]",s)}};a(()=>Qt==null?void 0:Qt.close()),Qt=null,a(J1),a(W1),a(()=>Ot==null?void 0:Ot.destroy()),Ot=null,a(()=>mu==null?void 0:mu.close()),mu=null,a(()=>yt==null?void 0:yt.destroy()),yt=null;const e=W;W=null,Ht=null,e&&!Ko&&jR(),a(()=>e==null?void 0:e.destroy()),gi("picker")&&a(()=>rf()),ve("pause")}function _c(){var a;if(W){if(Ko)return Ko.toggle();if(Ot){W.standaloneParty&&(document.getElementById("btn-quit").textContent="離開戰鬥並返回南門");document.getElementById("pause").classList.contains("hidden")?gt("pause"):ve("pause");return}if(W.state==="playing"){W.state="paused";const e=!!W.endless&&!!Qt,t=!!((a=W.endless)!=null&&a.floors);document.getElementById("btn-quit").textContent=e?t?d("Salir (sigues en este piso)"):yh?d("Terminar y salir"):d("Guardar y salir (solo una vez)"):W.southGateReturn?W.story?"結束遠征並返回南門":"儲存並返回南門":d("Salir al menú"),document.getElementById("btn-endrun").classList.toggle("hidden",!W.endless||t),gt("pause")}else W.state==="paused"&&(W.state="playing",ve("pause"))}}LV().catch(a=>{console.error(a),Gt==null||Gt.fail(d("No se pudo cargar el juego. Pulsa para reintentar."))});export{u5 as A,t_ as B,l5 as C,Iq as R,Lq as S,h5 as V,fm as a,Dq as b,gW as l,Aq as u};
+
+// Shared with the corpus builder: exactly the sections rendered by the librarian.
+export function librarianWikiSections() {
+  const result=[];
+  const snapshot=(section,root,id=section.id,title=section.name(),rank=null)=>{
+    const copy=root.cloneNode(true),walker=document.createTreeWalker(copy,NodeFilter.SHOW_TEXT);
+    let node;while(node=walker.nextNode()){const value=node.textContent.trim();if(value)node.textContent=node.textContent.replace(value,d(value));}
+    copy.querySelectorAll('[title],img[alt]').forEach(node=>{const text=node.getAttribute('title')||node.getAttribute('alt');if(text&&!node.textContent.includes(d(text))){const extra=document.createTextNode(' '+d(text)+' ');if(node.tagName==='IMG')node.after(extra);else node.append(extra);}});
+    result.push({id,section:section.id,title,subtitle:section.sub(),rank,html:copy.innerHTML});
+  };
+  for(const section of D0()){
+    const root=document.createElement('div');root.innerHTML=section.render();
+    if(section.id==='deity'){
+      section.bind(root);const slider=root.querySelector('#wk-deity-rank');
+      for(let rank=Number(slider.min);rank<=Number(slider.max);rank++){
+        slider.value=rank;slider.dispatchEvent(new Event('input'));
+        snapshot(section,root,`deity-rank-${rank}`,`${section.name()} · ${S('Rango','Rank','等級','Faixa','ランク')} ${rank}`,rank);
+      }
+      continue;
+    }
+    snapshot(section,root);
+    if(section.id==='jobs'){
+      section.bind(root);
+      for(const button of root.querySelectorAll('[data-job]')){
+        button.click();snapshot(section,root.querySelector('#wk-job-detail'),`jobs-${button.dataset.job}`,d(button.querySelector('b').textContent));
+      }
+    }
+  }
+  return result;
+}

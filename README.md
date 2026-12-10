@@ -204,6 +204,8 @@ Auto Sync 啟用後，約每 20 分鐘會檢查一次（GitHub 排程可能延�
 
 ## 參與開發
 
+南門右下角的「問圖書館員」提供 Wiki 與目前角色存檔問答，離開南門後隱藏。服務啟動、索引更新與 GitHub Pages 的獨立部署方式見 [遊戲問答服務](server/GAME-GUIDE.md)。
+
 主專案在 `dev` 分支開發，`main` 只放已發布的正式版本。Pull request 請選 `dev` 作為目標分支；送到 `main` 的 PR 若包含尚未上線的遊戲內容，檢查會失敗。
 
 `ro-survivors-frontend-2026-12-02/sw.js` 裡的 `SHELL`、`ASSETS`、`PRECACHE` 在 git 中是佔位值，由 `scripts/precache.py` 依實際檔案計算：本機伺服器 `serve_local.py` 每次送出 `sw.js` 時計算，部署時寫進發布的副本。修改遊戲檔案不必更新 `sw.js`，也不要提交算好的值，`npm run check:light` 會擋下。新增的頂層 `.js`、`.css`、`.json` 會自動列入離線快取。
