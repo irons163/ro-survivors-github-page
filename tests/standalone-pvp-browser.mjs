@@ -1,0 +1,159 @@
+import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+import {readFile,mkdir,writeFile} from 'node:fs/promises';
+import {existsSync} from 'node:fs';
+import {fileURLToPath} from 'node:url';
+import {chromium} from 'playwright';
+import {createPartyServer} from '../server/party-server.mjs';
+const root=new URL('../',import.meta.url),results=new URL('../test-results/pvp/',import.meta.url);await mkdir(results,{recursive:true});
+let time=Date.now();const app=createPartyServer({now:()=>time}),base=await app.listen();
+const server=spawn('python3',['serve_local.py','--no-browser','--port','0','--party-server',base],{cwd:fileURLToPath(root)});
+const url=await new Promise((resolve,reject)=>{let output='';server.stdout.on('data',data=>{output+=data;const m=output.match(/http:\/\/127\.0\.0\.1:\d+\//);if(m)resolve(m[0]);});server.once('error',reject);});
+const main=await readFile(new URL('../ro-survivors-frontend-2026-12-02/build/main-B5fPZH1M.js',import.meta.url),'utf8');
+const hook=`window.__pvpTest={world:()=>W,launch:()=>standalonePartyLaunch,builds:()=>standalonePvpBuilds,character:()=>st(pc??Ht?.id),snapshot:()=>JSON.stringify(Tn()),stats:char=>{const load=yg(char),stats=Ia(Oc(char));load.applyStats(stats);return stats;},panel:job=>openPvpBuildEditor({builds:standalonePvpBuilds,character:{...st(pc),job,promotion:undefined},onApply:()=>{},onClose:()=>{}}),make(name,job){const c={...OI(job),id:crypto.randomUUID(),name,slot:0,job,look:{gender:'m',hair:1,hairColor:0,cloth:0},record:II(),createdAt:Date.now(),level:1,jobLevel:1};io(c);window.dispatchEvent(new Event('ro-local-save-imported'));}};`;
+const townFixture=`export async function createTownNetwork(options){queueMicrotask(()=>{options.onStatus('online');options.onCount(1);});return {online:true,sendMotion:async()=>true,sendLook:async()=>true,peer:()=>undefined,sendWhisper:async()=>({ok:false,reason:'missing'}),sendChat:async()=>({ok:true}),sendEmote:async()=>true,resync(){},async close(){}};}`;
+const report={errors:[],packets:[],checks:[]};let browser;const buildOnly=process.argv.includes('--build-only');
+async function verifyBuildEditor(page){
+ const before=await page.evaluate(()=>window.__pvpTest.snapshot());
+ await page.locator('[data-party-action="ready"]').click();
+ await page.locator('[data-party-action="build"]').click();
+ await page.locator('#pvp-build-editor').waitFor();
+ assert.equal([...app.rooms.values()][0].members.get(1).ready,false);
+ assert.equal(await page.locator('[data-load="last"]').isDisabled(),true);
+ for(const key of ['str','agi','vit','int','dex','luk']){await page.locator('#pvp-stat-'+key).fill('99');await page.locator('#pvp-stat-'+key).press('Tab');}
+ assert.equal(await page.locator('[data-apply]').isDisabled(),true);
+ await page.locator('[data-reset-stats]').click();
+ await page.locator('#pvp-stat-str').fill('30');await page.locator('#pvp-stat-str').press('Tab');
+ await page.locator('#pvp-build-editor [data-tab="skills"]').click();
+ await page.locator('#pvp-build-editor .tree-col.active .talent.can').first().click();
+ await page.locator('[data-talent-delta="1"]').click();
+ await page.locator('[data-save="0"]').click();
+ await page.screenshot({animations:'disabled',path:fileURLToPath(new URL('pvp-build-skills-desktop.png',results))});
+ await page.locator('#pvp-build-editor [data-tab="stats"]').click();
+ for(const [slot,value] of [[1,31],[2,32]]){await page.locator('#pvp-stat-str').fill(String(value));await page.locator('#pvp-stat-str').press('Tab');await page.locator(`[data-save="${slot}"]`).click();}
+ await page.locator('[data-load="0"]').click();assert.equal(await page.locator('#pvp-stat-str').inputValue(),'30');
+ await page.screenshot({animations:'disabled',path:fileURLToPath(new URL('pvp-build-stats-desktop.png',results))});
+ await page.setViewportSize({width:390,height:844});await page.screenshot({animations:'disabled',path:fileURLToPath(new URL('pvp-build-stats-mobile.png',results))});
+ await page.locator('#pvp-build-editor [data-tab="skills"]').click();await page.screenshot({animations:'disabled',path:fileURLToPath(new URL('pvp-build-skills-mobile.png',results))});
+ await page.locator('#pvp-build-editor .tree-col.active .talent.can').first().click();await page.locator('[data-talent-delta="1"]').click();
+ await page.locator('[data-apply]').click();await page.locator('#pvp-build-editor').waitFor({state:'detached'});await page.setViewportSize({width:1280,height:900});
+ assert.equal(await page.evaluate(()=>window.__pvpTest.snapshot()),before);
+ const state=await page.evaluate(()=>{
+  const test=window.__pvpTest,builds=test.builds(),c=test.character(),build=builds.current(c.job),other={...c,level:99,stats:{str:99,agi:99,vit:99,int:99,dex:99,luk:99},talents:{bad:99},inventory:[{uid:'cheat',itemId:1101,quality:3,refine:10,cards:[4001]}],equipped:{weapon:'cheat'},pet:'poring',pets:{poring:{level:99}}};
+  const a=builds.character(c,build),b=builds.character(other,build);
+  return {slots:builds.memory(c.job).slots.map(s=>s.build.stats.str),last:builds.memory(c.job).last,a:test.stats(a),b:test.stats(b),gear:a.inventory,allJobs:builds.adapter.jobs().map(job=>({job,valid:!!builds.normalize(builds.blank(job)),caps:builds.adapter.lineage(job).map(j=>builds.adapter.skillBudget(job,j))}))};
+ });
+ assert.deepEqual(state.slots,[30,31,32]);assert.equal(state.last,null);assert.deepEqual(state.a,state.b);assert.deepEqual(state.gear,[]);assert.ok(state.allJobs.every(j=>j.valid&&j.caps.every(n=>n>=50)));
+ report.checks.push('Lv 99 budget, native talent allocation, three saved slots, original save isolation, equal stats regardless of equipment, all-job full skill budgets');
+ // A second-job specialization uses its own full 50-point pool and preserves base-job points.
+ await page.evaluate(()=>window.__pvpTest.panel('knight'));await page.locator('#pvp-build-editor [data-tab="skills"]').click();
+ await page.locator('#pvp-build-editor .tree-col.active [data-spec]').click();await page.locator('#pvp-build-editor .tree-col.active .talent.can').first().click();await page.locator('[data-talent-delta="1"]').click();
+ await page.screenshot({animations:'disabled',path:fileURLToPath(new URL('pvp-build-knight.png',results))});
+ for(const size of [{width:390,height:844},{width:844,height:390},{width:1024,height:600}]){
+  await page.setViewportSize(size);await page.waitForTimeout(150);const box=await page.locator('.pvp-build-window').boundingBox();
+  assert.ok(box.x>=0&&box.y>=0&&box.x+box.width<=size.width+1&&box.y+box.height<=size.height+1,JSON.stringify({size,box}));
+  await page.screenshot({animations:'disabled',path:fileURLToPath(new URL(`pvp-build-${size.width}x${size.height}.png`,results))});
+ }
+ await page.setViewportSize({width:1280,height:900});await page.locator('[data-close]').click();report.checks.push('build editor stays inside desktop, portrait and landscape viewports');
+}
+try{
+ const chrome=process.env.CHROME_PATH??'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+ browser=await chromium.launch({...(existsSync(chrome)?{executablePath:chrome}:{}),headless:true,args:['--enable-unsafe-swiftshader','--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows']});
+ const people=[];
+ for(const [index,job] of (buildOnly?['swordsman']:['swordsman','mage','archer','acolyte']).entries()){
+  const context=await browser.newContext({viewport:{width:1280,height:900},serviceWorkers:'block'}),page=await context.newPage();
+  page.on('pageerror',e=>{report.errors.push(e.stack);console.error(e.stack);});
+  page.on('websocket',s=>s.on('framesent',f=>{try{const p=JSON.parse(f.payload);if(p.t==='run'||p.t.startsWith('pvp'))report.packets.push({player:index,type:p.t,k:p.d?.k});}catch{}}));
+  await page.route('**/build/main-B5fPZH1M.js',r=>r.fulfill({contentType:'text/javascript',body:main+hook}));
+  await page.route('**/standalone-town-network.js',r=>r.fulfill({contentType:'text/javascript',body:townFixture}));
+  await page.goto(url,{waitUntil:'domcontentloaded'});await page.waitForFunction(()=>window.__pvpTest&&!document.querySelector('#sp-play').disabled,null,{timeout:120000});
+  await page.locator('#sp-play').click();await page.locator('#charselect:not(.hidden)').waitFor();await page.evaluate(({index,job})=>window.__pvpTest.make('對戰測試'+['甲','乙','丙','丁'][index],job),{index,job});
+  await page.locator('#btn-town').click();await page.locator('#south-gate-town[data-connection="online"]').waitFor({timeout:30000});await page.locator('#loading').waitFor({state:'hidden',timeout:120000});
+  await page.locator('#town-party').click();
+  if(index===0){await page.locator('[data-party-action="create-pvp"]').click();await page.locator('.party-members').waitFor();}
+  else{
+   const code=[...app.rooms.keys()][0];await page.locator('.party-more summary').click();await page.locator('#party-room-code').fill(code);await page.locator('[data-party-action="join"]').click();await page.locator('.party-members').waitFor();
+  }
+  if(index===0)await verifyBuildEditor(page);
+  people.push({page,context});console.log('Player',index+1,'joined');
+ }
+ if(!buildOnly){
+ const room=[...app.rooms.values()][0],pages=people.map(p=>p.page);
+ const setTime=value=>{time=value;for(const member of room.members.values())member.lastSeenAt=time;room.pvp.tick();};
+ assert.equal(room.mode,'pvp');
+ assert.equal(await pages[0].locator('.party-members li').count(),4);
+ await pages[3].setViewportSize({width:390,height:844});await pages[3].waitForTimeout(400);
+ await pages[3].waitForTimeout(300);await pages[3].screenshot({animations:"disabled",path:fileURLToPath(new URL('pvp-lobby-mobile.png',results))});
+ await pages[0].screenshot({animations:"disabled",path:fileURLToPath(new URL('pvp-lobby-desktop.png',results))});
+ for(const page of pages)await page.locator('[data-party-action="ready"]').click();
+ await pages[0].locator('[data-party-action="start"]:not(:disabled)').click();
+ for(const page of pages)await page.waitForFunction(()=>window.__pvpTest.world()?.pvp&&window.__pvpTest.world().coop.me,null,{timeout:120000});
+ await pages[0].waitForFunction(()=>window.__pvpTest.launch().client.room.members.length===4);
+ for(let i=0;i<100&&room.pvp.view().startAt===null;i++)await new Promise(r=>setTimeout(r,50));
+ assert.notEqual(room.pvp.view().startAt,null);
+ setTime(room.pvp.view().startAt);room.pvp.publish();
+ for(const page of pages)await page.waitForFunction(()=>window.__pvpTest.world().coop.started);
+ const savedAtStart=await pages[0].evaluate(()=>window.__pvpTest.builds().memory('swordsman').last);assert.equal(savedAtStart.build.stats.str,30);assert.ok(Object.keys(savedAtStart.build.talents).length>0);report.checks.push('last-battle slot updates only when combat starts');
+ for(const page of pages)await page.evaluate(()=>{const g=window.__pvpTest.world();if(g.loadout.missingWeapon||g.loadout.pet)throw Error('PVP loadout inherited a pet or cannot attack');const before=g.pickups.length;g.dropPickup('chest',g.player.x,g.player.y,0);if(g.pickups.length!==before)throw Error('PVP accepted equipment drops');g.autoPick=true;g.autoChest=true;g.hp=g.stats.maxHp=1000000;});
+ const originalCharacters=await pages[0].evaluate(()=>window.__pvpTest.snapshot());
+ const teams=await Promise.all(pages.map(page=>page.evaluate(()=>{const g=window.__pvpTest.world();return {me:g.coop.me,host:g.coop.host,mates:[...g.coop.mates.keys()]};})));
+ assert.deepEqual(teams.map(t=>t.host),[1,1,3,3]);assert.deepEqual(teams.map(t=>t.mates),[[2],[1],[4],[3]]);report.checks.push('two isolated two-player arenas');
+ for(const page of pages)await page.evaluate(()=>{const g=window.__pvpTest.world();g.weapons=[];for(let i=0;i<1200;i++)g.tick(1/60);if(g.closeAt>=0||g.lootUntil>=0||g.state==='over')throw Error('Expedition ended PVP early');});
+ report.checks.push('simulation continues beyond the expedition victory window');
+ // Verify natural population continues in addition to received monsters and strengthens with time.
+ const baseGrowth=await pages[0].evaluate(()=>{const g=window.__pvpTest.world();const first=g.storySpawn('wolf',g.player.x+200,g.player.y);return {hp:first.maxHp,damage:first.damage,speed:first.def.speed};});
+ setTime(time+120000);room.pvp.publish();await pages[0].waitForTimeout(200);
+ const grown=await pages[0].evaluate(()=>{const g=window.__pvpTest.world();const later=g.storySpawn('wolf',g.player.x+200,g.player.y);return {hp:later.maxHp,damage:later.damage,speed:later.def.speed};});
+ assert.ok(grown.hp>baseGrowth.hp);assert.ok(grown.damage>baseGrowth.damage);assert.ok(grown.speed>baseGrowth.speed);report.checks.push('natural monsters grow stronger with match age');
+ // Disable autonomous combat briefly so the ten exact kills can be inspected.
+ for(const page of pages)await page.evaluate(()=>{const g=window.__pvpTest.world();g.weapons=[];g.__pvpBaseSpawn=g.spawn;g.spawn=()=>{};for(const e of g.enemies)g.vanishEnemy(e);});
+ const sent=await pages[0].evaluate(()=>{const g=window.__pvpTest.world(),monsters=[];for(let i=0;i<10;i++){const e=g.spawnEnemy('wolf',1,false);e.maxHp=e.hp=100;e.damage=20;e.def={...e.def,speed:80,def:4,mdef:3};e.speedMult=1;g.killEnemy(e);monsters.push(e.nid);}return monsters;});assert.equal(sent.length,10);
+ for(let i=0;i<100&&room.pvp.view().teams[0].kills<10;i++)await new Promise(r=>setTimeout(r,30));
+ assert.equal(room.pvp.view().teams[0].kills,10);
+ const extraCount=page=>page.evaluate(()=>window.__pvpTest.world().enemies.filter(e=>e.pvpExtra&&!e.dead).length);
+ setTime(time+2999);assert.equal(await extraCount(pages[2]),0);
+ setTime(time+1);
+ await pages[2].waitForFunction(()=>window.__pvpTest.world().enemies.filter(e=>e.pvpExtra).length===10);
+ await pages[3].waitForFunction(()=>window.__pvpTest.world().enemies.filter(e=>e.pvpExtra).length===10);
+ for(const page of [pages[2],pages[3]]){
+  const stats=await page.evaluate(()=>window.__pvpTest.world().enemies.filter(e=>e.pvpExtra).map(e=>[e.def.id,e.maxHp,e.damage,e.def.speed,e.def.def,e.def.mdef]));
+  assert.equal(stats.length,10);for(const stat of stats)assert.deepEqual(stat,['wolf',200,40,160,8,6]);
+ }
+ assert.equal(await extraCount(pages[0]),0);report.checks.push('ten wolves after three seconds; host and replica have doubled HP, attack, speed and defenses');
+ // Kill one sent wolf and send it back at quadruple strength.
+ await pages[2].evaluate(()=>{const g=window.__pvpTest.world();g.killEnemy(g.enemies.find(e=>e.pvpExtra&&!e.dead));});
+ for(let i=0;i<100&&room.pvp.view().teams[1].kills<1;i++)await new Promise(r=>setTimeout(r,30));
+ setTime(time+3000);await pages[0].waitForFunction(()=>window.__pvpTest.world().enemies.some(e=>e.pvpExtra&&e.maxHp===400));
+ report.checks.push('sent monsters return with compounded strength');
+ const ordinary=await pages[3].evaluate(()=>{const g=window.__pvpTest.world();const count=()=>g.enemies.filter(e=>!e.pvpExtra&&!e.dead).length;const before=count();g.__pvpBaseSpawn(1);return {before,after:count()};});assert.ok(ordinary.after>ordinary.before);report.checks.push('incoming monsters do not suppress natural spawning');
+ await pages[1].evaluate(()=>{const g=window.__pvpTest.world();g.hp=0;g.player.die();g.coop.updateDown(120);for(let i=0;i<1200;i++)g.tick(1/60);if(!g.player.dead||g.state==='over')throw Error('PVP death revived or ended the match');});report.checks.push('permanent death without early match termination');
+ for(const page of pages)await page.evaluate(()=>{const g=window.__pvpTest.world();g.hp=g.stats.maxHp;});
+ await pages[0].waitForTimeout(350);room.pvp.publish();
+ for(const page of [pages[0],pages[3]])await page.locator('#pvp-scoreboard').waitFor();
+ await pages[0].screenshot({animations:"disabled",path:fileURLToPath(new URL('pvp-battle-desktop.png',results))});
+ await pages[3].waitForTimeout(300);await pages[3].screenshot({animations:"disabled",path:fileURLToPath(new URL('pvp-battle-mobile.png',results))});
+ await pages[3].setViewportSize({width:844,height:390});await pages[3].waitForTimeout(300);
+ await pages[3].screenshot({animations:'disabled',path:fileURLToPath(new URL('pvp-battle-landscape.png',results))});
+ await pages[3].setViewportSize({width:390,height:844});
+ await pages[0].evaluate(()=>{const g=window.__pvpTest.world();g.hp=0;g.player.die();g.coop.updateDown(120);if(g.state==='over')throw Error('All-down ended PVP');});
+ await pages[0].waitForTimeout(300);assert.equal(room.phase,'running');assert.equal(room.pvp.view().teams[0].survivors,0);report.checks.push('a wiped team waits for the full match clock');
+ // Migration keeps B's doubled stats and idempotent receipts.
+ await people[2].context.close();await pages[3].waitForFunction(()=>window.__pvpTest.world().coop.isHost);
+ assert.equal(await extraCount(pages[3]),9);report.checks.push('team captain handoff preserves strengthened monsters');
+ setTime(room.pvp.view().startAt+600000);
+ for(const page of [pages[0],pages[1],pages[3]])await page.getByText('PVP 結算',{exact:true}).waitFor();
+ assert.equal(room.pvp.view().result.winner,1);
+ await pages[3].waitForTimeout(300);await pages[3].screenshot({animations:"disabled",path:fileURLToPath(new URL('pvp-result-mobile.png',results))});
+ await pages[0].getByRole('button',{name:'返回南門',exact:true}).click();await pages[0].locator('#south-gate-town').waitFor();
+ report.checks.push('600-second result on every client; return to town');
+ assert.equal(await pages[0].evaluate(()=>window.__pvpTest.snapshot()),originalCharacters);
+ await pages[0].locator('#town-party').click();await pages[0].locator('[data-party-action="create-pvp"]').click();await pages[0].locator('[data-party-action="build"]').click();
+ await pages[0].locator('#pvp-build-editor').waitFor();assert.equal(await pages[0].locator('[data-load="last"]').isDisabled(),false);
+ await pages[0].locator('#pvp-stat-str').fill('45');await pages[0].locator('#pvp-stat-str').press('Tab');
+ await pages[0].locator('[data-load="last"]').click();assert.equal(await pages[0].locator('#pvp-stat-str').inputValue(),'30');
+ await pages[0].screenshot({animations:'disabled',path:fileURLToPath(new URL('pvp-build-last-battle.png',results))});
+ await pages[0].locator('[data-apply]').click();report.checks.push('last-battle configuration loads through the UI; completed combat leaves original characters untouched');
+
+ }
+ assert.deepEqual(report.errors,[]);console.log(JSON.stringify({checks:report.checks,errors:report.errors},null,2));
+}finally{await writeFile(new URL(buildOnly?'report-build.json':'report.json',results),JSON.stringify(report,null,2));await browser?.close();server.kill('SIGTERM');await app.close();}

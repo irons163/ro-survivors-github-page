@@ -1,3 +1,4 @@
+import {PVP_LIMIT} from "./standalone-pvp-protocol.js";
 import {PARTY_LIMIT} from "./standalone-party-protocol.js";
 
 export const PARTY_WINDOW_STORAGE = "ro-survivors.party-window.v1";
@@ -59,7 +60,7 @@ export function mountPartyWindow({root, jobName = () => "", stageName = () => ""
     const leader = document.createElement("span"); leader.className = "pw-leader";
     if (member.mid === room.leader) { leader.textContent = "★"; leader.title = "隊長"; leader.setAttribute("aria-label", "隊長"); }
     else leader.setAttribute("aria-hidden", "true");
-    const name = document.createElement("span"); name.className = "pw-name"; name.textContent = member.name;
+    const name = document.createElement("span"); name.className = "pw-name"; name.textContent = `${room.mode==="pvp"?`[${member.team===0?"A":"B"}] `:""}${member.name}`;
     if (member.mid === state.me) { const me = document.createElement("small"); me.textContent = "（你）"; name.append(me); }
     const job = document.createElement("span"); job.className = "pw-job";
     try { job.textContent = text(jobName(member.look)); } catch { job.textContent = ""; }
@@ -91,17 +92,17 @@ export function mountPartyWindow({root, jobName = () => "", stageName = () => ""
     toggle.setAttribute("aria-label", collapsed ? "展開組隊視窗" : "縮小組隊視窗");
     toggle.title = collapsed ? "展開" : "縮小";
     if (!room) { disarm(); return; }
-    const members = room.members ?? [];
+    const members = room.members ?? [],limit=room.mode==="pvp"?PVP_LIMIT:PARTY_LIMIT,label=room.mode==="pvp"?"PVP":"組隊";
     const ready = members.filter(member => member.online && member.ready).length;
     heading.textContent = collapsed && members.length > 1
-      ? `組隊 ${members.length}/${PARTY_LIMIT}・準備 ${ready}/${members.length}`
-      : `組隊 ${members.length}/${PARTY_LIMIT}`;
+      ? `${label} ${members.length}/${limit}・準備 ${ready}/${members.length}`
+      : `${label} ${members.length}/${limit}`;
     const refocus = document.activeElement?.dataset?.partyWindow === "ready" && panel.contains(document.activeElement);
     list.replaceChildren(...members.map(member => memberRow(member, room)));
     if (refocus) list.querySelector('[data-party-window="ready"]:not(:disabled)')?.focus();
     let place = "";
     try { place = text(stageName(room.trip?.stage)); } catch {}
-    trip.textContent = state.connection !== "online" ? "正在連線戰鬥服務…" : place ? `目的地：${place}` : "";
+    trip.textContent = room.mode==="pvp"?"2 vs 2 · 十分鐘生存戰":state.connection !== "online" ? "正在連線戰鬥服務…" : place ? `目的地：${place}` : "";
     panel.dataset.connection = state.connection;
     schedule();
   }

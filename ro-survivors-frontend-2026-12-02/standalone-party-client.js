@@ -1,9 +1,10 @@
 import {PARTY_VERSION, PARTY_DEFAULT_TRIP, partyText, validRoomCode, validatePartyProfile} from "./standalone-party-protocol.js";
 
 const messages = {
-  full:"隊伍已滿，最多三人。", started:"這個隊伍已經出發，請加入新的房間。", missing:"找不到房間，請確認房號。",
+  full:"房間已滿。", team_full:"這一隊已有兩人，請選擇另一隊。", started:"這個隊伍已經出發，請加入新的房間。", missing:"找不到房間，請確認房號。",
   name_taken:"隊伍中已有同名角色，請換一個角色加入。", capacity:"戰鬥服務目前已滿，請稍後再試。", rate:"操作過於頻繁，請稍後再試。",
   not_ready:"請等候至少兩人加入，並確認所有隊員都已準備。", leader_only:"這個操作需要由隊長執行。",
+  pvp_unsupported:"戰鬥服務尚未支援 PVP，請更新戰鬥服務後再建立房間。",
   bad_request:"房間資料無效，請重新建立隊伍。", chat_wait:"訊息送得太快，請稍後再試。",
   replaced:"這個角色已由另一個連線接手，本次連線已結束。",
   upgrade_required:"隊伍版本不同，請所有隊員更新遊戲後重新組隊。",
@@ -18,18 +19,21 @@ export function partyServerURL(address) {
   return url;
 }
 
-export async function openParty({serverUrl,profile,code=null,trip=PARTY_DEFAULT_TRIP,onRoom=()=>{},onStart=()=>{},onStatus=()=>{},onError=()=>{},onChat=()=>{},WebSocketImpl=globalThis.WebSocket,fetchImpl=globalThis.fetch}) {
+export async function openParty({serverUrl,profile,code=null,trip=PARTY_DEFAULT_TRIP,mode="coop",onRoom=()=>{},onStart=()=>{},onStatus=()=>{},onError=()=>{},onChat=()=>{},WebSocketImpl=globalThis.WebSocket,fetchImpl=globalThis.fetch}) {
   const base=partyServerURL(serverUrl), own=validatePartyProfile(profile);
   if(!own)throw Error("bad_request");
   const normalized=code===null?null:String(code).trim().toUpperCase();
   if(normalized!==null&&!validRoomCode(normalized))throw Error("missing");
   const response=await fetchImpl(new URL(normalized?`rooms/${normalized}/join`:"rooms",base),{
-    method:"POST",credentials:"omit",headers:{"content-type":"application/json"},body:JSON.stringify({v:PARTY_VERSION,profile:own,...normalized?{}:{trip}}),signal:AbortSignal.timeout(15000),
+    method:"POST",credentials:"omit",headers:{"content-type":"application/json"},body:JSON.stringify({v:PARTY_VERSION,capabilities:["pvp","pvp-build-v1"],profile:own,...normalized?{}:{trip,mode}}),signal:AbortSignal.timeout(15000),
   });
   const credentials=await response.json();
   if(!response.ok)throw Error(credentials.error ?? "bad_request");
   if(credentials.v!==PARTY_VERSION)throw Error("upgrade_required");
+  if(normalized===null&&mode==="pvp"&&credentials.room?.mode!=="pvp")throw Error("pvp_unsupported");
   let socket=null,closed=false,welcomed=false,runJoined=false,callbacks=null,timer=null,timeout=null,retry=500,lastRun=null,fatalReason=null;
+  let pvpHandler=null,pvpState=null;
+  const pvpQueue=[];
   let room=credentials.room, reconnectDeadline=0,lastPacketAt=Date.now();
   const socketURL=new URL("socket",base);socketURL.protocol=base.protocol==="https:"?"wss:":"ws:";
   const online=()=>!closed&&welcomed&&socket?.readyState===1;
@@ -69,6 +73,8 @@ export async function openParty({serverUrl,profile,code=null,trip=PARTY_DEFAULT_
         if(message.d?.k==="over")room={...room,phase:"finished"};
         if(runJoined)callbacks?.data(message.from,message.d);
         break;
+      case "pvp": pvpState=message.d;pvpHandler?.(message);break;
+      case "pvpWave": case "pvpKillsAck": if(pvpHandler)pvpHandler(message);else pvpQueue.push(message);break;
       case "loot": if(runJoined)callbacks?.loot?.(message.d);break;
       case "chat": if(callbacks)callbacks.chat(message);else onChat(message);break;
       case "error": onError(message.error);break;
@@ -109,6 +115,9 @@ export async function openParty({serverUrl,profile,code=null,trip=PARTY_DEFAULT_
     setProfile:value=>raw({t:"profile",profile:value}),
     ready:ready=>raw({t:"ready",ready}),
     setTrip:trip=>raw({t:"trip",trip}),
+    setTeam:team=>raw({t:"team",team}),
+    sendPvp:packet=>online()&&runJoined&&raw(packet),
+    onPvp(handler){pvpHandler=handler;if(pvpState)handler({t:"pvp",d:pvpState});for(const message of pvpQueue.splice(0))handler(message);return ()=>{pvpHandler=null;};},
     start:()=>raw({t:"start"}),
     say:text=>raw({t:"chat",text:partyText(text,160)}),
     createRunLink(handlers){

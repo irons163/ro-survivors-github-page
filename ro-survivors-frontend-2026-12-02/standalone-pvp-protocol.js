@@ -1,0 +1,28 @@
+export const PVP_MODE = "pvp";
+export const PVP_LIMIT = 4;
+export const PVP_SECONDS = 600;
+export const PVP_DELAY_MS = 3000;
+export const PVP_TRIP = Object.freeze({stage:"prontera",diff:Object.freeze({count:1,damage:1,hp:1,speed:1,events:1,pace:1})});
+export const PVP_STATS = Object.freeze(["hp","damage","speed","def","mdef"]);
+const stat = n => typeof n === "number" && Number.isFinite(n) && n >= 0 && n <= 1e12;
+
+// Only combat strength crosses arenas. Positions, drops and temporary ailments never do.
+export function pvpMonster(enemy) {
+  return {id:enemy.def.id,hp:enemy.maxHp,damage:enemy.damage,
+    speed:(enemy.def.speed ?? 0)*(enemy.speedMult ?? 1),def:enemy.def.def ?? 0,mdef:enemy.def.mdef ?? 0};
+}
+export function validPvpMonster(value) {
+  return value && typeof value.id === "string" && /^[a-z0-9_]{1,64}$/.test(value.id)
+    && PVP_STATS.every(key=>stat(value[key])) && value.hp > 0;
+}
+export function doubledPvpMonster(value) {
+  return {id:value.id,...Object.fromEntries(PVP_STATS.map(key=>[key,Math.min(1e12,value[key]*2)]))};
+}
+export function applyPvpMonster(enemy, value) {
+  enemy.maxHp=enemy.hp=value.hp;enemy.damage=value.damage;enemy.speedMult=1;
+  enemy.def={...enemy.def,speed:value.speed,def:value.def,mdef:value.mdef};
+}
+export function pvpWinner(teams) {
+  const [a,b]=teams;
+  return a.survivors===b.survivors ? a.kills===b.kills ? null : a.kills>b.kills ? 0 : 1 : a.survivors>b.survivors ? 0 : 1;
+}
