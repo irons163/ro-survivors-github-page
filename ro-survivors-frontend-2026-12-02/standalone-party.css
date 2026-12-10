@@ -116,7 +116,8 @@ body.in-standalone-party-battle #picker .pk-ribbon span { top: 10px; right: -40p
   body.in-standalone-party-battle #picker { --party-pick-top: 226px; }
   body.in-standalone-party-battle #picker #pk-cards { gap: 6px; padding: 12px 4px 6px; }
   body.in-standalone-party-battle #picker #pk-title { font-size: 15px; }
-  body.in-standalone-party-battle #picker .pk-slot { width: calc((100vw - 48px) / var(--n, 3) / var(--ui) - 6px); }
+  /* Many cards wrap onto more rows instead of shrinking past a readable width. */
+  body.in-standalone-party-battle #picker .pk-slot { width: max(96px, calc((100vw - 48px) / var(--n, 3) / var(--ui) - 6px)); }
   body.in-standalone-party-battle #picker .pk-card { padding: 22px 5px 6px; }
   body.in-standalone-party-battle #picker .pk-art { display: none; }
   body.in-standalone-party-battle #picker .pk-lines { max-height: 57px; overflow: hidden; -webkit-mask-image: linear-gradient(#000 47px, transparent 57px); mask-image: linear-gradient(#000 47px, transparent 57px); }
