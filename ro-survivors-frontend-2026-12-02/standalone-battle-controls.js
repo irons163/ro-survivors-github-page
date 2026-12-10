@@ -182,8 +182,6 @@ export function mountBattleControls({ game, enabled, text, getSpeed, setSpeed,
     autoTitle.title = autoOpen ? text("Ocultar opciones auto", "Hide auto options", "收合自動設定", "Ocultar opções auto", "自動設定を閉じる")
       : text("Mostrar opciones auto", "Show auto options", "展開自動設定", "Mostrar opções auto", "自動設定を開く");
     autoList.hidden = !autoOpen;
-    // A collapsed group still shows that something inside it is switched on.
-    autoTitle.classList.toggle("has-active", !autoOpen && (compact || ["autoPick", "autoChest", "autoDeity"].some(key => buttons.has(key) && game[key])));
     const on = text("Sí", "On", "開", "Ligado", "オン");
     const off = text("No", "Off", "關", "Desligado", "オフ");
     for (const [key, button] of buttons) {

@@ -123,16 +123,6 @@
 .battle-auto-chevron { display: flex; transition: transform .15s ease; }
 .battle-auto-chevron svg { width: 12px; height: 12px; stroke-width: 2.6; }
 .battle-controls-title[aria-expanded="true"] .battle-auto-chevron { transform: rotate(180deg); }
-.battle-controls-title.has-active::after {
-  content: "";
-  position: absolute;
-  top: 3px;
-  right: 3px;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #24418e;
-}
 @media (prefers-reduced-motion: reduce) { .battle-auto-chevron { transition: none; } }
 #battle-controls .battle-control {
   position: relative;
