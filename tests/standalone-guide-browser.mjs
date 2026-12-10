@@ -31,7 +31,7 @@ window.__guideTest={lobby:()=>ce,world:()=>W,
   freeze(){W.god=true;W.spawn=()=>{};for(const weapon of W.weapons)weapon.timer=99999;},
   end(){if(W.story){W.story.destroy();W.story=null;}W.events.onGameOver(false);}
 };`;
-const report={liveBackend:live,publishedFrontend:published,candidateFrontend:live&&!published,errors:[],requests:[]};let browser,releasePending;
+const report={liveBackend:live,publishedFrontend:published,candidateFrontend:live&&!published,errors:[],requests:[],answers:[]};let browser,releasePending;
 try{
   const chrome=process.env.CHROME_PATH??'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
   browser=await chromium.launch({...(existsSync(chrome)?{executablePath:chrome}:{}),headless:true,args:['--enable-unsafe-swiftshader','--disable-features=LocalNetworkAccessChecks,LocalNetworkAccessChecksWebSockets']});
@@ -39,6 +39,7 @@ try{
   await context.addInitScript(()=>localStorage.setItem('ro-survivors:settings',JSON.stringify({lang:'zh-TW',muted:true})));
   const page=await context.newPage();page.on('pageerror',error=>report.errors.push(error.message));
   page.on('request',request=>{if(request.url()===guideURL+'ask')report.requests.push(request.postDataJSON());});
+  page.on('response',async response=>{if(response.url()===guideURL+'ask'&&response.ok()){try{const answer=await response.json();report.answers.push({status:answer.status,generation:answer.generation,model:answer.model,verified:answer.verified});}catch{}}});
   // Serve the candidate build under the real game origin while using the live
   // HTTPS API. Town remains on the isolated fixture; no live chat is touched.
   if(live&&!published)await page.route(gameURL+'**',async route=>{
@@ -60,11 +61,11 @@ try{
   await page.locator('#town-guide-launch').click();await page.locator('#town-guide-panel').waitFor({state:'visible'});
   const before=await page.evaluate(()=>localStorage.getItem('ro-survivors.characters.v1'));
   async function ask(question){await page.locator('#town-guide-question').fill(question);await page.locator('.guide-send').click();await page.locator('.guide-form[aria-busy]').waitFor({state:'detached'});return page.locator('.guide-librarian > p').last().textContent();}
-  assert.match(await ask('我的等級是多少？'),/Base Lv 1／Job Lv 1/);
+  const firstLevel=await ask('我的等級是多少？');assert.match(firstLevel,/(?:Lv\s*1|1\s*級|等級.{0,4}1)/);
   assert.equal(await page.evaluate(()=>localStorage.getItem('ro-survivors.characters.v1')),before,'guide is read-only');
   assert.ok(!JSON.stringify(report.requests).includes('問答測試角色'),'player name never sent');
-  await page.evaluate(()=>window.__guideTest.update());assert.match(await ask('我的等級是多少？'),/Base Lv 19／Job Lv 12/,'latest save read on next question');
-  assert.match(await ask('精煉有什麼風險？'),/損毀/);
+  await page.evaluate(()=>window.__guideTest.update());const updated=await ask('我的等級是多少？');assert.match(updated,/19/);assert.match(updated,/12/,'latest save read on next question');
+  assert.match(await ask('精煉有什麼風險？'),/損毀|消失|毀損|破壞/);
   await page.locator('.guide-librarian details').last().locator('summary').click();
   assert.match(await page.locator('.guide-librarian details').last().textContent(),/裝備與精煉/);
   await page.screenshot({path:fileURLToPath(new URL('desktop.png',results)),animations:'disabled'});
@@ -97,6 +98,7 @@ try{
   await page.route(guideURL+'ask',route=>route.abort());await page.locator('#town-guide-launch').click();assert.match(await ask('AGI 有什麼效果？'),/連不上/);assert.equal(await page.getByRole('button',{name:'重試這個問題'}).count(),1);
   await page.unroute(guideURL+'ask');await page.getByRole('button',{name:'重試這個問題'}).click();await page.locator('.guide-form[aria-busy]').waitFor({state:'detached'});assert.match(await page.locator('.guide-librarian > p').last().textContent(),/0\.67/);
   await page.locator('#town-guide-close').click();await page.locator('#town-exit').click();await page.waitForFunction(()=>!document.querySelector('#south-gate-town'));assert.equal(await page.locator('#town-guide-launch').count(),0);
+  if(process.env.RO_GUIDE_EXPECT_AI==='1'){const answered=report.answers.filter(answer=>answer.status==='answered');assert.ok(answered.length>=4);for(const answer of answered){assert.equal(answer.generation,'ai');assert.equal(answer.verified,true);assert.ok(answer.model);}}
   assert.deepEqual(report.errors,[]);report.ok=true;
 }catch(error){report.ok=false;report.error=error.stack;console.error(error);for(const context of browser?.contexts()??[])for(const page of context.pages())await page.screenshot({path:fileURLToPath(new URL('failure.png',results))}).catch(()=>{});process.exitCode=1;}
 finally{releasePending?.();await browser?.close();server.kill('SIGKILL');await bus.close();if(guide)await new Promise(resolve=>guide.close(resolve));await writeFile(new URL(published?'published-browser-report.json':live?'live-browser-report.json':'report.json',results),JSON.stringify(report,null,2));}

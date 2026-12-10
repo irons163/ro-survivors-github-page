@@ -6,7 +6,9 @@
 
 ```sh
 npm ci
-npm run guide:server
+GUIDE_MODEL_ENDPOINT=https://api.openai.com/v1/chat/completions \
+GUIDE_MODEL=gpt-6-luna GUIDE_MODEL_REASONING_EFFORT=none \
+GUIDE_MODEL_API_KEY_FILE=/path/to/dedicated-model-key npm run guide:server
 ```
 
 另一個終端機啟動遊戲：
@@ -19,10 +21,10 @@ python3 serve_local.py --no-browser --guide-server http://127.0.0.1:8789/
 
 ## 回答與資料範圍
 
-- 知識庫從圖書館員實際使用的 `D0()` 章節資料產生，包含 22 個章節、24 個職業的點選詳情、神祇滑桿的 1–10 級內容及繁體中文／英文版本。搜尋採中文雙字與英文關鍵詞的 BM25 排序，答案摘錄原文並附來源。預設使用本機摘錄式生成，不需 API 金鑰；可選用下述模型 RAG。可回答範圍以 Wiki 與存檔已有資訊為限，不推測配裝排名或最佳策略。
+- 知識庫從圖書館員實際使用的 `D0()` 章節資料產生，包含 22 個章節、24 個職業的點選詳情、神祇滑桿的 1–10 級內容及繁體中文／英文版本。搜尋採中文雙字與英文關鍵詞的 BM25 排序，再由使用者指定的 `gpt-6-luna` 根據 Wiki 與去識別化存檔摘要整理、比較與解釋，逐段附來源。模型不得補充來源之外的機制或虛構最佳配裝。
 - 每次問題重新讀取目前角色與共用倉庫，僅傳送等級、職業、GS、素質、天賦、裝備與卡片、材料數量、寵物、戰績及關卡解鎖摘要。解鎖狀態共用遊戲的 `Ym()` 判定，包括 GS、Job 等級、前置 MVP 與劇情。存檔沒有資料時明確告知，不套用其他角色。
 - 不上傳姓名、角色 ID、聊天、帳號憑證、完整存檔或設定。服務不儲存問題與存檔，不改寫任何遊戲資料；只有記憶體中的每 IP 限流計數。反向代理若開啟 access log，請勿記錄 request body。
-- 先拒絕不相關主題、專案程式碼、修改、部署、作弊與提示詞注入等請求；找不到可信資料時說明資料不足。回答文字只由 Wiki 摘錄與白名單存檔欄位組成；即使啟用模型，也不允許自由生成程式碼或外部知識。
+- 先拒絕不相關主題、專案程式碼、修改、部署、作弊與提示詞注入等請求。模型整理答案後，伺服器核對引用確實存在，再用獨立的模型請求逐項檢查事實、條件、數值與問題範圍；審核未通過就拒答或表示資料不足。這些檢查降低模型誤答風險，但不保證模型永遠不犯錯。
 - Wiki 的說明沿用原內容，部分原版線上服務描述可能與單機版不同；目前角色可進入的關卡以即時存檔摘要為準。
 
 ## 更新 Wiki 索引與驗證
@@ -39,11 +41,29 @@ npm run check:light
 
 索引生成器以 Playwright 載入實際遊戲，直接呼叫匯出的圖書館員章節函式，額外遍歷職業選項，保留表格、圖片名稱與段落邊界。預設使用 macOS Chrome；其他環境先 `npx playwright install chromium`，或透過 `CHROME_PATH` 指定瀏覽器。
 
-## 選用模型 RAG
+## 真正的模型 RAG
 
-伺服器支援相容 Chat Completions JSON 格式的本機或遠端模型。設定 `GUIDE_MODEL_ENDPOINT`（完整 `/v1/chat/completions` 網址）、`GUIDE_MODEL`，以及需要驗證時的 `GUIDE_MODEL_API_KEY`，再啟動服務。這些設定與金鑰只放伺服器，不寫入前端設定檔。遠端端點需 HTTPS，本機模型可用 loopback HTTP。
+使用者指定 **`gpt-6-luna`**，透過 OpenAI Chat Completions API (`https://api.openai.com/v1/chat/completions`) 呼叫；`GUIDE_MODEL_REASONING_EFFORT=none` 控制延遲，兩次請求均使用嚴格 JSON Schema 與 `store:false`。部署前必須有這個遊戲專用的 API key，不沿用其他服務憑證。金鑰不寫入程式、前端、映像檔或對話。
 
-流程為：範圍檢查 → Wiki 檢索 → 模型依問題選取證據段落 → 服務核對每段引文確實存在於指定 Wiki 來源 → 加入本機存檔摘要。模型只接收問題與檢索出的 Wiki，不接收存檔摘要。模型輸出不存在的引文、無效來源、程式碼、錯誤 JSON 或逾時時，回退到本機摘錄回答。這種受限制的生成保留可核對的依據；不開放任意工具或專案檔案讀取。模型請求有 10 秒逾時、32 KiB 回應上限及最多 8 個並行請求；被拒答的問題不呼叫模型。連線關閉時取消模型請求。
+流程為：伺服器範圍檢查 → Wiki 檢索與存檔白名單清理 → 模型根據證據生成簡明答案 → 本機驗證引文與來源 → 第二次獨立模型請求驗證語意與範圍 → 回傳答案與引用。兩次模型請求都沒有工具、網頁、專案檔案或其他玩家資料的存取權。模型會收到目前角色的必要進度摘要，以便比較 Wiki 條件與實際進度；不包含姓名、角色 ID、完整存檔、聊天或登入憑證。
+
+每題最多 4 段、生成上限 1400 tokens、審核上限 500 tokens；整個模型流程共用 18 秒逾時，每次回應最多 32 KiB。每個服務最多同時處理 4 題，預設每程序每日（UTC）最多 200 題模型查詢，透過 `GUIDE_DAILY_MODEL_LIMIT` 調整；程序重啟會重置記憶體計數，此上限不取代供應商帳號的預算設定。被伺服器拒答、沒有存檔或沒有可用知識的問題不呼叫模型。
+
+模型錯誤、API 額度不足、無效 JSON、虛構引文或逾時回傳 503，不會偷偷改成摘錄回答。已被模型判定不相關時，固定回覆拒答；事實審核未通過則表示資料不足。前端有重試入口，離開南門會取消兩次模型請求。
+
+啟動預設要求真正模型；缺少設定會拒絕啟動。只有明確設定 `GUIDE_REQUIRE_MODEL=0` 才可在本機啟動純檢索模式，健康檢查會標記 `generation.mode=retrieval`。`generation.mode=ai` 只表示模型已設定；必須再執行真實問答並確認 `generation=ai`、`model=gpt-6-luna`、`verified=true`，才能證明實際呼叫成功。健康檢查的 `verifiedAnswers` 與 `lastVerifiedAt` 記錄通過審核的回答次數與時間，不記錄玩家問題。
+
+專用 key 存放在主機 `/opt/ro-game-guide/secrets/model-api-key`，擁有者 UID 1000、權限 0400 或 0600。正式 Compose 以唯讀 volume 掛載到 `/run/secrets/guide-model-key`，伺服器啟動時檢查檔案權限與是否為空。也可用 `GUIDE_MODEL_KEY_PATH` 指定其他專用檔案。將下列非機密設定寫入 `/opt/ro-game-guide/guide.env`，憑證準備完成後再建立新版本：
+
+```dotenv
+GUIDE_MODEL_ENDPOINT=https://api.openai.com/v1/chat/completions
+GUIDE_MODEL=gpt-6-luna
+GUIDE_MODEL_REASONING_EFFORT=none
+GUIDE_MODEL_KEY_PATH=/opt/ro-game-guide/secrets/model-api-key
+GUIDE_DAILY_MODEL_LIMIT=200
+```
+
+`npm run test:guide` 以可控制的模型回應測試真正生成、引用驗證、獨立審核、斷線取消、錯誤不回退、費用上限與私人 key 權限；這些測試本身不能證明正式模型可用。`npm run test:guide:ai` 會對正式後端實際呼叫 `gpt-6-luna`，驗證玩法解釋、角色等級、解鎖差額、無關問題與注入拒答。尚未準備專用憑證時不可宣告 AI 已上線。`RO_GUIDE_EXPECT_AI=1 npm run test:guide:published` 另從公開南門介面檢查每個成功答案確實來自模型。
 
 提交 `server/guide-corpus.json`。來源指紋涵蓋遊戲主模組、資料模組、收藏商店、其遞迴匯入的 JavaScript 資料依賴及索引腳本；修改相關檔案卻未重建索引時，`npm test` 會失敗。指紋只雜湊來源內容，問答知識庫本身不包含專案 README、程式碼、聊天或使用者自訂文件。
 
@@ -75,7 +95,7 @@ npm run check:light
 6. 遊戲的 `standalone-guide-config.json` 已指向 `https://supabase.xaidating.com/game-guide/`。發佈前端後，南門入口即使用此服務。
 7. 確認 `GET /game-guide/health` 回傳 `ok: true`，再用正式遊戲 origin 驗證 CORS、Wiki、存檔與拒答；另確認 `/town-rooms/healthz` 及原 Supabase 路由仍正常。
 
-環境變數：`GUIDE_HOST`（預設 `127.0.0.1`）、`GUIDE_PORT`（預設 `8789`）、`GUIDE_ALLOWED_ORIGINS`。每 IP 預設每分鐘 30 次、JSON 上限 64 KiB、問題上限 500 字。應用不信任 `X-Forwarded-For`；正式代理 Compose 啟用 `GUIDE_TRUST_PROXY=1`，以 Caddy 覆寫的 `X-Ro-Client-IP` 分別限流。此模式只能在上述封閉代理網路中使用，禁止同時對外映射容器連接埠。預設部署不啟用外部模型。
+環境變數：`GUIDE_HOST`（預設 `127.0.0.1`）、`GUIDE_PORT`（預設 `8789`）、`GUIDE_ALLOWED_ORIGINS`。每 IP 預設每分鐘 30 次、JSON 上限 64 KiB、問題上限 500 字。應用不信任 `X-Forwarded-For`；正式代理 Compose 啟用 `GUIDE_TRUST_PROXY=1`，以 Caddy 覆寫的 `X-Ro-Client-IP` 分別限流。此模式只能在上述封閉代理網路中使用，禁止同時對外映射容器連接埠。新的正式 Compose 強制啟用上述專用模型；未提供專用憑證前保留原線上版本，不部署空設定。
 
 部署使用 `/opt/ro-game-guide/releases/<版本>` 保存唯讀來源與 SHA-256 清單，獨立 Compose project 為 `ro-game-guide`，環境設定在 `/opt/ro-game-guide/guide.env`。更新時先建立新版本，再使用同一專案重新建立問答容器；回復時用上一版本的 Compose 路徑與對應 `GUIDE_VERSION` 啟動。移除本功能時先移除 `/game-guide/*` 路由並 reload Caddy，再停止問答專案。代理修改前的備份保留在 `/opt/ro-game-guide/backups/<部署版本>/`。
 
