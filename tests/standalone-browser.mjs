@@ -411,6 +411,13 @@ try {
     const t=window.__roTest;t.close();
     const stage=t.stage('orc_village');
     if(stage?.map!=='gef_fild10'||stage.bosses.map(b=>b.id).join()!=='high_orc,goblin_leader,orc_hero')throw Error('Orc Village stage definition is incomplete');
+    // Orc Village is open in the stage picker (a card without a map shows as coming soon); Labyrinth Forest is not yet.
+    const index=t.We.findIndex(s=>s.id==='orc_village');
+    if(!t.We[index].map||t.We.find(s=>s.id==='labyrinth').map)throw Error('Only Orc Village should leave the coming-soon state');
+    const gated=t.make('knight','orc-village-gate'),gate=gs=>t.Ym(gated,index,gs);
+    if(gate(400).unlocked)throw Error('Orc Village opened before Osiris was beaten');
+    gated.mvpsDefeated=['osiris'];
+    if(gate(399).unlocked||!gate(400).unlocked)throw Error('Orc Village does not unlock at GS 400 after Osiris');
     const c=t.make('knight');await t.start(c,undefined,{...t.An,bank:1},'orc_village');
     const w=t.getWorld();await w.world3d.whenReady();w.god=true;
     if(w.map.name!=='gef_fild10'||!w.walk)throw Error('Orc Village map did not load');
