@@ -140,8 +140,10 @@ body.in-standalone-party-battle #picker .pk-ribbon span { top: 10px; right: -40p
 @media (max-height: 500px) and (orientation: landscape) {
   body.in-standalone-party-battle #picker { --party-pick-top: 4px; }
   body.in-standalone-party-battle #picker #pk-title, body.in-standalone-party-battle #picker .pk-art { display: none; }
-  body.in-standalone-party-battle #picker #pk-cards { flex-wrap: nowrap; gap: 6px; padding: 10px 4px 4px; }
-  body.in-standalone-party-battle #picker .pk-slot { width: min(138px, calc(420px / var(--n, 3) / var(--ui) - 6px)); }
+  /* The row stays about 420px wide, between the player HUD and the minimap; many
+     cards wrap onto a second row there instead of shrinking past a readable width. */
+  body.in-standalone-party-battle #picker #pk-cards { flex-wrap: wrap; max-width: calc(420px / var(--ui) + 8px); gap: 6px; padding: 10px 4px 4px; }
+  body.in-standalone-party-battle #picker .pk-slot { width: max(96px, min(138px, calc(420px / var(--n, 3) / var(--ui) - 6px))); }
   body.in-standalone-party-battle #picker .pk-card { padding: 20px 6px 5px; }
   body.in-standalone-party-battle #picker .pk-lines { max-height: 44px; overflow: hidden; -webkit-mask-image: linear-gradient(#000 34px, transparent 44px); mask-image: linear-gradient(#000 34px, transparent 44px); }
   body.in-standalone-party-battle #picker .pk-name { font-size: var(--fs-md); }
