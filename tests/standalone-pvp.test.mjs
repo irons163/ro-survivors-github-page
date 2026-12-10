@@ -15,7 +15,7 @@ async function connect(base,c){
 }
 async function fixture(t){
  let time=1000000;const app=createPartyServer({now:()=>time}),base=await app.listen();t.after(()=>app.close());
- const request=async(path,body)=>{const r=await fetch(base+path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({v:PARTY_VERSION,capabilities:["pvp","pvp-build-v1"],...body})});return r.json();};
+ const request=async(path,body)=>{const r=await fetch(base+path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({v:PARTY_VERSION,capabilities:["pvp","pvp-build-v1","pvp-preparation-v1"],...body})});return r.json();};
  const owner=await request('/rooms',{mode:'pvp',profile:profile('玩家甲')}),creds=[owner];
  for(const name of ['玩家乙','玩家丙','玩家丁'])creds.push(await request(`/rooms/${owner.code}/join`,{profile:profile(name)}));
  const peers=[];for(const c of creds)peers.push(await connect(base,c));
@@ -104,4 +104,28 @@ test('a player who never loads cancels the match instead of holding four browser
  for(const p of f.peers.slice(0,3)){p.send({t:'runReady'});await p.wait(m=>m.t==='runWelcome');}
  assert.equal(f.room.pvp.view().startAt,null);f.advance(120000);
  assert.equal(f.room.phase,'finished');assert.match((await a.wait(m=>m.t==='pvp'&&m.d.cancelled)).d.cancelled,/取消/);
+});
+
+test('opening configuration cancels the countdown, waits without timing out and locks changes after combat starts',async t=>{
+ const f=await fixture(t),[a,b]=f.peers;
+ for(const p of f.peers){p.send({t:'ready',ready:true});await f.barrier(p);}
+ a.send({t:'start'});await a.wait(m=>m.t==='start');
+ for(const p of f.peers){p.send({t:'runReady'});await p.wait(m=>m.t==='runWelcome');}
+ assert.notEqual(f.room.pvp.view().startAt,null);
+ b.send({t:'pvpPrepare',id:1,preparing:true});assert.equal((await b.wait(m=>m.t==='pvpPrepareAck'&&m.id===1)).ok,true);
+ assert.equal(f.room.pvp.view().startAt,null);assert.deepEqual(f.room.pvp.view().preparing,[2]);
+ f.advance(180000);assert.equal(f.room.phase,'running');assert.equal(f.room.pvp.view().startAt,null);
+ b.send({t:'pvpPrepare',id:2,preparing:false});assert.equal((await b.wait(m=>m.t==='pvpPrepareAck'&&m.id===2)).ok,true);f.room.pvp.tick();
+ const start=f.room.pvp.view().startAt;assert.notEqual(start,null);
+ f.advance(3000);b.send({t:'pvpPrepare',id:3,preparing:true});assert.equal((await b.wait(m=>m.t==='pvpPrepareAck'&&m.id===3)).ok,false);
+ assert.equal(f.room.pvp.view().startAt,start);assert.deepEqual(f.room.pvp.view().preparing,[]);
+});
+
+test('an asset-loading preparation gate still times out when a player never finishes loading',async t=>{
+ const f=await fixture(t),[a]=f.peers;
+ for(const peer of f.peers){peer.send({t:'ready',ready:true});await f.barrier(peer);}
+ a.send({t:'start'});await a.wait(m=>m.t==='start');
+ a.send({t:'pvpPrepare',id:1,preparing:true,editing:false});assert.equal((await a.wait(m=>m.t==='pvpPrepareAck')).ok,true);
+ for(const peer of f.peers.slice(0,3)){peer.send({t:'runReady'});await peer.wait(m=>m.t==='runWelcome');}
+ f.advance(120000);assert.equal(f.room.phase,'finished');assert.ok(f.room.pvp.view().cancelled);
 });

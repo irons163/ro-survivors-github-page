@@ -101,6 +101,11 @@ export async function mountSouthGateTown({ lobby, area, camera, tileSize, name, 
     stop:()=>{lobby.keys.clear();lobby.movePath=null;},notify:text=>chatUI.system(text)});
   const partyInvites = party ? mountTownPartyInvites({lobby,getNetwork:()=>network,getParty:()=>partyUI,system:chatUI.system,whisperTo:chatUI.whisperTo,getQuick:()=>quickParty}) : null;
   const interactionBlocked=()=>[...document.querySelectorAll('.overlay:not(.hidden)')].some(node=>node.id!=='loading'&&!(node.id==='npc-dialog'&&node.querySelector('.standalone-party')));
+  if(party?.pvpBuild){
+    const configure=document.createElement("button");configure.id="town-pvp-build";configure.type="button";configure.className="ro-btn";configure.textContent="PVP 配置";
+    configure.onclick=()=>{lobby.keys.clear();lobby.movePath=null;if(partyUI)partyUI.configurePvp();else party.pvpBuild.open({onApply:()=>{},onClose:()=>{}});};
+    ui.root.querySelector(".town-actions").insertBefore(configure,ui.root.querySelector("#town-exit"));
+  }
   const partyWindow = party ? mountPartyWindow({root:ui.root,jobName:party.jobName,stageName:party.stageName,onOpen:()=>partyUI?.open(),onReady:()=>partyUI?.toggleReady(),onLeave:()=>partyUI?.quit(),guard:()=>{lobby.keys.clear();lobby.movePath=null;}}) : null;
   const partyReady = party ? mountStandaloneParty({...party,interactionBlocked,actions:ui.root.querySelector(".town-actions"),onChange:state=>partyWindow?.update(state)}).then(controller => {
     if (disposed) controller?.destroy(); else partyUI = controller;

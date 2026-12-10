@@ -24,7 +24,7 @@ export function partyOriginMatcher(entries) {
   return origin => typeof origin === "string" && (exact.has(origin.toLowerCase()) || patterns.some(pattern => pattern.test(origin.toLowerCase())));
 }
 
-export function createPartyServer({origins=[],allowLocal=true,maxRooms=32,reconnectMs=30000,roomLifetimeMs=6*60*60*1000,now=Date.now}={}) {
+export function createPartyServer({origins=[],allowLocal=true,maxRooms=32,reconnectMs=30000,roomLifetimeMs=6*60*60*1000,now=Date.now,rateNow=now}={}) {
   if(!Number.isInteger(maxRooms)||maxRooms<1||maxRooms>1024)throw new RangeError("MAX_ROOMS must be an integer between 1 and 1024");
   if(!allowLocal&&!origins.length)throw new Error("ALLOWED_ORIGINS is required in production");
   const rooms = new Map(), limits = new Map(), listed = partyOriginMatcher(origins);
@@ -55,7 +55,7 @@ export function createPartyServer({origins=[],allowLocal=true,maxRooms=32,reconn
   const announce = room => broadcast(room,{t:"room",room:view(room)});
   const active = room => [...room.members.values()].filter(member => member.running && live(member));
   function limited(key, amount, maximum, windowMs) {
-    const time=now(), old=limits.get(key);
+    const time=rateNow(), old=limits.get(key);
     const entry=old && time-old.at<windowMs ? old : {at:time,count:0};
     entry.count+=amount;limits.set(key,entry);
     return entry.count>maximum;
@@ -121,7 +121,7 @@ export function createPartyServer({origins=[],allowLocal=true,maxRooms=32,reconn
       if(path==="/rooms"){
         if(rooms.size>=maxRooms)fail("capacity");
         if(value.mode!==undefined&&!["coop","pvp"].includes(value.mode))fail("bad_request");
-        if(value.mode==="pvp"&&(version!==PARTY_VERSION||!Array.isArray(value.capabilities)||!value.capabilities.includes("pvp-build-v1")))fail("upgrade_required");
+        if(value.mode==="pvp"&&(version!==PARTY_VERSION||!Array.isArray(value.capabilities)||!value.capabilities.includes("pvp-preparation-v1")))fail("upgrade_required");
         const trip=validatePartyTrip(value.mode==="pvp"?PVP_TRIP:value.trip ?? PARTY_DEFAULT_TRIP);if(!trip)fail("bad_request");
         let code;do{code=Array.from(randomBytes(6),n=>"ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[n%32]).join("");}while(rooms.has(code));
         const room={code,version,mode:value.mode??"coop",hosts:{},phase:"lobby",trip,leader:1,host:1,nextMid:1,members:new Map(),createdAt:now(),run:null,final:null,loot:new Map()};
@@ -130,7 +130,7 @@ export function createPartyServer({origins=[],allowLocal=true,maxRooms=32,reconn
       const match=path.match(/^\/rooms\/([A-Z2-9]{6})\/join$/);
       if(!match)fail("missing");
       const room=rooms.get(match[1]);if(!room)fail("missing");
-      if(room.version!==version||room.mode==="pvp"&&(!Array.isArray(value.capabilities)||!value.capabilities.includes("pvp-build-v1")))fail("upgrade_required");
+      if(room.version!==version||room.mode==="pvp"&&(!Array.isArray(value.capabilities)||!value.capabilities.includes("pvp-preparation-v1")))fail("upgrade_required");
       const member=add(room,profile);announce(room);json(201,credentials(room,member));
     }catch(error){json(errors[error.code] ?? 500,{error:error.code ?? "internal"});}
   });
@@ -169,6 +169,18 @@ export function createPartyServer({origins=[],allowLocal=true,maxRooms=32,reconn
       const reject=reason=>send(member,{t:"error",error:reason});
       if(packet.t==="ping"){send(member,{t:"pong",at:packet.at});return;}
       if(packet.t==="leave"){remove(room,member);ws.close(1000,"left");return;}
+      if(packet.t==="pvpPrepare"&&room.mode==="pvp"){
+        if(!Number.isSafeInteger(packet.id)||typeof packet.preparing!=="boolean"||packet.editing!==undefined&&typeof packet.editing!=="boolean")return reject("bad_request");
+        const profile=packet.profile?validatePartyProfile(packet.profile):null;
+        if(packet.profile&&(!profile||profile.name!==member.profile.name||profile.look.job!==member.profile.look.job||profile.look.promotion!==member.profile.look.promotion))return reject("bad_profile");
+        const ok=room.phase==="running"&&room.pvp.prepare(member,packet.preparing,packet.editing??packet.preparing);
+        if(ok&&profile){
+          member.profile=profile;
+          for(const other of active(room))if(other!==member&&other.team===member.team)send(other,{t:"runJoin",m:memberView(member)});
+          announce(room);
+        }
+        send(member,{t:"pvpPrepareAck",id:packet.id,ok});return;
+      }
       if(packet.t==="runReady"){
         if(room.phase!=="running" && room.phase!=="finished")return reject("not_running");
         const others=active(room).filter(other=>other!==member&&(room.mode!=="pvp"||other.team===member.team));
@@ -250,7 +262,7 @@ export function createPartyServer({origins=[],allowLocal=true,maxRooms=32,reconn
         else if(!live(member)&&member.disconnectedAt>0&&now()-member.disconnectedAt>reconnectMs)remove(room,member);
       }
     }
-    for(const [key,entry]of limits)if(now()-entry.at>60000)limits.delete(key);
+    for(const [key,entry]of limits)if(rateNow()-entry.at>60000)limits.delete(key);
   },1000);sweep.unref();
   return {server,rooms,
     async listen(port=0,host="127.0.0.1"){await new Promise((resolve,reject)=>{server.once("error",reject);server.listen(port,host,resolve);});return `http://${host}:${server.address().port}`;},

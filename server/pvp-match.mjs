@@ -5,9 +5,10 @@ export function createPvpMatch(room,{now,send,broadcast,live}) {
   const teams=[0,1].map(team=>({team,kills:0,lastNid:0,seen:new Set(),players:new Map(),waves:[],nextWave:1}));
   const members=[...room.members.values()];
   for(const m of members)teams[m.team].players.set(m.mid,{mid:m.mid,hp:0,mhp:1,down:false});
-  const loadingAt=now();
+  let loadingAt=now();
   let startAt=null,result=null,cancelled=null,lastBroadcast=-Infinity;
-  const view=()=>({startAt,serverNow:now(),duration:PVP_SECONDS,result,cancelled,teams:teams.map(t=>({team:t.team,kills:t.kills,lastNid:t.lastNid,
+  const locked=()=>startAt!==null&&now()>=startAt;
+  const view=()=>({startAt,serverNow:now(),duration:PVP_SECONDS,result,cancelled,preparing:members.filter(m=>m.preparing).map(m=>m.mid),teams:teams.map(t=>({team:t.team,kills:t.kills,lastNid:t.lastNid,
     survivors:[...t.players.values()].filter(p=>!p.down&&p.hp>0&&live(room.members.get(p.mid))).length,
     players:[...t.players.values()].map(p=>({...p,online:live(room.members.get(p.mid))})),
     waves:t.waves.map(w=>({id:w.id,dueAt:w.dueAt,count:w.monsters.length}))}))});
@@ -19,11 +20,12 @@ export function createPvpMatch(room,{now,send,broadcast,live}) {
   }
   function tick(){
     if(result||cancelled)return;
+    if(!locked()&&members.some(m=>m.preparing&&m.editing&&live(m)))loadingAt=now();
     if(startAt===null&&(now()-loadingAt>=120000||members.some(m=>!room.members.has(m.mid)))){
       cancelled="有玩家未完成載入或已離開，這場 PVP 已取消。請返回南門重新組隊。";
       room.phase="finished";publish();return;
     }
-    if(startAt===null&&members.every(m=>m.running&&live(m))){startAt=now()+PVP_DELAY_MS;publish();}
+    if(startAt===null&&members.every(m=>m.running&&live(m)&&!m.preparing)){startAt=now()+PVP_DELAY_MS;publish();}
     if(startAt!==null&&now()>=startAt+PVP_SECONDS*1000){settle();return;}
     if(now()-lastBroadcast>=1000)publish();
     for(const t of teams){
@@ -68,5 +70,11 @@ export function createPvpMatch(room,{now,send,broadcast,live}) {
     send(member,{t:"pvp",d:view()});
     if(member.mid===room.hosts[member.team])for(const w of teams[member.team].waves)delete w.sentAt;
   }
-  return {view,tick,handle,welcome,publish};
+  function prepare(member,preparing,editing=preparing){
+    if(result||cancelled||locked())return false;
+    member.preparing=preparing;member.editing=preparing&&editing;
+    if(preparing){startAt=null;loadingAt=now();}
+    publish();return true;
+  }
+  return {view,tick,handle,welcome,publish,prepare};
 }

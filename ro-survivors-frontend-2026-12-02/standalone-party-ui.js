@@ -100,9 +100,11 @@ export async function mountStandaloneParty({actions,profile,showDialog,hideDialo
     ]);
   }
   function editPvpBuild(){
-    if(!pvpBuild||busy||starting||destroyed||!room||room.mode!=="pvp")return;
-    client.ready(false);opened=false;hideDialog();
-    pvpEditor=pvpBuild.open({onApply:()=>{client?.setProfile(profile("pvp"));notice="已套用 PVP 配置，請重新準備。";},onClose:()=>{pvpEditor=null;opened=true;render();}});
+    if(!pvpBuild||starting||destroyed)return;
+    const wasOpened=opened,pvp=room?.mode==="pvp";
+    if(pvp)client.ready(false);
+    opened=false;hideDialog();
+    pvpEditor=pvpBuild.open({onApply:()=>{const currentPvp=room?.mode==="pvp";if(currentPvp){client?.ready(false);client?.setProfile(profile("pvp"));}notice=currentPvp?"已套用 PVP 配置，請重新準備。":"已儲存 PVP 配置，可在建立對戰前先行準備。";},onClose:()=>{pvpEditor=null;if(destroyed||starting)return;opened=wasOpened;render();}});
   }
   function leaveParty(){client?.close();client=null;room=null;error="";more=false;updateButton();render();}
   function receiveInvitation(){
@@ -151,6 +153,7 @@ export async function mountStandaloneParty({actions,profile,showDialog,hideDialo
         ...leader?[{label:pvp?"開始 PVP":"出發",primary:true,key:"start",row:"main",disabled:!ready||connection!=="online",run:()=>client.start()}]:[],
         {label:"離開隊伍",key:"leave",row:"quiet",run:leaveParty},{label:"返回南門",key:"close",row:"quiet",run:closeDialog}];
     }
+    if(pvpBuild&&!buttons.some(button=>button.key==="build"))buttons.push({label:"PVP 屬性／技能配點",key:"build",row:"sub",run:editPvpBuild});
     showDialog(room?.mode==="pvp"?"2 vs 2 PVP":"組隊",html,buttons);
     const input=dialogRoot()?.querySelector("#party-room-code");
     if(input){input.disabled=busy;input.oninput=()=>{code=input.value.trim().toUpperCase();};input.onkeydown=event=>{if(event.key==="Enter"){event.preventDefault();code=input.value.trim().toUpperCase();void enter(true);}};}
@@ -168,7 +171,7 @@ export async function mountStandaloneParty({actions,profile,showDialog,hideDialo
     options?.querySelector(".spacer")?.remove();
     for(const [index,node]of [...(options?.querySelectorAll("button")??[])].entries()){
       const spec=buttons[index],kind=spec.row??"sub";
-      node.dataset.partyAction=spec.key;node.disabled=busy||spec.disabled===true;
+      node.dataset.partyAction=spec.key;node.disabled=busy&&spec.key!=="build"||spec.disabled===true;
       node.classList.add("party-action");node.classList.toggle("party-primary",spec.primary===true);
       if(!rows.has(kind)){const row=document.createElement("div");row.className=`party-row party-row-${kind}`;rows.set(kind,row);}
       rows.get(kind).appendChild(node);
@@ -184,6 +187,7 @@ export async function mountStandaloneParty({actions,profile,showDialog,hideDialo
     get busy(){return busy||starting||destroyed||interactionBlocked();},
     open(){if(destroyed)return;opened=true;render();},
     toggleReady,
+    configurePvp:editPvpBuild,
     // The party window's 退出: leaves and, if the menu is open, shows it without a party.
     quit(){if(busy||starting||destroyed||!client)return false;leaveParty();return true;},
     hide(){opened=false;},

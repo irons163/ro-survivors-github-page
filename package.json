@@ -30,8 +30,8 @@
     "start:rooms": "node services/town-rooms/server.mjs",
     "test:rooms": "node --test tests/standalone-town-rooms.test.mjs && node tests/standalone-town-rooms-browser.mjs",
     "test:rooms:load": "node tests/standalone-town-rooms-load.mjs",
-    "test:pvp:build": "node --test tests/standalone-pvp-builds.test.mjs && node tests/standalone-pvp-browser.mjs --build-only",
-    "test:pvp": "node --test tests/standalone-pvp.test.mjs tests/standalone-pvp-builds.test.mjs && node tests/standalone-pvp-browser.mjs",
+    "test:pvp:build": "node --test tests/standalone-pvp-builds.test.mjs tests/standalone-pvp-build-access.test.mjs && node tests/standalone-pvp-browser.mjs --build-only",
+    "test:pvp": "node --test tests/standalone-pvp.test.mjs tests/standalone-pvp-builds.test.mjs tests/standalone-pvp-build-access.test.mjs && node tests/standalone-pvp-browser.mjs",
     "test:captain": "node --test tests/standalone-town-captain.test.mjs && node tests/standalone-captain-browser.mjs"
   },
   "devDependencies": {

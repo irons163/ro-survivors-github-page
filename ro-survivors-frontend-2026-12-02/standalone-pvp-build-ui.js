@@ -1,7 +1,7 @@
 import {PVP_ATTRIBUTES} from "./standalone-pvp-builds.js";
 const escape=value=>String(value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
-export function openPvpBuildEditor({builds,character,onApply,onClose}) {
+export function openPvpBuildEditor({builds,character,onApply,onClose,notice="",applyLabel="套用配置",target="next"}) {
   const adapter=builds.adapter,job=adapter.job(character),previousFocus=document.activeElement;
   const mobile=matchMedia("(max-width: 720px)");
   let draft=builds.current(job),tab="stats",treeJob=job,branch=0,selected=null,disposed=false,manualOpen=!mobile.matches;
@@ -9,6 +9,7 @@ export function openPvpBuildEditor({builds,character,onApply,onClose}) {
   root.innerHTML=`<section class="ro-window pvp-build-window" role="dialog" aria-modal="true" aria-labelledby="pvp-build-title"><div class="ro-title" id="pvp-build-title">PVP 配點 · ${escape(adapter.jobName(job))}</div><div class="pvp-build-intro">統一使用 Lv 99 的 ${adapter.statBudget} 點屬性與職業滿額技能點。裝備、卡片、精煉、寵物與原角色配點不帶入。</div><div class="pvp-build-body"><aside class="pvp-build-memory" aria-label="配置記憶"></aside><main class="pvp-build-main"><div class="pvp-build-tabs" role="tablist" aria-label="配點類型"><button type="button" class="ro-btn" role="tab" data-tab="stats">屬性配點</button><button type="button" class="ro-btn" role="tab" data-tab="skills">技能配點</button></div><div class="pvp-build-pane"></div></main></div><p class="pvp-build-message" role="status"></p><div class="pvp-build-footer"><button type="button" class="ro-btn" data-close>取消</button><button type="button" class="ro-btn primary" data-apply>套用配置</button></div></section>`;
   document.body.append(root);
   const pane=root.querySelector(".pvp-build-pane"),message=root.querySelector(".pvp-build-message"),memory=root.querySelector("aside"),apply=root.querySelector("[data-apply]");
+  apply.textContent=applyLabel??"套用配置";
   const tell=(text,error=false)=>{message.textContent=text;message.classList.toggle("error",error);};
   const attempt=run=>{try{run();}catch(error){tell(error.message,true);}};
   function summary(entry){return entry?`<small>${PVP_ATTRIBUTES.map(k=>`${k.toUpperCase()} ${entry.build.stats[k]}`).join(" · ")}<br>技能已配 ${Object.values(entry.build.talents).reduce((sum,n)=>sum+n,0)} 點</small>`:"<small>尚未儲存</small>";}
@@ -18,7 +19,7 @@ export function openPvpBuildEditor({builds,character,onApply,onClose}) {
     const manual=memory.querySelector("details");manual.ontoggle=()=>{if(manual.isConnected)manualOpen=manual.open;};
     memory.querySelectorAll("[data-load]").forEach(button=>button.onclick=()=>{
       const value=button.dataset.load==="last"?saved.last:saved.slots[Number(button.dataset.load)];
-      if(value){draft=structuredClone(value.build);selected=null;render();tell("已載入配置；按「套用配置」後用於下一場 PVP。");}
+      if(value){draft=structuredClone(value.build);selected=null;render();tell(`已載入配置；按「${apply.textContent}」後用於${target==="current"?"本場":"下一場"} PVP。`);}
     });
     memory.querySelectorAll("[data-save]").forEach(button=>button.onclick=()=>attempt(()=>{builds.save(Number(button.dataset.save),draft);renderMemory();tell(`已儲存配置 ${Number(button.dataset.save)+1}。`);}));
     if(saved.readError)tell("無法讀取先前配置，請檢查瀏覽器的儲存權限。",true);
@@ -64,6 +65,6 @@ export function openPvpBuildEditor({builds,character,onApply,onClose}) {
   root.querySelector("[data-close]").onclick=close;
   apply.onclick=()=>attempt(()=>{const valid=builds.apply(draft);onApply(valid);close();});
   root.querySelectorAll("[data-tab]").forEach(button=>button.onclick=()=>{tab=button.dataset.tab;render();});
-  document.addEventListener("keydown",keyboard,true);renderMemory();render();root.querySelector('[data-tab="stats"]').focus();
+  document.addEventListener("keydown",keyboard,true);renderMemory();render();if(notice)tell(notice);root.querySelector('[data-tab="stats"]').focus();
   return {close};
 }

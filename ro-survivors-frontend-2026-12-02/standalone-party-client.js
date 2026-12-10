@@ -25,7 +25,7 @@ export async function openParty({serverUrl,profile,code=null,trip=PARTY_DEFAULT_
   const normalized=code===null?null:String(code).trim().toUpperCase();
   if(normalized!==null&&!validRoomCode(normalized))throw Error("missing");
   const response=await fetchImpl(new URL(normalized?`rooms/${normalized}/join`:"rooms",base),{
-    method:"POST",credentials:"omit",headers:{"content-type":"application/json"},body:JSON.stringify({v:PARTY_VERSION,capabilities:["pvp","pvp-build-v1"],profile:own,...normalized?{}:{trip,mode}}),signal:AbortSignal.timeout(15000),
+    method:"POST",credentials:"omit",headers:{"content-type":"application/json"},body:JSON.stringify({v:PARTY_VERSION,capabilities:["pvp","pvp-build-v1","pvp-preparation-v1"],profile:own,...normalized?{}:{trip,mode}}),signal:AbortSignal.timeout(15000),
   });
   const credentials=await response.json();
   if(!response.ok)throw Error(credentials.error ?? "bad_request");
@@ -33,7 +33,7 @@ export async function openParty({serverUrl,profile,code=null,trip=PARTY_DEFAULT_
   if(normalized===null&&mode==="pvp"&&credentials.room?.mode!=="pvp")throw Error("pvp_unsupported");
   let socket=null,closed=false,welcomed=false,runJoined=false,callbacks=null,timer=null,timeout=null,retry=500,lastRun=null,fatalReason=null;
   let pvpHandler=null,pvpState=null;
-  const pvpQueue=[];
+  const pvpQueue=[],preparations=new Map();let preparationId=0,desiredPreparation=null;
   let room=credentials.room, reconnectDeadline=0,lastPacketAt=Date.now();
   const socketURL=new URL("socket",base);socketURL.protocol=base.protocol==="https:"?"wss:":"ws:";
   const online=()=>!closed&&welcomed&&socket?.readyState===1;
@@ -42,6 +42,7 @@ export async function openParty({serverUrl,profile,code=null,trip=PARTY_DEFAULT_
   function fatal(reason){
     if(closed)return;
     fatalReason=reason;closed=true;welcomed=false;runJoined=false;clearTimeout(timer);clearTimeout(timeout);clearInterval(heartbeat);
+    for(const pending of preparations.values())pending.settle(false);
     socket?.close();onStatus("error");onError(reason);callbacks?.fatal?.(partyErrorText(reason));
     globalThis.removeEventListener?.("online",retryNow);
     globalThis.removeEventListener?.("offline",offlineNow);
@@ -57,6 +58,12 @@ export async function openParty({serverUrl,profile,code=null,trip=PARTY_DEFAULT_
       case "welcome":
         welcomed=true;retry=500;reconnectDeadline=0;clearTimeout(timeout);update(message.room);status("online");
         if(callbacks)raw({t:"runReady"});
+        if(room.mode==="pvp"&&desiredPreparation){
+          // Loading and opening the editor can overlap. Replay every pending receipt
+          // in order, then restore the newest intent if its receipt already arrived.
+          for(const pending of preparations.values())raw({t:"pvpPrepare",...pending.packet});
+          if(!preparations.has(desiredPreparation.id))raw({t:"pvpPrepare",...desiredPreparation});
+        }
         break;
       case "room": update(message.room);break;
       case "start":
@@ -74,6 +81,7 @@ export async function openParty({serverUrl,profile,code=null,trip=PARTY_DEFAULT_
         if(runJoined)callbacks?.data(message.from,message.d);
         break;
       case "pvp": pvpState=message.d;pvpHandler?.(message);break;
+      case "pvpPrepareAck": preparations.get(message.id)?.settle(message.ok);break;
       case "pvpWave": case "pvpKillsAck": if(pvpHandler)pvpHandler(message);else pvpQueue.push(message);break;
       case "loot": if(runJoined)callbacks?.loot?.(message.d);break;
       case "chat": if(callbacks)callbacks.chat(message);else onChat(message);break;
@@ -117,6 +125,28 @@ export async function openParty({serverUrl,profile,code=null,trip=PARTY_DEFAULT_
     setTrip:trip=>raw({t:"trip",trip}),
     setTeam:team=>raw({t:"team",team}),
     sendPvp:packet=>online()&&runJoined&&raw(packet),
+    preparePvp(preparing,profile=null,editing=preparing){
+      if(!online())return Promise.reject(Error("隊伍連線中斷，請等候重連後再配點。"));
+      const id=++preparationId,previousPreparation=desiredPreparation;
+      desiredPreparation={id,preparing,editing,...profile?{profile}:{}};
+      return new Promise((resolve,reject)=>{
+        const timeout=setTimeout(()=>{
+          preparations.delete(id);
+          // The server may have accepted the request even though its receipt was lost.
+          // Release that gate now or on reconnect. An editor opened during asset
+          // loading restores the loading gate so a failed editor cannot start combat early.
+          if(preparing&&desiredPreparation?.id===id){
+            const loading=editing&&previousPreparation?.preparing&&previousPreparation.editing===false;
+            desiredPreparation={id:++preparationId,preparing:!!loading,editing:false};
+            if(online())raw({t:"pvpPrepare",...desiredPreparation});
+          }
+          reject(Error("無法確認開場狀態，請稍後再試。"));
+        },10000);
+        preparations.set(id,{packet:desiredPreparation,settle:ok=>{clearTimeout(timeout);preparations.delete(id);resolve(ok);}});
+        raw({t:"pvpPrepare",...desiredPreparation});
+      });
+    },
+    detachRun(){callbacks=null;runJoined=false;},
     onPvp(handler){pvpHandler=handler;if(pvpState)handler({t:"pvp",d:pvpState});for(const message of pvpQueue.splice(0))handler(message);return ()=>{pvpHandler=null;};},
     start:()=>raw({t:"start"}),
     say:text=>raw({t:"chat",text:partyText(text,160)}),
@@ -135,6 +165,7 @@ export async function openParty({serverUrl,profile,code=null,trip=PARTY_DEFAULT_
   });
   function close(){
     if(closed)return;
+    for(const pending of preparations.values())pending.settle(false);
     raw({t:"leave"});closed=true;welcomed=false;runJoined=false;clearTimeout(timer);clearTimeout(timeout);clearInterval(heartbeat);
     globalThis.removeEventListener?.("online",retryNow);globalThis.removeEventListener?.("offline",offlineNow);socket?.close(1000,"left");socket=null;callbacks=null;
   }

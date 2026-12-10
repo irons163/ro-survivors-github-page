@@ -280,9 +280,9 @@ body.in-standalone-party-battle #chat-toggle { top: auto; bottom: calc(max(12px,
 }
 /* Central plaza quick party: one click under the plaza name, clear of the
    action row on every screen size. */
-#lobby-place #lobby-quick { display: block; margin: 4px auto 2px; padding: 4px 14px; min-height: 30px; pointer-events: auto; white-space: nowrap; }
+#lobby-place #lobby-quick, #lobby-place #lobby-pvp-build { display: block; margin: 4px auto 2px; padding: 4px 14px; min-height: 30px; pointer-events: auto; white-space: nowrap; }
 #lobby-place #lobby-quick[hidden] { display: none; }
-@media (pointer: coarse) { #lobby-place #lobby-quick { min-height: 40px; } }
+@media (pointer: coarse) { #lobby-place #lobby-quick, #lobby-place #lobby-pvp-build { min-height: 40px; } }
 
 /* Opponents have status rows only; no opponent avatar enters the battlefield. */
 #pvp-scoreboard {
@@ -297,6 +297,9 @@ body.in-standalone-party-battle #chat-toggle { top: auto; bottom: calc(max(12px,
 #pvp-scoreboard .pvp-opponent > span { overflow-wrap: anywhere; }
 #pvp-scoreboard meter { width: 100%; height: 10px; accent-color: #9d333d; }
 #pvp-scoreboard .pvp-status { color: #405570; font-size: 11px; }
+#pvp-scoreboard [data-pvp-configure] { width: 100%; margin-top: 5px; min-height: 34px; }
+#pvp-opening-config { display: none; margin-top: 18px; }
+body.pvp-preparing #pvp-opening-config { display: inline-block; pointer-events: auto; }
 @media (max-width: 720px) {
   #pvp-scoreboard { padding: 6px; font-size: 11px; }
   #pvp-scoreboard > b { font-size: 12px; }
