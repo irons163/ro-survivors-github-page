@@ -64,6 +64,7 @@
 /* A narrow tool strip beside the minimap, using the native HUD chrome. */
 #battle-controls {
   --battle-target: 36px;
+  --battle-row: 28px; /* one-line rows: the speed button and the 自動 header */
   position: absolute;
   top: var(--col-t, 12px);
   right: calc(var(--col-r, 12px) + var(--col-w, 160px) + 8px);
@@ -102,7 +103,7 @@
   gap: 1px;
   box-sizing: border-box;
   width: 100%;
-  min-height: 28px;
+  min-height: var(--battle-row);
   margin: 0;
   padding: 0;
   font: inherit;
@@ -148,8 +149,12 @@
   cursor: pointer;
   touch-action: manipulation;
 }
-/* Speed reads as one short row: icon beside "2×". */
-#battle-controls .battle-control[data-battle-control="speed"] { flex-direction: row; gap: 3px; }
+/* Speed reads as one short row, "2×" then its icon, as tall as the 自動 header. */
+#battle-controls .battle-control[data-battle-control="speed"] {
+  flex-direction: row-reverse;
+  gap: 3px;
+  min-height: var(--battle-row);
+}
 .battle-control-icon { display: flex; }
 .battle-control-icon svg { width: 14px; height: 14px; }
 .battle-control-label { white-space: nowrap; }
@@ -180,6 +185,7 @@
 @media (pointer: coarse) {
   #battle-controls {
     --battle-target: 44px;
+    --battle-row: 32px;
     --battle-controls-y: calc(var(--col-t, 12px) + 52px);
     top: var(--battle-controls-y);
   }
@@ -187,6 +193,7 @@
 @media (max-width: 720px) and (orientation: portrait) {
   #battle-controls {
     --battle-target: 44px;
+    --battle-row: 32px;
     --battle-controls-y: max(108px, var(--battle-controls-top, 0px));
     top: var(--battle-controls-y);
     left: max(8px, env(safe-area-inset-left));

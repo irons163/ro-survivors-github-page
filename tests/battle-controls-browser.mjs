@@ -255,13 +255,16 @@ try {
         zoom:Number(getComputedStyle(el).zoom)||1,
         touch:matchMedia("(pointer: coarse)").matches,
         width:r.width,height:r.height,
-        heights:[...el.querySelectorAll(".battle-control")].map(b=>b.getBoundingClientRect().height)};
+        heights:[...el.querySelectorAll(".battle-control:not([data-battle-control=speed])")].map(b=>b.getBoundingClientRect().height),
+        rows:["[data-battle-control=speed]","#battle-auto-title"].map(s=>el.querySelector(s).getBoundingClientRect().height)};
     });
     assert.ok(bounds.x>=0&&bounds.y>=0&&bounds.right<=width&&bounds.bottom<=height, JSON.stringify({name,bounds}));
     assert.deepEqual(bounds.overlaps, [], JSON.stringify({name,bounds}));
     assert.ok(bounds.width/bounds.zoom<=56, JSON.stringify({name,bounds}));
     // Five toggles plus the open auto-group header row: the four-button budget (12500) scaled by 11/8.
     assert.ok(bounds.width*bounds.height/(bounds.zoom*bounds.zoom)<17200, JSON.stringify({name,bounds}));
+    assert.equal(bounds.rows[0], bounds.rows[1], JSON.stringify({name,bounds,note:"Speed matches the 自動 header"}));
+    assert.ok(bounds.rows[0]/bounds.zoom>=(bounds.touch?31.9:27.9), JSON.stringify({name,bounds}));
     assert.ok(bounds.heights.every(h=>h/bounds.zoom>=(bounds.touch?43.9:31.9)), JSON.stringify({name,bounds}));
     const selected = await control("autoPick").evaluate(button => {
       const style=getComputedStyle(button);
