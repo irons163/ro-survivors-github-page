@@ -12,6 +12,7 @@
     "test:ci": "node --test tests/ci-policy.test.mjs tests/game-content.test.mjs tests/release-channel.test.mjs tests/auto-sync.test.mjs tests/workflow-files.test.mjs",
     "test:browser": "node tests/standalone-browser.mjs",
     "test:presets": "node tests/standalone-presets-browser.mjs",
+    "test:gameover-loot": "node tests/gameover-loot-browser.mjs",
     "test:battle-controls": "node --test tests/battle-controls.test.mjs && node tests/battle-controls-browser.mjs",
     "test:town": "node --test tests/standalone-town.test.mjs && node tests/standalone-town-browser.mjs",
     "test:town:load": "node tests/standalone-town-load.mjs",
