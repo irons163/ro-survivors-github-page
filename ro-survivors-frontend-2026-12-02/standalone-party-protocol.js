@@ -51,13 +51,13 @@ export function validatePartyProfile(value) {
   return result;
 }
 
-// Original co-op stages plus Pyramid, whose monsters path toward every party
-// member. Other stages with custom solo mechanics have not been verified with
-// party sync.
-export const PARTY_STAGES = Object.freeze(["prontera","sewer","sunken","byalan","payon","payon_cave","prt_castle","geffen","goblin_camp","goblin_throne","louyang","pyramid"]);
+// Original co-op stages plus Pyramid and Orc Village, whose monsters path
+// toward every party member. Other stages with custom solo mechanics have not
+// been verified with party sync.
+export const PARTY_STAGES = Object.freeze(["prontera","sewer","sunken","byalan","payon","payon_cave","prt_castle","geffen","goblin_camp","goblin_throne","louyang","pyramid","orc_village"]);
 const partyStages = new Set(PARTY_STAGES);
 // Tier-3 stages accept the optional challenge checks of the native difficulty dialog.
-const challengeStages = new Set(["geffen","goblin_camp","goblin_throne","pyramid"]);
+const challengeStages = new Set(["geffen","goblin_camp","goblin_throne","pyramid","orc_village"]);
 const challengeKeys = ["bossUp","revenge","totem","caster"];
 // Native party difficulty ceilings (solo allows higher values).
 export const PARTY_DIFF_LIMITS = Object.freeze({count:3,damage:1.5,hp:2,speed:1.5,events:2});
@@ -112,6 +112,7 @@ export function validateBattleData(value) {
     case "mobs": return rows("n",7) && value.n.every(row=>finite(row[0])&&typeof row[1]==="string"&&/^[a-z0-9_]{1,64}$/.test(row[1])&&row.slice(2).every(finite))
       && rows("u",5) && value.u.every(row=>row.slice(0,5).every(finite)&&row.slice(5).every(n=>n===null||finite(n))) && numbers("d") && numbers("g")
       && (value.pn===undefined || rows("pn",7)) && (value.pg===undefined || numbers("pg")) && (value.e===undefined || numbers("e")&&value.e.length===7)
+      && (value.ps===undefined || rows("ps",8,8)&&value.ps.every(row=>row.every(n=>finite(n)&&n>=0)&&Number.isSafeInteger(row[0])&&row[0]>0&&[0,1].includes(row[5])&&Number.isSafeInteger(row[6])&&Number.isSafeInteger(row[7])))
       && (value.pv===undefined || numbers("pv")&&value.pv.length<=1024&&value.pv.every(n=>Number.isSafeInteger(n)&&n>0))
       && (value.pk===undefined || Array.isArray(value.pk)&&value.pk.length<=256&&value.pk.every(k=>Number.isSafeInteger(k?.nid)&&k.nid>0&&validPvpMonster(k.monster)));
     case "hits": return lists(["h"]) && value.h.every(row => Array.isArray(row) && row.length === 2 && row.every(finite))

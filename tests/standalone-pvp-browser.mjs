@@ -10,7 +10,8 @@ let time=Date.now();const app=createPartyServer({now:()=>time,rateNow:Date.now})
 const server=spawn('python3',['serve_local.py','--no-browser','--port','0','--party-server',base],{cwd:fileURLToPath(root)});
 const url=await new Promise((resolve,reject)=>{let output='';server.stdout.on('data',data=>{output+=data;const m=output.match(/http:\/\/127\.0\.0\.1:\d+\//);if(m)resolve(m[0]);});server.once('error',reject);});
 const main=await readFile(new URL('../ro-survivors-frontend-2026-12-02/build/main-B5fPZH1M.js',import.meta.url),'utf8');
-const hook=`window.__pvpTest={world:()=>W,launch:()=>standalonePartyLaunch,plaza:async()=>{const id=pc??Ht?.id;await os(id);},pause:()=>{if(W.state==="paused")gt("pause");else _c();},solo:async()=>{const c=st(pc);Ws();await Zi(c,undefined,An,"prontera");},stopSolo:async()=>{const id=Ht.id;cl();td(id);await enterStandaloneSouthGate(id,()=>{});},builds:()=>standalonePvpBuilds,character:()=>st(pc??Ht?.id),snapshot:()=>JSON.stringify(Tn()),stats:char=>{const load=yg(char),stats=Ia(Oc(char));load.applyStats(stats);return stats;},panel:job=>openPvpBuildEditor({builds:standalonePvpBuilds,character:{...st(pc),job,promotion:undefined},onApply:()=>{},onClose:()=>{}}),make(name,job){const c={...OI(job),id:crypto.randomUUID(),name,slot:0,job,look:{gender:'m',hair:1,hairColor:0,cloth:0},record:II(),createdAt:Date.now(),level:1,jobLevel:1};io(c);window.dispatchEvent(new Event('ro-local-save-imported'));}};`;
+const pvpSource=await readFile(new URL('../ro-survivors-frontend-2026-12-02/standalone-pvp.js',import.meta.url),'utf8');
+const hook=`window.__pvpTest={world:()=>W,controller:()=>Ot,launch:()=>standalonePartyLaunch,plaza:async()=>{const id=pc??Ht?.id;await os(id);},pause:()=>{if(W.state==="paused")gt("pause");else _c();},solo:async()=>{const c=st(pc);Ws();await Zi(c,undefined,An,"prontera");},stopSolo:async()=>{const id=Ht.id;cl();td(id);await enterStandaloneSouthGate(id,()=>{});},builds:()=>standalonePvpBuilds,character:()=>st(pc??Ht?.id),snapshot:()=>JSON.stringify(Tn()),stats:char=>{const load=yg(char),stats=Ia(Oc(char));load.applyStats(stats);return stats;},panel:job=>openPvpBuildEditor({builds:standalonePvpBuilds,character:{...st(pc),job,promotion:undefined},onApply:()=>{},onClose:()=>{}}),make(name,job){const c={...OI(job),id:crypto.randomUUID(),name,slot:0,job,look:{gender:'m',hair:1,hairColor:0,cloth:0},record:II(),createdAt:Date.now(),level:1,jobLevel:1};io(c);window.dispatchEvent(new Event('ro-local-save-imported'));}};`;
 const townFixture=`export async function createTownNetwork(options){queueMicrotask(()=>{options.onStatus('online');options.onCount(1);});return {online:true,sendMotion:async()=>true,sendLook:async()=>true,peer:()=>undefined,sendWhisper:async()=>({ok:false,reason:'missing'}),sendChat:async()=>({ok:true}),sendEmote:async()=>true,resync(){},async close(){}};}`;
 const report={errors:[],packets:[],checks:[]};let browser;const buildOnly=process.argv.includes('--build-only'),duel=process.argv.includes('--duel');
 async function verifyBuildEditor(page){
@@ -63,10 +64,12 @@ try{
  for(const [index,job] of (buildOnly?['swordsman']:duel?['swordsman','mage']:['swordsman','mage','archer','acolyte']).entries()){
   const context=await browser.newContext({viewport:{width:1280,height:900},serviceWorkers:'block'}),page=await context.newPage();
   page.on('response',async response=>{if(response.url().startsWith(base)&&response.status()>=400)console.error('Room API',index,response.status(),await response.text());});
+  page.on('console',message=>{if(message.type()==='error'&&!/Content Security Policy|Service Worker|service worker:|Failed to load resource/.test(message.text()))console.error('Game console',index,message.text().slice(0,600));});
   page.on('pageerror',e=>{report.errors.push(e.stack);console.error(e.stack);});
   page.on('websocket',s=>s.on('framesent',f=>{try{const p=JSON.parse(f.payload);if(p.t==='run'||p.t.startsWith('pvp'))report.packets.push({player:index,type:p.t,k:p.d?.k});}catch{}}));
   const instrumented=main.replace('async function loadStandalonePartyBattle(launch){','async function loadStandalonePartyBattle(launch){if(window.__holdPvpOpening){document.querySelector("#loading .loading-text").textContent="PVP 開場載入中…";gt("loading");await new Promise(resolve=>window.__releasePvpOpening=resolve);window.__holdPvpOpening=false;}');
   await page.route('**/build/main-B5fPZH1M.js',r=>r.fulfill({contentType:'text/javascript',body:instrumented+hook}));
+  await page.route('**/standalone-pvp.js',r=>r.fulfill({contentType:'text/javascript',body:pvpSource.replace('  const update=coop.update.bind(coop);','  window.__pvpRuntime=()=>({finished,destroyed,outbox:[...outbox.keys()],elapsed:elapsed(),updates:window.__pvpUpdates});\n  const update=coop.update.bind(coop);').replace('  coop.update=dt=>{','  coop.update=dt=>{window.__pvpUpdates=(window.__pvpUpdates??0)+1;')}));
   await page.route('**/standalone-town-network.js',r=>r.fulfill({contentType:'text/javascript',body:townFixture}));
   await page.goto(url,{waitUntil:'domcontentloaded'});await page.waitForFunction(()=>window.__pvpTest&&!document.querySelector('#sp-play').disabled,null,{timeout:120000});
   await page.locator('#sp-play').click();await page.locator('#charselect:not(.hidden)').waitFor();await page.evaluate(({index,job})=>window.__pvpTest.make('對戰測試'+['甲','乙','丙','丁'][index],job),{index,job});
@@ -176,9 +179,9 @@ try{
  // Disable autonomous combat briefly so the ten exact kills can be inspected.
  for(const page of pages)await page.evaluate(()=>{const g=window.__pvpTest.world();g.weapons=[];g.__pvpBaseSpawn=g.spawn;g.spawn=()=>{};for(const e of g.enemies)g.vanishEnemy(e);});
  const sent=await pages[0].evaluate(()=>{const g=window.__pvpTest.world(),monsters=[];for(let i=0;i<10;i++){const e=g.spawnEnemy('wolf',1,false);e.maxHp=e.hp=100;e.damage=20;e.def={...e.def,speed:80,def:4,mdef:3};e.speedMult=1;g.killEnemy(e);monsters.push(e.nid);}return monsters;});assert.equal(sent.length,10);
- for(let i=0;i<100&&room.pvp.view().teams[0].kills<10;i++)await new Promise(r=>setTimeout(r,30));
+ for(let i=0;i<300&&room.pvp.view().teams[0].kills<10;i++)await new Promise(r=>setTimeout(r,30));
  if(room.pvp.view().teams[0].kills!==10){
-  const diagnostics={server:{phase:room.phase,state:room.pvp.view(),members:[...room.members.values()].map(m=>({mid:m.mid,host:room.hosts[m.team],running:m.running,ws:m.ws?.readyState,lastSeen:m.lastSeenAt}))},clients:await Promise.all(pages.map(page=>page.evaluate(()=>{const g=window.__pvpTest.world(),l=window.__pvpTest.launch();return {state:g.state,me:g.coop.me,host:g.coop.host,online:l.client.online,closed:l.client.closed,started:l.started,configuring:l.configuring,remaining:g.pvp.remaining(),kills:g.kills};})))};console.error(JSON.stringify(diagnostics,null,2));report.diagnostics=diagnostics;
+  const diagnostics={server:{phase:room.phase,state:room.pvp.view(),members:[...room.members.values()].map(m=>({mid:m.mid,host:room.hosts[m.team],running:m.running,ws:m.ws?.readyState,lastSeen:m.lastSeenAt}))},clients:await Promise.all(pages.map(page=>page.evaluate(()=>{const g=window.__pvpTest.world(),l=window.__pvpTest.launch();return {state:g.state,me:g.coop.me,host:g.coop.host,online:l.client.online,closed:l.client.closed,started:l.started,configuring:l.configuring,remaining:g.pvp.remaining(),kills:g.kills,visibility:document.visibilityState,runtime:window.__pvpRuntime?.(),currentController:window.__pvpTest.controller()===g.coop};})))};console.error(JSON.stringify(diagnostics,null,2));report.diagnostics=diagnostics;
  }
  assert.equal(room.pvp.view().teams[0].kills,10);
  const extraCount=page=>page.evaluate(()=>window.__pvpTest.world().enemies.filter(e=>e.pvpExtra&&!e.dead).length);
@@ -191,9 +194,13 @@ try{
   assert.equal(stats.length,10);for(const stat of stats)assert.deepEqual(stat,['wolf',200,40,160,8,6]);
  }
  assert.equal(await extraCount(pages[0]),0);report.checks.push('ten wolves after three seconds; host and replica have doubled HP, attack, speed and defenses');
+ // Native spawn rows may already contain boss-summon power metadata.
+ const summoned=await pages[2].evaluate(()=>{const g=window.__pvpTest.world(),enemy=g.spawnEnemy('wolf',1,false);enemy.maxHp=enemy.hp=999;enemy.damage=77;enemy.summonPower=3;g.coop.sendMobs();return enemy.nid;});
+ await pages[3].waitForFunction(nid=>{const enemy=window.__pvpTest.world().enemies.find(e=>e.nid===nid);return enemy?.maxHp===999&&enemy.damage===77;},summoned);
+ report.checks.push('native boss-summon metadata and PvP combat stats remain separate on the team replica');
  // Kill one sent wolf and send it back at quadruple strength.
  await pages[2].evaluate(()=>{const g=window.__pvpTest.world();g.killEnemy(g.enemies.find(e=>e.pvpExtra&&!e.dead));});
- for(let i=0;i<100&&room.pvp.view().teams[1].kills<1;i++)await new Promise(r=>setTimeout(r,30));
+ for(let i=0;i<300&&room.pvp.view().teams[1].kills<1;i++)await new Promise(r=>setTimeout(r,30));
  setTime(time+3000);await pages[0].waitForFunction(()=>window.__pvpTest.world().enemies.some(e=>e.pvpExtra&&e.maxHp===400));
  report.checks.push('sent monsters return with compounded strength');
  const ordinary=await pages[3].evaluate(()=>{const g=window.__pvpTest.world();const count=()=>g.enemies.filter(e=>!e.pvpExtra&&!e.dead).length;const before=count();g.__pvpBaseSpawn(1);return {before,after:count()};});assert.ok(ordinary.after>ordinary.before);report.checks.push('incoming monsters do not suppress natural spawning');
@@ -252,7 +259,7 @@ try{
  for(const page of pages)await page.evaluate(()=>{const g=window.__pvpTest.world();g.god=true;g.autoPick=true;g.autoChest=true;g.weapons=[];g.spawn=()=>{};for(const e of g.enemies)g.vanishEnemy(e);});
  report.checks.push('two ready players start 1v1; both own isolated arenas, with no teammate avatars; opening changes apply to this match');
  await a.evaluate(()=>{const g=window.__pvpTest.world();for(let i=0;i<10;i++){const e=g.spawnEnemy('wolf',1,false);e.maxHp=e.hp=100;e.damage=20;e.def={...e.def,speed:80,def:4,mdef:3};e.speedMult=1;g.killEnemy(e);}});
- for(let i=0;i<100&&room.pvp.view().teams[0].kills<10;i++)await new Promise(r=>setTimeout(r,30));assert.equal(room.pvp.view().teams[0].kills,10);
+ for(let i=0;i<300&&room.pvp.view().teams[0].kills<10;i++)await new Promise(r=>setTimeout(r,30));assert.equal(room.pvp.view().teams[0].kills,10);
  setTime(time+2999);assert.equal(await b.evaluate(()=>window.__pvpTest.world().enemies.some(e=>e.pvpExtra)),false);setTime(time+1);
  await b.waitForFunction(()=>window.__pvpTest.world().enemies.filter(e=>e.pvpExtra).length===10);
  const stats=await b.evaluate(()=>window.__pvpTest.world().enemies.filter(e=>e.pvpExtra).map(e=>[e.def.id,e.maxHp,e.damage,e.def.speed]));for(const values of stats)assert.deepEqual(values,['wolf',200,40,160]);

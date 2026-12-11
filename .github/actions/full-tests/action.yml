@@ -45,6 +45,9 @@ runs:
     - name: Run south-gate service NPC browser tests
       shell: bash
       run: npm run test:town-services
+    - name: Run south-gate librarian guide tests
+      shell: bash
+      run: npm run test:guide
     - name: Run tower browser tests
       shell: bash
       run: npm run test:tower

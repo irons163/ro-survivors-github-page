@@ -24,7 +24,7 @@ HEALTH_PATH = "/__offline__/health"
 SERVER_ID = ("ro-survivors-offline-v1:" + sha256(str(GAME_ROOT).encode("utf-8")).hexdigest()).encode("ascii")
 CSP = (
     "default-src 'self'; "
-    "connect-src 'self' https://supabase.xaidating.com wss://supabase.xaidating.com; "
+    "connect-src 'self' data: https://supabase.xaidating.com wss://supabase.xaidating.com; "
     "script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:; "
     "style-src 'self' 'unsafe-inline'; "
     "img-src 'self' data: blob:; "
@@ -98,12 +98,26 @@ class OfflineHandler(SimpleHTTPRequestHandler):
             origin = f"{parsed.scheme}://{parsed.netloc}"
             websocket = origin.replace("https://", "wss://", 1).replace("http://", "ws://", 1)
             policy = policy.replace("connect-src 'self'", f"connect-src 'self' {origin} {websocket}", 1)
+        guide_url = getattr(self.server, "guide_server_url", None)
+        if guide_url:
+            parsed = urlsplit(guide_url)
+            origin = f"{parsed.scheme}://{parsed.netloc}"
+            policy = policy.replace("connect-src 'self'", f"connect-src 'self' {origin}", 1)
         self.send_header("Content-Security-Policy", policy)
         self.send_header("X-DNS-Prefetch-Control", "off")
         self.send_header("Referrer-Policy", "no-referrer")
         super().end_headers()
 
     def do_GET(self):
+        if self.path.split("?", 1)[0] == "/standalone-guide-config.json" and getattr(self.server, "guide_server_url", None):
+            payload = json.dumps({"enabled": True, "serverUrl": self.server.guide_server_url}).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(payload)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(payload)
+            return
         if self.path.split("?", 1)[0] == "/sw.js":
             try:
                 payload = self.server.service_worker.get()
@@ -166,6 +180,7 @@ def main():
     parser.add_argument("--no-browser", action="store_true", help="只啟動伺服器")
     parser.add_argument("--rooms-url", help="允許指定的 loopback 聊天室服務供本機開發")
     parser.add_argument("--party-server", help="本機測試用的獨立組隊服務網址")
+    parser.add_argument("--guide-server", help="遊戲 Wiki 問答服務網址")
     args = parser.parse_args()
     if not 0 <= args.port <= 65535:
         parser.error("連接埠必須介於 0 和 65535 之間")
@@ -188,6 +203,16 @@ def main():
                 or any(char in args.party_server for char in "'\"; \r\n\t") or not valid_port
                 or not (parsed.scheme == "https" or parsed.scheme == "http" and parsed.hostname in ("127.0.0.1", "localhost"))):
             parser.error("組隊服務需使用 HTTPS，或本機迴圈位址的 HTTP 網址")
+    if args.guide_server:
+        parsed = urlsplit(args.guide_server)
+        try:
+            valid_port = parsed.port is None or 1 <= parsed.port <= 65535
+        except ValueError:
+            valid_port = False
+        if (not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment
+                or any(char in args.guide_server for char in "'\"; \r\n\t") or not valid_port
+                or not (parsed.scheme == "https" or parsed.scheme == "http" and parsed.hostname in ("127.0.0.1", "localhost"))):
+            parser.error("問答服務需使用 HTTPS，或本機迴圈位址的 HTTP 網址")
     required = ("index.html", "sw.js", "assets/manifest.json", "status.json")
     if any(not (GAME_ROOT / path).is_file() for path in required) or not PRECACHE_SCRIPT.is_file():
         parser.exit(1, "遊戲檔案不完整，請確認此 Git 專案已完整下載。\n")
@@ -198,6 +223,7 @@ def main():
         server = OfflineServer((HOST, args.port), handler)
         server.rooms_origin = rooms_origin
         server.party_server_url = args.party_server
+        server.guide_server_url = args.guide_server
         server.service_worker = service_worker
     except OSError as error:
         url = f"http://{HOST}:{args.port}/"

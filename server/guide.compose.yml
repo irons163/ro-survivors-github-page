@@ -1,0 +1,29 @@
+services:
+  guide:
+    build:
+      context: ..
+      dockerfile: server/Dockerfile.guide
+    restart: unless-stopped
+    init: true
+    environment:
+      GUIDE_ALLOWED_ORIGINS: ${GUIDE_ALLOWED_ORIGINS:?Set the allowed game origins}
+      GUIDE_MODEL_ENDPOINT: ${GUIDE_MODEL_ENDPOINT:-}
+      GUIDE_MODEL: ${GUIDE_MODEL:-}
+      GUIDE_MODEL_API_KEY: ${GUIDE_MODEL_API_KEY:-}
+      GUIDE_REQUIRE_MODEL: ${GUIDE_REQUIRE_MODEL:-1}
+      GUIDE_MODEL_REASONING_EFFORT: ${GUIDE_MODEL_REASONING_EFFORT:-}
+      GUIDE_DAILY_MODEL_LIMIT: ${GUIDE_DAILY_MODEL_LIMIT:-200}
+    ports:
+      - "127.0.0.1:${GUIDE_LOCAL_PORT:-8789}:8789"
+    read_only: true
+    mem_limit: 256m
+    cpus: 0.5
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    logging:
+      driver: json-file
+      options:
+        max-size: 5m
+        max-file: '2'

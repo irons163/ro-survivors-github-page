@@ -62,7 +62,7 @@ export function mountPvpBattle({game,coop,client,room,jobName,onFinish,onAbort,o
   coop.link={get online(){return link.online;},say:link.say,close:link.close,shareLoot:link.shareLoot,send(data){
     if(data.k==="mobs"){
       const byId=new Map(game.enemies.map(e=>[e.nid,e]));
-      data={...data,n:data.n.map(row=>{const e=byId.get(row[0]);const s=pvpMonster(e);return [...row,s.damage,s.speed,s.def,s.mdef,e.pvpExtra?1:0,e.pvpWave??0,e.pvpWaveIndex??0];}),pv:[...applied].slice(-1024),pk:[...outbox.values()].slice(0,256)};
+      data={...data,ps:data.n.map(row=>{const e=byId.get(row[0]);const s=pvpMonster(e);return [row[0],s.damage,s.speed,s.def,s.mdef,e.pvpExtra?1:0,e.pvpWave??0,e.pvpWaveIndex??0];}),pv:[...applied].slice(-1024),pk:[...outbox.values()].slice(0,256)};
     }
     return link.send(data);
   }};
@@ -70,7 +70,7 @@ export function mountPvpBattle({game,coop,client,room,jobName,onFinish,onAbort,o
   coop.applyMobs=data=>{
     applyMobs(data);
     const byId=new Map(game.enemies.map(e=>[e.nid,e]));
-    for(const row of data.n){const e=byId.get(row[0]);if(e&&row.length>=12){const hp=e.hp;applyPvpMonster(e,{hp:row[3],damage:row[7],speed:row[8],def:row[9],mdef:row[10]});e.hp=hp;e.pvpExtra=row[11]===1;e.pvpWave=row[12]??0;e.pvpWaveIndex=row[13]??0;if(e.pvpWave){if(!receivedSpawns.has(e.pvpWave))receivedSpawns.set(e.pvpWave,new Set());receivedSpawns.get(e.pvpWave).add(e.pvpWaveIndex);}}}
+    for(const [nid,damage,speed,def,mdef,extra,wave,index] of data.ps??[]){const e=byId.get(nid);if(e){const hp=e.hp;applyPvpMonster(e,{hp:e.maxHp,damage,speed,def,mdef});e.hp=hp;e.pvpExtra=extra===1;e.pvpWave=wave;e.pvpWaveIndex=index;if(e.pvpWave){if(!receivedSpawns.has(e.pvpWave))receivedSpawns.set(e.pvpWave,new Set());receivedSpawns.get(e.pvpWave).add(e.pvpWaveIndex);}}}
     for(const id of data.pv??[])applied.add(id);
     for(const kill of data.pk??[])outbox.set(kill.nid,kill);
   };

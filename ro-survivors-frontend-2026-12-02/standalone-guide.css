@@ -1,0 +1,41 @@
+/* A south-gate service in the existing blue RO window system. */
+.town-guide { pointer-events: auto; color: #263b56; }
+.town-guide [hidden] { display: none; }
+.town-guide-launch { position: absolute; right: max(16px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); z-index: 3; min-height: 40px; display: flex; align-items: center; gap: 8px; padding-inline: 14px; }
+.town-guide-panel { position: absolute; z-index: 5; right: max(16px, env(safe-area-inset-right)); bottom: calc(max(12px, env(safe-area-inset-bottom)) + 48px); width: min(390px, calc(100vw - 24px)); max-height: min(580px, calc(100dvh - 150px)); display: flex; flex-direction: column; overflow: hidden; }
+.town-guide-panel > .ro-title { display: flex; align-items: center; gap: 8px; flex: none; padding-right: 5px; }
+#town-guide-title { flex: 1; }
+.town-guide-panel p { margin: 0; }
+.guide-intro { padding: 10px 12px; background: #e7eefb; border-bottom: 1px solid #bac9e2; font-size: 12px; line-height: 1.5; }
+.guide-log { min-height: 100px; flex: 1 1 auto; overflow-y: auto; overscroll-behavior: contain; padding: 12px; background: #f4f7fc; scrollbar-color: #8ca4ca #e7eefb; }
+.guide-message { font-size: 13px; line-height: 1.65; overflow-wrap: anywhere; }
+.guide-message + .guide-message { margin-top: 16px; }
+.guide-message > b { display: block; margin-bottom: 4px; font-size: 11px; color: #425879; }
+.guide-message > p { white-space: pre-wrap; }
+.guide-player { padding: 8px 10px; border: 1px solid #c7d4ea; border-radius: 5px; background: #e7eefb; }
+.guide-message details { margin-top: 8px; font-size: 11px; color: #425879; }
+.guide-message summary { cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.guide-message .guide-source { margin-top: 8px; padding-top: 8px; border-top: 1px solid #c7d4ea; white-space: pre-wrap; }
+.guide-message > button { margin-top: 8px; }
+.guide-examples { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 12px; background: #f4f7fc; }
+.guide-form { flex: none; padding: 10px 12px; border-top: 1px solid #bac9e2; background: #e7eefb; }
+.guide-form label { display: block; font-size: 12px; font-weight: 800; margin-bottom: 6px; }
+.guide-input-row { display: flex; gap: 8px; align-items: stretch; }
+.guide-input-row textarea { flex: 1; width: 0; min-width: 0; min-height: 48px; max-height: 100px; resize: vertical; padding: 7px; font: inherit; font-size: 13px; line-height: 1.5; color: #263b56; caret-color: #234578; }
+.guide-input-row textarea::placeholder { color: #526585; opacity: 1; }
+.guide-form .guide-note { margin-top: 8px; font-size: 11px; line-height: 1.5; color: #425879; }
+.town-guide ::selection { color: #fff; background: #345d9d; }
+.town-guide :is(button,textarea,summary,.guide-log):focus-visible { outline: 2px solid #234578; outline-offset: 2px; }
+.has-game-guide #town-party-window { bottom: calc(max(16px, env(safe-area-inset-bottom)) + 48px); }
+@media (max-width: 600px) {
+  .town-guide-launch { right: max(8px, env(safe-area-inset-right)); min-height: 44px; }
+  .town-guide-panel { right: max(8px, env(safe-area-inset-right)); width: calc(100vw - max(16px, env(safe-area-inset-right)) - 8px); max-height: calc(100dvh - 180px); }
+  .guide-input-row textarea { font-size: 16px; }
+  .town-guide-panel button { min-height: 40px; }
+  .has-game-guide #town-party-window { bottom: calc(max(12px, env(safe-area-inset-bottom)) + 100px); }
+}
+@media (max-height: 480px) {
+  .town-guide-panel { max-height: calc(100dvh - 72px); }
+  .guide-intro, .guide-examples, .guide-form .guide-note { display: none; }
+  .guide-form { padding-block: 6px; }
+}

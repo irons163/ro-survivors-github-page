@@ -26,7 +26,10 @@ async function report(force) {
 // (como addAll) y se queda la versión de antes
 async function precache() {
   const cache = await caches.open(SHELL);
-  await Promise.all(PRECACHE.map(async ([u]) => {
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(4, PRECACHE.length) }, async () => {
+    while (next < PRECACHE.length) {
+    const [u] = PRECACHE[next++];
     // cache: 'reload' para no meter en la caché nueva una copia vieja de la caché HTTP
     const res = await fetch(new Request(u, { cache: 'reload' }));
     if (!res.ok) throw new Error(u + ': ' + res.status);
@@ -41,6 +44,7 @@ async function precache() {
       }
     }
     await cache.put(u, res);
+    }
   }));
   await report(true);
 }
