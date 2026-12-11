@@ -223,7 +223,10 @@ try{
  await pages[1].waitForFunction(()=>{const g=window.__pvpTest.world();return g?.pvp&&g.coop.started&&g.player.dead;},null,{timeout:120000});
  assert.equal(await pages[1].evaluate(()=>window.__pvpTest.world().coop.me),2);report.checks.push('a dead player reloads into its original PVP slot without reviving');
  await pages[0].evaluate(()=>{const g=window.__pvpTest.world();g.hp=0;g.player.die();g.coop.updateDown(120);if(g.state==='over')throw Error('All-down ended PVP');});
- await pages[0].waitForTimeout(300);assert.equal(room.phase,'running');assert.equal(room.pvp.view().teams[0].survivors,0);report.checks.push('a wiped team waits only for the server final-report window');
+ // The server clock is fixed here; wait for the real captain's HP packet,
+ // rather than assuming the four browser renderers send it within 300 ms.
+ for(let i=0;i<300&&!room.pvp.view().teams[0].players.every(p=>p.down);i++)await new Promise(r=>setTimeout(r,30));
+ assert.equal(room.phase,'running');assert.ok(room.pvp.view().teams[0].players.every(p=>p.down));assert.equal(room.pvp.view().teams[0].survivors,0);report.checks.push('a wiped team waits only for the server final-report window');
  // Migration keeps B's doubled stats and idempotent receipts.
  await people[2].context.close();await pages[3].waitForFunction(()=>window.__pvpTest.world().coop.isHost);
  assert.equal(await extraCount(pages[3]),9);report.checks.push('team captain handoff preserves strengthened monsters');
