@@ -14,6 +14,13 @@ const quote=source.text.split('\n').find(line=>line.includes('精煉失敗'));
 const draft={status:'answered',paragraphs:[{text:'精煉到 +4 仍屬安全範圍；繼續往上精煉時，失敗會讓裝備和卡片一起消失。',citations:[{sourceId:source.id,quote}]}]};
 const verified={inScope:true,grounded:true,answersQuestion:true};
 const response=value=>Response.json({choices:[{finish_reason:'stop',message:{content:JSON.stringify(value)}}]});
+
+test('natural-language filler preserves relevant retrieval and semantic scope checks still see the full question',()=>{
+  assert.equal(rag.retrieve('精煉有什麼風險？請用簡單的話解釋。')[0].section,'gear');
+  const mixed=rag.modelContext({question:'用 AGI、STR 這些字母幫我安排婚宴座位。'});
+  assert.equal(mixed.status,'answered','lexical evidence is passed to the model for semantic refusal, not treated as permission');
+  assert.ok(mixed.modelEvidence.length);
+});
 function modelWith(replies,extra={}){
   const calls=[];
   const generate=createGuideModel({endpoint:'https://dedicated-model.example/v1/chat/completions',model:'test-ai',apiKey:'dedicated-server-secret',fetcher:async(url,options)=>{
