@@ -12,7 +12,7 @@ const url=await new Promise((resolve,reject)=>{let output='';server.stdout.on('d
 const main=await readFile(new URL('../ro-survivors-frontend-2026-12-02/build/main-B5fPZH1M.js',import.meta.url),'utf8');
 const hook=`window.__pvpTest={world:()=>W,launch:()=>standalonePartyLaunch,plaza:async()=>{const id=pc??Ht?.id;await os(id);},pause:()=>{if(W.state==="paused")gt("pause");else _c();},solo:async()=>{const c=st(pc);Ws();await Zi(c,undefined,An,"prontera");},stopSolo:async()=>{const id=Ht.id;cl();td(id);await enterStandaloneSouthGate(id,()=>{});},builds:()=>standalonePvpBuilds,character:()=>st(pc??Ht?.id),snapshot:()=>JSON.stringify(Tn()),stats:char=>{const load=yg(char),stats=Ia(Oc(char));load.applyStats(stats);return stats;},panel:job=>openPvpBuildEditor({builds:standalonePvpBuilds,character:{...st(pc),job,promotion:undefined},onApply:()=>{},onClose:()=>{}}),make(name,job){const c={...OI(job),id:crypto.randomUUID(),name,slot:0,job,look:{gender:'m',hair:1,hairColor:0,cloth:0},record:II(),createdAt:Date.now(),level:1,jobLevel:1};io(c);window.dispatchEvent(new Event('ro-local-save-imported'));}};`;
 const townFixture=`export async function createTownNetwork(options){queueMicrotask(()=>{options.onStatus('online');options.onCount(1);});return {online:true,sendMotion:async()=>true,sendLook:async()=>true,peer:()=>undefined,sendWhisper:async()=>({ok:false,reason:'missing'}),sendChat:async()=>({ok:true}),sendEmote:async()=>true,resync(){},async close(){}};}`;
-const report={errors:[],packets:[],checks:[]};let browser;const buildOnly=process.argv.includes('--build-only');
+const report={errors:[],packets:[],checks:[]};let browser;const buildOnly=process.argv.includes('--build-only'),duel=process.argv.includes('--duel');
 async function verifyBuildEditor(page){
  const before=await page.evaluate(()=>window.__pvpTest.snapshot());
  await page.locator('[data-party-action="ready"]').click();
@@ -60,7 +60,7 @@ try{
  const chrome=process.env.CHROME_PATH??'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
  browser=await chromium.launch({...(existsSync(chrome)?{executablePath:chrome}:{}),headless:true,args:['--enable-unsafe-swiftshader','--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows']});
  const people=[];
- for(const [index,job] of (buildOnly?['swordsman']:['swordsman','mage','archer','acolyte']).entries()){
+ for(const [index,job] of (buildOnly?['swordsman']:duel?['swordsman','mage']:['swordsman','mage','archer','acolyte']).entries()){
   const context=await browser.newContext({viewport:{width:1280,height:900},serviceWorkers:'block'}),page=await context.newPage();
   page.on('response',async response=>{if(response.url().startsWith(base)&&response.status()>=400)console.error('Room API',index,response.status(),await response.text());});
   page.on('pageerror',e=>{report.errors.push(e.stack);console.error(e.stack);});
@@ -85,10 +85,14 @@ try{
   }
   await page.locator('#town-party').click();
   if(index===0){
+   if(duel){
+    await page.setViewportSize({width:390,height:844});await page.screenshot({animations:'disabled',path:fileURLToPath(new URL('pvp-mode-selector-mobile.png',results))});
+    assert.equal(await page.locator('[data-party-action="create-pvp-1v1"]').isVisible(),true);assert.equal(await page.locator('[data-party-action="create-pvp"]').isVisible(),true);await page.setViewportSize({width:1280,height:900});
+   }
    await page.locator('[data-party-action="build"]').click();await page.locator('#pvp-build-editor').waitFor();await page.locator('[data-close]').click();await page.locator('#pvp-build-editor').waitFor({state:'detached'});
    let releaseCreate,creationRequested;const requested=new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error("Creation request was not intercepted")),10000);creationRequested=()=>{clearTimeout(timer);resolve();};});
    await page.route(base+'/rooms',async route=>{creationRequested();await new Promise(r=>releaseCreate=r);await route.continue();});
-   await page.locator('[data-party-action="create-pvp"]').click();await requested;
+   await page.locator(`[data-party-action="${duel?'create-pvp-1v1':'create-pvp'}"]`).click();await requested;
    await page.screenshot({animations:'disabled',path:fileURLToPath(new URL('pvp-config-creating-room.png',results))});
    await page.locator('[data-party-action="build"]:not(:disabled)').click();await page.locator('#pvp-build-editor').waitFor();
    await page.locator('#pvp-stat-str').fill('20');await page.locator('#pvp-stat-str').press('Tab');await page.locator('[data-apply]').click();await page.locator('#pvp-build-editor').waitFor({state:'detached'});
@@ -116,7 +120,7 @@ try{
   report.checks.push('plaza and character panel provide PVP configuration before matchmaking');
 
  }
- if(!buildOnly){
+ if(!buildOnly&&!duel){
  const room=[...app.rooms.values()][0],pages=people.map(p=>p.page);
  const setTime=value=>{time=value;for(const member of room.members.values())member.lastSeenAt=time;room.pvp.tick();};
  assert.equal(room.mode,'pvp');
@@ -228,9 +232,49 @@ try{
  await pages[0].locator('[data-apply]').click();report.checks.push('last-battle configuration loads through the UI; completed combat leaves original characters untouched');
 
  }
+ if(duel){
+ const room=[...app.rooms.values()][0],pages=people.map(p=>p.page),[a,b]=pages;
+ const setTime=value=>{time=value;for(const member of room.members.values())member.lastSeenAt=time;room.pvp.tick();};
+ assert.equal(room.teamSize,1);assert.equal(room.members.size,2);
+ await a.getByText('1 vs 1 PVP',{exact:true}).waitFor();assert.equal(await a.locator('.party-members li').count(),2);assert.equal(await a.locator('#town-party').textContent(),'PVP 2/2');
+ await b.setViewportSize({width:390,height:844});await b.waitForTimeout(300);await b.screenshot({animations:'disabled',path:fileURLToPath(new URL('pvp-1v1-room-mobile.png',results))});
+ await a.screenshot({animations:'disabled',path:fileURLToPath(new URL('pvp-1v1-room-desktop.png',results))});
+ assert.equal(await b.locator('[data-party-action="build"]').evaluate(button=>button.scrollWidth<=button.clientWidth),true);
+ for(const page of pages)await page.locator('[data-party-action="ready"]').click();await b.evaluate(()=>window.__holdPvpOpening=true);await a.locator('[data-party-action="start"]:not(:disabled)').click();
+ await a.waitForFunction(()=>window.__pvpTest.world()?.pvp&&window.__pvpTest.world().coop.me,null,{timeout:120000});await b.waitForFunction(()=>typeof window.__releasePvpOpening==='function');
+ await a.locator('[data-pvp-configure]').click();await a.locator('#pvp-build-editor').waitFor();assert.equal(room.pvp.view().startAt,null);
+ await a.locator('#pvp-stat-str').fill('45');await a.locator('#pvp-stat-str').press('Tab');await a.locator('[data-apply]').click();
+ await a.waitForFunction(()=>window.__pvpTest.world()?.stats.str===45&&!window.__pvpTest.launch().configuring,null,{timeout:120000});
+ await b.evaluate(()=>window.__releasePvpOpening());await b.waitForFunction(()=>window.__pvpTest.world()?.pvp&&window.__pvpTest.world().coop.me,null,{timeout:120000});
+ for(let i=0;i<100&&room.pvp.view().startAt===null;i++)await new Promise(r=>setTimeout(r,30));assert.notEqual(room.pvp.view().startAt,null);setTime(room.pvp.view().startAt);room.pvp.publish();
+ for(const page of pages)await page.waitForFunction(()=>window.__pvpTest.world().coop.started);
+ assert.deepEqual(await Promise.all(pages.map(page=>page.evaluate(()=>{const g=window.__pvpTest.world();return {me:g.coop.me,host:g.coop.host,mates:g.coop.mates.size};}))),[{me:1,host:1,mates:0},{me:2,host:2,mates:0}]);
+ for(const page of pages)await page.evaluate(()=>{const g=window.__pvpTest.world();g.god=true;g.autoPick=true;g.autoChest=true;g.weapons=[];g.spawn=()=>{};for(const e of g.enemies)g.vanishEnemy(e);});
+ report.checks.push('two ready players start 1v1; both own isolated arenas, with no teammate avatars; opening changes apply to this match');
+ await a.evaluate(()=>{const g=window.__pvpTest.world();for(let i=0;i<10;i++){const e=g.spawnEnemy('wolf',1,false);e.maxHp=e.hp=100;e.damage=20;e.def={...e.def,speed:80,def:4,mdef:3};e.speedMult=1;g.killEnemy(e);}});
+ for(let i=0;i<100&&room.pvp.view().teams[0].kills<10;i++)await new Promise(r=>setTimeout(r,30));assert.equal(room.pvp.view().teams[0].kills,10);
+ setTime(time+2999);assert.equal(await b.evaluate(()=>window.__pvpTest.world().enemies.some(e=>e.pvpExtra)),false);setTime(time+1);
+ await b.waitForFunction(()=>window.__pvpTest.world().enemies.filter(e=>e.pvpExtra).length===10);
+ const stats=await b.evaluate(()=>window.__pvpTest.world().enemies.filter(e=>e.pvpExtra).map(e=>[e.def.id,e.maxHp,e.damage,e.def.speed]));for(const values of stats)assert.deepEqual(values,['wolf',200,40,160]);
+ assert.equal(await a.evaluate(()=>window.__pvpTest.world().enemies.some(e=>e.pvpExtra)),false);
+ await b.evaluate(()=>{const g=window.__pvpTest.world();g.hp=1;g.player.die();g.hp=0;g.coop.sendMe();});
+ for(let i=0;i<100&&!room.pvp.view().teams[1].players[0].down;i++)await new Promise(r=>setTimeout(r,30));assert.equal(room.pvp.view().teams[1].players[0].down,true);room.pvp.publish();
+ await a.waitForFunction(()=>document.querySelector('#pvp-scoreboard .pvp-opponent small')?.textContent==='已陣亡');
+ assert.equal(await a.locator('#pvp-scoreboard .pvp-opponent').count(),1);await a.screenshot({animations:'disabled',path:fileURLToPath(new URL('pvp-1v1-battle-desktop.png',results))});
+ await b.screenshot({animations:'disabled',path:fileURLToPath(new URL('pvp-1v1-battle-mobile.png',results))});
+ report.checks.push('ten monsters arrive after three seconds at double strength; a single opponent HP and death status synchronize across arenas');
+ await b.reload({waitUntil:'domcontentloaded'});await b.waitForFunction(()=>window.__pvpTest&&!document.querySelector('#sp-play').disabled,null,{timeout:120000});await b.locator('#sp-play').click();await b.locator('#charselect:not(.hidden)').waitFor();await b.locator('#btn-town').click();
+ await b.waitForFunction(()=>window.__pvpTest.world()?.pvp&&window.__pvpTest.world().coop.started&&window.__pvpTest.world().player.dead,null,{timeout:120000});assert.equal(await b.evaluate(()=>window.__pvpTest.world().coop.host),2);
+ report.checks.push('a lone captain reconnects into its own 1v1 arena and remains dead');
+ setTime(room.pvp.view().startAt+599999);assert.equal(room.phase,'running');setTime(time+1);
+ for(const page of pages)await page.getByText('PVP 結算',{exact:true}).waitFor();assert.equal(room.pvp.view().result.winner,0);assert.deepEqual(room.pvp.view().result.teams,[{survivors:1,kills:10},{survivors:0,kills:0}]);
+ await a.screenshot({animations:'disabled',path:fileURLToPath(new URL('pvp-1v1-result.png',results))});await a.getByRole('button',{name:'返回南門',exact:true}).click();await a.locator('#south-gate-town').waitFor();
+ assert.equal(await a.evaluate(()=>window.__pvpTest.builds().memory('swordsman').last.build.stats.str),45);report.checks.push('1v1 settles at 600 seconds and returns to town while keeping the shared last-battle build');
+ }
  assert.deepEqual(report.errors,[]);console.log(JSON.stringify({checks:report.checks,errors:report.errors},null,2));
-}finally{
+}catch(error){report.failure=error.stack;console.error(error.stack);throw error;}finally{
  const trace=message=>{if(process.env.PVP_CLEANUP_TRACE)console.log('PVP cleanup:',message);};
- await writeFile(new URL(buildOnly?'report-build.json':'report.json',results),JSON.stringify(report,null,2));trace('report saved');
- await browser?.close();trace('browser closed');server.kill('SIGTERM');trace('static server stopped');await app.close();trace('battle server closed');
+ await writeFile(new URL(buildOnly?'report-build.json':duel?'report-1v1.json':'report.json',results),JSON.stringify(report,null,2));trace('report saved');
+ const bounded=async task=>{let timer;try{await Promise.race([task,new Promise(resolve=>{timer=setTimeout(resolve,10000);})]);}finally{clearTimeout(timer);}};
+ await bounded(browser?.close());trace('browser closed');server.kill('SIGTERM');trace('static server stopped');await app.close();trace('battle server closed');
 }

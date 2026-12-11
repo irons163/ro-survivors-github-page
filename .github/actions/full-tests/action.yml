@@ -33,6 +33,9 @@ runs:
     - name: Run four-player PvP and preparation browser tests
       shell: bash
       run: node tests/standalone-pvp-browser.mjs
+    - name: Run one-player-per-team PvP browser tests
+      shell: bash
+      run: node tests/standalone-pvp-browser.mjs --duel
     - name: Run cross-scene PvP build configuration browser tests
       shell: bash
       run: node tests/standalone-pvp-browser.mjs --build-only

@@ -1,4 +1,4 @@
-import {PVP_SECONDS,pvpMonster,applyPvpMonster,PVP_STATS} from "./standalone-pvp-protocol.js";
+import {PVP_SECONDS,pvpMonster,applyPvpMonster,PVP_STATS,pvpRoomLimit,pvpFormat,pvpTeamSize} from "./standalone-pvp-protocol.js";
 
 export function mountPvpBattle({game,coop,client,room,jobName,onFinish,onAbort,onStarted=()=>{},onConfigure=()=>{}}) {
   const team=room.members.find(m=>m.mid===client.me).team;
@@ -7,7 +7,7 @@ export function mountPvpBattle({game,coop,client,room,jobName,onFinish,onAbort,o
   const outbox=new Map(),applied=new Set(),pending=new Map(),receivedSpawns=new Map();
   const panel=document.createElement("section");panel.id="pvp-scoreboard";panel.className="ro-window";panel.setAttribute("aria-label","PVP 比賽狀態");
   const heading=document.createElement("b"),score=document.createElement("p"),enemies=document.createElement("div"),status=document.createElement("p");
-  heading.textContent="2 vs 2 PVP · 等待四人載入";score.textContent="10:00 · 比生還人數，再比擊殺";
+  heading.textContent=`${pvpFormat(room)} PVP · 等待 ${pvpRoomLimit(room)} 人載入`;score.textContent="10:00 · 比生還人數，再比擊殺";
   status.className="pvp-status";status.setAttribute("role","status");
   const configure=document.createElement("button");configure.type="button";configure.className="ro-btn small";configure.dataset.pvpConfigure="";configure.textContent="PVP 開場配置";configure.onclick=()=>{game.releaseKeys();onConfigure();};
   panel.append(heading,score,enemies,status,configure);document.getElementById("hud").append(panel);
@@ -82,7 +82,7 @@ export function mountPvpBattle({game,coop,client,room,jobName,onFinish,onAbort,o
     if(data?.k==="me"&&data.down&&mate&&!mate.down)game.events.onLoot=()=>onLoot(`${mate.avatar.name} 已陣亡，無法復活。`);
     try{return onData(from,data);}finally{game.events.onLoot=onLoot;}
   };
-  coop.updateDown=()=>{coop.revive=0;if(game.player.dead)status.textContent="你已陣亡；可觀戰隊友，等待比賽結束。";};
+  coop.updateDown=()=>{coop.revive=0;if(game.player.dead)status.textContent=pvpTeamSize(room)===1?"你已陣亡，等待比賽結束。":"你已陣亡；可觀戰隊友，等待比賽結束。";};
   coop.holdStart=()=>{
     if(snapshot?.startAt!==null&&snapshot&&snapshot.serverNow+performance.now()-receivedAt>=snapshot.startAt){const started=coop.started;coop.begin();if(!started)onStarted();}
     else{game.state="partywait";coop.waitEl.classList.remove("hidden");coop.waitEl.classList.add("big");coop.waitEl.textContent=snapshot?.preparing?.length?"玩家正在載入／配置，完成後重新倒數…":"等待雙方載入與比賽倒數…";}
@@ -91,7 +91,7 @@ export function mountPvpBattle({game,coop,client,room,jobName,onFinish,onAbort,o
     if(!snapshot)return;
     configure.textContent=coop.started?"設定下場 PVP":"PVP 開場配置";
     const left=Math.ceil(PVP_SECONDS-elapsed());
-    heading.textContent=`2 vs 2 PVP · ${Math.floor(left/60)}:${String(left%60).padStart(2,"0")}`;
+    heading.textContent=`${pvpFormat(room)} PVP · ${Math.floor(left/60)}:${String(left%60).padStart(2,"0")}`;
     const mine=snapshot.teams[team],other=snapshot.teams[1-team];
     score.textContent=`我方 ${mine.survivors} 人 / ${mine.kills} 殺 · 對手 ${other.survivors} 人 / ${other.kills} 殺`;
     for(const row of rows){const p=other.players.find(p=>p.mid===row.mid);row.health.max=p.mhp;row.health.value=p.hp;row.value.textContent=!p.online?"連線中斷":p.down?"已陣亡":`${Math.ceil(p.hp)} / ${Math.ceil(p.mhp)}`;}

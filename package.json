@@ -31,6 +31,7 @@
     "test:party:snake": "node tests/standalone-party-snake-browser.mjs",
     "test:town-services": "node --test tests/standalone-town-services.test.mjs && node tests/standalone-town-services-browser.mjs",
     "test:pvp": "node --test tests/standalone-pvp.test.mjs tests/standalone-pvp-builds.test.mjs tests/standalone-pvp-build-access.test.mjs && node tests/standalone-pvp-browser.mjs",
+    "test:pvp:1v1": "node --test tests/standalone-pvp.test.mjs && node tests/standalone-pvp-browser.mjs --duel",
     "test:pvp:build": "node --test tests/standalone-pvp-builds.test.mjs tests/standalone-pvp-build-access.test.mjs && node tests/standalone-pvp-browser.mjs --build-only"
   },
   "devDependencies": {

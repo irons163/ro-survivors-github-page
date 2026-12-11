@@ -45,7 +45,7 @@ export function createPvpMatch(room,{now,send,broadcast,live}) {
     }
     if(startAt===null||now()<startAt)return;
     if(packet.t==="pvpState"){
-      if(!Array.isArray(packet.players)||packet.players.length!==2)return;
+      if(!Array.isArray(packet.players)||packet.players.length!==t.players.size)return;
       const ids=new Set();
       for(const p of packet.players){
         if(!p||ids.has(p.mid)||!t.players.has(p.mid)||![p.hp,p.mhp].every(n=>typeof n==="number"&&Number.isFinite(n)&&n>=0&&n<=1e12)||p.mhp<1||typeof p.down!=="boolean")return;

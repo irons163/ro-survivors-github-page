@@ -1,6 +1,6 @@
 import http from "node:http";
 import {createPvpMatch} from "./pvp-match.mjs";
-import {PVP_LIMIT,PVP_TRIP} from "../ro-survivors-frontend-2026-12-02/standalone-pvp-protocol.js";
+import {PVP_LIMIT,PVP_TRIP,PVP_TEAM_SIZES,pvpTeamSize,pvpRoomLimit} from "../ro-survivors-frontend-2026-12-02/standalone-pvp-protocol.js";
 import { randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { resolve } from "node:path";
@@ -57,7 +57,7 @@ export function createPartyServer({origins=[],allowLocal=true,maxRooms=32,reconn
     return true;
   }
   const view = room => ({id:room.monitorId,v:room.version,code:room.code,phase:room.phase,leader:room.leader,host:room.host,
-    trip:room.trip,run:room.run,...room.mode==="pvp"?{mode:"pvp",hosts:room.hosts,pvp:room.pvp?.view()}: {},members:[...room.members.values()].map(member => ({...memberView(member),online:live(member),ready:member.ready}))});
+    trip:room.trip,run:room.run,...room.mode==="pvp"?{mode:"pvp",teamSize:pvpTeamSize(room),hosts:room.hosts,pvp:room.pvp?.view()}: {},members:[...room.members.values()].map(member => ({...memberView(member),online:live(member),ready:member.ready}))});
   const broadcast = (room,message,except=0) => {for(const member of room.members.values())if(member.mid!==except)send(member,message);};
   const announce = room => broadcast(room,{t:"room",room:view(room)});
   const active = room => [...room.members.values()].filter(member => member.running && live(member));
@@ -95,10 +95,10 @@ export function createPartyServer({origins=[],allowLocal=true,maxRooms=32,reconn
   function credentials(room, member) { return {v:room.version,code:room.code,mid:member.mid,token:member.token,room:view(room)}; }
   function add(room, profile) {
     if (room.phase!=="lobby") fail("started");
-    if (room.members.size>=(room.mode==="pvp"?PVP_LIMIT:PARTY_LIMIT)) fail("full");
+    if (room.members.size>=(room.mode==="pvp"?pvpRoomLimit(room):PARTY_LIMIT)) fail("full");
     if ([...room.members.values()].some(member=>member.profile.name.toLowerCase()===profile.name.toLowerCase())) fail("name_taken");
     const member={mid:room.nextMid++,profile,token:opaque(),ws:null,ready:false,running:false,away:false,disconnectedAt:now(),lastSeenAt:now()};
-    if(room.mode==="pvp")member.team=[0,1].find(team=>[...room.members.values()].filter(m=>m.team===team).length<2);
+    if(room.mode==="pvp")member.team=[0,1].find(team=>[...room.members.values()].filter(m=>m.team===team).length<pvpTeamSize(room));
     room.members.set(member.mid,member);return member;
   }
   function remove(room, member) {
@@ -149,7 +149,7 @@ export function createPartyServer({origins=[],allowLocal=true,maxRooms=32,reconn
         createdAt:new Date(room.createdAt).toISOString(),
         ageSeconds:Math.max(0,Math.floor((at-room.createdAt)/1000)),
       }));
-      json(200,{ok:true,v:PARTY_VERSION,limit:PARTY_LIMIT,modes:["coop","pvp"],pvpLimit:PVP_LIMIT,rooms:roomDetails.length,roomDetails});return;
+      json(200,{ok:true,v:PARTY_VERSION,limit:PARTY_LIMIT,modes:["coop","pvp"],pvpLimit:PVP_LIMIT,pvpTeamSizes:PVP_TEAM_SIZES,rooms:roomDetails.length,roomDetails});return;
     }
     try{
       if(request.method!=="POST")fail("missing");
@@ -161,16 +161,19 @@ export function createPartyServer({origins=[],allowLocal=true,maxRooms=32,reconn
       if(path==="/rooms"){
         if(rooms.size>=maxRooms)fail("capacity");
         if(value.mode!==undefined&&!["coop","pvp"].includes(value.mode))fail("bad_request");
+        if(value.mode==="pvp"&&!PVP_TEAM_SIZES.includes(value.teamSize===undefined?2:value.teamSize))fail("bad_request");
         if(value.mode==="pvp"&&(version!==PARTY_VERSION||!Array.isArray(value.capabilities)||!value.capabilities.includes("pvp-preparation-v1")))fail("upgrade_required");
+        if(value.mode==="pvp"&&value.teamSize===1&&!value.capabilities.includes("pvp-1v1-v1"))fail("upgrade_required");
         const trip=validatePartyTrip(value.mode==="pvp"?PVP_TRIP:value.trip ?? PARTY_DEFAULT_TRIP);if(!trip)fail("bad_request");
         let code;do{code=Array.from(randomBytes(6),n=>"ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[n%32]).join("");}while(rooms.has(code));
-        const room={code,monitorId:randomUUID(),version,mode:value.mode??"coop",hosts:{},phase:"lobby",trip,leader:1,host:1,nextMid:1,members:new Map(),createdAt:now(),run:null,final:null,loot:new Map()};
+        const room={code,monitorId:randomUUID(),version,mode:value.mode??"coop",teamSize:value.mode==="pvp"?value.teamSize??2:undefined,hosts:{},phase:"lobby",trip,leader:1,host:1,nextMid:1,members:new Map(),createdAt:now(),run:null,final:null,loot:new Map()};
         const member=add(room,profile);rooms.set(code,room);json(201,credentials(room,member));return;
       }
       const match=path.match(/^\/rooms\/([A-Z2-9]{6})\/join$/);
       if(!match)fail("missing");
       const room=rooms.get(match[1]);if(!room)fail("missing");
       if(room.version!==version||room.mode==="pvp"&&(!Array.isArray(value.capabilities)||!value.capabilities.includes("pvp-preparation-v1")))fail("upgrade_required");
+      if(room.mode==="pvp"&&pvpTeamSize(room)===1&&!value.capabilities.includes("pvp-1v1-v1"))fail("upgrade_required");
       const member=add(room,profile);announce(room);json(201,credentials(room,member));
     }catch(error){json(errors[error.code] ?? 500,{error:error.code ?? "internal"});}
   });
@@ -302,7 +305,7 @@ export function createPartyServer({origins=[],allowLocal=true,maxRooms=32,reconn
       if(room.phase!=="lobby")return reject("already_running");
       if(packet.t==="team"&&room.mode==="pvp"){
         if(![0,1].includes(packet.team))return reject("bad_request");
-        if(member.team!==packet.team){const target=[...room.members.values()].filter(m=>m.team===packet.team);if(target.length>=2)target.at(-1).team=member.team;member.team=packet.team;for(const m of room.members.values())m.ready=false;}
+        if(member.team!==packet.team){const target=[...room.members.values()].filter(m=>m.team===packet.team);if(target.length>=pvpTeamSize(room))target.at(-1).team=member.team;member.team=packet.team;for(const m of room.members.values())m.ready=false;}
       }else if(packet.t==="profile"){
         const profile=validatePartyProfile(packet.profile);if(!profile)return reject("bad_profile");
         if([...room.members.values()].some(other=>other!==member&&other.profile.name.toLowerCase()===profile.name.toLowerCase()))return reject("name_taken");
@@ -315,7 +318,7 @@ export function createPartyServer({origins=[],allowLocal=true,maxRooms=32,reconn
       }else if(packet.t==="ready")member.ready=packet.ready===true;
       else if(packet.t==="start"){
         if(member.mid!==room.leader)return reject("leader_only");
-        if((room.mode==="pvp"&&(room.members.size!==4||[0,1].some(team=>[...room.members.values()].filter(m=>m.team===team).length!==2))) || room.members.size<2 || [...room.members.values()].some(other=>!other.ready || !live(other)))return reject("not_ready");
+        if((room.mode==="pvp"&&(room.members.size!==pvpRoomLimit(room)||[0,1].some(team=>[...room.members.values()].filter(m=>m.team===team).length!==pvpTeamSize(room)))) || room.members.size<2 || [...room.members.values()].some(other=>!other.ready || !live(other)))return reject("not_ready");
         room.phase="running";room.run=opaque();room.host=room.leader;
         if(room.mode==="pvp"){for(const team of [0,1])room.hosts[team]=[...room.members.values()].find(m=>m.team===team).mid;room.pvp=createPvpMatch(room,{now,send,broadcast,live});}
         broadcast(room,{t:"start",room:view(room)});

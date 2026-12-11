@@ -50,7 +50,7 @@ export function partyHeartbeat(now, lastPacketAt, pingSentAt) {
   return {offline:false,pingSentAt:waiting?pingSentAt:now};
 }
 
-export async function openParty({serverUrl,profile,code=null,trip=PARTY_DEFAULT_TRIP,mode="coop",saved=null,onRoom=()=>{},onStart=()=>{},onStatus=()=>{},onError=()=>{},onChat=()=>{},WebSocketImpl=globalThis.WebSocket,fetchImpl=globalThis.fetch,documentImpl=globalThis.document,storage=sessionStore()}) {
+export async function openParty({serverUrl,profile,code=null,trip=PARTY_DEFAULT_TRIP,mode="coop",teamSize=2,saved=null,onRoom=()=>{},onStart=()=>{},onStatus=()=>{},onError=()=>{},onChat=()=>{},WebSocketImpl=globalThis.WebSocket,fetchImpl=globalThis.fetch,documentImpl=globalThis.document,storage=sessionStore()}) {
   const base=partyServerURL(serverUrl), own=validatePartyProfile(profile);
   if(!own)throw Error("bad_request");
   let credentials;
@@ -60,12 +60,12 @@ export async function openParty({serverUrl,profile,code=null,trip=PARTY_DEFAULT_
     const normalized=code===null?null:String(code).trim().toUpperCase();
     if(normalized!==null&&!validRoomCode(normalized))throw Error("missing");
     const response=await fetchImpl(new URL(normalized?`rooms/${normalized}/join`:"rooms",base),{
-      method:"POST",credentials:"omit",headers:{"content-type":"application/json"},body:JSON.stringify({v:PARTY_VERSION,capabilities:["pvp","pvp-build-v1","pvp-preparation-v1"],profile:own,...normalized?{}:{trip,mode}}),signal:AbortSignal.timeout(15000),
+      method:"POST",credentials:"omit",headers:{"content-type":"application/json"},body:JSON.stringify({v:PARTY_VERSION,capabilities:["pvp","pvp-build-v1","pvp-preparation-v1","pvp-1v1-v1"],profile:own,...normalized?{}:{trip,mode,...mode==="pvp"?{teamSize}:{}}}),signal:AbortSignal.timeout(15000),
     });
     credentials=await response.json();
     if(!response.ok)throw Error(credentials.error ?? "bad_request");
     if(credentials.v!==PARTY_VERSION)throw Error("upgrade_required");
-    if(normalized===null&&mode==="pvp"&&credentials.room?.mode!=="pvp")throw Error("pvp_unsupported");
+    if(normalized===null&&mode==="pvp"&&(credentials.room?.mode!=="pvp"||(credentials.room.teamSize??2)!==teamSize))throw Error("pvp_unsupported");
   }
   const forget=()=>{try{if(JSON.parse(storage?.getItem(SAVED_PARTY) ?? "null")?.token===credentials.token)storage.removeItem(SAVED_PARTY);}catch{}};
   let socket=null,closed=false,welcomed=false,runJoined=false,callbacks=null,timer=null,timeout=null,retry=500,lastRun=null,fatalReason=null;

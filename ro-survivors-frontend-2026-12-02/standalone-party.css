@@ -53,6 +53,7 @@
 #npc-options .party-row { display: flex; flex: 1 1 100%; gap: 8px; min-width: 0; }
 #npc-options .party-row + .party-row { margin-top: 4px; }
 #npc-options .party-row .party-action { flex: 1 1 0; min-width: 0; margin: 0; padding: 6px 10px; white-space: nowrap; }
+#npc-options .party-row-pvp .party-action { min-height: 44px; }
 #npc-options .party-row-main .party-action { min-height: 48px; font-size: 16px; letter-spacing: .04em; }
 #npc-options .party-action.party-primary { color: #fff; background: linear-gradient(#5f86d6, #3b65ac 55%, #2f4e85); border-color: #2a4479; text-shadow: 0 1px 0 #1d2d57; box-shadow: 0 2px #2a4479, inset 0 1px #ffffff66; }
 #npc-options .party-action.party-primary:active:not(:disabled) { box-shadow: 0 0 #2a4479, inset 0 1px #ffffff66; }

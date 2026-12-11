@@ -1,5 +1,10 @@
 export const PVP_MODE = "pvp";
 export const PVP_LIMIT = 4;
+export const PVP_TEAM_SIZES = Object.freeze([1,2]);
+// Rooms made before the format selector are 2 vs 2.
+export const pvpTeamSize = room => room?.teamSize===1 ? 1 : 2;
+export const pvpRoomLimit = room => pvpTeamSize(room)*2;
+export const pvpFormat = room => `${pvpTeamSize(room)} vs ${pvpTeamSize(room)}`;
 export const PVP_SECONDS = 600;
 export const PVP_DELAY_MS = 3000;
 export const PVP_TRIP = Object.freeze({stage:"prontera",diff:Object.freeze({count:1,damage:1,hp:1,speed:1,events:1,pace:1})});

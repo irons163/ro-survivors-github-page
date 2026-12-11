@@ -142,3 +142,53 @@ test('background captains hand their arena only to a teammate, without crossing 
  const wave=await d.wait(m=>m.t==='pvpWave');assert.equal(wave.d.monsters[0].hp,200);
  assert.equal(c.messages.some(m=>m.t==='pvpWave'),false);
 });
+
+async function duelFixture(t){
+ let time=1000000;const app=createPartyServer({now:()=>time}),base=await app.listen();t.after(()=>app.close());
+ const request=async(path,body)=>{const r=await fetch(base+path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({v:PARTY_VERSION,capabilities:['pvp','pvp-build-v1','pvp-preparation-v1','pvp-1v1-v1'],...body})});return {status:r.status,...await r.json()};};
+ const owner=await request('/rooms',{mode:'pvp',teamSize:1,profile:profile('單挑甲')}),second=await request(`/rooms/${owner.code}/join`,{profile:profile('單挑乙')});
+ const a=await connect(base,owner),b=await connect(base,second),room=app.rooms.get(owner.code);
+ const barrier=async peer=>{const at=Math.random();peer.send({t:'ping',at});await peer.wait(m=>m.t==='pong'&&m.at===at);};
+ const start=async()=>{for(const peer of [a,b]){peer.send({t:'ready',ready:true});await barrier(peer);}a.send({t:'start'});await a.wait(m=>m.t==='start');for(const peer of [a,b]){peer.send({t:'runReady'});await peer.wait(m=>m.t==='runWelcome');}time=room.pvp.view().startAt;room.pvp.tick();};
+ return {app,base,request,owner,second,a,b,room,barrier,start,advance:ms=>{time+=ms;for(const member of room.members.values())member.lastSeenAt=time;room.pvp.tick();}};
+}
+
+test('1v1 admits exactly two opposing captains, rejects early starts, and cannot hand the arena to an opponent',async t=>{
+ const f=await duelFixture(t),{a,b}=f;
+ assert.equal(f.owner.room.teamSize,1);assert.deepEqual([...f.room.members.values()].map(m=>m.team),[0,1]);
+ assert.equal((await f.request(`/rooms/${f.owner.code}/join`,{profile:profile('單挑丙')})).error,'full');
+ a.send({t:'start'});await a.wait(m=>m.t==='error'&&m.error==='not_ready');
+ a.send({t:'ready',ready:true});await f.barrier(a);b.send({t:'ready',ready:true});await f.barrier(b);
+ b.send({t:'team',team:0});await f.barrier(b);assert.deepEqual([...f.room.members.values()].map(m=>m.team),[1,0]);assert.ok([...f.room.members.values()].every(m=>!m.ready));
+ b.send({t:'team',team:1});await f.barrier(b);await f.start();
+ assert.equal(a.messages.find(m=>m.t==='runWelcome').host,1);assert.equal(b.messages.find(m=>m.t==='runWelcome').host,2);
+ assert.deepEqual(a.messages.find(m=>m.t==='runWelcome').mates,[]);assert.deepEqual(b.messages.find(m=>m.t==='runWelcome').mates,[]);
+ a.send({t:'away',away:true});await f.barrier(a);assert.deepEqual(f.room.hosts,{0:1,1:2});assert.equal(b.messages.some(m=>m.t==='runHost'),false);
+ a.send({t:'run',d:{k:'mobs',n:[],u:[],d:[],g:[]}});a.send({t:'chat',text:'單挑隊內訊息'});await f.barrier(a);
+ assert.equal(b.messages.some(m=>m.t==='run'||m.t==='chat'),false);
+ a.ws.close();await new Promise(resolve=>a.ws.once('close',resolve));assert.equal(b.messages.some(m=>m.t==='runHost'),false);
+ const rejoined=await connect(f.base,f.owner);rejoined.send({t:'runReady'});assert.equal((await rejoined.wait(m=>m.t==='runWelcome')).host,1);assert.deepEqual(f.room.hosts,{0:1,1:2});
+});
+
+test('1v1 accepts one-player HP snapshots, doubles ten delayed monsters, and settles by survivor then kills',async t=>{
+ const f=await duelFixture(t),{a,b}=f;await f.start();
+ const player=mid=>({mid,hp:100,mhp:100,down:false});
+ a.send({t:'pvpState',players:[player(1)]});b.send({t:'pvpState',players:[player(2)]});await f.barrier(a);await f.barrier(b);
+ assert.deepEqual(f.room.pvp.view().teams.map(team=>team.survivors),[1,1]);
+ // Another arena or a duplicated player cannot be used to inflate the local survivor count.
+ a.send({t:'pvpState',players:[player(2)]});a.send({t:'pvpState',players:[player(1),player(1)]});await f.barrier(a);assert.equal(f.room.pvp.view().teams[0].players.length,1);
+ const kills=Array.from({length:10},(_,i)=>({nid:i+1,monster}));a.send({t:'pvpKills',kills});await a.wait(m=>m.t==='pvpKillsAck');
+ f.advance(2999);await f.barrier(b);assert.equal(b.messages.some(m=>m.t==='pvpWave'),false);f.advance(1);
+ const wave=(await b.wait(m=>m.t==='pvpWave')).d;assert.equal(wave.monsters.length,10);assert.deepEqual(wave.monsters[0],doubledPvpMonster(monster));
+ b.send({t:'pvpAck',id:wave.id});await f.barrier(b);f.advance(PVP_SECONDS*1000-3001);assert.equal(f.room.phase,'running');f.advance(1);
+ const result=(await a.wait(m=>m.t==='pvp'&&m.d.result)).d.result;assert.deepEqual(result,{winner:0,teams:[{survivors:1,kills:10},{survivors:1,kills:0}]});
+});
+
+test('1v1 format requires supported client capabilities and rejects unsupported team sizes',async t=>{
+ const f=await duelFixture(t);
+ for(const teamSize of [0,3,1.5,'1',null])assert.equal((await f.request('/rooms',{mode:'pvp',teamSize,profile:profile('無效模式')})).error,'bad_request');
+ const capabilities=['pvp','pvp-build-v1','pvp-preparation-v1'];
+ assert.equal((await f.request('/rooms',{mode:'pvp',teamSize:1,capabilities,profile:profile('舊版模式')})).error,'upgrade_required');
+ assert.equal((await f.request(`/rooms/${f.owner.code}/join`,{capabilities,profile:profile('舊版加入')})).error,'upgrade_required');
+ const legacyDefault=await f.request('/rooms',{mode:'pvp',capabilities,profile:profile('預設雙打')});assert.equal(legacyDefault.room.teamSize,2);
+});
