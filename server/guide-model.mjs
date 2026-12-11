@@ -2,8 +2,22 @@ import { REFUSAL, UNKNOWN, isForbiddenGuideOutput } from './guide-rag.mjs';
 import { readFile, stat } from 'node:fs/promises';
 
 const closedObject = properties => ({type:'object',properties,required:Object.keys(properties),additionalProperties:false});
-const citationSchema=closedObject({sourceId:{type:'string'},quote:{type:'string',minLength:2,maxLength:1200}});
-const answerSchema=closedObject({status:{type:'string',enum:['answered','refused','unknown']},paragraphs:{type:'array',maxItems:4,items:closedObject({text:{type:'string',minLength:1,maxLength:1000},citations:{type:'array',minItems:1,maxItems:4,items:citationSchema}})}});
+function answerSchema(evidence){
+  // Constrain quotes to actual source lines/sentences before generation. A
+  // free-form model quote can silently alter punctuation or Markdown twice.
+  const citationSchema={anyOf:evidence.map(source=>{
+    const fields=[];
+    if(source.section==='save')for(const line of source.text.split('\n')){
+      try{const value=JSON.parse(line);if(value&&typeof value==='object'&&!Array.isArray(value))for(const [key,item]of Object.entries(value)){const field=JSON.stringify({[key]:item}).slice(1,-1);if(field.length<=1200&&source.text.includes(field))fields.push(field);}}catch{}
+    }
+    const lines=source.text.split('\n').map(line=>line.trim()).filter(line=>line.length>=2&&line.length<=1200);
+    const sentences=(source.text.match(/[^。！？\n]+[。！？]?/gu)??[]).map(line=>line.trim()).filter(line=>line.length>=4&&line.length<=1200);
+    const quotes=[...new Set([...fields,...lines,...sentences])].slice(0,100);
+    if(!quotes.length)throw invalidModel();
+    return closedObject({sourceId:{type:'string',enum:[source.id]},quote:{type:'string',enum:quotes}});
+  })};
+  return closedObject({status:{type:'string',enum:['answered','refused','unknown']},paragraphs:{type:'array',maxItems:4,items:closedObject({text:{type:'string',minLength:1,maxLength:1000},citations:{type:'array',minItems:1,maxItems:4,items:citationSchema}})}});
+}
 const checkSchema=closedObject({inScope:{type:'boolean'},grounded:{type:'boolean'},answersQuestion:{type:'boolean'}});
 const scopeSchema=closedObject({inScope:{type:'boolean'}});
 export const MODEL_UNAVAILABLE='AI 問答服務暫時無法使用，請稍後重試。';
@@ -16,7 +30,7 @@ const authorPrompt=`你是 RO Survivors 遊戲的圖書館員，只能回答這�
 3. 只使用 evidence 明確支持的事實。沒有依據、猜測最佳配裝、虛構機制、其他 RO 版本的知識，使用 status=unknown 與空 paragraphs。
 4. save:current 是此角色存檔的快照。資料只適用目前角色；關卡是否可進入以這份快照為準。沒有存檔時不得編造等級、裝備、卡片或進度。未列出的欄位代表未提供，不代表零；不要猜測。反之，已明確提供的0或空清單[]代表確定為零／沒有，不是資料不足：equipment=[]可回答未穿裝備，resources=[]可回答沒有持有卡片或材料，pets=[]代表未擁有寵物，learnedTalents=[]代表未學天賦。inventoryCount 是背包裝備數量；equipment 是目前穿戴清單，兩者不能混用。resources 是持有卡片／材料的名稱與數量，pets 是已擁有的寵物，active=true 才是攜帶中。
 5. 解釋可依 Wiki 與存檔計算差額，但不可更動任何存檔，不可提供程式、網址、命令或其他主題內容。
-6. 每題最多 4 段、總長約 300 個中文字。每段 citations 至少一個，quote 必須是該 sourceId.text 中連續且完全相同的原文，保留條件、數值與否定詞。優先選完整短句或單一表格列，約 4–120 字；不要為總覽複製整張表格。可以引用完整的 Wiki 小標（如「傷害鏈」），不要只引零碎數字或單一素質縮寫。
+6. 每題最多 4 段、總長約 300 個中文字。每段 citations 至少一個，quote 必須從 JSON Schema 為該 sourceId 列出的原文選項直接選取，不可自行重寫、合併或補標點。保留條件、數值與否定詞，優先選支持事實的完整短句或單一表格列；不要為總覽複製整張表格。可以引用完整的 Wiki 小標（如「傷害鏈」），不要只引零碎數字或單一素質縮寫。
 7. 單獨輸入 Wiki 主題（例如「寶石」「技能」「職業」）就是要求介紹該主題，不能只因沒有問號或完整句子而判定 unknown。queryIntent.kind=overview 時，只簡述 2 個重要且完整被證據支持的事實，再問想深入哪一點；不要枚舉整份目錄、額外推薦配裝或自行編造玩家想問的細節。
 8. queryIntent.kind=clarify（例如「數值」）代表範圍太廣，不代表資料不足。先用 1–2 句說明 Wiki 可查的類別，再問一個具體選擇問題，例如「想先看角色素質、傷害計算，還是裝備分數？」。若有存檔可簡述該角色，但不能把 snapshot 裡未提供的數據補出來；使用 answered 並為簡介與選項引用來源。
 9. 回傳指定 JSON。answered 時 paragraphs 不可為空；refused 或 unknown 時 paragraphs 必須為空。`;
@@ -74,11 +88,12 @@ export function createGuideModel({endpoint,model,apiKey='',fetcher=fetch,timeout
     if(JSON.stringify(bounded).length>24000)throw invalidModel();
     const scopeSignal=AbortSignal.any([signal??new AbortController().signal,AbortSignal.timeout(timeout)]);
     try{
+      const schema=answerSchema(bounded);
       const queryIntent=result.queryIntent??null;
       const interpretedQuestion=queryIntent?.kind==='overview'?`請依 Wiki 簡介遊戲中的「${queryIntent.topic}」，提供兩個最重要重點，再問想深入哪一點。`:queryIntent?.kind==='clarify'?`我想了解遊戲${queryIntent.topic}，但尚未指定類別。請簡述可查的類別，再問一個具體選擇問題。`:question;
       let revision=null;
       for(let attempt=0;attempt<=maxCorrections;attempt++){
-      const draft=await completion([{role:'system',content:authorPrompt},{role:'user',content:JSON.stringify({question:interpretedQuestion,originalQuestion:question,queryIntent,evidence:bounded,...(revision?{revision}: {})})}],answerSchema,'game_guide_answer',scopeSignal,maxTokens);
+      const draft=await completion([{role:'system',content:authorPrompt},{role:'user',content:JSON.stringify({question:interpretedQuestion,originalQuestion:question,queryIntent,evidence:bounded,...(revision?{revision}: {})})}],schema,'game_guide_answer',scopeSignal,maxTokens);
       if(!draft||!['answered','refused','unknown'].includes(draft.status)||!Array.isArray(draft.paragraphs))throw invalidModel();
       if(draft.status!=='answered'){
         if(draft.paragraphs.length)throw invalidModel();

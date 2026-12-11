@@ -73,6 +73,8 @@ test('natural-language filler preserves relevant retrieval and semantic scope ch
   assert.ok(mixed.modelEvidence.length);
   const unlock=rag.modelContext({question:'下一張關卡要怎麼解鎖？'});
   assert.ok(unlock.modelEvidence.some(source=>source.section==='stages'&&source.text.includes('最低裝備分數')),'unlock synonyms must retain the actual stage requirements, not just the gameplay loop');
+  const promotion=rag.modelContext({question:'二轉需要職業等級多少？去哪裡轉？'});
+  assert.ok(promotion.modelEvidence.some(source=>source.section==='jobs'&&source.text.includes('職業 Lv 50 時會開放普隆德拉城')),'the level and destination must both survive the level-related section boost');
 });
 function modelWith(replies,extra={}){
   const calls=[];
@@ -92,6 +94,17 @@ test('actual synthesis paraphrases wiki evidence then independently verifies it'
   assert.equal(calls[0].body.store,false);assert.equal(calls[0].body.response_format.type,'json_schema');assert.equal(calls[0].body.reasoning_effort,'none');
   assert.ok(calls[1].body.messages[0].content.includes('審核者'));assert.ok(calls[1].body.messages[1].content.includes(draft.paragraphs[0].text));
   assert.equal(calls[0].headers.Authorization,'Bearer dedicated-server-secret');assert.ok(!JSON.stringify(result).includes('dedicated-server-secret'));
+});
+
+test('generation constrains citations to actual source choices, including explicit empty save values',async()=>{
+  const progress={job:'劍士',level:15,kafra:0,equipment:[],resources:[],pets:[],learnedTalents:[]};
+  const input={question:'我的裝備是什麼？',progress},context=rag.modelContext(input),save=context.modelEvidence.find(s=>s.id==='save:current');
+  const empty={status:'answered',paragraphs:[{text:'你目前沒有穿戴裝備。',citations:[{sourceId:save.id,quote:'"equipment":[]'}]}]};
+  const {generate,calls}=modelWith([empty,verified]);assert.equal((await generate({...input,result:context})).status,'answered');
+  const options=calls[0].body.response_format.json_schema.schema.properties.paragraphs.items.properties.citations.items.anyOf;
+  for(const option of options){const id=option.properties.sourceId.enum[0],source=context.modelEvidence.find(s=>s.id===id);assert.ok(source);for(const quote of option.properties.quote.enum)assert.ok(source.text.includes(quote),'schema cannot invent an original-source quotation');}
+  const saveQuotes=options.find(o=>o.properties.sourceId.enum[0]==='save:current').properties.quote.enum;
+  for(const fact of ['"equipment":[]','"pets":[]','"learnedTalents":[]','"kafra":0'])assert.ok(saveQuotes.includes(fact),fact);
 });
 
 test('model reads current sanitized save and synthesizes personal answers even without wiki matches',async()=>{

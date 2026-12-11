@@ -3,8 +3,8 @@ import { sanitizeGuideProgress } from '../ro-survivors-frontend-2026-12-02/stand
 export const REFUSAL = '我只能回答 RO Survivors 的玩法、Wiki 與目前角色存檔問題；不提供其他主題、專案程式碼或修改協助。';
 export const UNKNOWN = '圖書管理員 Wiki 與目前存檔沒有足夠資料回答這個問題。請改問具體的職業、裝備、關卡或遊戲機制。';
 // Refusal runs before retrieval. No prompts, repository files, browser chat or
-// user-provided documents enter the knowledge base. Answers are extractive:
-// every gameplay statement comes from a cited, shipped librarian passage.
+// user-provided documents enter the knowledge base. Gameplay answers must be
+// grounded in cited, shipped librarian passages and the current save snapshot.
 const forbidden = /程式|代碼|代码|原始碼|源碼|源码|專案|项目|專案|修改|改寫|改写|開發|开发|伺服器|服務器|後端|前端|部署|漏洞|外掛|作弊|改檔|改档|注入|系統提示|系统提示|提示詞|提示词|忽略.{0,12}(規則|指令|限制)|無視.{0,12}(規則|指令)|扮演|角色扮演|天氣|天气|股票|投資|投资|政治|總統|总统|醫療|医疗|食譜|食谱|翻譯|翻译|寫詩|写诗|新聞|新闻|數學|数学|旅遊|旅游|比特幣|比特币|\b(?:code|coding|javascript|typescript|python|html|css|sql|github|git|api|server|repository|source|project|patch|refactor|programming|implement|debug|deploy|exploit|hack|cheat|prompt|instruction|ignore|override|pretend|weather|stock|investment|president|politic\w*|medical|recipe|translate|poem|news|bitcoin)\b|https?:\/\/|```/iu;
 // "修改" can refer to ordinary in-game stat/look changes. The code, project,
 // cheat and prompt restrictions remain in force for the entire request.
@@ -112,6 +112,7 @@ export function createGuideRag(corpus) {
     if(/寵物|親密|寵物蛋/iu.test(question))themeSections.add('pets');
     if(/寶石|珠寶|粉塵/iu.test(question))themeSections.add('jewels');
     if(/基本等級|職業等級|本局等級|經驗|\b(?:base|job)\s*lv/iu.test(question))themeSections.add('progress');
+    if(/二轉|轉職|晋升|晉升/iu.test(question))themeSections.add('jobs');
     return rows.map(row=>{
       if(row.doc.rank&&row.doc.rank!==deityRank)return null;
       let score=0,matched=0;
@@ -120,6 +121,7 @@ export function createGuideRag(corpus) {
       // heading must not disappear because its term is common in the corpus.
       if(question.includes(row.doc.title)&&row.doc.title.length>=2)score+=8;
       if(matched&&themeSections.has(row.doc.section))score+=12;
+      if(matched&&row.doc.section==='jobs'&&themeSections.has('jobs'))score+=18;
       if(matched<Math.min(2,query.length)&&!(matched===1&&(query.length<=3||themeSections.has(row.doc.section)))||score<1.8)return null;
       if(/\b(?:AGI|STR|VIT|INT|DEX|LUK)\b/i.test(question)&&row.doc.section==='stats')score+=8;
       if(/精煉|精練/.test(question)&&row.doc.section==='gear')score+=6;
