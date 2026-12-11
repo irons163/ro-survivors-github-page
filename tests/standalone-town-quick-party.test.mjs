@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {createQuickParty, markQuickPartyClient, isQuickPartyClient, quickPartyKey, quickPartyTrip, validQuickSeek, quickLeader, QUICK_PARTY_WAIT, QUICK_PARTY_STAGES} from "../ro-survivors-frontend-2026-12-02/standalone-town-quick-party.js";
+import {createQuickParty, markQuickPartyClient, isQuickPartyClient, quickPartyKey, quickPartyTrip, validQuickSeek, quickLeader, QUICK_PARTY_WAIT, QUICK_PARTY_STAGES, QUICK_CREATE_RETRY} from "../ro-survivors-frontend-2026-12-02/standalone-town-quick-party.js";
 import {validTownPartyMessage} from "../ro-survivors-frontend-2026-12-02/standalone-town-party-protocol.js";
 import {PARTY_DEFAULT_TRIP, PARTY_LIMIT, PARTY_STAGES} from "../ro-survivors-frontend-2026-12-02/standalone-party-protocol.js";
 
@@ -170,6 +170,28 @@ test("a lone seeker holds no party until someone else looks for the same trip", 
   await world.settle();
   const [room] = world.rooms.values();
   assert.deepEqual(room.members.map(member => member.name), ["甲","乙"]);
+});
+
+for (const failure of ["empty", "rejected"]) test(`a ${failure} room creation waits before retrying, then recovers`, async () => {
+  const world = town(), a = world.add("a", "甲"), b = world.add("b", "乙");
+  const ensureRoom = a.party.ensureRoom.bind(a.party);
+  let attempts = 0;
+  a.party.ensureRoom = async trip => {
+    if (++attempts > 1) return ensureRoom(trip);
+    if (failure === "rejected") throw Error("service unavailable");
+    return null;
+  };
+  a.quick.start(tripA); world.advance(5); b.quick.start(tripA);
+  await world.settle();
+  assert.equal(attempts, 1, "the failed promise must not recursively flood the service");
+  assert.match(a.quick.status, /無法建立隊伍，12 秒後重試/);
+  world.advance(QUICK_CREATE_RETRY - 1); await world.settle();
+  assert.equal(attempts, 1);
+  assert.match(a.quick.status, /1 秒後重試/);
+  world.advance(1); await world.settle();
+  assert.equal(attempts, 2);
+  assert.equal([...world.rooms.values()][0].members.length, 2);
+  assert.match(a.quick.status, /已有 2 人/);
 });
 
 test("a leader left alone gives the party back and keeps searching", async () => {

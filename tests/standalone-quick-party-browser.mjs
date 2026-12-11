@@ -26,7 +26,7 @@ const hook=`
 ${process.argv.includes("--labyrinth")?'L3=()=>null;chooseStandaloneQuickTrip=(id,done)=>done({stage:"labyrinth",diff:{count:1,damage:1,hp:1,speed:1,events:1,pace:1}});':""}
 window.__qpTest={world:()=>W,lobby:()=>ce,
  make(name,job){const c={...OI(job),id:crypto.randomUUID(),name,slot:0,job,look:{gender:'m',hair:1,hairColor:0,cloth:0},record:II(),createdAt:Date.now(),level:1,jobLevel:1};io(c);window.dispatchEvent(new Event('ro-local-save-imported'));}};`;
-const labyrinth=process.argv.includes("--labyrinth"),stage=labyrinth?"labyrinth":"prontera";
+const labyrinth=process.argv.includes("--labyrinth"),retryCreation=process.argv.includes("--retry"),stage=labyrinth?"labyrinth":"prontera";
 const report={stage,errors:[]};let browser;const people=[];
 
 async function person(name,job,{mobile=false,central=false}={}){
@@ -91,10 +91,22 @@ try{
   assert.equal(await a.page.locator("#town-party").isVisible(),true,"the 組隊 button returns after cancelling");
   report.cancel=true;
 
+  let createAttempts=0;
+  if(retryCreation)await a.page.route(`${battleURL.replace(/\/$/,"")}/rooms`,async route=>{
+    if(++createAttempts===1)return route.fulfill({status:503,json:{error:"capacity"}});
+    await route.continue();
+  });
   await quickFromCaptain(a);
   await a.page.screenshot({path:fileURLToPath(new URL("quick-party-seeking.png",results)),animations:"disabled"});
   await quickFromCaptain(b);
+  if(retryCreation){
+    await a.page.waitForFunction(()=>/無法建立隊伍/.test(document.querySelector("#town-quick-party p")?.textContent??""));
+    assert.equal(createAttempts,1);
+    await a.page.waitForTimeout(1000);
+    assert.equal(createAttempts,1,"failed creation waits instead of immediately flooding requests");
+  }
   for(const value of [a,b])await value.page.waitForFunction(()=>/2\/3/.test(document.querySelector("#town-quick-party p")?.textContent??""),null,{timeout:20000});
+  if(retryCreation){assert.equal(createAttempts,2);report.creationRetryRecovered=true;}
   assert.match(await status(a),/秒內沒有人加入就出發/);
   assert.match(await status(b),/已加入隊伍（2\/3），\d+ 秒內沒有人加入就出發/,"members see the countdown");
   assert.equal(await b.page.locator("#town-party-invitation:not([hidden])").count(),0,"quick invitations never open the invitation panel");

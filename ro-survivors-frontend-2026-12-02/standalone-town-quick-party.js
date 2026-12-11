@@ -6,6 +6,7 @@ import {PARTY_DEFAULT_TRIP, PARTY_LIMIT, PARTY_STAGES, validatePartyTrip} from "
 // ordinary room and sends ordinary direct invitations that seekers auto-accept.
 export const QUICK_PARTY_WAIT = 30000;
 export const QUICK_INVITE_RETRY = 12000;
+export const QUICK_CREATE_RETRY = 12000;
 export const QUICK_LEADER_PATIENCE = 15000;
 const SEARCHING = "正在南門尋找選了相同地圖的隊友…";
 
@@ -56,7 +57,7 @@ export function createQuickParty({ myId, getNetwork, getParty, canStart = () => 
   system = () => {}, onPresence = () => {}, onSeeking = () => {}, invite = async () => false, root = null, now = Date.now,
   every = (run, ms) => setInterval(run, ms), stopEvery = timer => clearInterval(timer) }) {
   let seek = null, destroyed = false, creating = false, joining = false, inRoom = false;
-  let pairSince = 0, waitingFor = null, waitingSince = 0, aloneSince = 0, advertised = false, lastText = "";
+  let pairSince = 0, waitingFor = null, waitingSince = 0, aloneSince = 0, createRetryAt = 0, advertised = false, lastText = "";
   const invited = new Map(), skippedLeaders = new Set();
 
   const panel = root ? document.createElement("aside") : null;
@@ -109,7 +110,7 @@ export function createQuickParty({ myId, getNetwork, getParty, canStart = () => 
   function notifySeeking() { try { onSeeking(!!seek); } catch {} }
   function finish(message) {
     const was = !!seek;
-    seek = null; creating = false; joining = false; inRoom = false; pairSince = 0; waitingFor = null; aloneSince = 0;
+    seek = null; creating = false; joining = false; inRoom = false; pairSince = 0; waitingFor = null; aloneSince = 0; createRetryAt = 0;
     invited.clear(); skippedLeaders.clear(); lastText = "";
     syncPresence(); show("");
     if (was) notifySeeking();
@@ -126,7 +127,7 @@ export function createQuickParty({ myId, getNetwork, getParty, canStart = () => 
     let blocked = null; try { blocked = canStart(value); } catch { blocked = "目前無法組隊。"; }
     if (blocked) return blocked;
     seek = {trip: value, key: JSON.stringify(value), at: now()};
-    invited.clear(); skippedLeaders.clear(); pairSince = 0; waitingFor = null; aloneSince = 0; lastText = ""; inRoom = false;
+    invited.clear(); skippedLeaders.clear(); pairSince = 0; waitingFor = null; aloneSince = 0; createRetryAt = 0; lastText = ""; inRoom = false;
     notifySeeking();
     system(`開始快速組隊：${tripName()}（一般難度・1x）。正在南門尋找選了相同地圖的隊友。`);
     syncPresence(); tick();
@@ -183,10 +184,14 @@ export function createQuickParty({ myId, getNetwork, getParty, canStart = () => 
       // someone else is looking for the same trip.
       if (!others.length) return show(SEARCHING);
       if (leader.id === myId) {
+        if (now() < createRetryAt) return show(`無法建立隊伍，${Math.ceil((createRetryAt - now()) / 1000)} 秒後重試。也可以取消後改選其他地圖。`);
         creating = true;
         void party.ensureRoom(seek.trip).catch(() => null).then(created => {
           creating = false;
-          if (!created && seek) system("無法建立隊伍，稍後會再試一次。");
+          if (!created && seek) {
+            createRetryAt = now() + QUICK_CREATE_RETRY;
+            system("無法建立隊伍，12 秒後重試。若持續失敗，請取消後改選其他地圖。");
+          } else createRetryAt = 0;
           tick();
         });
         return show("正在建立隊伍…");
