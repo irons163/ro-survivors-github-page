@@ -124,3 +124,5 @@ API 為 `POST /ask`，JSON 欄位 `question` 與可選 `progress`。回傳 `stat
 主題意圖僅接受固定 Wiki 主題的完整短詞匹配，不把「寶石股票」「數值程式碼」或混合無關要求視為遊戲主題。原有伺服器拒答、模型範圍檢查、假引文與數值驗證保持啟用。
 
 `npm run test:guide:topics` 會用真實 gpt-6-luna 驗證截圖中的「寶石」「數值」（有／無存檔）、常見短主題及混合問題拒答。可先用 `RO_GUIDE_EVAL_URL` 指向隔離候選容器；報告在 `test-results/guide/short-topics-live.json`，不能用受控模型回應代替正式驗收。
+
+也可執行 `RO_COLD_QUESTIONS='數值|寶石' RO_COLD_REPORT=public-short-topics npm run test:cold:public`，由真正公開頁面依序送出兩個輸入，檢查每題都由 gpt-6-luna 回答、附來源，而且「數值」會提出具體追問。只修改後端主題處理，不需重新下載或更新前端素材。
