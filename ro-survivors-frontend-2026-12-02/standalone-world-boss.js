@@ -1,7 +1,7 @@
 // World boss client: the player's id, status requests, and a run that batches
 // hunt points to the battle service while the player fights their own Maya.
 // The service is the party battle service (standalone-party-config.json).
-import { WORLD_BOSS_REPORT_SECS, WORLD_BOSS_MAX_BURROWS, worldBossShare, worldBossPhase } from "./standalone-world-boss-protocol.js";
+import { WORLD_BOSS_REPORT_SECS, WORLD_BOSS_MAX_BURROWS, WORLD_BOSS_NOTICE_MINUTES, worldBossShare, worldBossPhase } from "./standalone-world-boss-protocol.js";
 
 const PLAYER_KEY = "ro-survivors.world-boss.v1";
 
@@ -264,4 +264,78 @@ export function mountWorldBossResult(run, container, text, doc = globalThis.docu
   container.prepend(box);
   run.settle?.().then(render, render);
   return box;
+}
+
+// ---- South gate announcements -------------------------------------------------
+// The south gate subscribes to the battle service's world boss stream (server-sent
+// events): the public state, and notices as they happen. The single-player fountain
+// plaza never subscribes. EventSource reconnects by itself (the service spreads the
+// retries) and the first message after a reconnect is the current state.
+export function subscribeWorldBossNews({ onState, onNotice, serverLoader = worldBossServer, EventSourceImpl = globalThis.EventSource } = {}) {
+  let source = null, closed = false;
+  void (async () => {
+    const endpoint = await serverLoader();
+    if (closed || !endpoint || !EventSourceImpl) return;
+    source = new EventSourceImpl(`${endpoint}/stream`);
+    source.addEventListener("state", event => { try { onState?.(JSON.parse(event.data)); } catch {} });
+    source.addEventListener("notice", event => { try { onNotice?.(JSON.parse(event.data)); } catch {} });
+  })();
+  return { close() { closed = true; source?.close(); } };
+}
+
+const hhmm = at => new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+
+// One line for the south gate chat, or null. text(es, en, zh, pt, ja).
+export function worldBossNoticeText(notice, text) {
+  if (notice?.type === "soon") return text("La jefa mundial Maya aparece a las {t}: entra desde el Calabozo especial.", "World boss Maya appears at {t}: join from the Special Dungeon.", "世界王蟻后將於 {t} 出現，到特殊副本參加討伐！", "A chefe mundial Maya aparece às {t}: entre pelo Calabouço especial.", "ワールドボス・マヤーが {t} に出現。特殊ダンジョンから参加しよう！").replace("{t}", hhmm(notice.startsAt));
+  if (notice?.type === "open") return text("¡Maya ha aparecido como jefa mundial! Entra desde el Calabozo especial.", "World boss Maya is here! Join from the Special Dungeon.", "世界王蟻后出現了！到特殊副本參加討伐！", "A chefe mundial Maya apareceu! Entre pelo Calabouço especial.", "ワールドボス・マヤー出現！特殊ダンジョンから参加しよう！");
+  return notice ? worldBossFeedText(notice, text) : null;
+}
+
+// The ticker line for a state at server time `at`, or null when there is nothing
+// to say: the coming event in its last WORLD_BOSS_NOTICE_MINUTES, the open event,
+// and for ten minutes after, how it ended.
+export function worldBossTickerText(state, at, text) {
+  const event = state?.event;
+  if (state?.active && event && !event.result)
+    return `${text("¡Maya mundial!", "World Maya is here!", "世界王蟻后出現中！", "Maya mundial!", "ワールドマヤー出現中！")} ${Math.ceil(worldBossShare(event.left, event.max) * 100)}% · ${clock(event.endsAt - at)} · ${text("Calabozo especial", "Special Dungeon", "到特殊副本參加", "Calabouço especial", "特殊ダンジョンへ")}`;
+  if (event?.result && at - (event.endedAt ?? 0) < 10 * 6e4)
+    return event.result === "defeated"
+      ? text("¡Maya derrotada por todos!", "Maya defeated by everyone!", "全服已擊敗蟻后！", "Maya derrotada por todos!", "全員でマヤーを撃破！") + (event.lastHit?.name ? ` ${text("Último golpe", "Last hit", "最後一擊", "Último golpe", "とどめ")}: ${event.lastHit.name}` : "")
+      : text("Maya volvió al fondo del nido", "Maya retreated into the nest", "蟻后退回巢穴深處", "Maya voltou ao fundo do ninho", "マヤーは巣の奥へ退いた");
+  if (state?.next && state.next > at && state.next - at <= WORLD_BOSS_NOTICE_MINUTES * 6e4)
+    return text("Maya aparece a las {t} · {left}", "Maya appears at {t} · {left}", "世界王蟻后將於 {t} 出現 · 剩 {left}", "Maya aparece às {t} · {left}", "マヤーは {t} に出現 · 残り {left}")
+      .replace("{t}", hhmm(state.next)).replace("{left}", clock(state.next - at));
+  return null;
+}
+
+// The south gate ticker under the quick party button, plus a chat line for each
+// notice. system(line) writes a local system line in the town chat (not posted).
+export function mountWorldBossTicker({ root, system = () => {}, text = (es, en, zh) => zh, subscribe = subscribeWorldBossNews, doc = globalThis.document }) {
+  const ticker = doc.createElement("div");
+  ticker.className = "town-wb-ticker";
+  ticker.id = "town-wb-ticker";
+  ticker.setAttribute("role", "status");
+  ticker.hidden = true;
+  root.appendChild(ticker);
+  let state = null, offset = 0;
+  const render = () => {
+    const line = worldBossTickerText(state, Date.now() + offset, text);
+    ticker.hidden = !line;
+    if (line && ticker.textContent !== line) ticker.textContent = line;
+  };
+  const news = subscribe({
+    onState: value => { state = value; offset = (value?.now ?? Date.now()) - Date.now(); render(); },
+    onNotice: notice => {
+      const line = worldBossNoticeText(notice, text);
+      if (line) system(line);
+      // Opening and ending change the ticker before the next state arrives.
+      if (notice.type === "open" && state) state = { ...state, active: true, event: { ...state.event, id: notice.event, startsAt: notice.startsAt, endsAt: notice.endsAt, max: notice.max, left: notice.max, result: null } };
+      if ((notice.type === "defeated" || notice.type === "escaped") && state?.event)
+        state = { ...state, active: false, event: { ...state.event, result: notice.type, endedAt: notice.at, ...notice.type === "defeated" ? { left: 0, lastHit: { name: notice.name, job: notice.job } } : {} } };
+      render();
+    },
+  });
+  const timer = setInterval(render, 1000);
+  return { destroy() { clearInterval(timer); news?.close(); ticker.remove(); } };
 }

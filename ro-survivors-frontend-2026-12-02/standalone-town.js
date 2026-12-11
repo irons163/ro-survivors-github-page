@@ -17,6 +17,7 @@ import { mountTownServices, requestSoloLaunch } from "./standalone-town-services
 export { townArrivalPoint } from "./standalone-town-services.js";
 import { createQuickParty, markQuickPartyClient, isQuickPartyClient } from "./standalone-town-quick-party.js";
 import { mountGameGuide } from "./standalone-guide.js";
+import { mountWorldBossTicker } from "./standalone-world-boss.js";
 
 export function prepareSouthGateMap(source, cellSize, tileSize) {
   const area = createTownArea(source.walk, cellSize);
@@ -276,11 +277,14 @@ export async function mountSouthGateTown({ lobby, area, camera, tileSize, name, 
   window.addEventListener("offline", offline);
   window.addEventListener("online", online);
   document.addEventListener("visibilitychange", visibility);
+  // World boss announcements from the battle service, only while at the south gate.
+  const worldBossTicker = party ? mountWorldBossTicker({ root: ui.root, system: line => chatUI.system(line) }) : null;
   const originalDestroy = lobby.destroy.bind(lobby);
   lobby.destroy = () => {
     if (!disposed) {
       disposed = true; bootGeneration++;
       gameGuide.destroy();
+      worldBossTicker?.destroy();
       rooms.dispose();
       lobby.setAvatar = nativeSetAvatar;
       restoreCamera();

@@ -28,6 +28,13 @@ export const WORLD_BOSS_RUN_SECS = 300;
 // phase changes, the last hit) so every player sees that others are fighting too.
 export const WORLD_BOSS_FEED_KEEP = 30;
 export const WORLD_BOSS_FEED_SHOWN = 12;
+// The south gate subscribes to announcements from the battle service: the coming
+// event this many minutes ahead, its start, and these feed entries (not every join
+// or burrow). The single-player fountain plaza does not subscribe.
+export const WORLD_BOSS_NOTICE_MINUTES = 10;
+export const WORLD_BOSS_NOTICES = Object.freeze(["phase", "low", "defeated", "escaped"]);
+// The stream's state is sent at most this often, and only when it changed.
+export const WORLD_BOSS_STREAM_SECS = 5;
 // The shared pool is announced once when it drops to this share.
 export const WORLD_BOSS_LOW_SHARE = .1;
 // Burrows one report may claim; each needs a full bar of damage, so a couple per
