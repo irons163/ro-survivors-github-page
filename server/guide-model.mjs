@@ -77,7 +77,10 @@ export function createGuideModel({endpoint,model,apiKey='',fetcher=fetch,timeout
         if(isForbiddenGuideText(paragraph.text)||/```|\b(?:import|eval|require)\s*\(/iu.test(paragraph.text))return {status:'refused',answer:REFUSAL,sources:[],generation:'policy'};
         for(const citation of paragraph.citations){
           const source=bounded.find(item=>item.id===citation?.sourceId);
-          if(!source||typeof citation.quote!=='string'||citation.quote.trim().length<6||citation.quote.length>1200||!source.text.includes(citation.quote))throw invalidModel();
+          const compact=text=>text.replace(/\s+/gu,'');
+          // Short game facts such as "GS 12" are valid citations. Ignore only
+          // whitespace differences; changing any name/number/negation fails.
+          if(!source||typeof citation.quote!=='string'||citation.quote.trim().length<4||citation.quote.length>1200||!compact(source.text).includes(compact(citation.quote)))throw invalidModel();
           selected.set(source.id,source);
         }
       }
