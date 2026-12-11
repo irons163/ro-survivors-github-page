@@ -67,14 +67,31 @@ try {
   await page.waitForFunction(() => window.__wbTest && !document.querySelector("#sp-play").disabled, undefined, { timeout: 120000 });
   await page.evaluate(() => { window.__wbTest.app.ticker.stop(); window.__wbTest.hideSplash(); });
 
-  // The panel shows the open event and picks the world boss mode by itself.
+  // The single-player fountain plaza opens the Special Dungeon without a party
+  // getter: Ant Nest Practice only, no world boss section and no service request.
+  const fountain = await page.evaluate(async () => {
+    const t = window.__wbTest, c = t.make("knight");
+    const asked = [];const original = window.fetch;window.fetch = (url, ...rest) => { asked.push(String(url)); return original(url, ...rest); };
+    t.openSpecialDungeons(c.id);
+    document.querySelector('#sd-list .stg-card[data-stage="ant_nest"]').click();
+    await new Promise(r => setTimeout(r, 600));
+    window.fetch = original;
+    const state = { world: !!document.querySelector("#sd-detail [data-world]"), mode: !!document.querySelector('#sd-detail [data-nest="world"]'),
+      asked: asked.filter(url => url.includes("world-boss")).length };
+    document.querySelector("#sd-close").click();
+    return state;
+  });
+  if (fountain.world || fountain.mode || fountain.asked) throw Error("The fountain plaza offers the world boss: " + JSON.stringify(fountain));
+  console.log("Fountain:", JSON.stringify(fountain));
+
+  // At the south gate the panel shows the open event and picks the world boss mode by itself.
   // Practice still asks for a difficulty; the world boss starts straight away at
   // the standard difficulty and normal speed, whatever the player last picked.
   const panel = await page.evaluate(async () => {
     const t = window.__wbTest, c = t.make("knight");
     t.OT({ ...t.Nr(), count: 2, hp: 2, damage: 1.5, pace: 2, easy: 1, bank: 1 });
     const open = async () => {
-      t.openSpecialDungeons(c.id);
+      t.openSpecialDungeons(c.id, undefined, () => null);
       document.querySelector('#sd-list .stg-card[data-stage="ant_nest"]').click();
       for (let i = 0; i < 100 && !document.querySelector("#sd-detail .wb-head"); i++) await new Promise(r => setTimeout(r, 50));
     };
@@ -91,7 +108,7 @@ try {
   await page.keyboard.press("Escape");
   const entry = await page.evaluate(async () => {
     const t = window.__wbTest, c = t.st("wb-test");
-    t.openSpecialDungeons(c.id);
+    t.openSpecialDungeons(c.id, undefined, () => null);
     document.querySelector('#sd-list .stg-card[data-stage="ant_nest"]').click();
     for (let i = 0; i < 100 && !document.querySelector("#sd-detail .wb-head"); i++) await new Promise(r => setTimeout(r, 50));
     document.querySelector('[data-nest="world"]').click();

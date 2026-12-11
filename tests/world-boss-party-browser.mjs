@@ -20,7 +20,8 @@ import {townRealtimeFixture} from "./fixtures/town-realtime.mjs";
 
 const root=new URL("../",import.meta.url),results=new URL("../test-results/world-boss-party/",import.meta.url);
 await mkdir(results,{recursive:true});
-const boss=createWorldBoss({times:"always",minutes:60,firstPool:100000});
+// 20,000 points: seven outside players take it into phase two while the party waits.
+const boss=createWorldBoss({times:"always",minutes:60,firstPool:20000});
 const battle=createPartyServer({worldBoss:boss}),battleURL=await battle.listen();
 const server=spawn("python3",["serve_local.py","--no-browser","--port","0","--party-server",battleURL+"/"],{cwd:fileURLToPath(root)});
 const url=await new Promise((resolve,reject)=>{
@@ -79,6 +80,15 @@ try{
   browser=await chromium.launch({...(existsSync(chrome)?{executablePath:chrome}:{}),headless:true,args:["--enable-unsafe-swiftshader","--disable-features=LocalNetworkAccessChecks,LocalNetworkAccessChecksWebSockets","--disable-background-timer-throttling","--disable-renderer-backgrounding","--disable-backgrounding-occluded-windows"]});
   const leader=await person("蟻穴隊長"),member=await person("蟻穴隊員");
   for(const p of [leader,member])await enterTown(p);
+  // The south gate subscribes to the world boss stream: the ticker shows the open
+  // event, and a phase change by other players arrives as a chat line at once.
+  for(const p of [leader,member])await p.page.locator("#town-wb-ticker:not([hidden])").filter({hasText:"世界王蟻后出現中"}).waitFor({timeout:20000});
+  report.ticker=await member.page.locator("#town-wb-ticker").textContent();
+  for(let i=0;i<7;i++)boss.report({key:`anon:outside-${String(i).padStart(14,"0")}`,name:`外部${i}`,job:"wizard",run:`run-outside-${i}`,seq:1,points:1000});
+  for(const p of [leader,member])await p.page.waitForFunction(()=>document.body.innerText.includes("全服蟻后進入產卵期"),null,{timeout:10000});
+  await member.page.locator("#town-wb-ticker").filter({hasText:/ 6\d%/}).waitFor({timeout:12000});
+  report.tickerAfter=await member.page.locator("#town-wb-ticker").textContent();
+  await member.page.screenshot({path:fileURLToPath(new URL("south-gate-ticker.png",results))});
   await openPartyUI(leader);await leader.page.locator('[data-party-action="create"]').click();await leader.page.locator(".party-members").waitFor();
   const code=await leader.page.locator("#party-current-code").inputValue();
   await openPartyUI(member);
@@ -153,7 +163,7 @@ try{
   report.results=await Promise.all([host,mate].map(p=>run(p,()=>({ended:window.__wbParty.run().ended,victory:document.body.innerText.includes("勝利！"),title:document.querySelector("#go-title").textContent,result:document.querySelector("#wb-result").textContent,hud:!!document.querySelector("#wb-hud")}))));
   for(const result of report.results){
     assert.equal(result.ended,"time");assert.equal(result.victory,false,"no victory loot countdown when she leaves");assert.equal(result.title,"討伐結束");assert.equal(result.hud,false);
-    assert.match(result.result,/本場時間到/);assert.match(result.result,/#\d \/ 2/);
+    assert.match(result.result,/本場時間到/);assert.match(result.result,/#\d+ \/ 9/);
   }
   await mate.page.screenshot({path:fileURLToPath(new URL("member-result.png",results))});
   assert.deepEqual(report.errors,[]);report.ok=true;

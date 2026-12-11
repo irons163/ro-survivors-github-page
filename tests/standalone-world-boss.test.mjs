@@ -420,3 +420,77 @@ test("a party may hunt the world boss: its trip is always world: 1 at the standa
   // Other stages ignore the flag.
   assert.equal(validatePartyTrip({ stage: "labyrinth", diff: { count: 1, damage: 1, hp: 1, speed: 1, events: 1, world: 1 } }).diff.world, undefined);
 });
+
+test("the service announces the coming event ten minutes ahead, its opening, and the feed entries the south gate shows", () => {
+  let at = NOON - 15 * 6e4;
+  const boss = createWorldBoss({ now: () => at, firstPool: 3000 });
+  const heard = [];
+  const stop = boss.subscribe((type, data) => heard.push(type === "feed" ? data.type : type));
+  boss.tick();
+  assert.deepEqual(heard, []);
+  at = NOON - 10 * 6e4; boss.tick(); boss.tick();
+  assert.deepEqual(heard, ["soon"]);
+  at = NOON + 1000; boss.tick();
+  assert.deepEqual(heard, ["soon", "open"]);
+  // Joins and burrows stay in the feed; phases, the last tenth and the end are announced.
+  for (let i = 0; i < 12 && !boss.view().event.result; i++)
+    boss.report({ key: `anon:player-${String(i).padStart(14, "0")}`, name: `P${i}`, job: "knight", run: `run-ann-${i}`, seq: 1, points: 1000, burrows: 1 });
+  assert.deepEqual(heard.slice(2), ["phase", "phase", "low", "defeated"]);
+  stop();
+  boss.tick(NOON + 2 * 36e5);
+  assert.equal(heard.length, 6);
+});
+
+test("the battle service streams the world boss state and its notices to the south gate", async () => {
+  const boss = createWorldBoss({ times: "always", minutes: 60, firstPool: 3000 });
+  const app = createPartyServer({ worldBoss: boss });
+  const base = await app.listen();
+  try {
+    const response = await fetch(`${base}/world-boss/stream`, { headers: { origin: "http://127.0.0.1:8765" } });
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("content-type"), "text/event-stream");
+    assert.equal(response.headers.get("access-control-allow-origin"), "http://127.0.0.1:8765");
+    const reader = response.body.getReader(), decoder = new TextDecoder();
+    let text = "", pending = null;
+    const until = async (pattern, ms = 3000) => {
+      const end = Date.now() + ms;
+      while (!pattern.test(text) && Date.now() < end) {
+        pending ??= reader.read();
+        const result = await Promise.race([pending, new Promise(resolve => setTimeout(() => resolve(null), end - Date.now()))]);
+        if (!result) break;
+        pending = null;
+        if (result.done) break;
+        text += decoder.decode(result.value);
+      }
+      return pattern.test(text);
+    };
+    assert.ok(await until(/event: state\ndata: \{[^\n]*"active":true/), text);
+    // The stream's state is small: no ranking and no feed.
+    assert.doesNotMatch(text, /"top"|"feed"/);
+    for (let i = 0; i < 6; i++) boss.report({ key: `anon:stream-${String(i).padStart(14, "0")}`, name: `S${i}`, job: "knight", run: `run-str-${i}`, seq: 1, points: 1000 });
+    assert.ok(await until(/"type":"low"/), text);
+    assert.match(text, /event: notice\ndata: \{"type":"phase"[^\n]*"phase":2/);
+    assert.doesNotMatch(text, /"type":"join"/);
+    await reader.cancel();
+    assert.equal((await fetch(`${base}/world-boss/stream`, { method: "POST" })).status, 404);
+    assert.equal((await fetch(`${base}/world-boss/stream`, { headers: { origin: "https://evil.example" } })).status, 403);
+  } finally { await app.close(); }
+  const plain = createPartyServer(), plainBase = await plain.listen();
+  try { assert.equal((await fetch(`${plainBase}/world-boss/stream`)).status, 404); } finally { await plain.close(); }
+});
+
+test("the south gate ticker and chat lines read the stream", async () => {
+  const { worldBossTickerText, worldBossNoticeText } = await import("../ro-survivors-frontend-2026-12-02/standalone-world-boss.js");
+  const zh = (es, en, text) => text, at = NOON + 18 * 6e4;
+  const open = { now: at, active: true, next: NOON + 36e5, event: { id: "e", endsAt: NOON + 36e5, max: 1000, left: 650, result: null } };
+  assert.equal(worldBossTickerText(open, at, zh), "世界王蟻后出現中！ 65% · 42:00 · 到特殊副本參加");
+  assert.match(worldBossTickerText({ ...open, active: false, event: { ...open.event, result: "defeated", left: 0, endedAt: at, lastHit: { name: "甲" } } }, at + 6e4, zh), /全服已擊敗蟻后！ 最後一擊: 甲/);
+  // Ten minutes after it ended, and outside the last ten minutes before the next one, it is quiet.
+  assert.equal(worldBossTickerText({ ...open, active: false, event: { ...open.event, result: "escaped", endedAt: at } }, at + 11 * 6e4, zh), null);
+  assert.equal(worldBossTickerText({ now: at, active: false, next: at + 11 * 6e4, event: null }, at, zh), null);
+  assert.match(worldBossTickerText({ now: at, active: false, next: at + 9 * 6e4, event: null }, at, zh), /^世界王蟻后將於 .+ 出現 · 剩 9:00$/);
+  assert.match(worldBossNoticeText({ type: "soon", startsAt: NOON }, zh), /^世界王蟻后將於 .+ 出現，到特殊副本參加討伐！$/);
+  assert.equal(worldBossNoticeText({ type: "open" }, zh), "世界王蟻后出現了！到特殊副本參加討伐！");
+  assert.equal(worldBossNoticeText({ type: "phase", phase: 3 }, zh), "全服蟻后進入狂怒！");
+  assert.equal(worldBossNoticeText({ type: "defeated", name: "甲" }, zh), "甲 給了最後一擊，蟻后倒下了！");
+});

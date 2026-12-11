@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync, renameSync } from "node:fs";
 import {
   WORLD_BOSS_FIRST_POOL, WORLD_BOSS_MAX_POINTS_PER_SEC, WORLD_BOSS_RESERVE, WORLD_BOSS_DEFAULT_TIMES,
-  WORLD_BOSS_DEFAULT_MINUTES, WORLD_BOSS_FEED_KEEP, WORLD_BOSS_FEED_SHOWN, WORLD_BOSS_LOW_SHARE, WORLD_BOSS_BURROW_BONUS,
+  WORLD_BOSS_DEFAULT_MINUTES, WORLD_BOSS_NOTICE_MINUTES, WORLD_BOSS_NOTICES, WORLD_BOSS_FEED_KEEP, WORLD_BOSS_FEED_SHOWN, WORLD_BOSS_LOW_SHARE, WORLD_BOSS_BURROW_BONUS,
   worldBossShare, worldBossPhase, worldBossWindow, nextWorldBossPool, worldBossPoolTake,
 } from "../ro-survivors-frontend-2026-12-02/standalone-world-boss-protocol.js";
 
@@ -33,7 +33,11 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
     return { current: { id: id(start), startsAt: start, endsAt: start + length }, next: { id: id(start + length), startsAt: start + length, endsAt: start + 2 * length } };
   };
   // aliases: an anonymous key linked to an account key; requests under the old key count for the account.
-  let pool = firstPool, event = null, dirty = false;
+  let pool = firstPool, event = null, dirty = false, noticed = null;
+  // Announcements for the south gate stream (party-server.mjs): "soon" before an
+  // event, "open" when it starts, and the feed entries in WORLD_BOSS_NOTICES.
+  const listeners = new Set();
+  const notify = (type, data) => { for (const listener of listeners) try { listener(type, data); } catch {} };
   const aliases = new Map();
   const resolve = key => aliases.get(key) ?? key;
 
@@ -66,8 +70,10 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
   function say(type, at, player = null, extra = {}) {
     event.feed ??= [];
     event.feedSeq = (event.feedSeq ?? 0) + 1;
-    event.feed.push({ id: event.feedSeq, at, type, ...player ? { key: player.key, name: player.name, job: player.job } : {}, ...extra });
+    const entry = { id: event.feedSeq, at, type, ...player ? { key: player.key, name: player.name, job: player.job } : {}, ...extra };
+    event.feed.push(entry);
     if (event.feed.length > WORLD_BOSS_FEED_KEEP) event.feed.splice(0, event.feed.length - WORLD_BOSS_FEED_KEEP);
+    if (WORLD_BOSS_NOTICES.includes(type)) { const { key, ...shown } = entry; notify("feed", { event: event.id, ...shown }); }
   }
 
   function finish(result, at, player = null) {
@@ -89,8 +95,18 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
         result: null, endedAt: null, lastHit: null, players: new Map(), feed: [], feedSeq: 0, low: false };
       dirty = true;
       log(`world boss ${event.id} opened pool=${pool}`);
+      notify("open", { event: event.id, startsAt: event.startsAt, endsAt: event.endsAt, max: event.max });
+    }
+    // The coming event is announced once, WORLD_BOSS_NOTICE_MINUTES before it.
+    const { next } = windowAt(at);
+    if (next && next.startsAt - at <= WORLD_BOSS_NOTICE_MINUTES * 6e4 && noticed !== next.id && next.id !== event?.id) {
+      noticed = next.id;
+      notify("soon", { event: next.id, startsAt: next.startsAt });
     }
   }
+
+  // listener(type, data) for "soon", "open" and "feed"; returns an unsubscribe.
+  function subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); }
 
   function ranking() {
     return [...event.players.values()].filter(player => player.points > 0).sort((a, b) => b.points - a.points || a.firstAt - b.firstAt);
@@ -186,5 +202,5 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
     return true;
   }
 
-  return { view, report, link, tick, save, get pool() { return pool; } };
+  return { view, report, link, tick, save, subscribe, get pool() { return pool; } };
 }
