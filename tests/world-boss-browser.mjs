@@ -43,7 +43,7 @@ window.__wbTest={st,io,OI,II,_e,An,Xe,
  run:(w,n)=>{for(let i=0;i<n;i++){w.state='playing';w.tick(.05);}},
  // Ticks without forcing the state, so a run that ended stays over.
  play:(w,n)=>{for(let i=0;i<n&&w.state!=='over';i++)w.tick(.05);},
- wbRun:()=>currentWorldBossRun(),armed:()=>worldBossRunArmed(),Nr,OT,
+ wbRun:()=>currentWorldBossRun(),armed:()=>worldBossRunArmed(),Nr,OT,cell:()=>dt/2,
  async armWorld(c){const endpoint=await worldBossServer(),pid=worldBossPlayerId(),job=c.promotion??c.job,
   view=await askWorldBoss(endpoint,{kind:'anon',id:pid,name:c.name,job});armWorldBossRun(createWorldBossRun({endpoint,pid,name:c.name,job,view}));},
  async battle(c){await Zi(c,undefined,{...An,bank:1},'ant_nest');const w=W;await w.world3d.whenReady();w.god=true;
@@ -105,6 +105,17 @@ try {
     const o = w?.difficulty ?? {};
     const state = { note, dialog, stage: w?.stageId, armed: t.armed(),
       difficulty: { count: o.count, hp: o.hp, damage: o.damage, speed: o.speed, events: o.events, easy: o.easy ?? 0, pace: o.pace ?? 1, bank: o.bank } };
+    // The world layout: start in the middle chamber, the queen there at 0:20.
+    const cell = t.cell(), at = ([x, y]) => ({ x: (x + .5) * cell, y: (y + .5) * cell });
+    const start = at(w.script.start), mvp = at(w.script.mvpAt);
+    state.layout = { start: w.script.start, mvpAt: w.script.mvpAt, bossAt: w.script.bosses[0].t,
+      fromStart: Math.round(Math.hypot(w.player.x - start.x, w.player.y - start.y)),
+      mapCentre: Math.round(Math.hypot(w.player.x - 150 * cell, w.player.y - 150 * cell) / cell) };
+    w.god = true;
+    w.time = 19.5; t.run(w, 20);
+    const maya = w.bosses.find(b => b.def.id === "maya");
+    state.queen = maya ? { at: Math.round(w.time), fromSpot: Math.round(Math.hypot(maya.x - mvp.x, maya.y - mvp.y)), scale: maya.def.scale, radius: maya.def.radius,
+      fromPlayer: Math.round(Math.hypot(maya.x - w.player.x, maya.y - w.player.y)), hud: !!document.querySelector("#wb-hud") } : null;
     t.close();
     return state;
   });
@@ -115,11 +126,15 @@ try {
     || [d.count, d.hp, d.damage, d.speed, d.events, d.pace].some(v => v !== 1) || d.easy !== 0 || d.bank !== 1)
     throw Error("World boss entry did not start at the standard difficulty: " + JSON.stringify(entry));
   console.log("Panel:", JSON.stringify(panel));
+  const L = entry.layout, Q = entry.queen;
+  if (L.bossAt !== 20 || L.fromStart > 64 || L.mapCentre > 20 || !Q || Q.fromSpot > 120 || Q.scale !== 2 || Q.radius !== 72 || !Q.hud)
+    throw Error("World layout: " + JSON.stringify({ L, Q }));
   console.log("Entry:", JSON.stringify(entry));
 
   // The armed run belongs to the next Ant Nest battle.
   const fight = await page.evaluate(async () => {
     const t = window.__wbTest, c = t.st("wb-test");
+    await t.armWorld(c);
     await t.start(c, undefined, { ...t.An, bank: 1 }, "ant_nest");
     const w = t.getWorld(); await w.world3d.whenReady(); w.god = true;
     const [x, y] = w.walk.nearestWalkable(w.player.x + 120, w.player.y + 120);
@@ -242,6 +257,15 @@ try {
     return state;
   });
   if (custom.hud || custom.armed || custom.floor || custom.run) throw Error("A non-standard battle became a world run: " + JSON.stringify(custom));
+  // Practice keeps its two minutes of ants and its start in the widest chamber.
+  const practice = await page.evaluate(async () => {
+    const t = window.__wbTest, c = t.st("wb-test");
+    await t.start(c, undefined, { ...t.An }, "ant_nest");
+    const w = t.getWorld(), state = { start: w.script.start, bossAt: w.script.bosses[0].t, mvpAt: w.script.mvpAt ?? null };
+    t.close();
+    return state;
+  });
+  if (practice.bossAt !== 120 || practice.start.join() !== "234,241" || practice.mvpAt) throw Error("Practice layout changed: " + JSON.stringify(practice));
   console.log("Custom difficulty:", JSON.stringify(custom));
   if (errors.length) throw Error("Page errors: " + errors.join(" | "));
   console.log("World boss: OK");
