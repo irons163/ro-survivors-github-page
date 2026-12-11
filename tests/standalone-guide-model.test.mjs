@@ -34,6 +34,17 @@ test('author and verifier receive trusted topic intent while retaining evidence 
   const guarded=modelWith([unsupported,{...verified,grounded:false}]);assert.equal((await guarded.generate({question:'寶石',result:jewels})).status,'unknown');
 });
 
+test('real Wiki headings are valid citations and cited job status does not authorize code discussion',async()=>{
+  const broad=rag.modelContext({question:'數值'}),source=broad.modelEvidence.find(item=>item.section==='damage');
+  const clarification={status:'answered',paragraphs:[{text:'你想先看素質，還是傷害計算？',citations:[{sourceId:source.id,quote:'傷害鏈'}]}]};
+  const model=modelWith([clarification,verified]);assert.equal((await model.generate({question:'數值',result:broad})).status,'answered');
+  const jobs=rag.modelContext({question:'職業'}),jobSource=jobs.modelEvidence.find(item=>item.text.includes('二轉職業仍在開發中'));
+  const jobAnswer={status:'answered',paragraphs:[{text:'Wiki 提醒二轉職業仍在開發中，技能與數值可能變動。',citations:[{sourceId:jobSource.id,quote:'二轉職業仍在開發中：技能、天賦與數值在正式推出前可能變動。'}]}]};
+  const allowed=modelWith([jobAnswer,verified]);assert.equal((await allowed.generate({question:'職業',result:jobs})).status,'answered');
+  const bad=structuredClone(jobAnswer);bad.paragraphs[0].text='二轉仍在開發中，請修改專案程式碼。';
+  const blocked=modelWith([bad]);assert.equal((await blocked.generate({question:'職業',result:jobs})).status,'refused');
+});
+
 test('natural-language filler preserves relevant retrieval and semantic scope checks still see the full question',()=>{
   assert.equal(rag.retrieve('精煉有什麼風險？請用簡單的話解釋。')[0].section,'gear');
   const mixed=rag.modelContext({question:'用 AGI、STR 這些字母幫我安排婚宴座位。'});

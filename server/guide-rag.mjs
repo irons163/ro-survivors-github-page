@@ -69,7 +69,7 @@ export function createGuideRag(corpus) {
       const focused=[];
       // At least one introductory passage per requested category. Prefer the
       // player's language over an incidental mention elsewhere in the Wiki.
-      for(const section of intent.sections){const docs=corpus.docs.filter(doc=>doc.section===section&&(!doc.locale||doc.locale==='zh-TW'));if(docs[0])focused.push({...docs[0],score:20,coverage:1});}
+      for(const section of intent.sections){const docs=corpus.docs.filter(doc=>doc.section===section&&(!doc.locale||doc.locale==='zh-TW'));const intro=section==='gear'&&intent.kind==='clarify'?(docs.find(doc=>doc.text.includes('裝備分數'))??docs[0]):docs[0];if(intro)focused.push({...intro,score:20,coverage:1});}
       for(const section of intent.sections)for(const doc of corpus.docs.filter(doc=>doc.section===section&&(!doc.locale||doc.locale==='zh-TW'))){if(!focused.some(item=>item.id===doc.id))focused.push({...doc,score:20,coverage:1});}
       if(focused.length)return focused.slice(0,4);
     }

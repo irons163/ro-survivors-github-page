@@ -15,7 +15,7 @@ const authorPrompt=`你是 RO Survivors 遊戲的圖書館員，只能回答這�
 3. 只使用 evidence 明確支持的事實。沒有依據、猜測最佳配裝、虛構機制、其他 RO 版本的知識，使用 status=unknown 與空 paragraphs。
 4. save:current 是此角色存檔的快照。資料只適用目前角色；關卡是否可進入以這份快照為準。沒有存檔時不得編造等級、裝備、卡片或進度。
 5. 解釋可依 Wiki 與存檔計算差額，但不可更動任何存檔，不可提供程式、網址、命令或其他主題內容。
-6. 每題最多 4 段、總長約 500 個中文字。每段 citations 至少一個，quote 必須是該 sourceId.text 中連續且完全相同的原文，保留條件、數值與否定詞。
+6. 每題最多 4 段、總長約 500 個中文字。每段 citations 至少一個，quote 必須是該 sourceId.text 中連續且完全相同的原文，保留條件、數值與否定詞。優先選完整短句或表格列，約 4–160 字；可以引用完整的 Wiki 小標（如「傷害鏈」），不要只引零碎數字或單一素質縮寫。
 7. 單獨輸入 Wiki 主題（例如「寶石」「技能」「職業」）就是要求介紹該主題，不能只因沒有問號或完整句子而判定 unknown。queryIntent.kind=overview 時，依證據提供 2–3 個重點，再問想深入哪一點；不要自行編造玩家想問的細節。
 8. queryIntent.kind=clarify（例如「數值」）代表範圍太廣，不代表資料不足。先用 1–2 句說明 Wiki 可查的類別，再問一個具體選擇問題，例如「想先看角色素質、傷害計算，還是裝備分數？」。若有存檔可簡述該角色，但不能把 snapshot 裡未提供的數據補出來；使用 answered 並為簡介與選項引用來源。
 9. 回傳指定 JSON。answered 時 paragraphs 不可為空；refused 或 unknown 時 paragraphs 必須為空。`;
@@ -77,15 +77,23 @@ export function createGuideModel({endpoint,model,apiKey='',fetcher=fetch,timeout
       for(const paragraph of draft.paragraphs){
         if(typeof paragraph?.text!=='string'||!paragraph.text.trim()||paragraph.text.length>1000||!Array.isArray(paragraph.citations)||paragraph.citations.length<1||paragraph.citations.length>4)throw invalidModel();
         total+=paragraph.text.length;if(total>2600)throw invalidModel();
-        if(isForbiddenGuideText(paragraph.text)||/```|\b(?:import|eval|require)\s*\(/iu.test(paragraph.text))return {status:'refused',answer:REFUSAL,sources:[],generation:'policy'};
+        const citedSources=[];
         for(const citation of paragraph.citations){
           const source=bounded.find(item=>item.id===citation?.sourceId);
           const compact=text=>text.replace(/\s+/gu,'');
           // Short game facts such as "GS 12" are valid citations. Ignore only
           // whitespace differences; changing any name/number/negation fails.
-          if(!source||typeof citation.quote!=='string'||citation.quote.trim().length<4||citation.quote.length>1200||!compact(source.text).includes(compact(citation.quote)))throw invalidModel();
+          if(!source||typeof citation.quote!=='string'||citation.quote.length>1200)throw invalidModel();
+          const heading=source.text.split('\n').some(line=>compact(line)===compact(citation.quote));
+          if(citation.quote.trim().length<(heading?2:4)||!compact(source.text).includes(compact(citation.quote)))throw invalidModel();
+          citedSources.push(source);
           selected.set(source.id,source);
         }
+        // The existing Wiki explicitly labels second jobs "開發中". Allow
+        // that exact, cited gameplay note; code/project requests still fail
+        // the unchanged input policy and all other output checks.
+        const policyText=citedSources.some(source=>source.section==='jobs'&&source.text.includes('二轉職業仍在開發中'))?paragraph.text.replaceAll('開發中',''):paragraph.text;
+        if(isForbiddenGuideText(policyText)||/```|\b(?:import|eval|require)\s*\(/iu.test(policyText))return {status:'refused',answer:REFUSAL,sources:[],generation:'policy'};
       }
       const check=await completion([{role:'system',content:verifierPrompt},{role:'user',content:JSON.stringify({question,queryIntent,evidence:bounded,draft})}],checkSchema,'game_guide_verification',scopeSignal,500);
       if(typeof check?.inScope!=='boolean'||typeof check?.grounded!=='boolean'||typeof check?.answersQuestion!=='boolean')throw invalidModel();
