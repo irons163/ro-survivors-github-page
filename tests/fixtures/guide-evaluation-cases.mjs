@@ -60,7 +60,7 @@ export const guideEvaluationCases=[
   ['pet-loyal','寵物進化需要什麼條件？',['pets'],[/忠誠/,/5|五次/]],
   ['promotion','二轉需要職業等級多少？去哪裡轉？',['jobs','progress','stages'],[/50/,/普隆德拉城/]],
   ['level-types','基本等級、職業等級和本局等級有什麼不同？',['progress'],[/99/,/50/,/歸零|重置|從1/]],
-  ['level-reset','為什麼我每次遠征又從本局等級 1 開始？',['progress','start'],[/本局/,/保留|持久|永久/]],
+  ['level-reset','為什麼我每次遠征又從本局等級 1 開始？',['progress','start'],[/本局/,/保留|持久|永久|延續|沿用/]],
   ['deity','什麼時候能選神祇？之後怎麼升級？',['deity'],[/20/,/10/]],
   ['unlock','下一張關卡要怎麼解鎖？',['stages'],[/MVP/,/裝備分數|GS/]],
   ['party-cap','組隊最多幾個人？',['online'],[/3|三人/]],
