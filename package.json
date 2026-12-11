@@ -44,10 +44,12 @@
     "test:guide:ai": "node tests/standalone-guide-ai-eval.mjs",
     "test:guide:topics": "node tests/standalone-guide-topics-live.mjs",
     "test:guide:comprehensive": "node tests/standalone-guide-comprehensive.mjs",
-    "test:pvp": "node --test tests/standalone-pvp.test.mjs tests/standalone-pvp-builds.test.mjs tests/standalone-pvp-build-access.test.mjs && node tests/standalone-pvp-browser.mjs",
+    "test:pvp": "node --test tests/standalone-pvp.test.mjs tests/standalone-pvp-character.test.mjs tests/standalone-pvp-builds.test.mjs tests/standalone-pvp-build-access.test.mjs && node tests/standalone-pvp-browser.mjs",
     "test:pvp:1v1": "node --test tests/standalone-pvp.test.mjs && node tests/standalone-pvp-browser.mjs --duel",
     "test:pvp:build": "node --test tests/standalone-pvp-builds.test.mjs tests/standalone-pvp-build-access.test.mjs && node tests/standalone-pvp-browser.mjs --build-only",
-    "test:quick:labyrinth": "node tests/standalone-quick-party-browser.mjs --labyrinth"
+    "test:quick:labyrinth": "node tests/standalone-quick-party-browser.mjs --labyrinth",
+    "test:pvp:character": "node --test tests/standalone-pvp-character.test.mjs && node tests/standalone-pvp-character-browser.mjs",
+    "test:pvp:character:1v1": "node --test tests/standalone-pvp-character.test.mjs && node tests/standalone-pvp-character-browser.mjs --duel"
   },
   "devDependencies": {
     "esbuild": "^0.28.2",

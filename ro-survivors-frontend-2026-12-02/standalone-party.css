@@ -393,6 +393,13 @@ body.in-standalone-party-battle #picker .pk-ribbon span { top: 10px; right: -40p
 @media (pointer: coarse) { #lobby-place #lobby-quick, #lobby-place #lobby-pvp-build { min-height: 40px; } }
 
 /* Opponents have status rows only; no opponent avatar enters the battlefield. */
+#npc-text .party-pvp-rules { margin: 10px 0 4px; padding: 4px 10px 8px; border: 1px solid #b8c6dd; border-radius: 6px; background: #f3f6fc; color: #263b56; }
+#npc-text .party-pvp-rules legend { padding: 0 5px; font-size: 13px; font-weight: 700; }
+#npc-text .party-pvp-rules > div { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+#npc-text .party-pvp-rules label { display: flex; flex: 1; align-items: center; gap: 6px; min-height: 40px; white-space: nowrap; font-size: 13px; font-weight: 700; cursor: pointer; }
+#npc-text .party-pvp-rules input { width: 16px; height: 16px; margin: 0; accent-color: #385da5; }
+#npc-text .party-pvp-rules .party-note { margin: 3px 0 0; }
+#npc-text .party-pvp-rules input:focus-visible { outline: 2px solid #385da5; outline-offset: 3px; }
 #pvp-scoreboard {
   position: absolute; right: var(--col-r, 10px); top: calc(var(--col-t, 8px) + var(--col-w, 112px) + 100px);
   width: min(260px, 42vw); box-sizing: border-box; padding: 9px 11px;

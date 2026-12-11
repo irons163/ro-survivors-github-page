@@ -1,4 +1,4 @@
-import {pvpRoomLimit,pvpFormat} from "./standalone-pvp-protocol.js";
+import {pvpRoomLimit,pvpFormat,pvpRulesName} from "./standalone-pvp-protocol.js";
 import {PARTY_LIMIT} from "./standalone-party-protocol.js";
 
 export const PARTY_WINDOW_STORAGE = "ro-survivors.party-window.v1";
@@ -106,7 +106,7 @@ export function mountPartyWindow({root, jobName = () => "", stageName = () => ""
     if (refocus) list.querySelector('[data-party-window="ready"]:not(:disabled)')?.focus();
     let place = "";
     try { place = text(stageName(room.trip?.stage)); } catch {}
-    trip.textContent = room.mode==="pvp"?`${pvpFormat(room)} · 十分鐘生存戰`:state.connection !== "online" ? "正在連線戰鬥服務…" : place ? `目的地：${place}` : "";
+    trip.textContent = room.mode==="pvp"?`${pvpFormat(room)} ${pvpRulesName(room)}`:state.connection !== "online" ? "正在連線戰鬥服務…" : place ? `目的地：${place}` : "";
     panel.dataset.connection = state.connection;
     schedule();
   }

@@ -243,7 +243,7 @@ try{
  const room=[...app.rooms.values()][0],pages=people.map(p=>p.page),[a,b]=pages;
  const setTime=value=>{time=value;for(const member of room.members.values())member.lastSeenAt=time;room.pvp.tick();};
  assert.equal(room.teamSize,1);assert.equal(room.members.size,2);
- await a.getByText('1 vs 1 PVP',{exact:true}).waitFor();assert.equal(await a.locator('.party-members li').count(),2);assert.equal(await a.locator('#town-party').textContent(),'PVP 2/2');
+ await a.locator('#npc-name').filter({hasText:/^1 vs 1 公平配點戰$/}).waitFor();assert.equal(await a.locator('.party-members li').count(),2);assert.equal(await a.locator('#town-party').textContent(),'PVP 2/2');
  await b.setViewportSize({width:390,height:844});await b.waitForTimeout(300);await b.screenshot({animations:'disabled',path:fileURLToPath(new URL('pvp-1v1-room-mobile.png',results))});
  await a.screenshot({animations:'disabled',path:fileURLToPath(new URL('pvp-1v1-room-desktop.png',results))});
  assert.equal(await b.locator('[data-party-action="build"]').evaluate(button=>button.scrollWidth<=button.clientWidth),true);
@@ -273,10 +273,10 @@ try{
  await b.reload({waitUntil:'domcontentloaded'});await b.waitForFunction(()=>window.__pvpTest&&!document.querySelector('#sp-play').disabled,null,{timeout:120000});await b.locator('#sp-play').click();await b.locator('#charselect:not(.hidden)').waitFor();await b.locator('#btn-town').click();
  await b.waitForFunction(()=>window.__pvpTest.world()?.pvp&&window.__pvpTest.world().coop.started&&window.__pvpTest.world().player.dead,null,{timeout:120000});assert.equal(await b.evaluate(()=>window.__pvpTest.world().coop.host),2);
  report.checks.push('a lone captain reconnects into its own 1v1 arena and remains dead');
- setTime(room.pvp.view().startAt+599999);assert.equal(room.phase,'running');setTime(time+1);
+ setTime(time+300);assert.equal(room.phase,'finished');assert.equal(room.pvp.view().result.reason,'elimination');
  for(const page of pages)await page.getByText('PVP 結算',{exact:true}).waitFor();assert.equal(room.pvp.view().result.winner,0);assert.deepEqual(room.pvp.view().result.teams,[{survivors:1,kills:10},{survivors:0,kills:0}]);
  await a.screenshot({animations:'disabled',path:fileURLToPath(new URL('pvp-1v1-result.png',results))});await a.getByRole('button',{name:'返回南門',exact:true}).click();await a.locator('#south-gate-town').waitFor();
- assert.equal(await a.evaluate(()=>window.__pvpTest.builds().memory('swordsman').last.build.stats.str),45);report.checks.push('1v1 settles at 600 seconds and returns to town while keeping the shared last-battle build');
+ assert.equal(await a.evaluate(()=>window.__pvpTest.builds().memory('swordsman').last.build.stats.str),45);report.checks.push('1v1 ends on elimination and returns to town while keeping the shared last-battle build');
  }
  assert.deepEqual(report.errors,[]);console.log(JSON.stringify({checks:report.checks,errors:report.errors},null,2));
 }catch(error){report.failure=error.stack;console.error(error.stack);throw error;}finally{

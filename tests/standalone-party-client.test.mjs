@@ -6,6 +6,12 @@ import {openParty,partyServerURL,partyHeartbeat,savedParty,waitingPartyBattle} f
 import {PARTY_VERSION} from "../ro-survivors-frontend-2026-12-02/standalone-party-protocol.js";
 
 const profile=name=>({name:"玩家"+name,look:{job:"swordsman",gender:"m",equip:{}}});
+test("character PvP never creates a room on a server without character rules",async()=>{
+  const calls=[];
+  await assert.rejects(openParty({serverUrl:"https://party.example/",profile:profile("甲"),mode:"pvp",pvpRules:"character",storage:null,
+    fetchImpl:async(address,options)=>{calls.push({path:new URL(address).pathname,method:options.method??"GET"});return {ok:true,json:async()=>({modes:["pvp"],pvpTeamSizes:[1,2]})};}}),/pvp_unsupported/);
+  assert.deepEqual(calls,[{path:"/health",method:"GET"}]);
+});
 async function until(predicate){const end=Date.now()+5000;while(!predicate()){if(Date.now()>end)throw Error("party client did not converge");await new Promise(r=>setTimeout(r,10));}}
 
 test("browser transport connects three guests, relays combat, and rejoins its original slot after a drop",async t=>{
