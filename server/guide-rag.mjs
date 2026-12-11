@@ -162,7 +162,11 @@ export function createGuideRag(corpus) {
         const kind=/卡片|\bcards?\b/iu.test(question)?'card':'material';
         const owned=current.resources.filter(item=>item.kind===kind&&item.count>0);
         const named=owned.filter(item=>question.includes(item.name));
-        summary+=`\n持有${kind==='card'?'卡片':'材料'}：${(named.length?named:owned).slice(0,30).map(item=>`${item.name} ×${item.count}`).join('、')||'未持有'}。`;
+        summary+=`\n${kind==='card'?'庫存卡片（不含已鑲嵌卡片）':'庫存材料'}：${(named.length?named:owned).slice(0,30).map(item=>`${item.name} ×${item.count}`).join('、')||'未持有'}。`;
+        if(kind==='card'&&fields.includes('equipment')){
+          const socketed=new Map();for(const item of current.equipment)for(const card of item.cards)socketed.set(card,(socketed.get(card)??0)+1);
+          summary+=`\n目前穿戴裝備已鑲嵌卡片（與庫存分開計數）：${[...socketed].map(([name,count])=>`${name} ×${count}`).join('、')||'沒有'}。`;
+        }
       }
       if(fields.includes('learnedTalents')&&/天賦|\btalents?\b/iu.test(question))summary+=`\n已學天賦：${current.learnedTalents.map(item=>`${item.name} Lv ${item.rank}`).join('、')||'尚未學習'}。`;
       if(fields.includes('pets')&&/寵物|\bpets?\b/iu.test(question))summary+=`\n寵物：${current.pets.map(item=>`${item.name}${item.active?'（攜帶中）':''}，親密度 ${item.intimacy}${item.accessory?'，已裝配件':''}`).join('；')||'尚未擁有'}。`;

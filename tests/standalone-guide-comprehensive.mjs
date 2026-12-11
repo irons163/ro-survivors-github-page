@@ -34,7 +34,7 @@ function check(sample,http,result){
  if(/PRIVATE PLAYER|secret-character-id|hidden-token/.test(JSON.stringify(result)))failures.push('private save data leaked');
  return failures;
 }
-const provenance={mode:replay?'replay':'live',...(replay?{originalReport:replayPath}:{})};
+const provenance={mode:replay?'replay':'live',release:replay?.release??health.release??null,...(replay?{originalReport:replayPath}:{})};
 async function persist(){await writeFile(new URL(runName+'.json',folder),JSON.stringify({...provenance,url:base.href,model:health.generation.model,corpus:corpus.fingerprint,total:samples.length,completed:rows.length,passed:rows.filter(r=>r.failures.length===0).length,failed:rows.filter(r=>r.failures.length).length,cases:[...rows].sort((a,b)=>a.index-b.index)},null,2)+'\n');}
 async function worker(){while(next<samples.length){const index=next++,sample=samples[index];if(!replay)await pace();const started=Date.now();let http=0,result;
  const original=replay?.cases.find(row=>row.id===sample.id);

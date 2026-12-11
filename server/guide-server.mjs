@@ -6,7 +6,7 @@ import { createGuideRag } from './guide-rag.mjs';
 import { createGuideModel, readGuideModelKey, MODEL_UNAVAILABLE } from './guide-model.mjs';
 
 const localOrigin = origin => { try {const url=new URL(origin);return url.protocol==='http:'&&['127.0.0.1','localhost','[::1]'].includes(url.hostname)&&url.origin===origin;}catch{return false;} };
-export function createGuideServer({corpus,allowedOrigins=[],allowLocalhost=false,rateLimit=30,now=Date.now,generate=null,trustProxy=false,requireModel=false,dailyModelLimit=200}={}) {
+export function createGuideServer({corpus,allowedOrigins=[],allowLocalhost=false,rateLimit=30,now=Date.now,generate=null,trustProxy=false,requireModel=false,dailyModelLimit=200,release=null}={}) {
   const rag=createGuideRag(corpus), buckets=new Map();
   let inFlight=0,modelQuestions=0,verifiedAnswers=0,lastVerifiedAt=null,modelDay='',dailyCalls=0;
   if(!Number.isInteger(dailyModelLimit)||dailyModelLimit<1||dailyModelLimit>10000)throw Error('GUIDE_DAILY_MODEL_LIMIT must be 1-10000');
@@ -24,7 +24,7 @@ export function createGuideServer({corpus,allowedOrigins=[],allowLocalhost=false
     if(req.method==='OPTIONS'){
       res.setHeader('Access-Control-Allow-Methods','POST, GET, OPTIONS');res.setHeader('Access-Control-Allow-Headers','Content-Type');res.writeHead(204);return res.end();
     }
-    if(path==='/health'&&req.method==='GET')return reply(requireModel&&!generate?503:200,{ok:!requireModel||!!generate,source:'librarian',sections:corpus.sections.length,passages:corpus.docs.length,version:corpus.fingerprint,
+    if(path==='/health'&&req.method==='GET')return reply(requireModel&&!generate?503:200,{ok:!requireModel||!!generate,source:'librarian',sections:corpus.sections.length,passages:corpus.docs.length,version:corpus.fingerprint,release,
       generation:{mode:generate?'ai':'retrieval',model:generate?.model??null,modelQuestions,verifiedAnswers,lastVerifiedAt}});
     if(path!=='/ask')return reply(404,{error:'找不到問答服務。'});
     if(req.method!=='POST'){res.setHeader('Allow','POST');return reply(405,{error:'請使用 POST。'});}
@@ -79,7 +79,7 @@ if(process.argv[1]===fileURLToPath(import.meta.url)){
   if(requireModel&&(!process.env.GUIDE_MODEL_ENDPOINT||!process.env.GUIDE_MODEL))throw Error('Configure a dedicated GUIDE_MODEL_ENDPOINT, GUIDE_MODEL and model credential before enabling AI RAG');
   const apiKey=await readGuideModelKey({file:process.env.GUIDE_MODEL_API_KEY_FILE,inline:process.env.GUIDE_MODEL_API_KEY});
   const generate=process.env.GUIDE_MODEL_ENDPOINT?createGuideModel({endpoint:process.env.GUIDE_MODEL_ENDPOINT,model:process.env.GUIDE_MODEL,apiKey,reasoningEffort:process.env.GUIDE_MODEL_REASONING_EFFORT||undefined}):null;
-  const server=createGuideServer({corpus,allowedOrigins,allowLocalhost:host==='127.0.0.1',generate,requireModel,dailyModelLimit:Number(process.env.GUIDE_DAILY_MODEL_LIMIT??200),trustProxy:process.env.GUIDE_TRUST_PROXY==='1'});
+  const server=createGuideServer({corpus,allowedOrigins,allowLocalhost:host==='127.0.0.1',generate,requireModel,dailyModelLimit:Number(process.env.GUIDE_DAILY_MODEL_LIMIT??200),trustProxy:process.env.GUIDE_TRUST_PROXY==='1',release:process.env.GUIDE_RELEASE??null});
   server.listen(port,host,()=>console.log(`Game guide listening on http://${host}:${server.address().port}/ (${corpus.docs.length} librarian passages)`));
   for(const signal of ['SIGINT','SIGTERM'])process.on(signal,()=>server.close(()=>process.exit(0)));
 }

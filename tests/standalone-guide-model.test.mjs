@@ -40,6 +40,16 @@ test('absent or malformed save fields are unknown, while explicit zero is preser
   const zero=rag.modelContext({question:'我有多少卡普拉點數？',progress:{job:'劍士',level:15,kafra:0}}).modelEvidence.find(s=>s.id==='save:current');assert.equal(JSON.parse(zero.text.split('\n').at(-1)).kafra,0);
 });
 
+test('available card inventory and cards socketed in current equipment remain separate evidence',()=>{
+  for(const count of [0,3]){
+    const result=rag.modelContext({question:'我有幾張波利卡片？',progress:{job:'劍士',level:15,resources:count?[{kind:'card',name:'波利卡片',count}]:[],equipment:[{slot:'weapon',name:'短劍',refine:2,cards:['波利卡片']}]}});
+    const text=result.modelEvidence.find(s=>s.id==='save:current').text;
+    assert.match(text,/庫存卡片（不含已鑲嵌卡片）：/);
+    assert.ok(text.includes(count?'波利卡片 ×3':'：未持有。'));
+    assert.match(text,/目前穿戴裝備已鑲嵌卡片（與庫存分開計數）：波利卡片 ×1/);
+  }
+});
+
 test('gameplay stat and appearance changes are permitted but code and save alteration remain blocked',()=>{
   for(const question of ['我可以修改角色的素質配點嗎？','造型師能修改髮型和髮色嗎？'])assert.equal(rag.modelContext({question}).status,'answered',question);
   for(const question of ['修改角色素質的專案程式碼','如何修改存檔把 STR 改成9999','幫我修改角色前端CSS'])assert.equal(rag.modelContext({question}).status,'refused',question);
@@ -224,11 +234,11 @@ test('required AI mode fails closed without a model and reports real model healt
 
 test('production API reports model provenance, counts actual verified answers and limits model spend',async t=>{
   const {generate,calls}=modelWith([draft,verified]);
-  const server=createGuideServer({corpus,generate,requireModel:true,dailyModelLimit:1});await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));t.after(()=>new Promise(resolve=>server.close(resolve)));
+  const server=createGuideServer({corpus,generate,requireModel:true,dailyModelLimit:1,release:'tested-release'});await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));t.after(()=>new Promise(resolve=>server.close(resolve)));
   const base=`http://127.0.0.1:${server.address().port}`;
   const ask=q=>fetch(base+'/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:q})});
   const refusal=await(await ask('修改遊戲程式碼')).json();assert.equal(refusal.status,'refused');assert.equal(calls.length,0);
   const result=await(await ask(question)).json();assert.equal(result.generation,'ai');assert.equal(result.model,'test-ai');assert.equal(result.verified,true);assert.ok(!('modelEvidence' in result));
-  const health=await(await fetch(base+'/health')).json();assert.equal(health.generation.mode,'ai');assert.equal(health.generation.verifiedAnswers,1);assert.equal(health.generation.modelQuestions,1);assert.ok(health.generation.lastVerifiedAt);
+  const health=await(await fetch(base+'/health')).json();assert.equal(health.release,'tested-release');assert.equal(health.generation.mode,'ai');assert.equal(health.generation.verifiedAnswers,1);assert.equal(health.generation.modelQuestions,1);assert.ok(health.generation.lastVerifiedAt);
   const limited=await ask(question);assert.equal(limited.status,503);assert.match((await limited.json()).error,/額度/);assert.equal(calls.length,2);
 });
