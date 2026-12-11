@@ -45,7 +45,7 @@ export function createGuideServer({corpus,allowedOrigins=[],allowLocalhost=false
       if(!body||Array.isArray(body)||typeof body!=='object')return reply(400,{error:'無效的問答請求。'});
       let result=(generate?rag.modelContext:rag.answer)({question:body.question,progress:body.progress});
       if(requireModel&&!generate&&result.status==='answered')return reply(503,{error:MODEL_UNAVAILABLE});
-      if(generate&&result.status==='answered'){
+      if(generate&&(result.status==='answered'||result.scopeCheck)){
         if(inFlight>=4)return reply(503,{error:'圖書館員忙碌中，請稍後重試。'});
         const day=new Date(time).toISOString().slice(0,10);
         if(day!==modelDay){modelDay=day;dailyCalls=0;}
@@ -60,6 +60,8 @@ export function createGuideServer({corpus,allowedOrigins=[],allowLocalhost=false
       }
       delete result.modelEvidence;
       delete result.queryIntent;
+      delete result.scopeCheck;
+      delete result.reason;
       return reply(200,result);
     }catch(error){return reply(error.status??500,{error:error.status?error.message:'問答服務暫時無法使用，請稍後重試。'});}
   });
