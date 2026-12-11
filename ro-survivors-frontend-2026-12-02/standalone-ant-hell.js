@@ -22,7 +22,9 @@ export const ANT_HELL_MONSTERS = Object.freeze([
   { id: "soldier_andre", name: "Soldier Andre", level: 48, hp: 6800, speed: 100, damage: 48, exp: 29, radius: 17 },
   // Eggs never move or bite: break them before they hatch.
   { id: "ant_egg", name: "Ant Egg", level: 44, hp: 2600, speed: 0, damage: 0, exp: 6, radius: 15 },
-  { id: "maya", name: "Maya", level: 50, hp: 26e5, speed: 100, damage: 120, exp: 3400, radius: 44, boss: "mvp",
+  // The queen is drawn at twice a usual MVP's size (they show about 130–175 px
+  // tall at scale 1.5; her own sprite is already 166 px), with a body to match.
+  { id: "maya", name: "Maya", level: 50, hp: 26e5, speed: 100, damage: 120, exp: 3400, radius: 72, scale: 2, boss: "mvp",
     phaseSprite: MAYA_ENRAGED_SPRITE, summons: Object.freeze(["ant_egg", "soldier_andre"]) },
 ].map(Object.freeze));
 
@@ -61,12 +63,22 @@ export const ANT_NEST_SCRIPT = {
   bossHp: { maya: Math.round(32e5 / .95) }, gemExp: 1.3,
 };
 
+// A world boss run is about the queen: 20 seconds of ants to pick up a few
+// skills, then she comes. The player starts in the middle of the map, the large
+// chamber whose south edge is the map centre (collision cells; the centre itself is
+// the mouth of a narrow passage), and she emerges in the same chamber. Practice
+// keeps its two minutes and its start in the widest chamber.
+export const ANT_NEST_WORLD_LAYOUT = Object.freeze({
+  start: Object.freeze([150, 136]), mvpAt: Object.freeze([162, 135]), bosses: Object.freeze([{ t: 20, id: "maya" }]),
+});
+
 // The queen's phases, by the share of HP she has left. In the world boss they
 // will follow the server-wide pool; in practice they follow her own HP.
 export const MAYA_PHASES = Object.freeze({ eggs: .66, enraged: .33 });
 export const MAYA_ENRAGE = Object.freeze({ damage: 1.3, speed: 1.3, haste: .7 });
 // Eggs hatch into Soldier Andre unless they are broken in time.
-export const MAYA_EGGS = Object.freeze({ count: 4, opening: 6, hatchSecs: 8, hatchInto: "soldier_andre", spread: [110, 230] });
+// The ring starts outside her (doubled) body.
+export const MAYA_EGGS = Object.freeze({ count: 4, opening: 6, hatchSecs: 8, hatchInto: "soldier_andre", spread: [150, 270] });
 
 export function mayaPhase(hp, maxHp) {
   const share = maxHp > 0 ? hp / maxHp : 0;

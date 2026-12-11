@@ -105,6 +105,9 @@ export function createWorldBossRun({ endpoint, pid, name, job, view = null, fetc
 let armed = null, current = null;
 export function armWorldBossRun(run) { armed = run; }
 export function disarmWorldBossRun() { armed = null; }
+// The next Ant Nest battle is a world run: it starts at the fixed standard
+// difficulty, without the difficulty dialog, so every player's queen is the same.
+export function worldBossRunArmed() { return armed !== null; }
 export function claimWorldBossRun(game) {
   const run = armed;
   armed = null;
