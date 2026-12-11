@@ -211,3 +211,35 @@
 .special-dungeons-window .diff-bank { justify-content: flex-start; margin-top: 0; }
 .special-dungeons-window .diff-note { display: block; margin-top: 6px; }
 body.pad-nav #sd-close { display: none; }
+
+/* World boss (standalone-world-boss.js): the shared pool in the special dungeon
+   panel and under the boss bar during a world boss run. */
+.special-dungeons-window .sd-world { font-size: var(--fs-md); line-height: 1.45; }
+.special-dungeons-window .sd-world p { margin: 0 0 4px; }
+.special-dungeons-window .sd-world .wb-note { color: var(--ro-ink-2, #5a6478); }
+.special-dungeons-window .sd-world + .diff-bank { margin-top: 8px; }
+.wb-bar { position: relative; height: 10px; border-radius: 5px; background: rgba(40, 26, 20, .35); overflow: hidden; }
+.wb-bar i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #8f2a1c, #d9692f); border-radius: inherit; transition: width .6s ease; }
+.special-dungeons-window .wb-top { margin: 6px 0 0; padding-left: 20px; }
+.special-dungeons-window .wb-top li { display: flex; gap: 6px; align-items: baseline; }
+.special-dungeons-window .wb-top li span { margin-left: auto; font-variant-numeric: tabular-nums; }
+#wb-hud { position: fixed; top: 184px; left: 50%; transform: translateX(-50%); z-index: 30; width: min(420px, calc(100vw - 24px));
+  padding: 6px 10px 7px; border-radius: 10px; background: rgba(18, 14, 12, .72); color: #f6ead9; font-size: 12px; line-height: 1.35;
+  pointer-events: none; display: grid; gap: 3px; text-shadow: 0 1px 2px #000; }
+#wb-hud .wb-pool { font-weight: 800; }
+#wb-hud .wb-me { font-variant-numeric: tabular-nums; opacity: .92; }
+#wb-hud .wb-off { color: #ffb38a; }
+#wb-hud > div { display: grid; gap: 3px; }
+#wb-hud .wb-run { font-variant-numeric: tabular-nums; color: #ffd98a; }
+#wb-hud .wb-feed { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+#wb-hud .wb-feed:empty { display: none; }
+#wb-hud .wb-feed li { padding-top: 2px; border-top: 1px solid rgba(246, 234, 217, .14); color: #d8e6ff; animation: wb-feed-in .35s ease-out; }
+#wb-hud .wb-feed li.wb-big { color: #ffcf7a; font-weight: 800; }
+@keyframes wb-feed-in { from { opacity: 0; transform: translateY(-4px); } }
+#wb-result { margin: 0 0 10px; padding: 8px 12px; border: 1px solid var(--ro-line, #d3dbef); border-radius: 10px; background: var(--ro-panel-2, #eaeff9); text-align: left; }
+#wb-result h3 { margin: 0 0 4px; font-size: var(--fs-lg, 14px); }
+#wb-result .wb-why { margin: 0 0 6px; color: var(--ro-muted, #6c7896); }
+#wb-result .wb-result-grid { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; align-items: baseline; font-variant-numeric: tabular-nums; }
+#wb-result .wb-result-grid small { grid-column: 1 / -1; justify-self: end; color: var(--ro-muted, #6c7896); }
+#wb-result .wb-off { margin: 6px 0 0; color: #b3541e; }
+@media (max-width: 700px) { #wb-hud { top: 150px; font-size: 11px; } }

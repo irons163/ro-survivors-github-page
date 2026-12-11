@@ -37,6 +37,17 @@ python3 serve_local.py --port 0 --party-server http://127.0.0.1:8787
 
 `--party-server` 只覆寫本機 HTTP 回應與該開發頁面的連線白名單，原始的 `standalone-party-config.json` 保持關閉狀態。`--port 0` 會使用新連接埠，可避免先前的 Service Worker 開發快取。
 
+## 世界王
+
+服務同時提供世界王（`server/world-boss.mjs`）：`GET /world-boss` 回傳目前或最近一場的全服血量、階段、前十名與下次出現時間；`POST /world-boss` 以 `{kind, id}` 查自己的點數，也接受戰鬥中的討伐點回報。限制以玩家為單位：序號去重、每秒 120 點加 1000 點預備量、同一玩家同時只有最新一場計點、每人超過全服血量 10% 後只以 25% 扣血（排行照算）。現在只接受匿名 `kind: "anon"`；帳號登入日後在 `worldBossIdentity` 驗證後回傳 `account:<ID>`，`account` 目前回 401。回報可附 `burrows`（這批回報期間蟻后鑽地的次數，最多 3），只用於動態訊息。狀態回應的 `event.feed` 是最近 12 筆動態（加入、鑽地、階段、剩 10%、最後一擊、時間到），只含名字與職業；帶玩家 ID 時自己的動態標 `mine`。`/health` 的 `worldBoss: true` 表示支援。
+
+- `WORLD_BOSS_TIMES`：每天出現的時間（台灣時間，逗號分隔），預設 `12:30,21:00`；本機試玩可設 `always`。
+- `WORLD_BOSS_MINUTES`：每場時限，預設 60。
+- `WORLD_BOSS_FILE`：狀態快照，每 10 秒與關閉時寫入；Compose 使用 `world-boss` volume。
+- `WORLD_BOSS=off`：關閉世界王，路由回 404，前端只提供練習。
+
+下一場的全服血量依上一場結果調整（30 分鐘內擊敗 ×1.25；沒打完依剩餘比例下修，最多 ×0.8）。本機試玩：`WORLD_BOSS_TIMES=always npm run party:server`，再用 `python3 serve_local.py --port 0 --party-server http://127.0.0.1:8787` 開遊戲。
+
 ## 測試
 
 ```sh
