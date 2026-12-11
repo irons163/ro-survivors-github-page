@@ -211,3 +211,22 @@
 .special-dungeons-window .diff-bank { justify-content: flex-start; margin-top: 0; }
 .special-dungeons-window .diff-note { display: block; margin-top: 6px; }
 body.pad-nav #sd-close { display: none; }
+
+/* World boss (standalone-world-boss.js): the shared pool in the special dungeon
+   panel and under the boss bar during a world boss run. */
+.special-dungeons-window .sd-world { font-size: var(--fs-md); line-height: 1.45; }
+.special-dungeons-window .sd-world p { margin: 0 0 4px; }
+.special-dungeons-window .sd-world .wb-note { color: var(--ro-ink-2, #5a6478); }
+.special-dungeons-window .sd-world + .diff-bank { margin-top: 8px; }
+.wb-bar { position: relative; height: 10px; border-radius: 5px; background: rgba(40, 26, 20, .35); overflow: hidden; }
+.wb-bar i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #8f2a1c, #d9692f); border-radius: inherit; transition: width .6s ease; }
+.special-dungeons-window .wb-top { margin: 6px 0 0; padding-left: 20px; }
+.special-dungeons-window .wb-top li { display: flex; gap: 6px; align-items: baseline; }
+.special-dungeons-window .wb-top li span { margin-left: auto; font-variant-numeric: tabular-nums; }
+#wb-hud { position: fixed; top: 184px; left: 50%; transform: translateX(-50%); z-index: 30; width: min(420px, calc(100vw - 24px));
+  padding: 6px 10px 7px; border-radius: 10px; background: rgba(18, 14, 12, .72); color: #f6ead9; font-size: 12px; line-height: 1.35;
+  pointer-events: none; display: grid; gap: 3px; text-shadow: 0 1px 2px #000; }
+#wb-hud .wb-pool { font-weight: 800; }
+#wb-hud .wb-me { font-variant-numeric: tabular-nums; opacity: .92; }
+#wb-hud .wb-off { color: #ffb38a; }
+@media (max-width: 700px) { #wb-hud { top: 150px; font-size: 11px; } }

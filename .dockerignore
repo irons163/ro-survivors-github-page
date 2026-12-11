@@ -8,6 +8,8 @@ server/.env.*
 server/.secrets/
 !ro-survivors-frontend-2026-12-02/
 !ro-survivors-frontend-2026-12-02/standalone-party-protocol.js
+!ro-survivors-frontend-2026-12-02/standalone-pvp-protocol.js
+!ro-survivors-frontend-2026-12-02/standalone-world-boss-protocol.js
 !ro-survivors-frontend-2026-12-02/standalone-town-config.json
 !ro-survivors-frontend-2026-12-02/standalone-town-chat-protocol.js
 !ro-survivors-frontend-2026-12-02/standalone-town-protocol.js
