@@ -40,6 +40,8 @@ test("the leader's battle speed is shared by the party, except on tier-3 challen
 test("battle envelopes reject nested malformed tuples and unsafe numeric values",()=>{
   const sample={k:"mobs",n:[],u:[],d:[],g:[],pn:[],pg:[],e:[1,0,5,0,0,0,0]};
   assert.equal(validateBattleData(sample),true);
+  assert.equal(validateBattleData({...sample,n:[[1,"wolf",0,100,0,0,100,3]],ps:[[1,77,80,0,0,0,0,0]]}),true);
+  for(const ps of [[[1,77,80,0,0,0,0]],[[1,77,80,0,0,2,0,0]],[[1,77,NaN,0,0,0,0,0]],[[1,77,80,0,0,1,-1,0]]])assert.equal(validateBattleData({...sample,ps}),false);
   for(const patch of [{n:[1]},{u:[null]},{d:[{}]},{pn:[{}]},{pg:[[]]},{e:[Infinity]}])assert.equal(validateBattleData({...sample,...patch}),false);
   assert.equal(validateBattleData({k:"me",x:Infinity,y:0,f:0,hp:1,mhp:1}),false);
   assert.equal(validateBattleData({k:"hits",h:[[1,NaN]]}),false);

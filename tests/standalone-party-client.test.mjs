@@ -44,6 +44,106 @@ test("browser configuration permits secure endpoints and loopback development on
     assert.throws(()=>partyServerURL(url));
 });
 
+async function pvpFixture(t,SocketImpl){
+  const app=createPartyServer(),url=await app.listen();t.after(()=>app.close());
+  class LocalSocket extends WebSocket {constructor(address){super(address,{origin:"http://127.0.0.1"});}}
+  const clients=[];
+  for(const [i,name] of ["配點甲","配點乙","配點丙","配點丁"].entries()){
+    const client=await openParty({serverUrl:url,profile:profile(name),mode:"pvp",code:clients[0]?.room.code??null,WebSocketImpl:i===0?SocketImpl:LocalSocket});
+    clients.push(client);t.after(()=>client.close());await until(()=>client.online);
+  }
+  const [owner]=clients;
+  for(const client of clients)client.ready(true);
+  await until(()=>owner.room.members.length===4&&owner.room.members.every(m=>m.ready));owner.start();
+  await until(()=>owner.room.phase==="running");
+  return {owner,room:app.rooms.get(owner.room.code)};
+}
+
+test("a preparation receipt lost during reconnect resolves the original request and retains the player slot",async t=>{
+  const packets=[];let drop=true;
+  class InterruptedSocket extends WebSocket {
+    constructor(address){super(address,{origin:"http://127.0.0.1"});}
+    send(raw){const packet=JSON.parse(raw);if(packet.t==="pvpPrepare")packets.push(packet);return super.send(raw);}
+    addEventListener(type,listener,options){
+      if(type!=="message")return super.addEventListener(type,listener,options);
+      return super.addEventListener(type,event=>{
+        if(drop&&JSON.parse(event.data).t==="pvpPrepareAck"){drop=false;this.terminate();return;}
+        listener(event);
+      },options);
+    }
+  }
+  const {owner,room}=await pvpFixture(t,InterruptedSocket);
+  assert.equal(await owner.preparePvp(true),true);
+  assert.equal(packets.length,2);assert.equal(packets[0].id,packets[1].id,"reconnect must replay the pending receipt ID");
+  assert.equal(owner.me,1);assert.equal(room.members.size,4);assert.deepEqual(room.pvp.view().preparing,[1]);
+  assert.equal(await owner.preparePvp(false),true);assert.deepEqual(room.pvp.view().preparing,[]);
+});
+
+test("a preparation confirmation timeout releases an accepted server gate without opening an editor",async t=>{
+  let dropped,drop=true;const lost=new Promise(resolve=>dropped=resolve);
+  class MissingReceiptSocket extends WebSocket {
+    constructor(address){super(address,{origin:"http://127.0.0.1"});}
+    addEventListener(type,listener,options){
+      if(type!=="message")return super.addEventListener(type,listener,options);
+      return super.addEventListener(type,event=>{
+        if(drop&&JSON.parse(event.data).t==="pvpPrepareAck"){drop=false;dropped();return;}
+        listener(event);
+      },options);
+    }
+  }
+  const {owner,room}=await pvpFixture(t,MissingReceiptSocket);
+  t.mock.timers.enable({apis:["setTimeout"]});
+  const pending=owner.preparePvp(true);await lost;
+  assert.deepEqual(room.pvp.view().preparing,[1]);
+  const rejected=assert.rejects(pending,/無法確認開場狀態/);t.mock.timers.tick(10000);await rejected;
+  t.mock.timers.reset();await until(()=>room.pvp.view().preparing.length===0);
+  assert.equal(owner.online,true);assert.equal(room.phase,"running");
+});
+
+test("overlapping loading and editor preparation requests both recover their receipts after reconnect",async t=>{
+  const packets=[];let drop=true;
+  class InterruptedSocket extends WebSocket {
+    constructor(address){super(address,{origin:"http://127.0.0.1"});}
+    send(raw){const packet=JSON.parse(raw);if(packet.t==="pvpPrepare")packets.push(packet);return super.send(raw);}
+    addEventListener(type,listener,options){
+      if(type!=="message")return super.addEventListener(type,listener,options);
+      return super.addEventListener(type,event=>{
+        if(drop&&JSON.parse(event.data).t==="pvpPrepareAck"){drop=false;this.terminate();return;}
+        listener(event);
+      },options);
+    }
+  }
+  const {owner,room}=await pvpFixture(t,InterruptedSocket);
+  const loading=owner.preparePvp(true,null,false),editing=owner.preparePvp(true);
+  assert.deepEqual(await Promise.all([loading,editing]),[true,true]);
+  assert.deepEqual(packets.map(p=>p.id),[1,2,1,2]);
+  assert.equal(room.members.get(1).editing,true);
+  assert.deepEqual(room.pvp.view().preparing,[1]);
+  assert.equal(await owner.preparePvp(false),true);
+});
+
+test("an editor confirmation timeout preserves a pre-existing asset-loading gate",async t=>{
+  let dropped,drop=false;const lost=new Promise(resolve=>dropped=resolve);
+  class MissingReceiptSocket extends WebSocket {
+    constructor(address){super(address,{origin:"http://127.0.0.1"});}
+    addEventListener(type,listener,options){
+      if(type!=="message")return super.addEventListener(type,listener,options);
+      return super.addEventListener(type,event=>{
+        if(drop&&JSON.parse(event.data).t==="pvpPrepareAck"){drop=false;dropped();return;}
+        listener(event);
+      },options);
+    }
+  }
+  const {owner,room}=await pvpFixture(t,MissingReceiptSocket);
+  assert.equal(await owner.preparePvp(true,null,false),true);
+  drop=true;t.mock.timers.enable({apis:["setTimeout"]});
+  const pending=owner.preparePvp(true);await lost;assert.equal(room.members.get(1).editing,true);
+  const rejected=assert.rejects(pending,/無法確認開場狀態/);t.mock.timers.tick(10000);await rejected;t.mock.timers.reset();
+  await until(()=>room.members.get(1).editing===false);
+  assert.deepEqual(room.pvp.view().preparing,[1]);
+  assert.equal(await owner.preparePvp(false),true);assert.deepEqual(room.pvp.view().preparing,[]);
+});
+
 test("a finished battle keeps the party: everyone returns to the lobby and can go again",async t=>{
   const app=createPartyServer(),url=await app.listen();t.after(()=>app.close());
   class LocalSocket extends WebSocket {constructor(url){super(url,{origin:"http://127.0.0.1"});}}

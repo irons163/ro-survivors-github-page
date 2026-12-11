@@ -24,8 +24,6 @@
     "test:update": "node --test tests/standalone-update.test.mjs && node tests/standalone-update-browser.mjs",
     "build:realtime": "node scripts/build-realtime-client.mjs",
     "test:talents": "node tests/talent-reachability.mjs",
-    "party:server": "node server/party-server.mjs",
-    "test:party": "node --test tests/standalone-party-*.test.mjs && node tests/standalone-party-browser.mjs",
     "test:tower": "node tests/standalone-tower-browser.mjs",
     "test:splash": "node --test tests/standalone-news.test.mjs && node tests/splash-news-browser.mjs",
     "start:rooms": "node services/town-rooms/server.mjs",
@@ -44,7 +42,10 @@
     "test:guide:published": "node tests/standalone-guide-live.mjs && RO_GUIDE_PUBLISHED=1 node tests/standalone-guide-browser.mjs",
     "test:guide:ai": "node tests/standalone-guide-ai-eval.mjs",
     "test:guide:topics": "node tests/standalone-guide-topics-live.mjs",
-    "test:guide:comprehensive": "node tests/standalone-guide-comprehensive.mjs"
+    "test:guide:comprehensive": "node tests/standalone-guide-comprehensive.mjs",
+    "test:pvp": "node --test tests/standalone-pvp.test.mjs tests/standalone-pvp-builds.test.mjs tests/standalone-pvp-build-access.test.mjs && node tests/standalone-pvp-browser.mjs",
+    "test:pvp:1v1": "node --test tests/standalone-pvp.test.mjs && node tests/standalone-pvp-browser.mjs --duel",
+    "test:pvp:build": "node --test tests/standalone-pvp-builds.test.mjs tests/standalone-pvp-build-access.test.mjs && node tests/standalone-pvp-browser.mjs --build-only"
   },
   "devDependencies": {
     "esbuild": "^0.28.2",
