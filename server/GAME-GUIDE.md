@@ -106,3 +106,12 @@ GUIDE_DAILY_MODEL_LIMIT=200
 部署使用 `/opt/ro-game-guide/releases/<版本>` 保存唯讀來源與 SHA-256 清單，獨立 Compose project 為 `ro-game-guide`，環境設定在 `/opt/ro-game-guide/guide.env`。更新時先建立新版本，再使用同一專案重新建立問答容器；回復時用上一版本的 Compose 路徑與對應 `GUIDE_VERSION` 啟動。移除本功能時先移除 `/game-guide/*` 路由並 reload Caddy，再停止問答專案。代理修改前的備份保留在 `/opt/ro-game-guide/backups/<部署版本>/`。
 
 API 為 `POST /ask`，JSON 欄位 `question` 與可選 `progress`。回傳 `status`（`answered`／`refused`／`unknown`）、`answer`、`sources`。健康檢查不讀取任何玩家資料。前端網路失敗、逾時與限流都有明確提示與重試入口，不轉送到公開聊天。
+
+
+## 首次公開載入驗收
+
+`npm run test:cold:public` 使用全新瀏覽器 context、空 HTTP／Service Worker 快取及正式 Service Worker，直接載入公開網站；不替換 HTML、程式模組或任何素材，不注入遊戲主模組掛鉤。透過真實角色建立介面建立測試角色，進入隔離南門房間後詢問正式 AI，再確認答案回傳 `gpt-6-luna` 與驗證結果。只有多人房間 scope 改為隨機測試房，以免影響正常玩家；不發送公開聊天。
+
+啟動限時 60 秒、進南門限時 60 秒。報告記錄各階段耗時、公開網路請求、HTTP 狀態、Service Worker 來源及錯誤，存於 `test-results/cold-start/`；必須 `assetSource=public-network`、`freshContext=true`，不得以同版本機素材快取取代首次載入驗收。
+
+正常遊戲的啟動素材由 `npm run build:startup` 產生版本化資料包（2408 份原始 PNG／metadata，8 個包）；下載並行4、解碼與備援原檔載入並行8，保留原始素材供備援與其他介面使用。每包有 SHA-256，並核對原素材清單，資料不符時退回有並行限制的原檔載入。`tests/startup-assets.test.mjs` 核對全部圖像位元組與 metadata，修改相關素材後需重建包，否則測試失敗。圖像不重繪、不減色，字體沿用原有家族與字重並以 OFL 授權隨站提供。
