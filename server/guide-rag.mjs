@@ -10,6 +10,30 @@ export const isForbiddenGuideText = text => forbidden.test(text);
 const stop = /請用簡單的話解釋|請用白話說明|請簡單解釋|請問|想請教|請教|告訴我|告知|幫我|幫忙|我想知道|想知道|我現在|我目前|目前|這個|這款|遊戲|這裡|有什麼|有甚麼|有何|什麼|甚麼|為什麼|怎麼樣|怎麼|如何|有哪些|多少|可以|能不能|是不是|是否|應該|我的|角色的|一下|問題|關於|以及|還有|並且|風險|效果|作用|哪裡|哪裏|在哪|需要|哪些|取得|獲得|\b(?:what|why|how|does|do|is|are|the|a|an|i|my|can|in|to|of|for|and|with|please|game|survivors|ro|get|obtain|risks|risk|effect)\b/giu;
 const aliases = [['裝備分數','GS'],['裝備評分','GS'],['裝分','GS'],['gear score','GS'],['升等','等級'],['升級','等級'],['配點','素質'],['精練','精煉'],['轉職','二轉'],['掉寶','掉落'],['地圖','關卡'],['怎麼玩','遊戲循環'],['如何開始','遊戲循環'],['新手','遊戲循環']];
 
+const topicRules=[
+  {names:['數值','数值','能力值','能力數值','屬性','属性'],kind:'clarify',sections:['stats','damage','curves','gear']},
+  {names:['寶石','宝石','jewel','jewels','gem','gems'],kind:'overview',sections:['jewels']},
+  {names:['卡片','cards','card'],kind:'overview',sections:['gear','cards']},
+  {names:['技能','skills','skill'],kind:'overview',sections:['skills']},
+  {names:['素質','素质','配點','配点','stats'],kind:'overview',sections:['stats']},
+  {names:['職業','职业','jobs','job'],kind:'overview',sections:['jobs']},
+  {names:['精煉','精練','精炼','精练','refine','refining'],kind:'overview',sections:['gear']},
+  {names:['裝備','装备','equipment','gear','gs'],kind:'overview',sections:['gear','equip']},
+  {names:['寵物','宠物','pets','pet'],kind:'overview',sections:['pets']},
+  {names:['關卡','关卡','地圖','地图','stages','maps'],kind:'overview',sections:['stages']},
+  {names:['傷害','伤害','damage'],kind:'overview',sections:['damage']},
+  {names:['天賦','天赋','talents'],kind:'overview',sections:['progress']},
+];
+
+// Exact short-topic matches only. Mentioning a game word in an unrelated
+// sentence never grants an intent; the original request still passes policy.
+export function guideTopicIntent(question){
+  if(typeof question!=='string'||isForbiddenGuideText(question))return null;
+  const name=question.normalize('NFKC').trim().toLowerCase().replace(/[。？！?!．.]+$/u,'').trim();
+  const rule=topicRules.find(rule=>rule.names.includes(name));
+  return rule?{kind:rule.kind,topic:rule.names[0],sections:rule.sections}:null;
+}
+
 export function terms(text) {
   let normalized = text.normalize('NFKC').toLowerCase();
   for(const [from,to] of aliases) normalized = normalized.replaceAll(from,to.toLowerCase());
@@ -40,6 +64,15 @@ export function createGuideRag(corpus) {
   }
   const idf = token => Math.log(1+(rows.length-(frequencies.get(token)??0)+0.5)/((frequencies.get(token)??0)+0.5));
   function retrieve(question,{forModel=false}={}) {
+    const intent=guideTopicIntent(question);
+    if(intent){
+      const focused=[];
+      // At least one introductory passage per requested category. Prefer the
+      // player's language over an incidental mention elsewhere in the Wiki.
+      for(const section of intent.sections){const docs=corpus.docs.filter(doc=>doc.section===section&&(!doc.locale||doc.locale==='zh-TW'));const intro=section==='gear'&&intent.kind==='clarify'?(docs.find(doc=>doc.text.includes('裝備分數'))??docs[0]):docs[0];if(intro)focused.push({...intro,score:20,coverage:1});}
+      for(const section of intent.sections)for(const doc of corpus.docs.filter(doc=>doc.section===section&&(!doc.locale||doc.locale==='zh-TW'))){if(!focused.some(item=>item.id===doc.id))focused.push({...doc,score:20,coverage:1});}
+      if(focused.length)return focused.slice(0,4);
+    }
     // Unknown politeness/filler words must not dilute otherwise exact entity
     // matches. The model still receives the entire original question and
     // independently rejects unrelated requests that happen to mention a stat.
@@ -51,9 +84,10 @@ export function createGuideRag(corpus) {
       if(row.doc.rank&&row.doc.rank!==deityRank)return null;
       let score=0,matched=0;
       for(const token of query){const f=row.tf.get(token)??0;if(f){matched++;score+=idf(token)*(f*2.2)/(f+1.2*(0.25+0.75*row.tokens.length/average));}}
-      // A generic shared word cannot turn an unrelated question into a hit.
-      if(matched<Math.min(2,query.length)&&!(matched===1&&query.length<=3)||score<1.8)return null;
+      // Apply title relevance before the minimum score gate; a valid Wiki
+      // heading must not disappear because its term is common in the corpus.
       if(question.includes(row.doc.title)&&row.doc.title.length>=2)score+=8;
+      if(matched<Math.min(2,query.length)&&!(matched===1&&query.length<=3)||score<1.8)return null;
       if(/\b(?:AGI|STR|VIT|INT|DEX|LUK)\b/i.test(question)&&row.doc.section==='stats')score+=8;
       if(/精煉|精練/.test(question)&&row.doc.section==='gear')score+=6;
       if(/哪裡|哪裏|在哪|掉落|取得|獲得|\b(?:where|obtain|get)\b/i.test(question)&&['collection','equip','cards','pets'].includes(row.doc.section))score+=6;
@@ -93,7 +127,8 @@ export function createGuideRag(corpus) {
       if(/寵物|\bpets?\b/iu.test(question))summary+=`\n寵物：${current.pets.map(item=>`${item.name}${item.active?'（攜帶中）':''}，親密度 ${item.intimacy}${item.accessory?'，已裝配件':''}`).join('；')||'尚未擁有'}。`;
     }
     if(!summary&&!matches.length)return {status:'unknown',answer:UNKNOWN,sources:[]};
-    const sources = matches.filter(match=>match.score>=matches[0].score*0.6).slice(0,3).map(({id,section,title,text})=>({id,section,title,text}));
+    const limit=guideTopicIntent(question)?.kind==='clarify'?4:3;
+    const sources = matches.filter(match=>match.score>=matches[0].score*0.6).slice(0,limit).map(({id,section,title,text})=>({id,section,title,text}));
     const snippets=sources.map((source,index)=>`[${index+1}] ${source.title}\n${excerpt(source.text,question)}`);
     if(summary)sources.push({id:'save:current',section:'save',title:'目前角色存檔',text:summary});
     return {status:'answered',answer:[summary,...snippets].filter(Boolean).join('\n\n'),sources,corpusVersion:corpus.fingerprint};
@@ -109,7 +144,7 @@ export function createGuideRag(corpus) {
       const computed=result.sources.find(source=>source.section==='save')?.text;
       evidence.push({id:'save:current',section:'save',title:'目前角色存檔',text:[computed,JSON.stringify(snapshot)].filter(Boolean).join('\n')});
     }
-    return {...result,modelEvidence:evidence};
+    return {...result,modelEvidence:evidence,queryIntent:guideTopicIntent(input.question)};
   }
   return {answer,retrieve,modelContext};
 }

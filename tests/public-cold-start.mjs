@@ -10,6 +10,7 @@ const game=process.env.RO_COLD_URL??'https://irons163.github.io/ro-survivors-git
 const name=process.env.RO_COLD_REPORT??'public-cold-start';
 const skipAI=process.env.RO_COLD_SKIP_AI==='1';
 const mobile=process.env.RO_COLD_MOBILE==='1';
+const questions=(process.env.RO_COLD_QUESTIONS??'精煉有什麼風險？').split('|').filter(Boolean).slice(0,5);
 if(skipAI)assert.ok(['127.0.0.1','localhost'].includes(new URL(game).hostname),'AI may only be skipped in local development');
 const folder=new URL('../test-results/cold-start/',import.meta.url);await mkdir(folder,{recursive:true});
 const report={url:game,assetSource:'public-network',freshContext:true,serviceWorkers:'allow',requests:[],errors:[],phases:{}};
@@ -45,9 +46,11 @@ try{
  phase='character';await page.locator('#sp-town').click();await page.locator('#charselect:not(.hidden)').waitFor();await page.locator('#btn-create').click();await page.locator('#cc-name').fill('冷啟動測試');await page.locator('#cc-ok').click();await page.locator('#charselect:not(.hidden)').waitFor();
  phase='town';const townStart=Date.now();await page.locator('#btn-play').click();await page.locator('#south-gate-town[data-connection="online"]').waitFor({timeout:60000});await page.locator('#loading').waitFor({state:'hidden'});report.phases.townMs=Date.now()-townStart;
  await page.locator('#town-guide-launch').click();
- if(!skipAI){phase='ai';const aiStart=Date.now();const answer=page.waitForResponse(response=>response.url().endsWith('/game-guide/ask')&&response.request().method()==='POST',{timeout:30000});
- await page.locator('#town-guide-question').fill('精煉有什麼風險？');await page.locator('.guide-send').click();const response=await answer;assert.equal(response.status(),200);const result=await response.json();assert.equal(result.status,'answered');assert.equal(result.generation,'ai');assert.equal(result.model,'gpt-6-luna');assert.equal(result.verified,true);assert.ok(result.sources.length);report.phases.aiMs=Date.now()-aiStart;report.answer={status:result.status,model:result.model,verified:result.verified};
+ if(!skipAI){phase='ai';const aiStart=Date.now();report.answers=[];
+ for(const question of questions){const answer=page.waitForResponse(response=>response.url().endsWith('/game-guide/ask')&&response.request().method()==='POST',{timeout:30000});
+ await page.locator('#town-guide-question').fill(question);await page.locator('.guide-send').click();const response=await answer;assert.equal(response.status(),200);const result=await response.json();assert.equal(result.status,'answered');assert.equal(result.generation,'ai');assert.equal(result.model,'gpt-6-luna');assert.equal(result.verified,true);assert.ok(result.sources.length);if(question==='數值')assert.match(result.answer,/[？?]/);if(question==='寶石')assert.match(result.answer,/寶石/);report.answer={status:result.status,model:result.model,verified:result.verified};report.answers.push({question,...report.answer,text:result.answer});
  await page.locator('.guide-form[aria-busy]').waitFor({state:'detached'});}
+ report.phases.aiMs=Date.now()-aiStart;}
  await page.screenshot({path:fileURLToPath(new URL(name+'.png',folder)),animations:'disabled'});
  await page.locator('#town-guide-close').click();await page.locator('#town-exit').click();await page.waitForFunction(()=>!document.querySelector('#south-gate-town'));assert.equal(await page.locator('#town-guide-launch').count(),0);
  assert.deepEqual(report.errors,[]);report.ok=true;
