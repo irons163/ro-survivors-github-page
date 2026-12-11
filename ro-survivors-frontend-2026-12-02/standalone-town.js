@@ -41,7 +41,7 @@ function createUI(lobby, area, onExit, onCharacter, onRetry, chatUI) {
       <div class="ro-title" role="heading" aria-level="1">普隆德拉南門</div>
       <div class="town-place-body"><strong>南門入口廣場</strong><span id="town-connection" role="status">正在連線…</span><button class="ro-btn small" id="town-retry" type="button" hidden>重新連線</button><div class="town-heading-tools"></div></div>
     </div>
-    <button class="ro-btn" id="town-quick" type="button" hidden>快速組隊</button>
+    <div class="town-quick-actions"><button class="ro-btn" id="town-quick" type="button" hidden>快速組隊</button></div>
     <div class="town-actions"><button class="ro-btn" id="town-character" type="button" aria-keyshortcuts="C">人物 <kbd class="desktop-only">C</kbd></button><button class="ro-btn" id="town-exit" type="button">離開<span class="town-long">廣場</span></button></div>
     <aside class="town-minimap ro-window" aria-label="南門活動範圍小地圖">
       <div class="ro-title">活動範圍 <span id="town-count">0 人</span></div>

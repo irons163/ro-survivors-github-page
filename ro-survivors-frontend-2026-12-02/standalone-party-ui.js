@@ -30,7 +30,9 @@ export async function mountStandaloneParty({actions,profile,showDialog,hideDialo
   actions.insertBefore(button,actions.querySelector("#town-exit"));
   actions.classList.add("has-party");
   const quickButton=document.createElement("button");quickButton.id="town-quick-pvp";quickButton.type="button";quickButton.className="ro-btn";quickButton.textContent="快速對戰";
-  quickButton.onclick=chooseQuickPvp;actions.insertBefore(quickButton,button);
+  quickButton.onclick=chooseQuickPvp;
+  const quickActions=actions.closest("#south-gate-town")?.querySelector(".town-quick-actions");
+  if(quickActions)quickActions.append(quickButton);else actions.insertBefore(quickButton,button);
   const queueTrip=()=>room?.quickQueue?PVP_TRIP:room?.trip;
   const queueMode=()=>room?.quickQueue?"pvp":room?.mode;
   const queueRules=()=>room?.quickQueue?"character":pvpRules(room);

@@ -54,11 +54,19 @@ try{
   assert.equal(await page.locator('[data-party-action="build"]').count(),0,'character rooms do not show the fair build editor');people.push({page,context,original});console.log('Character player',index+1,'joined');
  }
  if(uiOnly){
-  const page=people[0].page;await openQuick(page);
-  for(const [label,size] of [['desktop',{width:1280,height:900}],['mobile',{width:390,height:844}],['landscape',{width:844,height:390}]]){
-   await page.setViewportSize(size);for(const value of [1,2])assert.equal(await page.locator(`[data-quick-format="${value}"]`).isEnabled(),true);
-   await page.screenshot({path:fileURLToPath(new URL('quick-ui-'+label+'.png',results)),animations:'disabled'});
+  const page=people[0].page;await page.locator('[data-party-action="close"]').click();
+  for(const [label,size] of [['desktop',{width:1280,height:900}],['mobile',{width:390,height:844}],['narrow',{width:320,height:740}],['tablet',{width:768,height:900}],['compact',{width:601,height:740}],['landscape',{width:844,height:390}]]){
+   await page.setViewportSize(size);await page.evaluate(()=>new Promise(requestAnimationFrame));
+   const pair=await page.locator('.town-quick-actions').boundingBox();assert.ok(pair.x>=0&&pair.x+pair.width<=size.width&&pair.y>=0);
+   assert.equal(await page.locator('.town-quick-actions #town-quick').isVisible(),true);assert.equal(await page.locator('.town-quick-actions #town-quick-pvp').isVisible(),true);
+   const apart=(a,b)=>a.x+a.width<=b.x+1||b.x+b.width<=a.x+1||a.y+a.height<=b.y+1||b.y+b.height<=a.y+1;
+   for(const selector of ['.town-heading','.town-minimap','#town-character','#town-party','#town-exit']){const box=await page.locator(selector).boundingBox();if(box)assert.ok(apart(pair,box),`${label}: quick shortcuts clear ${selector}`);}
+   await page.screenshot({path:fileURLToPath(new URL('quick-entry-'+label+'.png',results)),animations:'disabled'});
+   await page.locator('#town-quick-pvp').click();for(const value of [1,2])assert.equal(await page.locator(`[data-quick-format="${value}"]`).isEnabled(),true);
+   await page.screenshot({path:fileURLToPath(new URL('quick-ui-'+label+'.png',results)),animations:'disabled'});await page.locator('[data-quick-format="cancel"]').click();
   }
+  report.checks.push('both quick shortcuts share the upper entry group without covering the heading, minimap or actions at six viewport sizes');
+  await page.locator('#town-quick-pvp').click();
   await page.setViewportSize({width:390,height:844});let requested,release;const seen=new Promise(r=>requested=r),gate=new Promise(r=>release=r);
   await page.route(base+'/pvp/quick',async route=>{requested();await gate;await route.continue().catch(()=>{});});
   await page.locator('[data-quick-format="1"]').click();await seen;assert.equal(await page.locator('[data-party-action="quick-cancel"]').isEnabled(),true);await page.locator('[data-party-action="quick-cancel"]').click();release();
