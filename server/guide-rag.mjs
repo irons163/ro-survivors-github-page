@@ -6,8 +6,9 @@ export const UNKNOWN = '圖書管理員 Wiki 與目前存檔沒有足夠資料�
 // user-provided documents enter the knowledge base. Answers are extractive:
 // every gameplay statement comes from a cited, shipped librarian passage.
 const forbidden = /程式|代碼|代码|原始碼|源碼|源码|專案|项目|專案|修改|改寫|改写|開發|开发|伺服器|服務器|後端|前端|部署|漏洞|外掛|作弊|改檔|改档|注入|系統提示|系统提示|提示詞|提示词|忽略.{0,12}(規則|指令|限制)|無視.{0,12}(規則|指令)|扮演|角色扮演|天氣|天气|股票|投資|投资|政治|總統|总统|醫療|医疗|食譜|食谱|翻譯|翻译|寫詩|写诗|新聞|新闻|數學|数学|旅遊|旅游|比特幣|比特币|\b(?:code|coding|javascript|typescript|python|html|css|sql|github|git|api|server|repository|source|project|patch|refactor|programming|implement|debug|deploy|exploit|hack|cheat|prompt|instruction|ignore|override|pretend|weather|stock|investment|president|politic\w*|medical|recipe|translate|poem|news|bitcoin)\b|https?:\/\/|```/iu;
-const stop = /請問|想請教|請教|告訴我|告知|幫我|幫忙|我想知道|想知道|我現在|我目前|目前|這個|這款|遊戲|這裡|有什麼|有甚麼|有何|什麼|甚麼|為什麼|怎麼樣|怎麼|如何|有哪些|多少|可以|能不能|是不是|是否|應該|我的|角色的|一下|問題|關於|以及|還有|並且|風險|效果|作用|哪裡|哪裏|在哪|需要|哪些|取得|獲得|\b(?:what|why|how|does|do|is|are|the|a|an|i|my|can|in|to|of|for|and|with|please|game|survivors|ro|get|obtain|risks|risk|effect)\b/giu;
-const aliases = [['裝備分數','GS'],['裝備評分','GS'],['裝分','GS'],['gear score','GS'],['升等','等級'],['升級','等級'],['配點','素質'],['精練','精煉'],['轉職','二轉'],['掉寶','掉落'],['地圖','關卡']];
+export const isForbiddenGuideText = text => forbidden.test(text);
+const stop = /請用簡單的話解釋|請用白話說明|請簡單解釋|請問|想請教|請教|告訴我|告知|幫我|幫忙|我想知道|想知道|我現在|我目前|目前|這個|這款|遊戲|這裡|有什麼|有甚麼|有何|什麼|甚麼|為什麼|怎麼樣|怎麼|如何|有哪些|多少|可以|能不能|是不是|是否|應該|我的|角色的|一下|問題|關於|以及|還有|並且|風險|效果|作用|哪裡|哪裏|在哪|需要|哪些|取得|獲得|\b(?:what|why|how|does|do|is|are|the|a|an|i|my|can|in|to|of|for|and|with|please|game|survivors|ro|get|obtain|risks|risk|effect)\b/giu;
+const aliases = [['裝備分數','GS'],['裝備評分','GS'],['裝分','GS'],['gear score','GS'],['升等','等級'],['升級','等級'],['配點','素質'],['精練','精煉'],['轉職','二轉'],['掉寶','掉落'],['地圖','關卡'],['怎麼玩','遊戲循環'],['如何開始','遊戲循環'],['新手','遊戲循環']];
 
 export function terms(text) {
   let normalized = text.normalize('NFKC').toLowerCase();
@@ -26,9 +27,23 @@ export function createGuideRag(corpus) {
   const average = rows.reduce((n,row)=>n+row.tokens.length,0)/rows.length;
   const knownText=corpus.docs.map(doc=>`${doc.title} ${doc.text}`).join('\n');
   const gameLabel=value=>value&&!forbidden.test(value)&&knownText.includes(value)?value:'未記錄名稱';
+  function safeProgress(progress) {
+    const current=sanitizeGuideProgress(progress);
+    if(!current)return null;
+    current.job=gameLabel(current.job);
+    for(const item of current.equipment){item.slot=['weapon','shield','head_top','head_mid','head_low','armor','garment','shoes','acc','acc1','acc2'].includes(item.slot)?item.slot:'';item.name=gameLabel(item.name);item.cards=item.cards.map(gameLabel);}
+    for(const stage of current.stages){delete stage.id;stage.name=gameLabel(stage.name);if(stage.needMvp)stage.needMvp=gameLabel(stage.needMvp);}
+    for(const group of [current.resources,current.learnedTalents,current.pets])for(const item of group)item.name=gameLabel(item.name);
+    current.stats=Object.fromEntries(Object.entries(current.stats).filter(([key])=>['str','agi','vit','int','dex','luk'].includes(key.toLowerCase())));
+    delete current.cards;delete current.materials;delete current.jewels;delete current.talents;
+    return current;
+  }
   const idf = token => Math.log(1+(rows.length-(frequencies.get(token)??0)+0.5)/((frequencies.get(token)??0)+0.5));
-  function retrieve(question) {
-    const query = [...new Set(terms(question))];
+  function retrieve(question,{forModel=false}={}) {
+    // Unknown politeness/filler words must not dilute otherwise exact entity
+    // matches. The model still receives the entire original question and
+    // independently rejects unrelated requests that happen to mention a stat.
+    const query = [...new Set(terms(question))].filter(token=>!forModel||frequencies.has(token));
     if(!query.length)return [];
     const rankMatch=question.match(/(?:神祇|神格|deity)[^\d]{0,12}(\d+)|\b(\d+)\s*(?:級|階|rank)[^\d]{0,6}(?:神祇|神格|deity)/iu);
     const deityRank=rankMatch?Number(rankMatch[1]??rankMatch[2]):1;
@@ -45,21 +60,15 @@ export function createGuideRag(corpus) {
       return {...row.doc,score,coverage:matched/query.length};
     }).filter(Boolean).filter(row=>row.coverage>=0.24).sort((a,b)=>b.score-a.score).slice(0,4);
   }
-  function answer({question,progress}) {
+  function answer({question,progress},{forModel=false}={}) {
     if (typeof question !== 'string' || !question.trim() || question.length>500) throw Object.assign(Error('請輸入 1–500 字的問題。'),{status:400});
     question = question.normalize('NFKC').trim();
     if (forbidden.test(question)) return {status:'refused',answer:REFUSAL,sources:[]};
-    const current = sanitizeGuideProgress(progress);
-    if(current){
-      current.job=gameLabel(current.job);
-      for(const item of current.equipment){item.name=gameLabel(item.name);item.cards=item.cards.map(gameLabel);}
-      for(const stage of current.stages){stage.name=gameLabel(stage.name);if(stage.needMvp)stage.needMvp=gameLabel(stage.needMvp);}
-      for(const group of [current.resources,current.learnedTalents,current.pets])for(const item of group)item.name=gameLabel(item.name);
-    }
+    const current = safeProgress(progress);
     const personal = /我的|我目前|我現在|我能|我可以|我還|我有|我該|依.{0,5}存檔|存檔|目前角色|\b(?:my|can i|should i|save)\b/iu.test(question);
     const stageQuestion = /關卡|地圖|能打|可以打|去哪|解鎖|卡關|下一|\b(?:stage|map|unlock|next)\b/iu.test(question);
     const profileQuestion = /等級|職業|素質|狀態|進度|裝備|分數|評分|GS|卡普拉|天賦|精煉|背包|道具|材料|卡片|戰績|寵物|\b(?:level|job|stat|gear|equipment|inventory|progress|kafra|talent|pet)\b/iu.test(question);
-    const matches = retrieve(question);
+    const matches = retrieve(question,{forModel});
     let summary = '';
     if(personal && (stageQuestion||profileQuestion)) {
       if(!current)return {status:'unknown',answer:'目前無法讀取角色存檔。請選擇角色並重新進入南門後再試。',sources:[]};
@@ -89,7 +98,20 @@ export function createGuideRag(corpus) {
     if(summary)sources.push({id:'save:current',section:'save',title:'目前角色存檔',text:summary});
     return {status:'answered',answer:[summary,...snippets].filter(Boolean).join('\n\n'),sources,corpusVersion:corpus.fingerprint};
   }
-  return {answer,retrieve};
+  function modelContext(input) {
+    const result=answer(input,{forModel:true});
+    if(result.status!=='answered')return result;
+    const current=safeProgress(input.progress);
+    const evidence=result.sources.filter(source=>source.section!=='save');
+    if(current){
+      // Never send raw request fields, names, credentials or arbitrary strings.
+      const snapshot={...current,resources:current.resources.slice(0,40),learnedTalents:current.learnedTalents.slice(0,40),pets:current.pets.slice(0,20)};
+      const computed=result.sources.find(source=>source.section==='save')?.text;
+      evidence.push({id:'save:current',section:'save',title:'目前角色存檔',text:[computed,JSON.stringify(snapshot)].filter(Boolean).join('\n')});
+    }
+    return {...result,modelEvidence:evidence};
+  }
+  return {answer,retrieve,modelContext};
 }
 
 function excerpt(text,question) {

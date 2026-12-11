@@ -11,10 +11,15 @@ services:
     environment:
       GUIDE_ALLOWED_ORIGINS: ${GUIDE_ALLOWED_ORIGINS:?Set the allowed game origins}
       GUIDE_TRUST_PROXY: '1'
-      GUIDE_MODEL_ENDPOINT: ${GUIDE_MODEL_ENDPOINT:-}
-      GUIDE_MODEL: ${GUIDE_MODEL:-}
-      GUIDE_MODEL_API_KEY: ${GUIDE_MODEL_API_KEY:-}
+      GUIDE_REQUIRE_MODEL: '1'
+      GUIDE_MODEL_ENDPOINT: ${GUIDE_MODEL_ENDPOINT:?Set the dedicated model endpoint}
+      GUIDE_MODEL: ${GUIDE_MODEL:?Set the dedicated AI model}
+      GUIDE_MODEL_API_KEY_FILE: /run/secrets/guide-model-key
+      GUIDE_MODEL_REASONING_EFFORT: ${GUIDE_MODEL_REASONING_EFFORT:-}
+      GUIDE_DAILY_MODEL_LIMIT: ${GUIDE_DAILY_MODEL_LIMIT:-200}
       NODE_OPTIONS: --max-old-space-size=128
+    volumes:
+      - ${GUIDE_MODEL_KEY_PATH:?Set the dedicated model key file}:/run/secrets/guide-model-key:ro
     networks:
       proxy:
         aliases:

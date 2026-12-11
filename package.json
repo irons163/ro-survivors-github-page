@@ -35,9 +35,10 @@
     "test:town-services": "node --test tests/standalone-town-services.test.mjs && node tests/standalone-town-services-browser.mjs",
     "guide:server": "node server/guide-server.mjs",
     "guide:corpus": "node scripts/build-guide-corpus.mjs",
-    "test:guide": "node --test tests/standalone-guide.test.mjs && node tests/standalone-guide-browser.mjs",
+    "test:guide": "node --test tests/standalone-guide.test.mjs tests/standalone-guide-model.test.mjs && node tests/standalone-guide-browser.mjs",
     "test:guide:live": "node tests/standalone-guide-live.mjs && RO_GUIDE_LIVE=1 node tests/standalone-guide-browser.mjs",
-    "test:guide:published": "node tests/standalone-guide-live.mjs && RO_GUIDE_PUBLISHED=1 node tests/standalone-guide-browser.mjs"
+    "test:guide:published": "node tests/standalone-guide-live.mjs && RO_GUIDE_PUBLISHED=1 node tests/standalone-guide-browser.mjs",
+    "test:guide:ai": "node tests/standalone-guide-ai-eval.mjs"
   },
   "devDependencies": {
     "esbuild": "^0.28.2",
