@@ -115,7 +115,10 @@ export async function mountStandaloneParty({actions,profile,showDialog,hideDialo
     const back=()=>{if(settled||destroyed)return false;settled=true;opened=true;return true;};
     chooseTrip(trip=>{
       if(!back())return;
-      if(client&&room?.phase==="lobby"&&room.leader===client.me&&client.setTrip(trip))notice="已更新地圖與難度，請所有隊員重新準備。";
+      if(client&&room?.phase==="lobby"&&room.leader===client.me&&client.setTrip(trip)){
+        error="";
+        notice="已更新地圖與難度，請所有隊員重新準備。";
+      }
       else error="目前無法更改地圖，請確認戰鬥連線後再試。";
       render();
     },()=>{if(back())render();});

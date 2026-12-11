@@ -37,7 +37,7 @@ const chatRelay=await createTownChatRelay({config:town,identity:relayIdentity,he
 const trip={stage:"labyrinth",diff:{count:1,damage:1,hp:1,speed:1,events:1,pace:1,bossUp:1}};
 const hook=`
 L3=()=>null;
-chooseStandalonePartyTrip=(id,done)=>done(${JSON.stringify(trip)});
+chooseStandalonePartyTrip=(id,done)=>done(window.__labTrip??${JSON.stringify(trip)});
 {const shout=qf;qf=function(game,enemy,name){window.__labTest.casts.push({boss:enemy.def?.id,name,time:game.time});return shout.apply(this,arguments);};}
 window.__labTest={
  casts:[],hits:[],
@@ -79,7 +79,15 @@ try{
   await openPartyUI(member);
   if(!await member.page.locator('.party-more').evaluate(node=>node.open))await member.page.locator('.party-more summary').click();
   await member.page.locator("#party-room-code").fill(code);await member.page.locator('[data-party-action="join"]').click();await member.page.locator(".party-members").waitFor();
+  // A rejected map leaves the current trip intact. Picking a supported map
+  // next must remove the previous error instead of showing a stale warning.
+  await leader.page.evaluate(trip=>{window.__labTrip={...trip,stage:"sunken_story"};},trip);
   await leader.page.locator('[data-party-action="trip"]').click();
+  await leader.page.locator('.standalone-party .error').filter({hasText:"戰鬥服務尚未支援"}).waitFor();
+  await leader.page.evaluate(()=>{delete window.__labTrip;});
+  await leader.page.locator('[data-party-action="trip"]').click();
+  await leader.page.locator('.standalone-party .error').waitFor({state:"detached"});
+  report.clearsPreviousTripError=true;
   for(const person of [leader,member]){
     await person.page.waitForFunction(()=>!!document.querySelector('.standalone-party .party-trip-text'),null,{timeout:15000});
     if(!await person.page.locator('[data-party-action="ready"]').isVisible())await openPartyUI(person);

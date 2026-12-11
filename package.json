@@ -46,7 +46,8 @@
     "test:guide:comprehensive": "node tests/standalone-guide-comprehensive.mjs",
     "test:pvp": "node --test tests/standalone-pvp.test.mjs tests/standalone-pvp-builds.test.mjs tests/standalone-pvp-build-access.test.mjs && node tests/standalone-pvp-browser.mjs",
     "test:pvp:1v1": "node --test tests/standalone-pvp.test.mjs && node tests/standalone-pvp-browser.mjs --duel",
-    "test:pvp:build": "node --test tests/standalone-pvp-builds.test.mjs tests/standalone-pvp-build-access.test.mjs && node tests/standalone-pvp-browser.mjs --build-only"
+    "test:pvp:build": "node --test tests/standalone-pvp-builds.test.mjs tests/standalone-pvp-build-access.test.mjs && node tests/standalone-pvp-browser.mjs --build-only",
+    "test:quick:labyrinth": "node tests/standalone-quick-party-browser.mjs --labyrinth"
   },
   "devDependencies": {
     "esbuild": "^0.28.2",
