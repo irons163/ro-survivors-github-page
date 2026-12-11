@@ -42,7 +42,7 @@ const url = await new Promise((resolve, reject) => {
 const hook = `
 window.__roTest={camera:ut,movementScale:pm,skillDeityMinimum:Hu.level,
  OI,II,BI,Aw,vg,yg,st,io,Yo,Pt,js,za,Wt,Ae,Zt,It,we,Gr,na,f_,PB,qB,QU,A3,
- Rw,ao,ob,Rk,ub,Lh,ig,kn,X5,Ta,Cn,Qs,ox,I1,e3,sC,MI,Bc,ww,D5,b9,g9,$h,ug,Rc,Lv,
+ Rw,ao,ob,Rk,ub,Lh,ig,kn,X5,Ta,RE,Cn,Qs,ox,I1,e3,sC,MI,Bc,ww,D5,b9,g9,$h,ug,Rc,Lv,
  achievements:aC,saveAchievements:ad,closeStylist:t3,
  talentTreeHtml:FA,talentTooltip:zf,
  showArmorer:VU,openCollection,collectionAdapters,createStandaloneCollectionStore,
@@ -362,7 +362,7 @@ try {
   report.bosses=await page.evaluate(async()=>{
     const t=window.__roTest;
     const outcomes=[];
-    for(const id of ['gef_dragon_fly','goblin_steamrider','osiris','orc_hero','baphomet']){
+    for(const id of ['gef_dragon_fly','goblin_steamrider','osiris','orc_hero','baphomet','abysmal_knight','dark_lord']){
       for(const position of ['center','edge']){
         const c=t.make('knight');await t.start(c,undefined,{...t.An,bank:1},'mvp_arena');
         const w=t.getWorld();await w.world3d.whenReady();w.god=true;w.nextBoss=w.script.bosses.length;
@@ -385,7 +385,7 @@ try {
         w.renderWorld();outcomes.push({id,position,skills:brain.skills.length});t.close();
       }
     }
-    for(const id of ['osiris','orc_hero','baphomet'])if(!t.stage('mvp_arena').bosses.some(b=>b.id===id))throw Error(id+' missing from the MVP challenge');
+    for(const id of ['osiris','orc_hero','baphomet','dark_lord'])if(!t.stage('mvp_arena').bosses.some(b=>b.id===id))throw Error(id+' missing from the MVP challenge');
     return outcomes;
   });
 
@@ -411,9 +411,9 @@ try {
     const t=window.__roTest;t.close();
     const stage=t.stage('orc_village');
     if(stage?.map!=='gef_fild10'||stage.bosses.map(b=>b.id).join()!=='high_orc,goblin_leader,orc_hero')throw Error('Orc Village stage definition is incomplete');
-    // Orc Village is open in the stage picker (a card without a map shows as coming soon); Labyrinth Forest is not yet.
+    // Orc Village is open in the stage picker (a card without a map shows as coming soon).
     const index=t.We.findIndex(s=>s.id==='orc_village');
-    if(!t.We[index].map||t.We.find(s=>s.id==='labyrinth').map)throw Error('Only Orc Village should leave the coming-soon state');
+    if(!t.We[index].map)throw Error('Orc Village should not be coming soon');
     const gated=t.make('knight','orc-village-gate'),gate=gs=>t.Ym(gated,index,gs);
     if(gate(400).unlocked)throw Error('Orc Village opened before Osiris was beaten');
     gated.mvpsDefeated=['osiris'];
@@ -429,10 +429,10 @@ try {
     if(w.script.bgm!=='orc_village')throw Error('Orc Village is not using its native BGM');
     for(const id of ['orc_baby','orc_archer']){const e=w.spawnEnemy(id,1,false,{x:w.player.x+60,y:w.player.y});if(!e)throw Error('Native '+id+' failed to spawn');}
     const [x,y]=w.walk.nearestWalkable(w.player.x,w.player.y);
-    const damage={};
+    const damage={},levels={};
     for(const id of ['high_orc','goblin_leader','orc_hero']){
       const boss=w.spawnBoss(id,x+80,y+80);if(!boss)throw Error('Orc Village boss failed to spawn '+id);
-      damage[id]=boss.damage;boss.hp=boss.maxHp=1e9;
+      damage[id]=boss.damage;levels[id]=boss.def.level;boss.hp=boss.maxHp=1e9;
     }
     if(damage.high_orc<damage.orc_hero*.5||damage.goblin_leader<damage.orc_hero*.5)throw Error('Orc Village mini-bosses were not scaled: '+JSON.stringify(damage));
     for(let tick=0;tick<1200;tick++){w.state='playing';w.tick(.05);}
@@ -440,13 +440,14 @@ try {
     const nearest=w.walk.nearestWalkable(hero.x,hero.y);
     if(!Number.isFinite(hero.x)||Math.hypot(nearest[0]-hero.x,nearest[1]-hero.y)>90)throw Error('Orc Hero left the village');
     const summoned=w.enemies.filter(e=>!e.dead&&e.def.id==='orc_warrior').length;
-    // Orc Village counts its residents as Lv 44–48, so a Lv 45 character earns full base EXP from an Orc Warrior.
+    // Orc Village counts its residents as Lv 44–48, so a Lv 45 character earns full, stage-scaled base EXP from an Orc Warrior.
     const warrior=w.spawnEnemy('orc_warrior',1,false,{x:x+40,y});
     w.charExp.level=45;const expBefore=w.charExp.base;w.killEnemy(warrior);
-    const expGained=w.charExp.base-expBefore,fullExp=warrior.def.exp*w.charExp.baseMult;
+    const expGained=w.charExp.base-expBefore,fullExp=warrior.def.exp*w.charExp.baseMult*w.script.mobExp;
     if(Math.abs(expGained-fullExp)>1e-6)throw Error('Orc Warrior EXP was not at full rate: '+expGained+' of '+fullExp);
     w.renderWorld();
-    return {map:w.map.name,mobs:mobs.length,mobKinds:[...new Set(mobs.map(e=>e.def.id))],damage,orcWarriors:summoned,warriorExp:expGained};
+    if(levels.high_orc!==46||levels.goblin_leader!==47||levels.orc_hero!==48)throw Error('Orc Village boss levels: '+JSON.stringify(levels));
+    return {map:w.map.name,mobs:mobs.length,mobKinds:[...new Set(mobs.map(e=>e.def.id))],damage,orcWarriors:summoned,warriorExp:expGained,levels};
   });
   await page.waitForTimeout(1500);
   await page.screenshot({path:fileURLToPath(new URL('orc-village.png',results))});
@@ -498,8 +499,18 @@ try {
     if(brain.haste!==.6)throw Error('Warlord\'s Roar did not haste Orc Hero');
     const nearest=w.walk.nearestWalkable(boss.x,boss.y);
     if(!Number.isFinite(boss.x)||Math.hypot(nearest[0]-boss.x,nearest[1]-boss.y)>90)throw Error('Orc Hero left the village during his HP phases');
+    // Spiral Pierce has weight 3, so with all ten skills ready and in range the real
+    // brain picks it 3 times out of a total weight of 12, about 25% of the time.
+    const spiral=brain.skills.findIndex(k=>k.name==='Estocada espiral');
+    if(brain.skills[spiral].weight!==3)throw Error('Spiral Pierce is not weighted');
+    const picks=brain.skills.map(()=>0),cast=brain.cast;brain.cast=(game,index)=>{picks[index]++;};
+    boss.x=x+150;boss.y=y;
+    for(let i=0;i<3000;i++){brain.ready.fill(0);brain.gcd=0;boss.busyUntil=0;boss.castLockUntil=0;brain.update(w,.05);}
+    brain.cast=cast;
+    const casts=picks.reduce((a,b)=>a+b,0),spiralShare=+(picks[spiral]/casts).toFixed(3),eligible=picks.filter(n=>n>0).length;
+    if(casts<2500||spiralShare<.22||spiralShare>.33)throw Error('Spiral Pierce weighting is off: '+JSON.stringify({casts,spiralShare,picks}));
     t.close();
-    return {skills:brain.skills.length,hits,phases};
+    return {skills:brain.skills.length,hits,phases,spiralShare,eligible};
   });
   console.log('Orc Hero skills:',JSON.stringify(report.orcHeroSkills));
 
@@ -507,6 +518,13 @@ try {
     const t=window.__roTest;t.close();
     const stage=t.stage('labyrinth');
     if(stage?.map!=='prt_maze02'||stage.bosses.map(b=>b.id).join()!=='vagabond_wolf,ghostring,baphomet')throw Error('Labyrinth stage definition is incomplete');
+    // Labyrinth Forest is open in the solo stage picker and unlocks after Orc Hero at GS 430.
+    const index=t.We.findIndex(s=>s.id==='labyrinth');
+    if(!t.We[index].map)throw Error('Labyrinth Forest should not be coming soon');
+    const gated=t.make('knight','labyrinth-gate'),gate=gs=>t.Ym(gated,index,gs);
+    if(gate(430).unlocked)throw Error('Labyrinth Forest opened before Orc Hero was beaten');
+    gated.mvpsDefeated=['orc_hero'];
+    if(gate(429).unlocked||!gate(430).unlocked)throw Error('Labyrinth Forest does not unlock at GS 430 after Orc Hero');
     const c=t.make('knight');await t.start(c,undefined,{...t.An,bank:1},'labyrinth');
     const w=t.getWorld();await w.world3d.whenReady();w.god=true;
     if(w.map.name!=='prt_maze02'||!w.walk)throw Error('Labyrinth map did not load');
@@ -519,10 +537,10 @@ try {
     if(mobs.some(e=>!natives.includes(e.def.id)))throw Error('Labyrinth spawned non-native regulars: '+[...new Set(mobs.map(e=>e.def.id))]);
     for(const id of natives.filter(id=>id!=='baphomet_jr')){const e=w.spawnEnemy(id,1,false,{x:w.player.x+60,y:w.player.y});if(!e)throw Error('Native '+id+' failed to spawn');}
     const [x,y]=w.walk.nearestWalkable(w.player.x,w.player.y);
-    const damage={};
+    const damage={},levels={};
     for(const id of ['vagabond_wolf','ghostring','baphomet']){
       const boss=w.spawnBoss(id,x+80,y+80);if(!boss)throw Error('Labyrinth boss failed to spawn '+id);
-      damage[id]=boss.damage;boss.hp=boss.maxHp=1e9;
+      damage[id]=boss.damage;levels[id]=boss.def.level;boss.hp=boss.maxHp=1e9;
     }
     if(damage.vagabond_wolf<damage.baphomet*.5||damage.ghostring<damage.baphomet*.5)throw Error('Labyrinth mini-bosses were not scaled: '+JSON.stringify(damage));
     for(let tick=0;tick<1200;tick++){w.state='playing';w.tick(.05);}
@@ -531,18 +549,112 @@ try {
     if(!Number.isFinite(bapho.x)||Math.hypot(nearest[0]-bapho.x,nearest[1]-bapho.y)>90)throw Error('Baphomet left the labyrinth');
     const juniors=w.enemies.filter(e=>!e.dead&&e.def.id==='baphomet_jr').length;
     if(!juniors)throw Error('Baphomet Jr. never appeared');
+    // Baphomet's charge reaches 700 and leaves a dark trail that keeps hurting whoever stands on it.
+    const charge=w.bossBrain(bapho).skills.find(skill=>skill.name==='Embestida');
+    if(charge?.range!==700)throw Error('Baphomet charge range is not 700');
+    const cell=w.map.width*64/w.walk.w,reach=760;let lane=null;
+    for(let gy=4;gy<w.walk.h-4&&!lane;gy+=3)for(let gx=4;gx<w.walk.w-4&&!lane;gx+=3)for(let k=0;k<8&&!lane;k++){
+      const x=(gx+.5)*cell,y=(gy+.5)*cell,ang=k*Math.PI/4,ex=x+Math.cos(ang)*reach,ey=y+Math.sin(ang)*reach;
+      if(w.walk.walkable(x,y)&&w.walk.walkable(ex,ey)&&w.walk.lineClear(x,y,ex,ey))lane={x,y,ang};}
+    if(!lane)throw Error('No open lane for the charge in the labyrinth');
+    const along=d=>({x:lane.x+Math.cos(lane.ang)*d,y:lane.y+Math.sin(lane.ang)*d});
+    const brain=w.bossBrains.get(bapho),home={x:bapho.x,y:bapho.y};w.bossBrains.delete(bapho);bapho.x=lane.x;bapho.y=lane.y;
+    const hits=[],amounts=[],hurt=w.hurtPlayer;w.hurtPlayer=(amount,source)=>{if(source===bapho){hits.push(w.time);amounts.push(amount);}};
+    const playerHome={x:w.player.x,y:w.player.y},park=()=>{w.player.x=lane.x-Math.sin(lane.ang)*600;w.player.y=lane.y+Math.cos(lane.ang)*600;};
+    const run=secs=>{for(let i=0;i<secs/.05;i++){w.state='playing';bapho.busyUntil=w.time+60;w.tick(.05);}};
+    park();charge.run(w,bapho,{aim:()=>along(reach),rnd:()=>.5});run(1.4);
+    const travelled=Math.hypot(bapho.x-lane.x,bapho.y-lane.y);
+    Object.assign(w.player,along(350));hits.length=0;amounts.length=0;run(2);const onTrail=hits.length,trailHits=[...amounts];
+    park();run(2);hits.length=0;Object.assign(w.player,along(350));run(1);const afterFade=hits.length;
+    w.hurtPlayer=hurt;Object.assign(w.player,playerHome);Object.assign(bapho,home);bapho.busyUntil=0;if(brain)w.bossBrains.set(bapho,brain);
+    if(travelled<650)throw Error('Baphomet charge travelled only '+Math.round(travelled));
+    if(onTrail<3)throw Error('Dark trail hit only '+onTrail+' times in 2 s');
+    if(afterFade)throw Error('Dark trail still hurts after it faded');
+    // Each trail tick deals 1.5x Baphomet's attack.
+    if(trailHits.some(a=>Math.abs(a-bapho.damage*1.5)>1e-6))throw Error('Dark trail ticks are not 1.5x attack: '+trailHits+' vs '+bapho.damage);
+    const chargeCheck={travelled:Math.round(travelled),onTrail,afterFade,trailTick:trailHits[0],attack:bapho.damage};
+    // Baphomet's own summon calls up Baphomet Jr. three times as strong as a wave one.
+    const children=w.bossBrain(bapho).skills.find(skill=>skill.name==='¡Hijos míos!');
+    if(!children)throw Error('Baphomet has no summon skill');
+    const known=new Set(w.enemies);
+    children.run(w,bapho,{aim:()=>w.player,rnd:()=>.5});
+    const summoned=w.enemies.filter(e=>!known.has(e)&&e.def.id==='baphomet_jr');
+    const wave=w.spawnEnemy('baphomet_jr',(1+w.waveTime/(w.script.hpGrowth??240))*w.mobHp,false,{x:bapho.x,y:bapho.y});
+    const summonPower={count:summoned.length,hp:summoned.map(e=>e.maxHp/wave.maxHp),damage:summoned.map(e=>e.damage/wave.damage),marked:summoned.every(e=>e.summonPower===3),wavePower:wave.summonPower??1};
+    if(summonPower.count!==3||summonPower.hp.concat(summonPower.damage).some(r=>Math.abs(r-3)>.02)||!summonPower.marked||summonPower.wavePower!==1)throw Error('Summoned Baphomet Jr. are not three times as strong: '+JSON.stringify(summonPower));
     w.renderWorld();
-    return {map:w.map.name,mobs:mobs.length,mobKinds:[...new Set(mobs.map(e=>e.def.id))],damage,baphometJr:juniors};
+    // Labyrinth counts its residents as Lv 48–52, so a Lv 48 character earns full, stage-scaled base EXP from a Stem Worm.
+    const worm=w.spawnEnemy('stem_worm',1,false,{x:w.player.x+60,y:w.player.y});
+    w.charExp.level=48;const wormBefore=w.charExp.base;w.killEnemy(worm);
+    const wormExp=w.charExp.base-wormBefore,wormFull=worm.def.exp*w.charExp.baseMult*w.script.mobExp;
+    if(Math.abs(wormExp-wormFull)>1e-6)throw Error('Stem Worm EXP was not at full rate: '+wormExp+' of '+wormFull);
+    if(levels.vagabond_wolf!==50||levels.ghostring!==51||levels.baphomet!==52)throw Error('Labyrinth boss levels: '+JSON.stringify(levels));
+    return {map:w.map.name,mobs:mobs.length,mobKinds:[...new Set(mobs.map(e=>e.def.id))],damage,baphometJr:juniors,levels,wormExp,summonPower,charge:chargeCheck};
   });
   await page.waitForTimeout(1500);
   await page.screenshot({path:fileURLToPath(new URL('labyrinth.png',results))});
   await page.evaluate(()=>window.__roTest.close());
   console.log('Labyrinth:',JSON.stringify(report.labyrinth));
+  report.glastHeim=await page.evaluate(async()=>{
+    const t=window.__roTest;t.close();
+    const stage=t.stage('glast_heim');
+    if(stage?.map!=='gl_chyard'||stage.bosses.map(b=>b.id).join()!=='abysmal_knight,skeleton_general,dark_lord')throw Error('Glast Heim stage definition is incomplete');
+    // Glast Heim follows Labyrinth Forest in the solo stage picker and unlocks after Baphomet at GS 460.
+    const index=t.We.findIndex(s=>s.id==='glast_heim');
+    if(t.We[index-1]?.id!=='labyrinth'||!t.We[index].map)throw Error('Glast Heim is not open right after Labyrinth Forest');
+    const gated=t.make('knight','glast-heim-gate'),gate=gs=>t.Ym(gated,index,gs);
+    if(gate(460).unlocked)throw Error('Glast Heim opened before Baphomet was beaten');
+    gated.mvpsDefeated=['baphomet'];
+    if(gate(459).unlocked||!gate(460).unlocked)throw Error('Glast Heim does not unlock at GS 460 after Baphomet');
+    const c=t.make('knight');await t.start(c,undefined,{...t.An,bank:1},'glast_heim');
+    const w=t.getWorld();await w.world3d.whenReady();w.god=true;
+    if(w.map.name!=='gl_chyard'||!w.walk)throw Error('Glast Heim map did not load');
+    if(w.script.bgm!=='glast_heim')throw Error('Glast Heim is not using its native BGM');
+    if(w.script.mood)throw Error('Glast Heim should show the native map without a mood overlay');
+    // Ghoul, Wraith, Khalitzburg, Abysmal Knight and Dark Lord use their own client sprites, untinted.
+    const natives=['ghoul','wraith','khalitzburg','abysmal_knight','dark_lord'];
+    for(const id of natives){
+      const def=t.Xe[id];if(def.sprite||def.tint||def.scale)throw Error(id+' still borrows a recoloured sprite');
+      if(!t.scene().sheets.get(id))throw Error(id+' sprite was not preloaded');
+    }
+    w.waveTime=400;
+    for(let tick=0;tick<600;tick++){w.state='playing';w.tick(.05);}
+    const mobs=w.enemies.filter(e=>!e.dead&&!e.def.boss);
+    if(!mobs.some(e=>['ghoul','wraith','khalitzburg'].includes(e.def.id)))throw Error('Glast Heim waves did not spawn its undead');
+    const [x,y]=w.walk.nearestWalkable(w.player.x,w.player.y);
+    const damage={},levels={};
+    for(const id of ['abysmal_knight','skeleton_general','dark_lord']){
+      const boss=w.spawnBoss(id,x+80,y+80);if(!boss)throw Error('Glast Heim boss failed to spawn '+id);
+      damage[id]=boss.damage;levels[id]=boss.def.level;boss.hp=boss.maxHp=1e9;
+    }
+    if(damage.abysmal_knight<damage.dark_lord*.5||damage.skeleton_general<damage.dark_lord*.5)throw Error('Glast Heim mini-bosses were not scaled: '+JSON.stringify(damage));
+    for(let tick=0;tick<1200;tick++){w.state='playing';w.tick(.05);}
+    const lord=w.bosses.find(b=>b.def.id==='dark_lord');
+    const nearest=w.walk.nearestWalkable(lord.x,lord.y);
+    if(!Number.isFinite(lord.x)||Math.hypot(nearest[0]-lord.x,nearest[1]-lord.y)>90)throw Error('Dark Lord left the castle');
+    const summoned=w.enemies.filter(e=>!e.dead&&['wraith','khalitzburg'].includes(e.def.id)).length;
+    // Glast Heim counts its residents as Lv 52–56, so a Lv 52 character earns full, stage-scaled base EXP from a Skeleton.
+    const skeleton=w.spawnEnemy('skeleton',1,false,{x:w.player.x+60,y:w.player.y});
+    w.charExp.level=52;const before=w.charExp.base;w.killEnemy(skeleton);
+    const skeletonExp=w.charExp.base-before,skeletonFull=skeleton.def.exp*w.charExp.baseMult*w.script.mobExp;
+    if(Math.abs(skeletonExp-skeletonFull)>1e-6)throw Error('Skeleton EXP was not at full rate: '+skeletonExp+' of '+skeletonFull);
+    if(levels.abysmal_knight!==54||levels.skeleton_general!==55||levels.dark_lord!==56)throw Error('Glast Heim boss levels: '+JSON.stringify(levels));
+    w.renderWorld();
+    return {map:w.map.name,mobs:mobs.length,mobKinds:[...new Set(mobs.map(e=>e.def.id))],damage,levels,summoned,skeletonExp};
+  });
+  await page.waitForTimeout(1500);
+  await page.screenshot({path:fileURLToPath(new URL('glast-heim.png',results))});
+  await page.evaluate(()=>window.__roTest.close());
+  console.log('Glast Heim:',JSON.stringify(report.glastHeim));
+  // Average base EXP per regular kill keeps rising from Goblin Throne through the fork stages.
+  report.stageExp=await page.evaluate(()=>{const t=window.__roTest;return ['goblin_throne','pyramid','orc_village','labyrinth','glast_heim'].map(id=>{const stage=t.stage(id),ids=[...new Set(stage.waves.flatMap(w=>w.pool))].filter(m=>t.Xe[m]&&!t.Xe[m].boss);return {id,exp:ids.reduce((sum,m)=>sum+t.Xe[m].exp,0)/ids.length*(stage.mobExp??1)};});});
+  for(let i=1;i<report.stageExp.length;i++)assert.ok(report.stageExp[i].exp>report.stageExp[i-1].exp*1.08,`${report.stageExp[i].id} gives less EXP per kill than ${report.stageExp[i-1].id}: ${JSON.stringify(report.stageExp)}`);
+  console.log('EXP per regular kill:',JSON.stringify(report.stageExp));
 
 
   report.hardBosses=await page.evaluate(async()=>{
     const t=window.__roTest,outcomes=[];
-    for(const [stage,id,skill] of [['pyramid','osiris','Anillos de la tumba'],['orc_village','orc_hero','Furia orca'],['labyrinth','baphomet','Rayos del abismo']]){
+    for(const [stage,id,skill] of [['pyramid','osiris','Anillos de la tumba'],['orc_village','orc_hero','Furia orca'],['labyrinth','baphomet','Rayos del abismo'],['glast_heim','dark_lord','Juicio oscuro']]){
       t.close();
       const c=t.make('knight');await t.start(c,undefined,{...t.An,bank:1,bossUp:1},stage);
       const w=t.getWorld();await w.world3d.whenReady();
@@ -554,13 +666,16 @@ try {
       const brain=w.bossBrain(boss);w.bossBrains.delete(boss);
       const extra=brain.skills.find(k=>k.name===skill);
       if(!extra)throw Error('Missing stronger-boss skill '+skill);
-      const before=w.hp;
+      const before=w.hp;let lost=0;
       boss.busyUntil=w.time+extra.run(w,boss,{aim:()=>({x,y}),rnd:()=>.25});
-      for(let tick=0;tick<120;tick++){w.state='playing';w.player.x=x;w.player.y=y;w.tick(.05);}
+      // Sum the drops tick by tick: a level-up heal (30% of max HP) can otherwise
+      // cancel a 30%-of-max-HP stronger-boss hit before the end of the window.
+      for(let tick=0;tick<120;tick++){const hp=w.hp;w.state='playing';w.player.x=x;w.player.y=y;w.tick(.05);lost+=Math.max(0,hp-w.hp);}
       const nearest=w.walk.nearestWalkable(boss.x,boss.y);
       if(!Number.isFinite(boss.x)||Math.hypot(nearest[0]-boss.x,nearest[1]-boss.y)>90)throw Error(id+' left the map');
-      if(!(w.hp<before))throw Error(skill+' never hit the player');
-      outcomes.push({stage,id,skill,skills:brain.skills.length,hpLost:+(1-w.hp/before).toFixed(2)});
+      // Only a stronger-boss skill sets this per-boss hit timer, so wave monsters cannot pass for it.
+      if(!(lost>0&&t.getSpecialHitUntil(boss)>0))throw Error(skill+' never hit the player');
+      outcomes.push({stage,id,skill,skills:brain.skills.length,hpLost:+(lost/before).toFixed(2)});
       t.close();
     }
     return outcomes;

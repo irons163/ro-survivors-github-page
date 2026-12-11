@@ -265,7 +265,12 @@
     "mantis": "sprites/labyrinth/mantis.json",
     "stem_worm": "sprites/labyrinth/stem_worm.json",
     "killer_mantis": "sprites/labyrinth/killer_mantis.json",
-    "baphomet_jr": "sprites/labyrinth/baphomet_jr.json"
+    "baphomet_jr": "sprites/labyrinth/baphomet_jr.json",
+    "ghoul": "sprites/glast_heim/ghoul.json",
+    "wraith": "sprites/glast_heim/wraith.json",
+    "khalitzburg": "sprites/glast_heim/khalitzburg.json",
+    "abysmal_knight": "sprites/glast_heim/abysmal_knight.json",
+    "dark_lord": "sprites/glast_heim/dark_lord.json"
   },
   "icons": {
     "job_knight": "icons/job_knight.png",
@@ -2202,7 +2207,32 @@
     "labyrinth_baphomet__breath": "sounds/labyrinth/labyrinth_baphomet__breath.wav",
     "labyrinth_baphomet__attack": "sounds/labyrinth/labyrinth_baphomet__attack.wav",
     "labyrinth_baphomet__damage": "sounds/labyrinth/labyrinth_baphomet__damage.wav",
-    "labyrinth_baphomet__die": "sounds/labyrinth/labyrinth_baphomet__die.wav"
+    "labyrinth_baphomet__die": "sounds/labyrinth/labyrinth_baphomet__die.wav",
+    "glast_heim_ghoul_step1": "sounds/ghoul_step1.wav",
+    "glast_heim_ghoul_step2": "sounds/ghoul_step2.wav",
+    "glast_heim_ghoul_attack3": "sounds/ghoul_attack3.wav",
+    "glast_heim_ghoul_attack4": "sounds/ghoul_attack4.wav",
+    "glast_heim_monster_zombie": "sounds/glast_heim/glast_heim_monster_zombie.wav",
+    "glast_heim_ghoul_damage": "sounds/ghoul_damage.wav",
+    "glast_heim_ghoul_die1": "sounds/ghoul_die1.wav",
+    "glast_heim_ghoul_die2": "sounds/ghoul_die2.wav",
+    "glast_heim_wraith_attack": "sounds/glast_heim/glast_heim_wraith_attack.wav",
+    "glast_heim_wraith_die": "sounds/glast_heim/glast_heim_wraith_die.wav",
+    "glast_heim_khalitzburg_move": "sounds/glast_heim/glast_heim_khalitzburg_move.wav",
+    "glast_heim_khalitzburg_attack": "sounds/glast_heim/glast_heim_khalitzburg_attack.wav",
+    "glast_heim_monster_metal": "sounds/glast_heim/glast_heim_monster_metal.wav",
+    "glast_heim__attack_dagger": "sounds/attack_dagger.wav",
+    "glast_heim_khalitzburg_die": "sounds/glast_heim/glast_heim_khalitzburg_die.wav",
+    "glast_heim_knight_of_abyss_stand": "sounds/glast_heim/glast_heim_knight_of_abyss_stand.wav",
+    "glast_heim_knight_of_abyss_move": "sounds/glast_heim/glast_heim_knight_of_abyss_move.wav",
+    "glast_heim_knight_of_abyss_attack1": "sounds/glast_heim/glast_heim_knight_of_abyss_attack1.wav",
+    "glast_heim_knight_of_abyss_attack2": "sounds/glast_heim/glast_heim_knight_of_abyss_attack2.wav",
+    "glast_heim_monster_clothes": "sounds/monster_clothes.wav",
+    "glast_heim_knight_of_abyss_die": "sounds/glast_heim/glast_heim_knight_of_abyss_die.wav",
+    "glast_heim_dark_lord_stand": "sounds/glast_heim/glast_heim_dark_lord_stand.wav",
+    "glast_heim_dark_lord_attack": "sounds/glast_heim/glast_heim_dark_lord_attack.wav",
+    "glast_heim_dark_lord_damage": "sounds/glast_heim/glast_heim_dark_lord_damage.wav",
+    "glast_heim_dark_lord_die": "sounds/glast_heim/glast_heim_dark_lord_die.wav"
   },
   "bgm": {
     "field": "bgm/field.mp3",
@@ -2220,7 +2250,8 @@
     "geffen": "bgm/geffen.mp3",
     "orc_village": "bgm/orc_village.mp3",
     "labyrinth": "bgm/labyrinth.mp3",
-    "pyramid": "bgm/pyramid.mp3"
+    "pyramid": "bgm/pyramid.mp3",
+    "glast_heim": "bgm/glast_heim.mp3"
   },
   "maps": {
     "prt_fild08": "maps/prt_fild08/map.json",
@@ -2244,7 +2275,8 @@
     "gef_fild09_sur": "maps/gef_fild09_sur/map.json",
     "pyramid": "maps/pyramid/map.json",
     "gef_fild10": "maps/gef_fild10/map.json",
-    "prt_maze02": "maps/prt_maze02/map.json"
+    "prt_maze02": "maps/prt_maze02/map.json",
+    "gl_chyard": "maps/gl_chyard/map.json"
   },
   "characters": {
     "bodies": {
