@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "manifestHash": "f8af19ca9159ef12e80ec15c368338c4b10b837ec3d1695ff26fbc840cd3246d",
+  "entries": 2408,
+  "packs": [
+    {
+      "file": "packs/startup-59cddab98d623205.json",
+      "sha256": "59cddab98d623205b1435ba785a15873d84bae3c761ef4ecae70120377684f3f"
+    },
+    {
+      "file": "packs/startup-22a0c8be035bb84c.json",
+      "sha256": "22a0c8be035bb84c3b3c873fadec55bc8d988f4a9ad98b2e3ee1f762ff60ca49"
+    },
+    {
+      "file": "packs/startup-af12cab67b85d147.json",
+      "sha256": "af12cab67b85d14748470766e18dbc2000bf3aaa2b24eef14a09a1f6264f8e24"
+    },
+    {
+      "file": "packs/startup-98b26eb5a5edf319.json",
+      "sha256": "98b26eb5a5edf319fee3486792878bca5babda195d38dee1f6b26c89d0e6382d"
+    },
+    {
+      "file": "packs/startup-f5859d60c1c48f79.json",
+      "sha256": "f5859d60c1c48f7962703a1c1cd017190a46d5e7e7858febfa5d4047039432d3"
+    },
+    {
+      "file": "packs/startup-bba1359fe0230006.json",
+      "sha256": "bba1359fe0230006ee7687a1f20125a28290191091a77bd6d95bb5907e4c9a34"
+    },
+    {
+      "file": "packs/startup-9539ed46b4a463f3.json",
+      "sha256": "9539ed46b4a463f32b9e9176ba402bcbca4a84db89a9828e0dd3746818d6ec48"
+    },
+    {
+      "file": "packs/startup-ca197bb084c5607d.json",
+      "sha256": "ca197bb084c5607da8848ce30cc7775ec8c345e552c666e6cdac529ef727998f"
+    }
+  ]
+}
