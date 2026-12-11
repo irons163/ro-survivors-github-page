@@ -314,6 +314,13 @@ export async function mountStandaloneParty({actions,profile,showDialog,hideDialo
       return client.start()!==false;
     },
     editingCharacter(){if(client&&room?.phase==="lobby")client.ready(false);},
+    // Another NPC (the special dungeon's world boss) sets the party's trip for the
+    // leader. Readiness resets, as with the map picker; the party window opens.
+    setTrip(trip,text="已更新隊伍目標，請所有隊員重新準備。"){
+      if(!client||!room||room.quickQueue||room.phase!=="lobby"||room.leader!==client.me||connection!=="online"||busy||starting||destroyed)return false;
+      if(!client.setTrip(trip))return false;
+      error="";notice=text;opened=true;render();return true;
+    },
     destroy(){destroyed=true;quickAbort?.abort();quickButton.remove();pvpEditor?.close();changed();window.removeEventListener("hashchange",receiveInvitation);button.remove();actions.classList.remove("has-party");headingObserver?.disconnect();window.removeEventListener("resize",placeActions);actions.style.removeProperty("--town-heading-bottom");if(!starting)client?.close();},
   });
 }
