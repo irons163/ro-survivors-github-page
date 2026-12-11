@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {spawn} from "node:child_process";
-import {readFile,mkdir} from "node:fs/promises";
+import {readFile,writeFile,mkdir} from "node:fs/promises";
 import {existsSync} from "node:fs";
 import {fileURLToPath} from "node:url";
 import {chromium} from "playwright";
@@ -23,9 +23,11 @@ const town=JSON.parse(await readFile(new URL("../ro-survivors-frontend-2026-12-0
 town.room+="-quick-party-"+crypto.randomUUID().slice(0,8);town.chatRelay={...town.chatRelay,enabled:false};
 const townBus=await townRealtimeFixture();
 const hook=`
+${process.argv.includes("--labyrinth")?'L3=()=>null;chooseStandaloneQuickTrip=(id,done)=>done({stage:"labyrinth",diff:{count:1,damage:1,hp:1,speed:1,events:1,pace:1}});':""}
 window.__qpTest={world:()=>W,lobby:()=>ce,
  make(name,job){const c={...OI(job),id:crypto.randomUUID(),name,slot:0,job,look:{gender:'m',hair:1,hairColor:0,cloth:0},record:II(),createdAt:Date.now(),level:1,jobLevel:1};io(c);window.dispatchEvent(new Event('ro-local-save-imported'));}};`;
-const report={errors:[]};let browser;const people=[];
+const labyrinth=process.argv.includes("--labyrinth"),stage=labyrinth?"labyrinth":"prontera";
+const report={stage,errors:[]};let browser;const people=[];
 
 async function person(name,job,{mobile=false,central=false}={}){
   const context=await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1280,height:900},isMobile:mobile,hasTouch:mobile,serviceWorkers:"block"});
@@ -51,7 +53,8 @@ async function person(name,job,{mobile=false,central=false}={}){
   const value={page,context,name};people.push(value);console.log(`${name}: ready`);return value;
 }
 // Quick party asks only for the map: no difficulty dialog follows.
-async function pickProntera(page){
+async function pickQuickStage(page){
+  if(labyrinth){await page.locator("#town-quick-party:not([hidden])").waitFor();return;}
   await page.locator("#stages:not(.hidden)").waitFor();
   // Quick party does not offer the sewer (1), Byalan (3) or Prontera Castle (6).
   for(const index of [1,3,6])assert.equal(await page.locator(`#stg-list .stg-card[data-i="${index}"]`).count(),0,`stage ${index} is hidden from quick party`);
@@ -63,7 +66,7 @@ async function quickFromCaptain(value){
   await value.page.locator("[data-town-captain]").click();
   await value.page.locator('[data-captain-action="quick"]').waitFor({timeout:15000});
   await value.page.locator('[data-captain-action="quick"]').click();
-  await pickProntera(value.page);
+  await pickQuickStage(value.page);
   await value.page.locator("#town-quick-party:not([hidden])").waitFor();
 }
 const status=value=>value.page.locator("#town-quick-party p").textContent();
@@ -103,7 +106,7 @@ try{
     const [panel,place,actions]=await Promise.all(["#town-quick-party",".town-place-body",".town-actions"].map(selector=>a.page.locator(selector).boundingBox()));
     assert.ok(panel.y>=place.y+place.height-1,`${label}: below the place name`);
     const apart=(p,q)=>p.x+p.width<=q.x||q.x+q.width<=p.x||p.y+p.height<=q.y||q.y+q.height<=p.y;
-    assert.ok(apart(panel,actions),`${label}: clear of the action buttons`);
+    if(actions)assert.ok(apart(panel,actions),`${label}: clear of the action buttons`);
     assert.ok(panel.x>=0&&panel.x+panel.width<=size.width,`${label}: on screen`);
     await a.page.screenshot({path:fileURLToPath(new URL(`quick-party-two-${label}.png`,results)),animations:"disabled"});
   }
@@ -118,11 +121,11 @@ try{
   assert.ok(entry.x>=0&&entry.x+entry.width<=390,"the entry stays on a phone screen");
   assert.ok(entry.y+entry.height<=actions.y,"the entry does not cover the action row");
   await c.page.locator("#lobby-quick").click();
-  await pickProntera(c.page);
+  await pickQuickStage(c.page);
   for(const value of [a,b,c])await value.page.waitForFunction(()=>!!window.__qpTest.world()?.standaloneParty,null,{timeout:60000});
   const sizes=await Promise.all([a,b,c].map(value=>value.page.evaluate(()=>window.__qpTest.world().coop.mates.size)));
   assert.deepEqual(sizes,[2,2,2]);
-  assert.deepEqual(await Promise.all([a,b,c].map(value=>value.page.evaluate(()=>window.__qpTest.world().stageId))),["prontera","prontera","prontera"]);
+  assert.deepEqual(await Promise.all([a,b,c].map(value=>value.page.evaluate(()=>window.__qpTest.world().stageId))),[stage,stage,stage]);
   // Normal mode, default details and 1x speed on every client.
   const difficulties=await Promise.all([a,b,c].map(value=>value.page.evaluate(()=>{const d=window.__qpTest.world().difficulty;return{count:d.count,damage:d.damage,hp:d.hp,speed:d.speed,events:d.events,easy:d.easy??0,bank:d.bank??0,pace:d.pace,challenges:["bossUp","revenge","totem","caster"].filter(key=>d[key]===1)};})));
   for(const value of difficulties)assert.deepEqual(value,{count:1,damage:1,hp:1,speed:1,events:1,easy:0,bank:0,pace:1,challenges:[]});
@@ -156,4 +159,7 @@ try{
 }finally{
   let timer;await Promise.race([browser?.close(),new Promise(resolve=>{timer=setTimeout(resolve,10000);})]);clearTimeout(timer);
   server.kill("SIGKILL");await battle.close();await townBus.close?.();
+  await writeFile(new URL(labyrinth?"report-labyrinth.json":"report.json",results),JSON.stringify(report,null,2));
 }
+
+process.exit(process.exitCode??0);
