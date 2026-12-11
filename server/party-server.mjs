@@ -431,7 +431,7 @@ export function createPartyServer({worldBoss=null,worldBossIdentity=anonymousWor
   const worldBossSave=setInterval(()=>{try{worldBoss?.tick();worldBoss?.save();}catch(error){log(`world boss save failed: ${error.message}`);}},10000);worldBossSave.unref();
   return {server,rooms,
     async listen(port=0,host="127.0.0.1"){await new Promise((resolve,reject)=>{server.once("error",reject);server.listen(port,host,resolve);});return `http://${host}:${server.address().port}`;},
-    async close(){clearInterval(sweep);clearInterval(pvpTick);clearInterval(worldBossSave);try{worldBoss?.save();}catch{}for(const ws of sockets.clients)ws.terminate();await new Promise(resolve=>sockets.close(resolve));await new Promise(resolve=>server.close(resolve));},
+    async close(){clearInterval(sweep);clearInterval(pvpTick);clearInterval(worldBossSave);for(const ws of sockets.clients)ws.terminate();await new Promise(resolve=>sockets.close(resolve));await new Promise(resolve=>server.close(resolve));try{worldBoss?.save();}catch{}},
   };
 }
 
