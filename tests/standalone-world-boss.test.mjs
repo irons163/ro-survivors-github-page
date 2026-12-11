@@ -6,10 +6,13 @@ import { join } from "node:path";
 import { createWorldBoss } from "../server/world-boss.mjs";
 import { createPartyServer } from "../server/party-server.mjs";
 import {
-  WORLD_BOSS_MAX_POINTS_PER_SEC, WORLD_BOSS_RESERVE, WORLD_BOSS_PLAYER_SHARE, WORLD_BOSS_OVERFLOW_RATE, worldBossWindow,
+  WORLD_BOSS_MAX_POINTS_PER_SEC, WORLD_BOSS_RESERVE, WORLD_BOSS_RUN_SECS, WORLD_BOSS_FEED_KEEP, WORLD_BOSS_FEED_SHOWN, WORLD_BOSS_PLAYER_SHARE, WORLD_BOSS_OVERFLOW_RATE, worldBossWindow,
   worldBossPhase, worldBossPoints, worldBossPoolTake, nextWorldBossPool, validWorldBossRequest,
 } from "../ro-survivors-frontend-2026-12-02/standalone-world-boss-protocol.js";
-import { createWorldBossRun, worldBossPlayerId, worldBossPanelHtml, armWorldBossRun, disarmWorldBossRun, claimWorldBossRun } from "../ro-survivors-frontend-2026-12-02/standalone-world-boss.js";
+import {
+  createWorldBossRun, worldBossPlayerId, worldBossPanelHtml, armWorldBossRun, disarmWorldBossRun, claimWorldBossRun,
+  worldBossFeedReader, worldBossFeedText, worldBossResultHtml,
+} from "../ro-survivors-frontend-2026-12-02/standalone-world-boss.js";
 
 // 2026-12-11 12:30 Taiwan time is 04:30 UTC.
 const NOON = Date.UTC(2026, 11, 11, 4, 30);
@@ -252,4 +255,138 @@ test("the player id is kept per browser profile and the panel escapes names", ()
   assert.match(html, /&lt;b>/);
   assert.doesNotMatch(html, /<b><b>/);
   assert.match(worldBossPanelHtml(null, { text, escape }), /無法連線/);
+});
+
+test("a world run lasts five minutes from the queen's arrival, and reports may say how often she burrowed", () => {
+  assert.equal(WORLD_BOSS_RUN_SECS, 300);
+  assert.equal(validWorldBossRequest(ask(PID, "run-0001", 1, 5)).burrows, 0);
+  assert.equal(validWorldBossRequest({ ...ask(PID, "run-0001", 1, 1400), burrows: 1 }).burrows, 1);
+  assert.equal(validWorldBossRequest({ ...ask(PID, "run-0001", 1, 1400), burrows: 4 }), null);
+  assert.equal(validWorldBossRequest({ ...ask(PID, "run-0001", 1, 1400), burrows: 1.5 }), null);
+});
+
+test("the event feed tells everyone who joined, who made her burrow, the phases, the last stretch and the last hit", () => {
+  let at = NOON + 6e4;
+  const boss = createWorldBoss({ now: () => at, firstPool: 3000 });
+  boss.report(report(PID, "run-0001", 1, 100, "甲"));
+  // A burrow needs at least the burrow bonus in accepted points.
+  boss.report({ ...report(OTHER, "run-0002", 1, 50, "乙"), burrows: 2 });
+  at += 10000;
+  boss.report({ ...report(OTHER, "run-0002", 2, 1200, "乙"), burrows: 1 });
+  const types = view => view.event.feed.map(entry => entry.type);
+  // 3000 → 2700 (乙's own 300 counts in full, the rest at a quarter): still phase one.
+  assert.deepEqual(types(boss.view()), ["join", "join", "burrow"]);
+  const burrow = boss.view(KEY).event.feed.at(-1);
+  assert.deepEqual({ name: burrow.name, count: burrow.count, mine: burrow.mine }, { name: "乙", count: 1, mine: false });
+  assert.equal(boss.view(`anon:${OTHER}`).event.feed.at(-1).mine, true);
+  // Keys never leave the service; the public view has no "mine" at all.
+  assert.ok(boss.view().event.feed.every(entry => !("key" in entry) && !("mine" in entry)));
+  for (let i = 0; !boss.view().event.result && i < 40; i++) {
+    at += 10000;
+    boss.report(report(`player-${String(i).padStart(14, "0")}`, `run-many-${i}`, 1, 300, `玩家${i}`));
+  }
+  const feed = boss.view().event.feed;
+  assert.equal(feed.filter(entry => entry.type === "phase").map(entry => entry.phase).join(), "2,3");
+  assert.equal(feed.filter(entry => entry.type === "low").length, 1);
+  assert.equal(feed.at(-1).type, "defeated");
+  assert.equal(feed.at(-1).name, boss.view().event.lastHit.name);
+  assert.ok(feed.length <= WORLD_BOSS_FEED_SHOWN);
+  assert.ok(feed.every((entry, index) => index === 0 || entry.id > feed[index - 1].id));
+});
+
+test("an event that runs out says so in the feed, the feed stays short and survives a restart", () => {
+  const folder = mkdtempSync(join(tmpdir(), "world-boss-feed-")), file = join(folder, "state.json");
+  try {
+    let at = NOON + 6e4;
+    const boss = createWorldBoss({ now: () => at, firstPool: 1e6, file });
+    for (let i = 0; i < WORLD_BOSS_FEED_KEEP + 10; i++) boss.report(report(`player-${String(i).padStart(14, "0")}`, `run-feed-${i}`, 1, 1, `玩家${i}`));
+    boss.save();
+    assert.equal(JSON.parse(readFileSync(file, "utf8")).event.feed.length, WORLD_BOSS_FEED_KEEP);
+    at += 1000;
+    const again = createWorldBoss({ now: () => at, firstPool: 1e6, file });
+    assert.equal(again.view().event.feed.at(-1).name, `玩家${WORLD_BOSS_FEED_KEEP + 9}`);
+    at = NOON + 36e5 + 1000;
+    assert.equal(again.view().event.feed.at(-1).type, "escaped");
+  } finally { rmSync(folder, { recursive: true, force: true }); }
+});
+
+test("the battle shows only feed entries that are new and not the player's own", () => {
+  const text = (es, en, zh) => zh, read = worldBossFeedReader();
+  const state = feed => ({ event: { feed } });
+  assert.deepEqual(read(state([{ id: 1, type: "join", name: "舊" }])), []);
+  const fresh = read(state([{ id: 1, type: "join", name: "舊" }, { id: 2, type: "burrow", name: "乙", count: 1 },
+    { id: 3, type: "burrow", name: "我", mine: true }, { id: 4, type: "phase", phase: 3 }]));
+  assert.deepEqual(fresh.map(entry => entry.id), [2, 4]);
+  assert.deepEqual(read(state([{ id: 4, type: "phase", phase: 3 }])), []);
+  assert.equal(worldBossFeedText(fresh[0], text), "乙 讓蟻后鑽回地底");
+  assert.equal(worldBossFeedText({ type: "burrow", name: "乙", count: 2 }, text), "乙 讓蟻后鑽回地底 ×2");
+  assert.equal(worldBossFeedText(fresh[1], text), "全服蟻后進入狂怒！");
+  assert.equal(worldBossFeedText({ type: "phase", phase: 2 }, text), "全服蟻后進入產卵期！");
+  assert.equal(worldBossFeedText({ type: "low" }, text), "全服蟻后只剩 10%！");
+  assert.equal(worldBossFeedText({ type: "defeated", name: "丙" }, text), "丙 給了最後一擊，蟻后倒下了！");
+  assert.equal(worldBossFeedText({ type: "someday" }, text), null);
+});
+
+test("a run sends its burrows with its points, settles its last report and shows its result", async () => {
+  let at = NOON + 6e4;
+  const boss = createWorldBoss({ now: () => at, firstPool: 50000 });
+  boss.report(report(OTHER, "run-0002", 1, 900, "乙"));
+  const sent = [];
+  let release;
+  const fetchImpl = async (url, { body }) => {
+    const value = JSON.parse(body);
+    sent.push(value);
+    if (value.seq === 1) await new Promise(resolve => { release = resolve; });
+    const asked = validWorldBossRequest(value), key = `${asked.kind}:${asked.id}`;
+    const result = asked.run ? boss.report({ ...asked, key }) : null;
+    return { ok: true, status: 200, json: async () => ({ ...boss.view(key), ...result ? { report: result } : {} }) };
+  };
+  const random = { getRandomValues: array => array.fill(3) };
+  const run = createWorldBossRun({ endpoint: "http://127.0.0.1/world-boss", pid: PID, name: "測試", job: "knight", view: boss.view(KEY), fetchImpl, random });
+  run.add(600); run.add(200); run.burrow();
+  const first = run.flush();
+  // A report is in flight: flushing again waits for it instead of sending another.
+  assert.equal(run.flush(), first);
+  run.add(150);
+  const settled = run.settle();
+  await new Promise(resolve => setImmediate(resolve));
+  release();
+  await settled;
+  assert.deepEqual(sent.map(body => [body.seq, body.points, body.burrows]), [[1, 800, 1], [2, 150, undefined]]);
+  assert.equal(run.state.me.points, 950);
+  assert.equal(boss.view().event.feed.filter(entry => entry.type === "burrow").length, 1);
+  run.ended = "time";
+  const text = (es, en, zh) => zh;
+  const html = worldBossResultHtml(run, text);
+  assert.match(html, /本場時間到/);
+  assert.match(html, /本場討伐點<\/span><b>950/);
+  assert.match(html, /累積討伐點<\/span><b>950/);
+  assert.match(html, /目前名次<\/span><b>#1 \/ 2/);
+  run.ended = "escaped";
+  assert.match(worldBossResultHtml(run, text), /討伐時間結束/);
+});
+
+test("a run belongs to its event: once a newer one opens, it counts as escaped and sends nothing more", async () => {
+  let at = NOON + 6e4;
+  const boss = createWorldBoss({ now: () => at, times: "always", minutes: 60, firstPool: 50000 });
+  const sent = [];
+  const fetchImpl = async (url, { body }) => {
+    const value = JSON.parse(body);
+    sent.push(value);
+    const asked = validWorldBossRequest(value), key = `${asked.kind}:${asked.id}`;
+    const result = asked.run ? boss.report({ ...asked, key }) : null;
+    return { ok: true, status: 200, json: async () => ({ ...boss.view(key), ...result ? { report: result } : {} }) };
+  };
+  const run = createWorldBossRun({ endpoint: "http://127.0.0.1/world-boss", pid: PID, name: "測試", job: "knight", view: boss.view(KEY), fetchImpl,
+    random: { getRandomValues: array => array.fill(5) } });
+  assert.equal(run.over(), null);
+  at += 36e5;
+  await run.flush();
+  assert.notEqual(run.state.event.id, run.eventId);
+  assert.equal(run.over(), "escaped");
+  assert.equal(run.open(), false);
+  run.add(300);
+  await run.flush();
+  assert.ok(sent.every(body => body.run === undefined));
+  assert.equal(boss.view(KEY).me.points, 0);
 });

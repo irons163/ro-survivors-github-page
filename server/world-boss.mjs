@@ -1,7 +1,8 @@
 import { readFileSync, writeFileSync, renameSync } from "node:fs";
 import {
   WORLD_BOSS_FIRST_POOL, WORLD_BOSS_MAX_POINTS_PER_SEC, WORLD_BOSS_RESERVE, WORLD_BOSS_DEFAULT_TIMES,
-  WORLD_BOSS_DEFAULT_MINUTES, worldBossShare, worldBossPhase, worldBossWindow, nextWorldBossPool, worldBossPoolTake,
+  WORLD_BOSS_DEFAULT_MINUTES, WORLD_BOSS_FEED_KEEP, WORLD_BOSS_FEED_SHOWN, WORLD_BOSS_LOW_SHARE, WORLD_BOSS_BURROW_BONUS,
+  worldBossShare, worldBossPhase, worldBossWindow, nextWorldBossPool, worldBossPoolTake,
 } from "../ro-survivors-frontend-2026-12-02/standalone-world-boss-protocol.js";
 
 // The world boss: one shared pool of hunt points per scheduled event. Players
@@ -16,6 +17,10 @@ import {
 // - one counting run at a time: a newer run takes over, the older one is "replaced";
 // - a soft ceiling: beyond WORLD_BOSS_PLAYER_SHARE of the pool, points still rank
 //   but take only WORLD_BOSS_OVERFLOW_RATE off the pool.
+//
+// The event keeps a short feed of what happens in it: a player joins, someone
+// makes the queen burrow, the pool enters a new phase or runs low, the last hit,
+// the escape. Players see the others' entries while they fight.
 //
 // times: ["HH:MM", ...] in Taiwan time, or "always" for back-to-back events (local trials).
 export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIMES, minutes = WORLD_BOSS_DEFAULT_MINUTES,
@@ -57,10 +62,19 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
     dirty = false;
   }
 
-  function finish(result, at) {
+  // Feed entries keep the player key so a view can mark one's own; views never show keys.
+  function say(type, at, player = null, extra = {}) {
+    event.feed ??= [];
+    event.feedSeq = (event.feedSeq ?? 0) + 1;
+    event.feed.push({ id: event.feedSeq, at, type, ...player ? { key: player.key, name: player.name, job: player.job } : {}, ...extra });
+    if (event.feed.length > WORLD_BOSS_FEED_KEEP) event.feed.splice(0, event.feed.length - WORLD_BOSS_FEED_KEEP);
+  }
+
+  function finish(result, at, player = null) {
     if (!event || event.result) return;
     event.result = result;
     event.endedAt = at;
+    say(result, at, player);
     pool = nextWorldBossPool(event.max, { result, minutes: (at - event.startsAt) / 6e4, share: worldBossShare(event.left, event.max) }, minutes);
     dirty = true;
     log(`world boss ${event.id} ${result} left=${Math.round(event.left)}/${event.max} players=${event.players.size} next=${pool}`);
@@ -72,7 +86,7 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
     const { current } = windowAt(at);
     if (current && current.id !== event?.id) {
       event = { id: current.id, startsAt: current.startsAt, endsAt: current.endsAt, max: pool, left: pool,
-        result: null, endedAt: null, lastHit: null, players: new Map() };
+        result: null, endedAt: null, lastHit: null, players: new Map(), feed: [], feedSeq: 0, low: false };
       dirty = true;
       log(`world boss ${event.id} opened pool=${pool}`);
     }
@@ -92,14 +106,18 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
     return { ...base,
       event: { id: event.id, startsAt: event.startsAt, endsAt: event.endsAt, max: event.max, left: Math.round(event.left),
         share, phase: worldBossPhase(share), result: event.result, endedAt: event.endedAt, lastHit: event.lastHit,
-        players: ranked.length, top: ranked.slice(0, 10).map(({ name, job, points }) => ({ name, job, points: Math.floor(points) })) },
+        players: ranked.length, top: ranked.slice(0, 10).map(({ name, job, points }) => ({ name, job, points: Math.floor(points) })),
+        feed: (event.feed ?? []).slice(-WORLD_BOSS_FEED_SHOWN).map(({ key: who, ...entry }) =>
+          key && who !== undefined ? { ...entry, mine: who === resolve(key) } : entry) },
       me: !key ? null : own ? { points: Math.floor(own.points), pooled: Math.floor(own.pooled), rank: ranked.indexOf(own) + 1 || null }
         : { points: 0, pooled: 0, rank: null } };
   }
 
   // A report: points since the run's last accepted report. Sequence numbers only
   // go up, so a retried report is acknowledged without being counted twice.
-  function report({ key, name, job, run: runId, seq, points }, at = now()) {
+  // burrows: how many times the queen burrowed since the last report; it only
+  // feeds the event's feed, and needs at least the burrow bonus in accepted points.
+  function report({ key, name, job, run: runId, seq, points, burrows = 0 }, at = now()) {
     tick(at);
     if (!event || event.result || at < event.startsAt) return { accepted: 0, pooled: 0, reason: "closed" };
     key = resolve(key);
@@ -109,6 +127,8 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
       player = { key, ids: [key], name, job, points: 0, pooled: 0, firstAt: at,
         tokens: WORLD_BOSS_RESERVE, refilledAt: at, active: null, runs: new Map() };
       event.players.set(key, player);
+      player.name = name; player.job = job;
+      say("join", at, player);
     }
     player.name = name; player.job = job;
     let run = player.runs.get(runId);
@@ -126,12 +146,19 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
     player.refilledAt = at;
     const accepted = Math.max(0, Math.min(points, player.tokens));
     const pooled = worldBossPoolTake(accepted, player.pooled, event.max, event.left);
+    const phase = worldBossPhase(worldBossShare(event.left, event.max));
     player.tokens -= accepted;
     run.points += accepted; player.points += accepted; player.pooled += pooled; event.left -= pooled;
+    const burrowed = accepted >= WORLD_BOSS_BURROW_BONUS ? burrows : 0;
+    if (burrowed > 0) say("burrow", at, player, { count: burrowed });
     if (event.left <= 1e-6) {
       event.left = 0;
       event.lastHit = { name: player.name, job: player.job };
-      finish("defeated", at);
+      finish("defeated", at, player);
+    } else {
+      const share = worldBossShare(event.left, event.max), next = worldBossPhase(share);
+      if (next > phase) say("phase", at, player, { phase: next });
+      if (!event.low && share <= WORLD_BOSS_LOW_SHARE) { event.low = true; say("low", at, player); }
     }
     return { accepted, pooled, reason: accepted < points ? "capped" : pooled < accepted ? "ceiling" : "ok" };
   }

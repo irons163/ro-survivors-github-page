@@ -21,6 +21,18 @@ export const WORLD_BOSS_OVERFLOW_RATE = .25;
 // service turns {kind, id} into its player key ("anon:…", "account:…").
 export const WORLD_BOSS_KINDS = Object.freeze(["anon", "account"]);
 export const WORLD_BOSS_REPORT_SECS = 2;
+// One world run lasts this long from the queen's arrival; then she burrows away
+// and the run is settled. Another run can start straight away.
+export const WORLD_BOSS_RUN_SECS = 300;
+// The service keeps the latest happenings of an event (who made the queen burrow,
+// phase changes, the last hit) so every player sees that others are fighting too.
+export const WORLD_BOSS_FEED_KEEP = 30;
+export const WORLD_BOSS_FEED_SHOWN = 12;
+// The shared pool is announced once when it drops to this share.
+export const WORLD_BOSS_LOW_SHARE = .1;
+// Burrows one report may claim; each needs a full bar of damage, so a couple per
+// two-second report is already generous.
+export const WORLD_BOSS_MAX_BURROWS = 3;
 // Phases of the shared pool, the same thresholds as the practice queen's HP.
 export const WORLD_BOSS_PHASES = Object.freeze({ eggs: .66, enraged: .33 });
 export const WORLD_BOSS_FIRST_POOL = 100000;
@@ -63,7 +75,9 @@ export function validWorldBossRequest(value) {
   if (!RUN.test(value.run) || !Number.isSafeInteger(value.seq) || value.seq < 1 || value.seq > 1e6) return null;
   if (typeof value.points !== "number" || !Number.isFinite(value.points) || value.points < 0 || value.points > 1e6) return null;
   if (!request.name) return null;
-  return { ...request, run: value.run, seq: value.seq, points: value.points };
+  const burrows = value.burrows ?? 0;
+  if (!Number.isSafeInteger(burrows) || burrows < 0 || burrows > WORLD_BOSS_MAX_BURROWS) return null;
+  return { ...request, run: value.run, seq: value.seq, points: value.points, burrows };
 }
 
 // The next event's pool follows how the last one went: a quick kill makes the
