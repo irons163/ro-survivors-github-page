@@ -2244,7 +2244,8 @@
     "gef_fild09_sur": "maps/gef_fild09_sur/map.json",
     "pyramid": "maps/pyramid/map.json",
     "gef_fild10": "maps/gef_fild10/map.json",
-    "prt_maze02": "maps/prt_maze02/map.json"
+    "prt_maze02": "maps/prt_maze02/map.json",
+    "glast_01": "maps/glast_01/map.json"
   },
   "characters": {
     "bodies": {

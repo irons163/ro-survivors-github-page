@@ -52,11 +52,12 @@ test("past the cap, job EXP halves per level on stages of the character's own jo
   assert.ok(jobMultiplier("payon_cave", 2, 1) < 0.0011);
 });
 
-test("second-job caps rise along the tier 3 stage order with Orc Village at Job Lv 42 and Labyrinth Forest at 46", () => {
+test("second-job caps rise along the tier 3 stage order with Orc Village at Job Lv 42, Labyrinth Forest at 46 and Glast Heim at 50", () => {
   const caps = stages.filter(stage => stage.tier === 3).map(stage => [stage.id, jobCap(stage.id)]);
-  assert.deepEqual(caps.map(([id]) => id), ["geffen", "goblin_camp", "goblin_throne", "pyramid", "orc_village", "labyrinth"]);
+  assert.deepEqual(caps.map(([id]) => id), ["geffen", "goblin_camp", "goblin_throne", "pyramid", "orc_village", "labyrinth", "glast_heim"]);
   for (let i = 1; i < caps.length; i++) assert.ok(caps[i][1] > caps[i - 1][1], `${caps[i][0]} cap must exceed ${caps[i - 1][0]}`);
   assert.equal(jobCap("orc_village"), 42);
   assert.equal(jobCap("labyrinth"), 46);
+  assert.equal(jobCap("glast_heim"), 50);
   assert.match(main, /stageJobRank\(t\.id\)>=2\?S\("2ª clase ","2nd job ","二轉 ","2ª classe ","二次職 "\):""/);
 });

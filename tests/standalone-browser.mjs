@@ -362,7 +362,7 @@ try {
   report.bosses=await page.evaluate(async()=>{
     const t=window.__roTest;
     const outcomes=[];
-    for(const id of ['gef_dragon_fly','goblin_steamrider','osiris','orc_hero','baphomet']){
+    for(const id of ['gef_dragon_fly','goblin_steamrider','osiris','orc_hero','baphomet','abysmal_knight','dark_lord']){
       for(const position of ['center','edge']){
         const c=t.make('knight');await t.start(c,undefined,{...t.An,bank:1},'mvp_arena');
         const w=t.getWorld();await w.world3d.whenReady();w.god=true;w.nextBoss=w.script.bosses.length;
@@ -385,7 +385,7 @@ try {
         w.renderWorld();outcomes.push({id,position,skills:brain.skills.length});t.close();
       }
     }
-    for(const id of ['osiris','orc_hero','baphomet'])if(!t.stage('mvp_arena').bosses.some(b=>b.id===id))throw Error(id+' missing from the MVP challenge');
+    for(const id of ['osiris','orc_hero','baphomet','dark_lord'])if(!t.stage('mvp_arena').bosses.some(b=>b.id===id))throw Error(id+' missing from the MVP challenge');
     return outcomes;
   });
 
@@ -595,15 +595,61 @@ try {
   await page.screenshot({path:fileURLToPath(new URL('labyrinth.png',results))});
   await page.evaluate(()=>window.__roTest.close());
   console.log('Labyrinth:',JSON.stringify(report.labyrinth));
+  report.glastHeim=await page.evaluate(async()=>{
+    const t=window.__roTest;t.close();
+    const stage=t.stage('glast_heim');
+    if(stage?.map!=='glast_01'||stage.bosses.map(b=>b.id).join()!=='abysmal_knight,skeleton_general,dark_lord')throw Error('Glast Heim stage definition is incomplete');
+    // Glast Heim follows Labyrinth Forest in the solo stage picker and unlocks after Baphomet at GS 460.
+    const index=t.We.findIndex(s=>s.id==='glast_heim');
+    if(t.We[index-1]?.id!=='labyrinth'||!t.We[index].map)throw Error('Glast Heim is not open right after Labyrinth Forest');
+    const gated=t.make('knight','glast-heim-gate'),gate=gs=>t.Ym(gated,index,gs);
+    if(gate(460).unlocked)throw Error('Glast Heim opened before Baphomet was beaten');
+    gated.mvpsDefeated=['baphomet'];
+    if(gate(459).unlocked||!gate(460).unlocked)throw Error('Glast Heim does not unlock at GS 460 after Baphomet');
+    const c=t.make('knight');await t.start(c,undefined,{...t.An,bank:1},'glast_heim');
+    const w=t.getWorld();await w.world3d.whenReady();w.god=true;
+    if(w.map.name!=='glast_01'||!w.walk)throw Error('Glast Heim map did not load');
+    if(w.script.bgm!=='glast')throw Error('Glast Heim is not using the Glast Heim BGM');
+    // Dark Lord borrows the Osiris sprite, which no other Glast Heim monster uses.
+    if(!t.scene().sheets.get('osiris'))throw Error('Dark Lord sprite was not preloaded');
+    w.waveTime=400;
+    for(let tick=0;tick<600;tick++){w.state='playing';w.tick(.05);}
+    const mobs=w.enemies.filter(e=>!e.dead&&!e.def.boss);
+    if(!mobs.some(e=>['ghoul','wraith','khalitzburg'].includes(e.def.id)))throw Error('Glast Heim waves did not spawn its undead');
+    const [x,y]=w.walk.nearestWalkable(w.player.x,w.player.y);
+    const damage={},levels={};
+    for(const id of ['abysmal_knight','skeleton_general','dark_lord']){
+      const boss=w.spawnBoss(id,x+80,y+80);if(!boss)throw Error('Glast Heim boss failed to spawn '+id);
+      damage[id]=boss.damage;levels[id]=boss.def.level;boss.hp=boss.maxHp=1e9;
+    }
+    if(damage.abysmal_knight<damage.dark_lord*.5||damage.skeleton_general<damage.dark_lord*.5)throw Error('Glast Heim mini-bosses were not scaled: '+JSON.stringify(damage));
+    for(let tick=0;tick<1200;tick++){w.state='playing';w.tick(.05);}
+    const lord=w.bosses.find(b=>b.def.id==='dark_lord');
+    const nearest=w.walk.nearestWalkable(lord.x,lord.y);
+    if(!Number.isFinite(lord.x)||Math.hypot(nearest[0]-lord.x,nearest[1]-lord.y)>90)throw Error('Dark Lord left the castle');
+    const summoned=w.enemies.filter(e=>!e.dead&&['wraith','khalitzburg'].includes(e.def.id)).length;
+    // Glast Heim counts its residents as Lv 52–56, so a Lv 52 character earns full, stage-scaled base EXP from a Skeleton.
+    const skeleton=w.spawnEnemy('skeleton',1,false,{x:w.player.x+60,y:w.player.y});
+    w.charExp.level=52;const before=w.charExp.base;w.killEnemy(skeleton);
+    const skeletonExp=w.charExp.base-before,skeletonFull=skeleton.def.exp*w.charExp.baseMult*w.script.mobExp;
+    if(Math.abs(skeletonExp-skeletonFull)>1e-6)throw Error('Skeleton EXP was not at full rate: '+skeletonExp+' of '+skeletonFull);
+    if(levels.abysmal_knight!==54||levels.skeleton_general!==55||levels.dark_lord!==56)throw Error('Glast Heim boss levels: '+JSON.stringify(levels));
+    w.renderWorld();
+    return {map:w.map.name,mobs:mobs.length,mobKinds:[...new Set(mobs.map(e=>e.def.id))],damage,levels,summoned,skeletonExp};
+  });
+  await page.waitForTimeout(1500);
+  await page.screenshot({path:fileURLToPath(new URL('glast-heim.png',results))});
+  await page.evaluate(()=>window.__roTest.close());
+  console.log('Glast Heim:',JSON.stringify(report.glastHeim));
   // Average base EXP per regular kill keeps rising from Goblin Throne through the fork stages.
-  report.stageExp=await page.evaluate(()=>{const t=window.__roTest;return ['goblin_throne','pyramid','orc_village','labyrinth'].map(id=>{const stage=t.stage(id),ids=[...new Set(stage.waves.flatMap(w=>w.pool))].filter(m=>t.Xe[m]&&!t.Xe[m].boss);return {id,exp:ids.reduce((sum,m)=>sum+t.Xe[m].exp,0)/ids.length*(stage.mobExp??1)};});});
+  report.stageExp=await page.evaluate(()=>{const t=window.__roTest;return ['goblin_throne','pyramid','orc_village','labyrinth','glast_heim'].map(id=>{const stage=t.stage(id),ids=[...new Set(stage.waves.flatMap(w=>w.pool))].filter(m=>t.Xe[m]&&!t.Xe[m].boss);return {id,exp:ids.reduce((sum,m)=>sum+t.Xe[m].exp,0)/ids.length*(stage.mobExp??1)};});});
   for(let i=1;i<report.stageExp.length;i++)assert.ok(report.stageExp[i].exp>report.stageExp[i-1].exp*1.08,`${report.stageExp[i].id} gives less EXP per kill than ${report.stageExp[i-1].id}: ${JSON.stringify(report.stageExp)}`);
   console.log('EXP per regular kill:',JSON.stringify(report.stageExp));
 
 
   report.hardBosses=await page.evaluate(async()=>{
     const t=window.__roTest,outcomes=[];
-    for(const [stage,id,skill] of [['pyramid','osiris','Anillos de la tumba'],['orc_village','orc_hero','Furia orca'],['labyrinth','baphomet','Rayos del abismo']]){
+    for(const [stage,id,skill] of [['pyramid','osiris','Anillos de la tumba'],['orc_village','orc_hero','Furia orca'],['labyrinth','baphomet','Rayos del abismo'],['glast_heim','dark_lord','Juicio oscuro']]){
       t.close();
       const c=t.make('knight');await t.start(c,undefined,{...t.An,bank:1,bossUp:1},stage);
       const w=t.getWorld();await w.world3d.whenReady();
