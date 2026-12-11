@@ -53,7 +53,9 @@ try{
   await page.route('**/vendor/supabase-client.js',route=>route.fulfill({contentType:'text/javascript',body:bus.vendorSource}));
   await page.route('**/standalone-town-config.json',route=>route.fulfill({json:town}));
   await page.route(gameURL,async route=>{const response=await route.fetch(published?{}:{url}),headers={...response.headers()};if(headers['content-security-policy'])headers['content-security-policy']=headers['content-security-policy'].replace("connect-src 'self'",`connect-src 'self' ${bus.address}`);await route.fulfill({response,headers});});
-  await page.goto(gameURL);await page.waitForFunction(()=>window.__guideTest&&!document.querySelector('#sp-play').disabled,null,{timeout:120000});
+  // A slow external font must not gate the game readiness check. Public Pages
+  // can keep optional requests open long after the playable DOM is available.
+  await page.goto(gameURL,{waitUntil:'domcontentloaded',timeout:60000});await page.waitForFunction(()=>window.__guideTest&&!document.querySelector('#sp-play').disabled,null,{timeout:120000});
   assert.equal(await page.locator('#town-guide-launch').count(),0,'no guide on title screen');
   await page.locator('#sp-play').click();await page.locator('#charselect:not(.hidden)').waitFor();await page.evaluate(()=>window.__guideTest.make());
   assert.equal(await page.locator('#town-guide-launch').count(),0,'no guide at character selection');
