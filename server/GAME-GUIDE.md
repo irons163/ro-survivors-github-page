@@ -75,6 +75,8 @@ GUIDE_DAILY_MODEL_LIMIT=200
 
 2026-12-11 已部署至既有德國聊天主機，版本 `20261211T003233-1aaea698cd`，22 個章節、488 段 Wiki。健康檢查為 `https://supabase.xaidating.com/game-guide/health`。目前允許的遊戲來源為 `https://irons163.github.io`、`https://unknown-ai-game.github.io` 與 `https://ro.philforge.com`。本次只 reload Caddy，既有容器的 ID 與啟動時間均未變更；未新增 DNS 或啟用外部模型。前端設定隨本次 1.4.1 版本指向正式 API，由下游 `dev` 的 Pages workflow 發布；後端容器與前端發布分開管理。
 
+2026-12-11 後續已升級真正 AI RAG，正式後端版本為 `20261211T101828-ai-14f46773bb`，模型 **`gpt-6-luna`**，使用此遊戲專用金鑰。隔離候選容器通過 10 題真實模型驗收後才切換；公開 HTTPS 入口已成功生成並核對存檔答案。僅重新建立問答容器，其他既有容器的 ID 與啟動時間均未改變。前端版本為 1.5.2，隨此 PR 發布；可用 `generation.mode=ai`、答案的 `model`／`verified` 與真實模型測試結果區分原先的摘錄版。
+
 正式環境使用 `server/guide.proxy.compose.yml`：容器只加入專用的 `ro-game-guide-proxy` 內部網路，不映射任何主機連接埠。只讓 Caddy 與問答容器加入此網路。容器限制為 0.5 CPU、256 MiB 記憶體、64 個程序與唯讀檔案系統，日誌最多兩份各 5 MiB。Caddy 的 Compose 網路設定也需加入此網路，確保重建代理後仍可連線。
 
 1. 建立專用 Docker bridge 網路 `ro-game-guide-proxy`，並將既有 Caddy 加入該網路；不要重新建立或停止聊天、Supabase 容器。
@@ -97,7 +99,7 @@ GUIDE_DAILY_MODEL_LIMIT=200
 6. 遊戲的 `standalone-guide-config.json` 已指向 `https://supabase.xaidating.com/game-guide/`。發佈前端後，南門入口即使用此服務。
 7. 確認 `GET /game-guide/health` 回傳 `ok: true`，再用正式遊戲 origin 驗證 CORS、Wiki、存檔與拒答；另確認 `/town-rooms/healthz` 及原 Supabase 路由仍正常。
 
-環境變數：`GUIDE_HOST`（預設 `127.0.0.1`）、`GUIDE_PORT`（預設 `8789`）、`GUIDE_ALLOWED_ORIGINS`。每 IP 預設每分鐘 30 次、JSON 上限 64 KiB、問題上限 500 字。應用不信任 `X-Forwarded-For`；正式代理 Compose 啟用 `GUIDE_TRUST_PROXY=1`，以 Caddy 覆寫的 `X-Ro-Client-IP` 分別限流。此模式只能在上述封閉代理網路中使用，禁止同時對外映射容器連接埠。新的正式 Compose 強制啟用上述專用模型；未提供專用憑證前保留原線上版本，不部署空設定。
+環境變數：`GUIDE_HOST`（預設 `127.0.0.1`）、`GUIDE_PORT`（預設 `8789`）、`GUIDE_ALLOWED_ORIGINS`。每 IP 預設每分鐘 30 次、JSON 上限 64 KiB、問題上限 500 字。應用不信任 `X-Forwarded-For`；正式代理 Compose 啟用 `GUIDE_TRUST_PROXY=1`，以 Caddy 覆寫的 `X-Ro-Client-IP` 分別限流。此模式只能在上述封閉代理網路中使用，禁止同時對外映射容器連接埠。正式 Compose 強制啟用專用模型；憑證或真實模型驗收失敗時不得把純摘錄模式標示為 AI RAG。
 
 部署使用 `/opt/ro-game-guide/releases/<版本>` 保存唯讀來源與 SHA-256 清單，獨立 Compose project 為 `ro-game-guide`，環境設定在 `/opt/ro-game-guide/guide.env`。更新時先建立新版本，再使用同一專案重新建立問答容器；回復時用上一版本的 Compose 路徑與對應 `GUIDE_VERSION` 啟動。移除本功能時先移除 `/game-guide/*` 路由並 reload Caddy，再停止問答專案。代理修改前的備份保留在 `/opt/ro-game-guide/backups/<部署版本>/`。
 
