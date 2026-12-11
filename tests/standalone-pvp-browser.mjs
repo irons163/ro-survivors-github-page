@@ -204,7 +204,7 @@ try{
  setTime(time+3000);await pages[0].waitForFunction(()=>window.__pvpTest.world().enemies.some(e=>e.pvpExtra&&e.maxHp===400));
  report.checks.push('sent monsters return with compounded strength');
  const ordinary=await pages[3].evaluate(()=>{const g=window.__pvpTest.world();const count=()=>g.enemies.filter(e=>!e.pvpExtra&&!e.dead).length;const before=count();g.__pvpBaseSpawn(1);return {before,after:count()};});assert.ok(ordinary.after>ordinary.before);report.checks.push('incoming monsters do not suppress natural spawning');
- await pages[1].evaluate(()=>{const g=window.__pvpTest.world();g.hp=0;g.player.die();g.coop.updateDown(120);for(let i=0;i<1200;i++)g.tick(1/60);if(!g.player.dead||g.state==='over')throw Error('PVP death revived or ended the match');});report.checks.push('permanent death without early match termination');
+ await pages[1].evaluate(()=>{const g=window.__pvpTest.world();g.hp=0;g.player.die();g.coop.updateDown(120);for(let i=0;i<1200;i++)g.tick(1/60);if(!g.player.dead||g.state==='over')throw Error('PVP death revived or ended the match');});report.checks.push('one fallen teammate stays dead without ending the whole match');
  for(const page of pages)await page.evaluate(()=>{const g=window.__pvpTest.world();g.hp=g.stats.maxHp;});
  await pages[0].waitForTimeout(350);room.pvp.publish();
  for(const page of [pages[0],pages[3]])await page.locator('#pvp-scoreboard').waitFor();
@@ -220,16 +220,16 @@ try{
  await pages[1].waitForFunction(()=>{const g=window.__pvpTest.world();return g?.pvp&&g.coop.started&&g.player.dead;},null,{timeout:120000});
  assert.equal(await pages[1].evaluate(()=>window.__pvpTest.world().coop.me),2);report.checks.push('a dead player reloads into its original PVP slot without reviving');
  await pages[0].evaluate(()=>{const g=window.__pvpTest.world();g.hp=0;g.player.die();g.coop.updateDown(120);if(g.state==='over')throw Error('All-down ended PVP');});
- await pages[0].waitForTimeout(300);assert.equal(room.phase,'running');assert.equal(room.pvp.view().teams[0].survivors,0);report.checks.push('a wiped team waits for the full match clock');
+ await pages[0].waitForTimeout(300);assert.equal(room.phase,'running');assert.equal(room.pvp.view().teams[0].survivors,0);report.checks.push('a wiped team waits only for the server final-report window');
  // Migration keeps B's doubled stats and idempotent receipts.
  await people[2].context.close();await pages[3].waitForFunction(()=>window.__pvpTest.world().coop.isHost);
  assert.equal(await extraCount(pages[3]),9);report.checks.push('team captain handoff preserves strengthened monsters');
- setTime(room.pvp.view().startAt+600000);
+ setTime(time+299);assert.equal(room.phase,'running');setTime(time+1);assert.equal(room.phase,'finished');assert.equal(room.pvp.view().result.reason,'elimination');
  for(const page of [pages[0],pages[1],pages[3]])await page.getByText('PVP 結算',{exact:true}).waitFor();
  assert.equal(room.pvp.view().result.winner,1);
  await pages[3].waitForTimeout(300);await pages[3].screenshot({animations:"disabled",path:fileURLToPath(new URL('pvp-result-mobile.png',results))});
  await pages[0].getByRole('button',{name:'返回南門',exact:true}).click();await pages[0].locator('#south-gate-town').waitFor();
- report.checks.push('600-second result on every client; return to town');
+ report.checks.push('2v2 elimination ends the match on every client before the 600-second limit; return to town');
  assert.equal(await pages[0].evaluate(()=>window.__pvpTest.snapshot()),originalCharacters);
  await pages[0].locator('#town-party').click();await pages[0].locator('[data-party-action="create-pvp"]').click();await pages[0].locator('[data-party-action="build"]').click();
  await pages[0].locator('#pvp-build-editor').waitFor();assert.equal(await pages[0].locator('[data-load="last"]').isDisabled(),false);
