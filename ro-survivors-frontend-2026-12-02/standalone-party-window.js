@@ -98,7 +98,7 @@ export function mountPartyWindow({root, jobName = () => "", stageName = () => ""
     const members = room.members ?? [],limit=room.mode==="pvp"?pvpRoomLimit(room):PARTY_LIMIT,label=room.mode==="pvp"?"PVP":"組隊";
     const ready = members.filter(member => member.online && member.ready).length;
     // The phone chip is only as wide as the minimap, so it shows readiness alone.
-    heading.textContent = collapsed && members.length > 1
+    heading.textContent = room.quickQueue ? `${room.quickQueue.teamSize} vs ${room.quickQueue.teamSize} 配對中` : collapsed && members.length > 1
       ? narrow?.matches === true ? `${label}準備 ${ready}/${members.length}` : `${label} ${members.length}/${limit}・準備 ${ready}/${members.length}`
       : `${label} ${members.length}/${limit}`;
     const refocus = document.activeElement?.dataset?.partyWindow === "ready" && panel.contains(document.activeElement);
@@ -106,7 +106,7 @@ export function mountPartyWindow({root, jobName = () => "", stageName = () => ""
     if (refocus) list.querySelector('[data-party-window="ready"]:not(:disabled)')?.focus();
     let place = "";
     try { place = text(stageName(room.trip?.stage)); } catch {}
-    trip.textContent = room.mode==="pvp"?`${pvpFormat(room)} ${pvpRulesName(room)}`:state.connection !== "online" ? "正在連線戰鬥服務…" : place ? `目的地：${place}` : "";
+    trip.textContent = room.quickQueue ? "快速對戰・保持原隊伍配對中" : room.mode==="pvp"?`${pvpFormat(room)} ${pvpRulesName(room)}`:state.connection !== "online" ? "正在連線戰鬥服務…" : place ? `目的地：${place}` : "";
     panel.dataset.connection = state.connection;
     schedule();
   }

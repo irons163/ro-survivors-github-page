@@ -1,4 +1,4 @@
-import {PVP_SECONDS,pvpMonster,applyPvpMonster,PVP_STATS,pvpRoomLimit,pvpFormat,pvpTeamSize,pvpRulesName,pvpCharacterBattle} from "./standalone-pvp-protocol.js";
+import {PVP_SECONDS,pvpMonster,applyPvpMonster,PVP_STATS,pvpRoomLimit,pvpFormat,pvpTeamSize,pvpRulesName,pvpCharacterBattle,PVP_FAIR_UI_ENABLED} from "./standalone-pvp-protocol.js";
 
 export function mountPvpBattle({game,coop,client,room,jobName,onFinish,onAbort,onStarted=()=>{},onConfigure=()=>{}}) {
   const team=room.members.find(m=>m.mid===client.me).team;
@@ -10,6 +10,7 @@ export function mountPvpBattle({game,coop,client,room,jobName,onFinish,onAbort,o
   heading.textContent=`${pvpFormat(room)} ${pvpRulesName(room)} · 等待 ${pvpRoomLimit(room)} 人載入`;score.textContent="10:00 · 比生還人數，再比擊殺";
   status.className="pvp-status";status.setAttribute("role","status");
   const configure=document.createElement("button");configure.type="button";configure.className="ro-btn small";configure.dataset.pvpConfigure="";configure.textContent=pvpCharacterBattle(room)?"查看出戰配置":"PVP 開場配置";configure.onclick=()=>{game.releaseKeys();onConfigure();};
+  configure.hidden=!PVP_FAIR_UI_ENABLED&&!pvpCharacterBattle(room);
   panel.append(heading,score,enemies,status,configure);document.getElementById("hud").append(panel);
   const rows=roster.filter(m=>m.team!==team).map(m=>{
     const row=document.createElement("div"),name=document.createElement("span"),health=document.createElement("meter"),value=document.createElement("small");

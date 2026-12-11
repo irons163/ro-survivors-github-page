@@ -1,3 +1,4 @@
+import {PVP_FAIR_UI_ENABLED} from "./standalone-pvp-protocol.js";
 import {
   TOWN_MAP, TOWN_VERSION, MAX_PATH_POINTS,
   createTownArea, validateMotion,
@@ -116,7 +117,7 @@ export async function mountSouthGateTown({ lobby, area, camera, tileSize, name, 
     stop:()=>{lobby.keys.clear();lobby.movePath=null;},notify:text=>chatUI.system(text)});
   const partyInvites = party ? mountTownPartyInvites({lobby,getNetwork:()=>network,getParty:()=>partyUI,system:chatUI.system,whisperTo:chatUI.whisperTo,getQuick:()=>quickParty}) : null;
   const interactionBlocked=()=>[...document.querySelectorAll('.overlay:not(.hidden)')].some(node=>node.id!=='loading'&&!(node.id==='npc-dialog'&&node.querySelector('.standalone-party')));
-  if(party?.pvpBuild){
+  if(PVP_FAIR_UI_ENABLED&&party?.pvpBuild){
     const configure=document.createElement("button");configure.id="town-pvp-build";configure.type="button";configure.className="ro-btn";configure.textContent="PVP 配置";
     configure.onclick=()=>{lobby.keys.clear();lobby.movePath=null;if(partyUI)partyUI.configurePvp();else party.pvpBuild.open({onApply:()=>{},onClose:()=>{}});};
     const actions=ui.root.querySelector(".town-actions");
@@ -127,7 +128,7 @@ export async function mountSouthGateTown({ lobby, area, camera, tileSize, name, 
   // instead of staying together like a party the players built themselves.
   const quickEnded = !!party?.resume && isQuickPartyClient(party.resume);
   if (quickEnded) party.resume.close();
-  const partyReady = party ? mountStandaloneParty({...party,resume:quickEnded?null:party.resume,interactionBlocked,actions:ui.root.querySelector(".town-actions"),onChange:state=>{partyWindow?.update(state);syncQuickEntry();},
+  const partyReady = party ? mountStandaloneParty({...party,resume:quickEnded?null:party.resume,beforeQuickPvp:()=>quickParty?.cancel(false),interactionBlocked,actions:ui.root.querySelector(".town-actions"),onChange:state=>{if(state.room?.quickQueue||state.room?.mode==="pvp")quickParty?.cancel(false);partyWindow?.update(state);syncQuickEntry();},
     onStart:(client,room)=>{if(quickParty?.owns(room))markQuickPartyClient(client);party.onStart(client,room);}}).then(controller => {
     if (disposed) controller?.destroy(); else partyUI = controller;
     if (!disposed && quickEnded) chatUI.system("快速組隊的戰鬥結束，隊伍已解散。想再出發可以再次快速組隊。");

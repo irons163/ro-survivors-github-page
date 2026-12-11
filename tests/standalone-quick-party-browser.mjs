@@ -134,7 +134,10 @@ try{
   assert.ok(entry.y+entry.height<=actions.y,"the entry does not cover the action row");
   await c.page.locator("#lobby-quick").click();
   await pickQuickStage(c.page);
-  for(const value of [a,b,c])await value.page.waitForFunction(()=>!!window.__qpTest.world()?.standaloneParty,null,{timeout:60000});
+  for(const value of [a,b,c])await value.page.waitForFunction(()=>{
+    const world=window.__qpTest.world();
+    return world?.standaloneParty&&world.coop.started&&world.coop.mates.size===2;
+  },null,{timeout:60000});
   const sizes=await Promise.all([a,b,c].map(value=>value.page.evaluate(()=>window.__qpTest.world().coop.mates.size)));
   assert.deepEqual(sizes,[2,2,2]);
   assert.deepEqual(await Promise.all([a,b,c].map(value=>value.page.evaluate(()=>window.__qpTest.world().stageId))),[stage,stage,stage]);

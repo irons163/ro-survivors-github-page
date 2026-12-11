@@ -2,6 +2,7 @@ export const PVP_MODE = "pvp";
 export const PVP_LIMIT = 4;
 export const PVP_TEAM_SIZES = Object.freeze([1,2]);
 export const PVP_RULES = Object.freeze(["fair","character"]);
+export const PVP_FAIR_UI_ENABLED = false;
 export const pvpRules = room => room?.pvpRules==="character" ? "character" : "fair";
 export const pvpCharacterBattle = room => room?.mode==="pvp"&&pvpRules(room)==="character";
 export const pvpRulesName = room => pvpRules(room)==="character" ? "角色裝備戰" : "公平配點戰";
