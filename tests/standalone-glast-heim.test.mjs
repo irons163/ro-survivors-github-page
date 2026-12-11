@@ -58,6 +58,8 @@ test("Glast Heim plays on the native Churchyard with the client's Glast Heim BGM
   }
   // The recoloured Prontera castle stand-in is gone.
   assert.equal(manifest.maps.glast_01, undefined);
+  // The minimap title names the stage, not the raw map id.
+  assert.match(data, /gl_chyard:"Castillo de Glast Heim"\}/);
   assert.equal(provenance.bgm.track, "40.mp3");
   assert.equal(manifest.bgm.glast_heim, "bgm/glast_heim.mp3");
   const bgm = read(manifest.bgm.glast_heim);
