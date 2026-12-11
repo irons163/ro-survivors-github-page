@@ -43,7 +43,7 @@ window.__wbTest={st,io,OI,II,_e,An,Xe,
  run:(w,n)=>{for(let i=0;i<n;i++){w.state='playing';w.tick(.05);}},
  // Ticks without forcing the state, so a run that ended stays over.
  play:(w,n)=>{for(let i=0;i<n&&w.state!=='over';i++)w.tick(.05);},
- wbRun:()=>currentWorldBossRun(),
+ wbRun:()=>currentWorldBossRun(),armed:()=>worldBossRunArmed(),Nr,OT,
  async armWorld(c){const endpoint=await worldBossServer(),pid=worldBossPlayerId(),job=c.promotion??c.job,
   view=await askWorldBoss(endpoint,{kind:'anon',id:pid,name:c.name,job});armWorldBossRun(createWorldBossRun({endpoint,pid,name:c.name,job,view}));},
  async battle(c){await Zi(c,undefined,{...An,bank:1},'ant_nest');const w=W;await w.world3d.whenReady();w.god=true;
@@ -68,22 +68,54 @@ try {
   await page.evaluate(() => { window.__wbTest.app.ticker.stop(); window.__wbTest.hideSplash(); });
 
   // The panel shows the open event and picks the world boss mode by itself.
+  // Practice still asks for a difficulty; the world boss starts straight away at
+  // the standard difficulty and normal speed, whatever the player last picked.
   const panel = await page.evaluate(async () => {
     const t = window.__wbTest, c = t.make("knight");
+    t.OT({ ...t.Nr(), count: 2, hp: 2, damage: 1.5, pace: 2, easy: 1, bank: 1 });
+    const open = async () => {
+      t.openSpecialDungeons(c.id);
+      document.querySelector('#sd-list .stg-card[data-stage="ant_nest"]').click();
+      for (let i = 0; i < 100 && !document.querySelector("#sd-detail .wb-head"); i++) await new Promise(r => setTimeout(r, 50));
+    };
+    await open();
+    const world = document.querySelector('[data-nest="world"]');
+    const state = { head: document.querySelector("#sd-detail .wb-head")?.textContent, enabled: !world.disabled, active: world.classList.contains("active") };
+    document.querySelector('[data-nest="practice"]').click();
+    document.querySelector("#sd-go").click();
+    await new Promise(r => setTimeout(r, 50));
+    state.practiceDialog = !!document.querySelector("#npc-text .diff");
+    state.practiceArmed = t.armed();
+    return state;
+  });
+  await page.keyboard.press("Escape");
+  const entry = await page.evaluate(async () => {
+    const t = window.__wbTest, c = t.st("wb-test");
     t.openSpecialDungeons(c.id);
     document.querySelector('#sd-list .stg-card[data-stage="ant_nest"]').click();
     for (let i = 0; i < 100 && !document.querySelector("#sd-detail .wb-head"); i++) await new Promise(r => setTimeout(r, 50));
-    const world = document.querySelector('[data-nest="world"]');
-    const state = { head: document.querySelector("#sd-detail .wb-head")?.textContent, enabled: !world.disabled, active: world.classList.contains("active"),
-      note: document.querySelector('#sd-detail [data-out="nest"]').textContent };
+    document.querySelector('[data-nest="world"]').click();
+    const note = document.querySelector('#sd-detail [data-out="nest"]').textContent;
     document.querySelector("#sd-go").click();
-    await new Promise(r => setTimeout(r, 50));
-    state.dialog = !!document.querySelector("#npc-text .diff");
+    let w = null;
+    for (let i = 0; i < 400 && !(w = t.getWorld())?.stageId?.startsWith("ant_nest"); i++) await new Promise(r => setTimeout(r, 50));
+    const shown = document.querySelector("#npc-text .diff");
+    const dialog = !!shown && shown.offsetParent !== null;
+    await w?.world3d?.whenReady();
+    const o = w?.difficulty ?? {};
+    const state = { note, dialog, stage: w?.stageId, armed: t.armed(),
+      difficulty: { count: o.count, hp: o.hp, damage: o.damage, speed: o.speed, events: o.events, easy: o.easy ?? 0, pace: o.pace ?? 1, bank: o.bank } };
+    t.close();
     return state;
   });
-  if (!panel.head?.includes("蟻后出現中") || !panel.enabled || !panel.active || !panel.dialog) throw Error("World boss panel: " + JSON.stringify(panel));
-  await page.keyboard.press("Escape");
+  if (!panel.head?.includes("蟻后出現中") || !panel.enabled || !panel.active || !panel.practiceDialog || panel.practiceArmed)
+    throw Error("World boss panel: " + JSON.stringify(panel));
+  const d = entry.difficulty;
+  if (entry.dialog || entry.stage !== "ant_nest" || !entry.armed || !entry.note.includes("固定標準難度")
+    || [d.count, d.hp, d.damage, d.speed, d.events, d.pace].some(v => v !== 1) || d.easy !== 0 || d.bank !== 1)
+    throw Error("World boss entry did not start at the standard difficulty: " + JSON.stringify(entry));
   console.log("Panel:", JSON.stringify(panel));
+  console.log("Entry:", JSON.stringify(entry));
 
   // The armed run belongs to the next Ant Nest battle.
   const fight = await page.evaluate(async () => {
@@ -194,6 +226,23 @@ try {
   if (end.floor !== 0 || !end.hud.includes("全服已擊敗蟻后") || !end.removed || !end.feed.some(line => line.includes("最後一擊")))
     throw Error("Defeat did not reach the battle: " + JSON.stringify(end));
   console.log("End:", JSON.stringify(end));
+
+  // A battle that is not at the standard difficulty (a resumed practice save, say)
+  // does not take the armed run: it is practice, and nothing is reported.
+  const custom = await page.evaluate(async () => {
+    const t = window.__wbTest, c = t.st("wb-test");
+    await t.armWorld(c);
+    await t.start(c, undefined, { ...t.An, hp: 2, bank: 1 }, "ant_nest");
+    const w = t.getWorld(); await w.world3d.whenReady(); w.god = true;
+    const [x, y] = w.walk.nearestWalkable(w.player.x + 120, w.player.y + 120);
+    const maya = w.spawnBoss("maya", x, y);
+    t.run(w, 4);
+    const state = { hud: !!document.querySelector("#wb-hud"), armed: t.armed(), floor: maya.hpFloor ?? 0, run: !!t.wbRun() };
+    t.close();
+    return state;
+  });
+  if (custom.hud || custom.armed || custom.floor || custom.run) throw Error("A non-standard battle became a world run: " + JSON.stringify(custom));
+  console.log("Custom difficulty:", JSON.stringify(custom));
   if (errors.length) throw Error("Page errors: " + errors.join(" | "));
   console.log("World boss: OK");
 } finally {
