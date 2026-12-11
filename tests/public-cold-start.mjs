@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 const game=process.env.RO_COLD_URL??'https://irons163.github.io/ro-survivors-github-page/';
 const name=process.env.RO_COLD_REPORT??'public-cold-start';
 const skipAI=process.env.RO_COLD_SKIP_AI==='1';
+const mobile=process.env.RO_COLD_MOBILE==='1';
 if(skipAI)assert.ok(['127.0.0.1','localhost'].includes(new URL(game).hostname),'AI may only be skipped in local development');
 const folder=new URL('../test-results/cold-start/',import.meta.url);await mkdir(folder,{recursive:true});
 const report={url:game,assetSource:'public-network',freshContext:true,serviceWorkers:'allow',requests:[],errors:[],phases:{}};
@@ -20,7 +21,8 @@ const timer=setInterval(()=>{
 },10000);
 try{
  browser=await chromium.launch({...(existsSync(chrome)?{executablePath:chrome}:{}),headless:true,args:['--enable-unsafe-swiftshader']});
- const context=await browser.newContext({viewport:{width:1280,height:900},locale:'zh-TW',serviceWorkers:'allow'});
+ const context=await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1280,height:900},isMobile:mobile,hasTouch:mobile,locale:'zh-TW',serviceWorkers:'allow'});
+ report.viewport=mobile?'mobile':'desktop';
  // Only scope multiplayer Presence to a test room; assets, game modules and
  // answers still come from their unmodified public URLs. No live chat sent.
  await context.addInitScript(({room})=>{
