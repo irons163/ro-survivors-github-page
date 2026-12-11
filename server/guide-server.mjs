@@ -59,6 +59,7 @@ export function createGuideServer({corpus,allowedOrigins=[],allowLocalhost=false
         finally{inFlight--;res.off('close',disconnect);}
       }
       delete result.modelEvidence;
+      delete result.queryIntent;
       return reply(200,result);
     }catch(error){return reply(error.status??500,{error:error.status?error.message:'問答服務暫時無法使用，請稍後重試。'});}
   });
