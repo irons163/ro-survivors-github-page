@@ -1,8 +1,9 @@
 import http from "node:http";
 import {createPvpMatch} from "./pvp-match.mjs";
+import {createPvpQueue} from "./pvp-queue.mjs";
+import {PVP_LIMIT,PVP_TRIP,PVP_TEAM_SIZES,PVP_RULES,pvpRules,pvpTeamSize,pvpRoomLimit} from "../ro-survivors-frontend-2026-12-02/standalone-pvp-protocol.js";
 import {createWorldBoss} from "./world-boss.mjs";
 import {validWorldBossRequest} from "../ro-survivors-frontend-2026-12-02/standalone-world-boss-protocol.js";
-import {PVP_LIMIT,PVP_TRIP,PVP_TEAM_SIZES,pvpTeamSize,pvpRoomLimit} from "../ro-survivors-frontend-2026-12-02/standalone-pvp-protocol.js";
 import { randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { resolve } from "node:path";
@@ -37,14 +38,14 @@ export const anonymousWorldBossIdentity = ask => ask.kind==="anon" ? `anon:${ask
 export function createPartyServer({worldBoss=null,worldBossIdentity=anonymousWorldBossIdentity,origins=[],allowLocal=true,maxRooms=32,reconnectMs=30000,runReconnectMs=180000,roomLifetimeMs=6*60*60*1000,now=Date.now,rateNow=now,log=()=>{}}={}) {
   if(!Number.isInteger(maxRooms)||maxRooms<1||maxRooms>1024)throw new RangeError("MAX_ROOMS must be an integer between 1 and 1024");
   if(!allowLocal&&!origins.length)throw new Error("ALLOWED_ORIGINS is required in production");
-  const rooms = new Map(), limits = new Map(), listed = partyOriginMatcher(origins);
+  const rooms = new Map(), limits = new Map(), redirects = new Map(), cancelledQuick = new Map(), listed = partyOriginMatcher(origins);
   const allowedOrigin = origin => listed(origin) || allowLocal && /^http:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?$/.test(origin ?? "");
   const opaque = () => randomBytes(24).toString("base64url");
   // A battle holds a dropped member's slot longer: coming back from a reload
   // means loading the game, picking the character and walking to the south gate.
-  const graceOf = room => room.phase==="running" ? Math.max(reconnectMs,runReconnectMs) : reconnectMs;
+  const graceOf = (room,member) => room.phase==="running" || room.quickQueue&&member?.everConnected ? Math.max(reconnectMs,runReconnectMs) : reconnectMs;
   const sameToken = (a,b) => typeof a === "string" && typeof b === "string" && /^[A-Za-z0-9_-]{32}$/.test(b) && a.length === b.length && timingSafeEqual(Buffer.from(a),Buffer.from(b));
-  const errors = { unauthorized:401, bad_request:400, missing:404, full:409, started:409, name_taken:409, capacity:503, rate:429, upgrade_required:426 };
+  const errors = { unauthorized:401, bad_request:400, missing:404, full:409, started:409, name_taken:409, capacity:503, rate:429, upgrade_required:426, quick_cancelled:409 };
   const fail = code => { throw Object.assign(Error(code),{code}); };
   const live = member => member?.ws?.readyState === WebSocket.OPEN;
   function send(member, message) {
@@ -63,7 +64,7 @@ export function createPartyServer({worldBoss=null,worldBossIdentity=anonymousWor
     return true;
   }
   const view = room => ({id:room.monitorId,v:room.version,code:room.code,phase:room.phase,leader:room.leader,host:room.host,
-    trip:room.trip,run:room.run,...room.mode==="pvp"?{mode:"pvp",teamSize:pvpTeamSize(room),hosts:room.hosts,pvp:room.pvp?.view()}: {},members:[...room.members.values()].map(member => ({...memberView(member),online:live(member),ready:member.ready}))});
+    trip:room.trip,run:room.run,...room.quickQueue?{quickQueue:room.quickQueue}:{},...room.quick?{quick:true}:{},...room.mode==="pvp"?{mode:"pvp",pvpRules:pvpRules(room),teamSize:pvpTeamSize(room),hosts:room.hosts,pvp:room.pvp?.view()}: {},members:[...room.members.values()].map(member => ({...memberView(member),online:live(member),ready:member.ready}))});
   const broadcast = (room,message,except=0) => {for(const member of room.members.values())if(member.mid!==except)send(member,message);};
   const announce = room => broadcast(room,{t:"room",room:view(room)});
   const active = room => [...room.members.values()].filter(member => member.running && live(member));
@@ -108,7 +109,9 @@ export function createPartyServer({worldBoss=null,worldBossIdentity=anonymousWor
     room.members.set(member.mid,member);return member;
   }
   function remove(room, member) {
+    const queuedParty=!!room.quickQueue&&room.members.size>1;
     if (!room.members.delete(member.mid)) return;
+    if(queuedParty)queue.cancel(room);
     member.running=false;
     teamBroadcast(room,member,{t:"runLeave",mid:member.mid});
     const candidate=nextHost(room), online=[...room.members.values()].filter(live);
@@ -133,6 +136,31 @@ export function createPartyServer({worldBoss=null,worldBossIdentity=anonymousWor
     if(!wasRunning&&room.mode==="pvp"&&room.phase==="running")handoff(room,member);
     announce(room);
   }
+  function startRoom(room) {
+    room.phase="running";room.run=opaque();room.host=room.leader;
+    if(room.mode==="pvp"){
+      for(const team of [0,1])room.hosts[team]=[...room.members.values()].find(m=>m.team===team).mid;
+      room.pvp=createPvpMatch(room,{now,send,broadcast,live});
+    }
+    broadcast(room,{t:"start",room:view(room)});
+  }
+  const redirectKey=(code,mid,token)=>JSON.stringify([code,mid,token]);
+  const queue=createPvpQueue({rooms,now,live,announce,createMatch(sides,teamSize){
+    let code;do{code=Array.from(randomBytes(6),n=>"ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[n%32]).join("");}while(rooms.has(code));
+    const target={code,monitorId:randomUUID(),version:PARTY_VERSION,mode:"pvp",pvpRules:"character",teamSize,quick:true,hosts:{},phase:"lobby",trip:PVP_TRIP,leader:1,host:1,nextMid:1,members:new Map(),createdAt:now(),run:null,final:null,loot:new Map()},receipts=[];
+    for(const [team,groups] of sides.entries())for(const source of groups){
+      for(const old of [...source.members.values()]){
+        const ws=old.ws,next={...old,mid:target.nextMid++,token:opaque(),team,ws:null,ready:false,running:false,away:false,disconnectedAt:now(),lastSeenAt:now()};
+        delete next.movedTo;target.members.set(next.mid,next);
+        redirects.set(redirectKey(source.code,old.mid,old.token),{code:target.code,mid:next.mid,token:next.token,until:now()+Math.max(reconnectMs,runReconnectMs)});
+        old.ws=null;old.movedTo={room:target,member:next};source.members.delete(old.mid);receipts.push({ws,member:next});
+      }
+      rooms.delete(source.code);
+    }
+    while(redirects.size>Math.max(64,maxRooms*16))redirects.delete(redirects.keys().next().value);
+    rooms.set(target.code,target);startRoom(target);
+    for(const {ws,member} of receipts)if(ws?.readyState===WebSocket.OPEN){ws.send(JSON.stringify({t:"queueMove",credentials:credentials(target,member)}));ws.close(4004,"quick match");}
+  }});
   async function body(request) {
     let size=0, chunks=[];
     for await(const chunk of request){size+=chunk.length;if(size>16384)fail("bad_request");chunks.push(chunk);}
@@ -155,7 +183,7 @@ export function createPartyServer({worldBoss=null,worldBossIdentity=anonymousWor
         createdAt:new Date(room.createdAt).toISOString(),
         ageSeconds:Math.max(0,Math.floor((at-room.createdAt)/1000)),
       }));
-      json(200,{ok:true,v:PARTY_VERSION,worldBoss:!!worldBoss,limit:PARTY_LIMIT,modes:["coop","pvp"],pvpLimit:PVP_LIMIT,pvpTeamSizes:PVP_TEAM_SIZES,rooms:roomDetails.length,roomDetails});return;
+      json(200,{ok:true,v:PARTY_VERSION,worldBoss:!!worldBoss,limit:PARTY_LIMIT,modes:["coop","pvp"],quickPvp:true,pvpLimit:PVP_LIMIT,pvpTeamSizes:PVP_TEAM_SIZES,pvpRules:PVP_RULES,rooms:roomDetails.length,roomDetails});return;
     }
     // World boss: GET is the public status; POST asks for one's own standing
     // and may carry a report of hunt points (server/world-boss.mjs).
@@ -179,22 +207,40 @@ export function createPartyServer({worldBoss=null,worldBossIdentity=anonymousWor
       const version=value.v??1;
       if(![1,PARTY_VERSION].includes(version))fail("upgrade_required");
       if(!profile)fail("bad_request");
-      if(path==="/rooms"){
+      if(path==="/pvp/quick/cancel"){
+        if(version!==PARTY_VERSION||typeof value.requestId!=="string"||!/^[a-f0-9-]{36}$/i.test(value.requestId))fail("bad_request");
+        cancelledQuick.set(value.requestId,rateNow()+60000);
+        while(cancelledQuick.size>Math.max(64,maxRooms*16))cancelledQuick.delete(cancelledQuick.keys().next().value);
+        for(const room of rooms.values())if(room.quickRequestId===value.requestId&&room.phase==="lobby"&&room.quickQueue&&room.members.size===1){const member=[...room.members.values()][0];remove(room,member);member.ws?.close(1000,"cancelled");}
+        json(200,{ok:true});return;
+      }
+      if(path==="/rooms"||path==="/pvp/quick"){
+        const quick=path==="/pvp/quick";
+        if(quick&&(typeof value.requestId!=="string"||!/^[a-f0-9-]{36}$/i.test(value.requestId)))fail("bad_request");
+        if(quick&&(cancelledQuick.get(value.requestId)??0)>rateNow())fail("quick_cancelled");
+        if(quick&&(value.mode!=="pvp"||value.pvpRules!=="character"))fail("bad_request");
+        if(quick&&(!Array.isArray(value.capabilities)||!value.capabilities.includes("pvp-quick-v1")))fail("upgrade_required");
         if(rooms.size>=maxRooms)fail("capacity");
         if(value.mode!==undefined&&!["coop","pvp"].includes(value.mode))fail("bad_request");
         if(value.mode==="pvp"&&!PVP_TEAM_SIZES.includes(value.teamSize===undefined?2:value.teamSize))fail("bad_request");
+        if(value.mode==="pvp"&&!PVP_RULES.includes(value.pvpRules===undefined?"fair":value.pvpRules))fail("bad_request");
         if(value.mode==="pvp"&&(version!==PARTY_VERSION||!Array.isArray(value.capabilities)||!value.capabilities.includes("pvp-preparation-v1")))fail("upgrade_required");
         if(value.mode==="pvp"&&value.teamSize===1&&!value.capabilities.includes("pvp-1v1-v1"))fail("upgrade_required");
+        if(value.mode==="pvp"&&value.pvpRules==="character"&&!value.capabilities.includes("pvp-character-v1"))fail("upgrade_required");
         const trip=validatePartyTrip(value.mode==="pvp"?PVP_TRIP:value.trip ?? PARTY_DEFAULT_TRIP);if(!trip)fail("bad_request");
         let code;do{code=Array.from(randomBytes(6),n=>"ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[n%32]).join("");}while(rooms.has(code));
-        const room={code,monitorId:randomUUID(),version,mode:value.mode??"coop",teamSize:value.mode==="pvp"?value.teamSize??2:undefined,hosts:{},phase:"lobby",trip,leader:1,host:1,nextMid:1,members:new Map(),createdAt:now(),run:null,final:null,loot:new Map()};
-        const member=add(room,profile);rooms.set(code,room);json(201,credentials(room,member));return;
+        const room={code,monitorId:randomUUID(),version,mode:value.mode??"coop",pvpRules:value.mode==="pvp"?value.pvpRules??"fair":undefined,teamSize:value.mode==="pvp"?value.teamSize??2:undefined,hosts:{},phase:"lobby",trip,leader:1,host:1,nextMid:1,members:new Map(),createdAt:now(),run:null,final:null,loot:new Map()};
+        const member=add(room,profile);member.capabilities=value.capabilities;if(quick)room.quickRequestId=value.requestId;rooms.set(code,room);
+        if(quick){const error=queue.enqueue(room,member,value.teamSize??2,{initial:true});if(error){rooms.delete(code);fail(error);}}
+        json(201,credentials(room,member));return;
       }
       const match=path.match(/^\/rooms\/([A-Z2-9]{6})\/join$/);
       if(!match)fail("missing");
       const room=rooms.get(match[1]);if(!room)fail("missing");
       if(room.version!==version||room.mode==="pvp"&&(!Array.isArray(value.capabilities)||!value.capabilities.includes("pvp-preparation-v1")))fail("upgrade_required");
       if(room.mode==="pvp"&&pvpTeamSize(room)===1&&!value.capabilities.includes("pvp-1v1-v1"))fail("upgrade_required");
+      if(room.mode==="pvp"&&pvpRules(room)==="character"&&!value.capabilities.includes("pvp-character-v1"))fail("upgrade_required");
+      if(room.quickQueue)fail("started");
       const member=add(room,profile);announce(room);json(201,credentials(room,member));
     }catch(error){json(errors[error.code] ?? 500,{error:error.code ?? "internal"});}
   });
@@ -227,25 +273,45 @@ export function createPartyServer({worldBoss=null,worldBossIdentity=anonymousWor
         room=rooms.get(packet.code);
         if(room && room.version!==packet.v){ws.close(1008,"version mismatch");return;}
         const candidate=room?.members.get(packet.mid);
-        const expired=!room?"room":!candidate?"member":!sameToken(candidate.token,packet.token)?"token":candidate.disconnectedAt>0&&now()-candidate.disconnectedAt>graceOf(room)&&!live(candidate)?"timeout":null;
+        const expired=!room?"room":!candidate?"member":!sameToken(candidate.token,packet.token)?"token":candidate.disconnectedAt>0&&now()-candidate.disconnectedAt>graceOf(room,candidate)&&!live(candidate)?"timeout":null;
         if(expired){
+          const redirect=typeof packet.token==="string"&&Number.isInteger(packet.mid)?redirects.get(redirectKey(packet.code,packet.mid,packet.token)):null;
+          const destination=redirect?.until>now()?rooms.get(redirect.code):null,slot=destination?.members.get(redirect?.mid);
+          if(slot&&sameToken(slot.token,redirect.token)){
+            if(!Array.isArray(packet.capabilities)||!packet.capabilities.includes("pvp-quick-v1")){ws.send(JSON.stringify({t:"error",error:"upgrade_required"}));ws.close(1008,"upgrade required");return;}
+            ws.send(JSON.stringify({t:"queueMove",credentials:credentials(destination,slot)}));ws.close(4004,"quick match");return;
+          }
           log(`party session expired room=${packet.code} mid=${Number.isInteger(packet.mid)?packet.mid:"-"} why=${expired}`);
           ws.close(1008,"session expired");return;
         }
+        if(room.mode==="pvp"&&pvpRules(room)==="character"&&(!Array.isArray(packet.capabilities)||!packet.capabilities.includes("pvp-character-v1"))){
+          ws.send(JSON.stringify({t:"error",error:"upgrade_required"}));ws.close(1008,"upgrade required");return;
+        }
+        if((room.quick||room.quickQueue)&&(!Array.isArray(packet.capabilities)||!packet.capabilities.includes("pvp-quick-v1"))){
+          ws.send(JSON.stringify({t:"error",error:"upgrade_required"}));ws.close(1008,"upgrade required");return;
+        }
         // A valid reconnect fences a half-open transport without allocating a new slot.
         const previous=candidate.ws;
-        member=candidate;member.ws=ws;member.disconnectedAt=0;member.lastSeenAt=now();member.away=false;
+        member=candidate;member.everConnected=true;member.capabilities=Array.isArray(packet.capabilities)?packet.capabilities.filter(c=>typeof c==="string").slice(0,16):[];member.ws=ws;member.disconnectedAt=0;member.lastSeenAt=now();member.away=false;
         if(previous&&previous!==ws)previous.close(PARTY_CLOSE.replaced,"replaced");
         // again:true: a finished room can return to the lobby. away:true: this
         // service accepts foreground reports.
-        clearTimeout(helloTimer);send(member,{t:"welcome",me:member.mid,room:view(room),reconnectMs,runReconnectMs:graceOf({phase:"running"}),again:true,away:true});announce(room);return;
+        clearTimeout(helloTimer);send(member,{t:"welcome",me:member.mid,room:view(room),reconnectMs,runReconnectMs:graceOf({phase:"running"}),again:true,away:true,quickPvp:true});announce(room);return;
       }
-      if(member.ws!==ws){ws.close(PARTY_CLOSE.replaced,"replaced");return;}
+      if(member.ws!==ws){
+        if(packet.t==="leave"&&member.movedTo){const next=member.movedTo;if(!next.member.ws&&rooms.get(next.room.code)===next.room)remove(next.room,next.member);}
+        ws.close(PARTY_CLOSE.replaced,"replaced");return;
+      }
       if(limited(`messages:${member.token}`,1,240,1000) || limited(`bytes:${member.token}`,raw.length,2097152,1000)){ws.close(PARTY_CLOSE.rate,"rate limit");return;}
       member.lastSeenAt=now();
       const reject=reason=>send(member,{t:"error",error:reason});
       if(packet.t==="ping"){send(member,{t:"pong",at:packet.at});return;}
-      if(packet.t==="leave"){remove(room,member);ws.close(1000,"left");return;}
+      if(packet.t==="leave"){remove(room,member);queue.match();ws.close(1000,"left");return;}
+      if(packet.t==="pvpQueue"){
+        const error=queue.enqueue(room,member,packet.teamSize);if(error)return reject(error);return;
+      }
+      if(packet.t==="pvpQueueCancel"){queue.cancel(room);return;}
+      if(room.quickQueue&&["trip","team","start"].includes(packet.t))return reject("quick_wait");
       if(packet.t==="pvpPrepare"&&room.mode==="pvp"){
         if(!Number.isSafeInteger(packet.id)||typeof packet.preparing!=="boolean"||packet.editing!==undefined&&typeof packet.editing!=="boolean")return reject("bad_request");
         const profile=packet.profile?validatePartyProfile(packet.profile):null;
@@ -340,11 +406,9 @@ export function createPartyServer({worldBoss=null,worldBossIdentity=anonymousWor
       else if(packet.t==="start"){
         if(member.mid!==room.leader)return reject("leader_only");
         if((room.mode==="pvp"&&(room.members.size!==pvpRoomLimit(room)||[0,1].some(team=>[...room.members.values()].filter(m=>m.team===team).length!==pvpTeamSize(room)))) || room.members.size<2 || [...room.members.values()].some(other=>!other.ready || !live(other)))return reject("not_ready");
-        room.phase="running";room.run=opaque();room.host=room.leader;
-        if(room.mode==="pvp"){for(const team of [0,1])room.hosts[team]=[...room.members.values()].find(m=>m.team===team).mid;room.pvp=createPvpMatch(room,{now,send,broadcast,live});}
-        broadcast(room,{t:"start",room:view(room)});
+        startRoom(room);
       }else return reject("unknown_message");
-      announce(room);
+      announce(room);queue.match();
     });
   });
   const pvpTick=setInterval(()=>{for(const room of rooms.values())if(room.phase==="running")room.pvp?.tick();},100);pvpTick.unref();
@@ -354,17 +418,20 @@ export function createPartyServer({worldBoss=null,worldBossIdentity=anonymousWor
       for(const member of room.members.values()){
         if(live(member)&&now()-member.lastSeenAt>15000)member.ws.terminate();
         else if(live(member)&&now()-member.lastSeenAt>5000)member.ws.ping();
-        else if(!live(member)&&member.disconnectedAt>0&&now()-member.disconnectedAt>graceOf(room)){
-          log(`party removed room=${room.code} mid=${member.mid} after=${graceOf(room)}ms phase=${room.phase}`);remove(room,member);
+        else if(!live(member)&&member.disconnectedAt>0&&now()-member.disconnectedAt>graceOf(room,member)){
+          log(`party removed room=${room.code} mid=${member.mid} after=${graceOf(room,member)}ms phase=${room.phase}`);remove(room,member);
         }
       }
     }
     for(const [key,entry]of limits)if(rateNow()-entry.at>60000)limits.delete(key);
+    for(const [key,entry]of redirects)if(now()>=entry.until)redirects.delete(key);
+    for(const [key,until]of cancelledQuick)if(rateNow()>=until)cancelledQuick.delete(key);
+    queue.match();
   },1000);sweep.unref();
   const worldBossSave=setInterval(()=>{try{worldBoss?.tick();worldBoss?.save();}catch(error){log(`world boss save failed: ${error.message}`);}},10000);worldBossSave.unref();
   return {server,rooms,
     async listen(port=0,host="127.0.0.1"){await new Promise((resolve,reject)=>{server.once("error",reject);server.listen(port,host,resolve);});return `http://${host}:${server.address().port}`;},
-    async close(){clearInterval(sweep);clearInterval(pvpTick);clearInterval(worldBossSave);try{worldBoss?.save();}catch{}for(const ws of sockets.clients)ws.terminate();await new Promise(resolve=>sockets.close(resolve));await new Promise(resolve=>server.close(resolve));},
+    async close(){clearInterval(sweep);clearInterval(pvpTick);clearInterval(worldBossSave);for(const ws of sockets.clients)ws.terminate();await new Promise(resolve=>sockets.close(resolve));await new Promise(resolve=>server.close(resolve));try{worldBoss?.save();}catch{}},
   };
 }
 

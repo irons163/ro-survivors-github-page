@@ -36,6 +36,15 @@ runs:
     - name: Run one-player-per-team PvP browser tests
       shell: bash
       run: node tests/standalone-pvp-browser.mjs --duel
+    - name: Run character equipment PvP browser tests
+      shell: bash
+      run: node tests/standalone-pvp-character-browser.mjs
+    - name: Run character equipment duel browser tests
+      shell: bash
+      run: node tests/standalone-pvp-character-browser.mjs --duel
+    - name: Run premade PvP quick matchmaking browser tests
+      shell: bash
+      run: node tests/standalone-pvp-character-browser.mjs --quick --premade
     - name: Run cross-scene PvP build configuration browser tests
       shell: bash
       run: node tests/standalone-pvp-browser.mjs --build-only

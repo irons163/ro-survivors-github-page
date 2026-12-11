@@ -1,22 +1,24 @@
-import {PVP_SECONDS,PVP_DELAY_MS,validPvpMonster,doubledPvpMonster,pvpWinner} from "../ro-survivors-frontend-2026-12-02/standalone-pvp-protocol.js";
+import {PVP_SECONDS,PVP_DELAY_MS,PVP_ELIMINATION_DELAY_MS,validPvpMonster,doubledPvpMonster,pvpWinner} from "../ro-survivors-frontend-2026-12-02/standalone-pvp-protocol.js";
 
 // Captains own combat. This service owns the clock, delivery journal and final score.
 export function createPvpMatch(room,{now,send,broadcast,live}) {
-  const teams=[0,1].map(team=>({team,kills:0,lastNid:0,seen:new Set(),players:new Map(),waves:[],nextWave:1}));
+  const teams=[0,1].map(team=>({team,kills:0,lastNid:0,seen:new Set(),players:new Map(),reported:false,waves:[],nextWave:1}));
   const members=[...room.members.values()];
   for(const m of members)teams[m.team].players.set(m.mid,{mid:m.mid,hp:0,mhp:1,down:false});
   let loadingAt=now();
-  let startAt=null,result=null,cancelled=null,lastBroadcast=-Infinity;
+  let startAt=null,result=null,cancelled=null,lastBroadcast=-Infinity,eliminationAt=null;
   const locked=()=>startAt!==null&&now()>=startAt;
   const view=()=>({startAt,serverNow:now(),duration:PVP_SECONDS,result,cancelled,preparing:members.filter(m=>m.preparing).map(m=>m.mid),teams:teams.map(t=>({team:t.team,kills:t.kills,lastNid:t.lastNid,
     survivors:[...t.players.values()].filter(p=>!p.down&&p.hp>0&&live(room.members.get(p.mid))).length,
     players:[...t.players.values()].map(p=>({...p,online:live(room.members.get(p.mid))})),
     waves:t.waves.map(w=>({id:w.id,dueAt:w.dueAt,count:w.monsters.length}))}))});
   function publish(){broadcast(room,{t:"pvp",d:view()});lastBroadcast=now();}
-  function settle(){
+  function settle(reason){
     if(result||cancelled)return;
-    const scores=view().teams.map(t=>({survivors:t.survivors,kills:t.kills}));
-    result={winner:pvpWinner(scores),teams:scores};room.phase="finished";publish();
+    // An alive opponent briefly disconnected when the last enemy falls is
+    // still a survivor; disconnects themselves never trigger elimination.
+    const scores=reason==="elimination"?teams.map(t=>({survivors:[...t.players.values()].filter(p=>!p.down&&p.hp>0).length,kills:t.kills})):view().teams.map(t=>({survivors:t.survivors,kills:t.kills}));
+    result={winner:pvpWinner(scores),teams:scores,...reason?{reason}:{}};room.phase="finished";publish();
   }
   function tick(){
     if(result||cancelled)return;
@@ -27,6 +29,11 @@ export function createPvpMatch(room,{now,send,broadcast,live}) {
     }
     if(startAt===null&&members.every(m=>m.running&&live(m)&&!m.preparing)){startAt=now()+PVP_DELAY_MS;publish();}
     if(startAt!==null&&now()>=startAt+PVP_SECONDS*1000){settle();return;}
+    if(locked()&&teams.every(t=>t.reported)&&teams.some(t=>[...t.players.values()].every(p=>p.down))){
+      // Allow both captains' last HP/kill reports to arrive in the same window.
+      eliminationAt??=now()+PVP_ELIMINATION_DELAY_MS;
+      if(now()>=eliminationAt){settle("elimination");return;}
+    }
     if(now()-lastBroadcast>=1000)publish();
     for(const t of teams){
       const host=room.members.get(room.hosts[t.team]);
@@ -52,6 +59,7 @@ export function createPvpMatch(room,{now,send,broadcast,live}) {
         ids.add(p.mid);
       }
       for(const p of packet.players){const prev=t.players.get(p.mid);t.players.set(p.mid,{mid:p.mid,hp:prev.down||p.down?0:Math.min(p.hp,p.mhp),mhp:p.mhp,down:prev.down||p.down});}
+      t.reported=true;tick();
     }else if(packet.t==="pvpKills"){
       if(!Array.isArray(packet.kills)||packet.kills.length>256)return;
       // Validate the whole batch before recording any kills.

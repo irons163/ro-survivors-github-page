@@ -78,7 +78,7 @@ export function createQuickParty({ myId, getNetwork, getParty, canStart = () => 
   }
 
   const tripName = () => { try { return stageName(seek.trip.stage) || "遠征地圖"; } catch { return "遠征地圖"; } };
-  const isQuickRoom = room => !!room && room.phase === "lobby" && quickPartyKey(room.trip) === seek?.key;
+  const isQuickRoom = room => !!room && room.mode !== "pvp" && !room.quickQueue && room.phase === "lobby" && quickPartyKey(room.trip) === seek?.key;
   function seekers(network) {
     const list = [];
     for (const peer of network?.peers?.() ?? []) {
@@ -248,7 +248,7 @@ export function createQuickParty({ myId, getNetwork, getParty, canStart = () => 
   return {
     start, cancel, wants, accept, tick, presence,
     // Whether a starting room is the one this search matched.
-    owns(room) { return !!seek && !destroyed && !!room && quickPartyKey(room.trip) === seek.key; },
+    owns(room) { return !!seek && !destroyed && !!room && room.mode !== "pvp" && !room.quickQueue && quickPartyKey(room.trip) === seek.key; },
     get seeking() { return !!seek; },
     get key() { return seek?.key ?? null; },
     get status() { return lastText; },

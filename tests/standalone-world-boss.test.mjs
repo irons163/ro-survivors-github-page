@@ -167,6 +167,19 @@ test("the snapshot restores the event, pool, players and links after a restart",
   } finally { rmSync(folder, { recursive: true, force: true }); }
 });
 
+test("shutdown drains an in-flight world boss report before saving its final snapshot", async () => {
+  const folder=mkdtempSync(join(tmpdir(),"world-boss-drain-")),file=join(folder,"world-boss.json");
+  const options={now:()=>NOON+60000,firstPool:3000,file};
+  let entered,release,closing;
+  const pending=new Promise(r=>entered=r),gate=new Promise(r=>release=r);
+  const app=createPartyServer({worldBoss:createWorldBoss(options),worldBossIdentity:async()=>{entered();await gate;return KEY;}}),base=await app.listen();
+  try {
+    const response=fetch(`${base}/world-boss`,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(ask(PID,"shutdown-run-0001",1,123)),signal:AbortSignal.timeout(5000)}).then(r=>r.json());
+    await pending;closing=app.close();release();await response;await closing;
+    assert.equal(createWorldBoss(options).view(KEY).me.points,123);
+  } finally {release();await (closing??app.close());rmSync(folder,{recursive:true,force:true});}
+});
+
 test("the battle service answers world boss status and reports over HTTP", async () => {
   let at = NOON + 6e4;
   const app = createPartyServer({ worldBoss: createWorldBoss({ now: () => at, firstPool: 3000 }), now: () => at });

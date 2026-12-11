@@ -1,12 +1,18 @@
 export const PVP_MODE = "pvp";
 export const PVP_LIMIT = 4;
 export const PVP_TEAM_SIZES = Object.freeze([1,2]);
+export const PVP_RULES = Object.freeze(["fair","character"]);
+export const PVP_FAIR_UI_ENABLED = false;
+export const pvpRules = room => room?.pvpRules==="character" ? "character" : "fair";
+export const pvpCharacterBattle = room => room?.mode==="pvp"&&pvpRules(room)==="character";
+export const pvpRulesName = room => pvpRules(room)==="character" ? "角色裝備戰" : "公平配點戰";
 // Rooms made before the format selector are 2 vs 2.
 export const pvpTeamSize = room => room?.teamSize===1 ? 1 : 2;
 export const pvpRoomLimit = room => pvpTeamSize(room)*2;
 export const pvpFormat = room => `${pvpTeamSize(room)} vs ${pvpTeamSize(room)}`;
 export const PVP_SECONDS = 600;
 export const PVP_DELAY_MS = 3000;
+export const PVP_ELIMINATION_DELAY_MS = 300;
 export const PVP_TRIP = Object.freeze({stage:"prontera",diff:Object.freeze({count:1,damage:1,hp:1,speed:1,events:1,pace:1})});
 export const PVP_STATS = Object.freeze(["hp","damage","speed","def","mdef"]);
 const stat = n => typeof n === "number" && Number.isFinite(n) && n >= 0 && n <= 1e12;

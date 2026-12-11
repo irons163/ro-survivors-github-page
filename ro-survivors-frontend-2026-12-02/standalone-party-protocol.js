@@ -6,7 +6,7 @@ export const PARTY_DEFAULT_TRIP = Object.freeze({ stage: "prontera", diff: Objec
 export const PARTY_HOST_MESSAGES = new Set(["mobs", "cast", "t3", "chest", "bank", "win", "go", "roll", "rolled", "got", "over"]);
 export const PARTY_TO_HOST = new Set(["hits", "take", "rollPick"]);
 const kinds = new Set([...PARTY_HOST_MESSAGES, ...PARTY_TO_HOST, "me", "skills", "acts", "help", "inc", "bye"]);
-const jobs = new Set(["swordsman","mage","archer","acolyte","thief","merchant","taekwon","ninja","gunslinger","knight","crusader","wizard","sage","hunter","bard","priest","monk","assassin","rogue","blacksmith","alchemist","star_gladiator","soul_linker"]);
+const jobs = new Set(["novice","swordsman","mage","archer","acolyte","thief","merchant","taekwon","ninja","gunslinger","knight","crusader","wizard","sage","hunter","bard","priest","monk","assassin","rogue","blacksmith","alchemist","star_gladiator","soul_linker"]);
 const record = value => value !== null && typeof value === "object" && !Array.isArray(value);
 const finite = value => typeof value === "number" && Number.isFinite(value) && Math.abs(value) <= 1e12;
 export const partyText = (value, limit = 24) => typeof value === "string"
