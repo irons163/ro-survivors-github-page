@@ -114,7 +114,7 @@ API 為 `POST /ask`，JSON 欄位 `question` 與可選 `progress`。回傳 `stat
 
 啟動限時 60 秒、進南門限時 60 秒。報告記錄各階段耗時、公開網路請求、HTTP 狀態、Service Worker 來源及錯誤，存於 `test-results/cold-start/`；必須 `assetSource=public-network`、`freshContext=true`，不得以同版本機素材快取取代首次載入驗收。
 
-正常遊戲的啟動素材由 `npm run build:startup` 產生版本化資料包（2408 份原始 PNG／metadata，8 個包）；下載並行4、解碼與備援原檔載入並行8，保留原始素材供備援與其他介面使用。每包有 SHA-256，並核對原素材清單，資料不符時退回有並行限制的原檔載入。`tests/startup-assets.test.mjs` 核對全部圖像位元組與 metadata，修改相關素材後需重建包，否則測試失敗。圖像不重繪、不減色，字體沿用原有家族與字重並以 OFL 授權隨站提供。
+正常遊戲的啟動素材由 `npm run build:startup` 產生版本化資料包（2408 份原始 PNG／metadata，25 個包，每包不超過256 KiB）；下載並行4、解碼與備援原檔載入並行8，保留原始素材供備援與其他介面使用。每包有 SHA-256，並核對原素材清單，資料不符時退回有並行限制的原檔載入。`tests/startup-assets.test.mjs` 核對全部圖像位元組與 metadata，修改相關素材後需重建包，否則測試失敗。單一素材包失敗時仍保留其餘已驗證的資料，只為缺少的檔案使用原始 URL；不再把成功資料整批丟棄。圖像不重繪、不減色，字體沿用原有家族與字重並以 OFL 授權隨站提供。
 
 
 ## 簡短主題與追問
