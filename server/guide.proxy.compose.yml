@@ -9,6 +9,7 @@ services:
     restart: unless-stopped
     init: true
     environment:
+      GUIDE_RELEASE: ${GUIDE_VERSION:?Set the release version}
       GUIDE_ALLOWED_ORIGINS: ${GUIDE_ALLOWED_ORIGINS:?Set the allowed game origins}
       GUIDE_TRUST_PROXY: '1'
       GUIDE_REQUIRE_MODEL: '1'
