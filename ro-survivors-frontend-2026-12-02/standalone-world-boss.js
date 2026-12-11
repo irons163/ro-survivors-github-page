@@ -47,6 +47,8 @@ function runId(random = globalThis.crypto) {
 // queen burrowed; flush() sends them as one numbered report. A report that got no
 // answer is resent with the same number, so the service counts it once. settle()
 // waits for a report in flight and sends what is left, for the end of a run.
+// endpoint may be a promise (a party battle looks it up as it starts); a run
+// made without a view belongs to the first event it hears about.
 export function createWorldBossRun({ endpoint, pid, name, job, view = null, fetchImpl = globalThis.fetch, random = globalThis.crypto }) {
   let pending = 0, burrows = 0, batch = null, seq = 0, busy = null;
   const listeners = new Set();
@@ -74,10 +76,11 @@ export function createWorldBossRun({ endpoint, pid, name, job, view = null, fetc
         }
         const who = { kind: "anon", id: pid, name, job };
         const body = batch ? { ...who, run: run.id, ...batch } : who;
-        const answer = await askWorldBoss(endpoint, body, fetchImpl);
+        const answer = await askWorldBoss(await endpoint, body, fetchImpl);
         if (!answer) { run.failures++; return; }
         if (answer.rejected) { batch = null; return; }
         run.state = answer; run.failures = 0; run.receivedAt = Date.now();
+        run.eventId ??= answer.event?.id ?? null;
         if (batch) { run.sent += answer.report?.accepted ?? 0; run.replaced = answer.report?.reason === "replaced"; batch = null; }
         for (const listener of listeners) listener(run);
       })().finally(() => { busy = null; });

@@ -390,3 +390,20 @@ test("a run belongs to its event: once a newer one opens, it counts as escaped a
   assert.ok(sent.every(body => body.run === undefined));
   assert.equal(boss.view(KEY).me.points, 0);
 });
+
+test("a party may hunt the world boss: its trip is always world: 1 at the standard difficulty, and practice stays solo", async () => {
+  const { validatePartyTrip, PARTY_WORLD_BOSS_STAGE, PARTY_STAGES } = await import("../ro-survivors-frontend-2026-12-02/standalone-party-protocol.js");
+  assert.equal(PARTY_WORLD_BOSS_STAGE, "ant_nest");
+  // Not an expedition stage: the map picker and quick party never offer it.
+  assert.equal(PARTY_STAGES.includes("ant_nest"), false);
+  assert.deepEqual(validatePartyTrip({ stage: "ant_nest", diff: { world: 1, bank: 1 } }),
+    { stage: "ant_nest", diff: { count: 1, damage: 1, hp: 1, speed: 1, events: 1, pace: 1, world: 1, bank: 1 } });
+  // Harder settings, speed and checks are dropped: everyone's queen is the same.
+  assert.deepEqual(validatePartyTrip({ stage: "ant_nest", diff: { world: 1, count: 3, hp: 2, pace: 3, easy: 1, bossUp: 1 } }).diff,
+    { count: 1, damage: 1, hp: 1, speed: 1, events: 1, pace: 1, world: 1 });
+  assert.equal(validatePartyTrip({ stage: "ant_nest", diff: { count: 1, damage: 1, hp: 1, speed: 1, events: 1 } }), null);
+  assert.equal(validatePartyTrip({ stage: "ant_nest", diff: { world: 1, bank: 2 } }), null);
+  assert.equal(validatePartyTrip({ stage: "ant_nest" }), null);
+  // Other stages ignore the flag.
+  assert.equal(validatePartyTrip({ stage: "labyrinth", diff: { count: 1, damage: 1, hp: 1, speed: 1, events: 1, world: 1 } }).diff.world, undefined);
+});
