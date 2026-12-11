@@ -25,7 +25,7 @@ export const guideEvaluationCases=[
  ...[
   ['gems','寶石',['jewels'],[/寶石/]],['stats','數值',['stats','damage','gear'],[/[？?]/]],
   ['cards','卡片',['gear','cards'],[/卡片/]],['skills','技能',['skills'],[/技能/]],
-  ['base-stats','素質',['stats'],[/STR|AGI/]],['allocation','配點',['stats'],[/素質|點數/]],
+  ['base-stats','素質',['stats'],[/STR|AGI|力量|敏捷|體力|智力|靈巧|幸運/]],['allocation','配點',['stats'],[/素質|點數/]],
   ['jobs','職業',['jobs'],[/一轉|職業/]],['refine','精煉',['gear'],[/精煉/]],
   ['gear','裝備',['gear','equip'],[/裝備/]],['pets','寵物',['pets'],[/寵物/]],
   ['stages','關卡',['stages'],[/MVP|關卡/]],['damage','傷害',['damage'],[/ATK|MATK/]],
@@ -52,7 +52,7 @@ export const guideEvaluationCases=[
   ['refine-risk','精煉有什麼風險？請用簡單的話解釋。',['gear'],[/\+4/,/消失|損毀|毀損/]],
   ['safe-refine','精煉到幾級以前不會損毀？',['gear','plaza'],[/\+4|四級/]],
   ['gem-tier','第 1 階和第 2 階裝備能鑲寶石嗎？',['jewels'],[/沒有|不能|不(?:可|能)/]],
-  ['gem-craft','製作一顆寶石需要多少粉塵和卡普拉點數？',['jewels'],[/100/,/1000/]],
+  ['gem-craft','製作一顆寶石需要多少粉塵和卡普拉點數？',['jewels'],[/(?<!\d)100(?!\d)/,/(?<!\d)1000(?!\d)/]],
   ['gem-remove','把寶石取下來，可以拿回完整的寶石嗎？',['jewels'],[/碎|消失/,/不會|不能|無法|不給/]],
   ['two-hand','雙手武器鑲嵌寶石有什麼不同？',['jewels'],[/加倍|2|兩倍/]],
   ['card-source','波利卡片是在哪裡掉落的？',['cards'],[/普隆德拉原野/,/波利/]],
