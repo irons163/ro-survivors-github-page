@@ -48,6 +48,12 @@ runs:
     - name: Run cross-scene PvP build configuration browser tests
       shell: bash
       run: node tests/standalone-pvp-browser.mjs --build-only
+    - name: Run Ant Nest practice browser tests
+      shell: bash
+      run: node tests/ant-hell-browser.mjs
+    - name: Run world boss browser tests
+      shell: bash
+      run: node tests/world-boss-browser.mjs
     - name: Run south-gate expedition captain browser tests
       shell: bash
       run: npm run test:captain
