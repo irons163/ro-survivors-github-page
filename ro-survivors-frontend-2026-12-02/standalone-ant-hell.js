@@ -63,13 +63,23 @@ export const ANT_NEST_SCRIPT = {
   bossHp: { maya: Math.round(32e5 / .95) }, gemExp: 1.3,
 };
 
-// A world boss run is about the queen: 20 seconds of ants to pick up a few
-// skills, then she comes. The player starts in the middle of the map, the large
-// chamber whose south edge is the map centre (collision cells; the centre itself is
-// the mouth of a narrow passage), and she emerges in the same chamber. Practice
-// keeps its two minutes and its start in the widest chamber.
+// A world boss run is about the queen, but a fresh character starts at level 1:
+// it needs a short, dense warm-up to pick up skills, and fodder and chests for
+// the rest of the run. So in a world run (practice is unchanged):
+// - the ants come at full speed from the start (no half-speed opening), many and
+//   weak (mobHp), and the queen arrives at 0:30;
+// - spawning goes on after she arrives (keepWaves), at a calmer rate;
+// - an elite, which drops a chest, every 15 s (eliteEvery) instead of from 0:45.
+// The player starts in the middle of the map, the large chamber whose south edge
+// is the map centre (collision cells; the centre itself is the mouth of a narrow
+// passage), and she emerges in the same chamber.
+export const ANT_NEST_WORLD_WAVES = Object.freeze([
+  { from: 0, to: 30, pool: ["andre", "piere", "deniro"], perSecond: 5, maxAlive: 90 },
+  { from: 30, to: 1e9, pool: ["andre", "piere", "deniro", "giearth", "vitata", "soldier_andre"], perSecond: 2.5, maxAlive: 60 },
+].map(wave => Object.freeze({ ...wave, pool: Object.freeze(wave.pool) })));
 export const ANT_NEST_WORLD_LAYOUT = Object.freeze({
-  start: Object.freeze([150, 136]), mvpAt: Object.freeze([162, 135]), bosses: Object.freeze([{ t: 20, id: "maya" }]),
+  start: Object.freeze([150, 136]), mvpAt: Object.freeze([162, 135]), bosses: Object.freeze([{ t: 30, id: "maya" }]),
+  waves: ANT_NEST_WORLD_WAVES, mobHp: .35, fullStart: true, keepWaves: true, eliteEvery: 15,
 });
 
 // The queen's phases, by the share of HP she has left. In the world boss they

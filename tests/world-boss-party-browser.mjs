@@ -115,7 +115,7 @@ try{
   const [host,mate]=hostFirst?[leader,member]:[member,leader];
   report.layout=await Promise.all([host,mate].map(p=>run(p,()=>{const w=window.__wbParty.world(),o=w.difficulty;
     return{world:o.world,start:w.script.start,bossAt:w.script.bosses[0].t,standard:[o.count,o.hp,o.damage,o.speed,o.events,o.pace??1].every(v=>v===1)};})));
-  for(const layout of report.layout)assert.deepEqual(layout,{world:1,start:[150,136],bossAt:20,standard:true},"world layout on both: "+JSON.stringify(report.layout));
+  for(const layout of report.layout)assert.deepEqual(layout,{world:1,start:[150,136],bossAt:30,standard:true},"world layout on both: "+JSON.stringify(report.layout));
 
   // Maya arrives at 0:20 on the host; the member's copy follows over the network.
   await run(host,()=>{const w=window.__wbParty.world();w.time=Math.max(w.time,19.5);});

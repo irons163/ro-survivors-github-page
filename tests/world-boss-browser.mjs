@@ -105,17 +105,22 @@ try {
     const o = w?.difficulty ?? {};
     const state = { note, dialog, stage: w?.stageId, armed: t.armed(),
       difficulty: { count: o.count, hp: o.hp, damage: o.damage, speed: o.speed, events: o.events, easy: o.easy ?? 0, pace: o.pace ?? 1, bank: o.bank } };
-    // The world layout: start in the middle chamber, the queen there at 0:20.
+    // The world layout: start in the middle chamber, a dense 30 s warm-up, the queen there at 0:30.
     const cell = t.cell(), at = ([x, y]) => ({ x: (x + .5) * cell, y: (y + .5) * cell });
     const start = at(w.script.start), mvp = at(w.script.mvpAt);
     state.layout = { start: w.script.start, mvpAt: w.script.mvpAt, bossAt: w.script.bosses[0].t,
       fromStart: Math.round(Math.hypot(w.player.x - start.x, w.player.y - start.y)),
       mapCentre: Math.round(Math.hypot(w.player.x - 150 * cell, w.player.y - 150 * cell) / cell) };
     w.god = true;
-    w.time = 19.5; t.run(w, 20);
+    t.run(w, 200);
+    state.warmup = { ants: w.enemies.filter(e => !e.dead && !e.def.boss).length, eliteEvery: w.eliteEvery };
+    w.time = 29.5; t.run(w, 20);
     const maya = w.bosses.find(b => b.def.id === "maya");
     state.queen = maya ? { at: Math.round(w.time), fromSpot: Math.round(Math.hypot(maya.x - mvp.x, maya.y - mvp.y)), scale: maya.def.scale, radius: maya.def.radius,
       fromPlayer: Math.round(Math.hypot(maya.x - w.player.x, maya.y - w.player.y)), hud: !!document.querySelector("#wb-hud") } : null;
+    // Unlike a stage's final MVP, the queen does not stop the waves: ants keep coming to level on.
+    t.run(w, 300);
+    state.afterQueen = w.enemies.filter(e => !e.dead && !e.def.boss && !e.summonPower).length;
     t.close();
     return state;
   });
@@ -127,8 +132,11 @@ try {
     throw Error("World boss entry did not start at the standard difficulty: " + JSON.stringify(entry));
   console.log("Panel:", JSON.stringify(panel));
   const L = entry.layout, Q = entry.queen;
-  if (L.bossAt !== 20 || L.fromStart > 64 || L.mapCentre > 20 || !Q || Q.fromSpot > 120 || Q.scale !== 2 || Q.radius !== 72 || !Q.hud)
+  if (L.bossAt !== 30 || L.fromStart > 64 || L.mapCentre > 20 || !Q || Q.fromSpot > 120 || Q.scale !== 2 || Q.radius !== 72 || !Q.hud)
     throw Error("World layout: " + JSON.stringify({ L, Q }));
+  // 10 s at full speed (5 a second) fills the field; elites every 15 s; waves go on after the queen.
+  if (entry.warmup.ants < 35 || entry.warmup.eliteEvery !== 15 || entry.afterQueen < 15)
+    throw Error("World warm-up: " + JSON.stringify({ warmup: entry.warmup, afterQueen: entry.afterQueen }));
   console.log("Entry:", JSON.stringify(entry));
 
   // The armed run belongs to the next Ant Nest battle.
