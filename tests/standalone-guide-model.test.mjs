@@ -80,7 +80,16 @@ function modelWith(replies,extra={}){
   const calls=[];
   const generate=createGuideModel({endpoint:'https://dedicated-model.example/v1/chat/completions',model:'test-ai',apiKey:'dedicated-server-secret',maxCorrections:0,fetcher:async(url,options)=>{
     calls.push({url:String(url),headers:options.headers,body:JSON.parse(options.body),signal:options.signal});
-    const next=replies[calls.length-1];if(next instanceof Error)throw next;return typeof next==='function'?next(options):response(next);
+    const next=replies[calls.length-1];if(next instanceof Error)throw next;if(typeof next==='function')return next(options);
+    const value=structuredClone(next),input=JSON.parse(JSON.parse(options.body).messages[1].content);
+    // Older fixtures describe the original quotation for readability. Convert
+    // it to the actual provider protocol; invalid quotes stay invalid IDs.
+    for(const paragraph of value?.paragraphs??[])for(const citation of paragraph.citations??[])if('quote' in citation){
+      const compact=text=>text.normalize('NFKC').replace(/\|(?=\s*(?:\n|$))/gu,'').replace(/\s+/gu,'');
+      const quote=input.evidence?.find(s=>s.id===citation.sourceId)?.quotes.find(q=>compact(q.text).includes(compact(citation.quote)));
+      citation.quoteId=quote?.id??'forged';delete citation.quote;
+    }
+    return response(value);
   },...extra});
   return {generate,calls};
 }
@@ -102,9 +111,20 @@ test('generation constrains citations to actual source choices, including explic
   const empty={status:'answered',paragraphs:[{text:'你目前沒有穿戴裝備。',citations:[{sourceId:save.id,quote:'"equipment":[]'}]}]};
   const {generate,calls}=modelWith([empty,verified]);assert.equal((await generate({...input,result:context})).status,'answered');
   const options=calls[0].body.response_format.json_schema.schema.properties.paragraphs.items.properties.citations.items.anyOf;
-  for(const option of options){const id=option.properties.sourceId.enum[0],source=context.modelEvidence.find(s=>s.id===id);assert.ok(source);for(const quote of option.properties.quote.enum)assert.ok(source.text.includes(quote),'schema cannot invent an original-source quotation');}
-  const saveQuotes=options.find(o=>o.properties.sourceId.enum[0]==='save:current').properties.quote.enum;
+  const wire=JSON.parse(calls[0].body.messages[1].content);
+  for(const option of options){const id=option.properties.sourceId.enum[0],source=context.modelEvidence.find(s=>s.id===id),annotated=wire.evidence.find(s=>s.id===id);assert.ok(source);for(const id of option.properties.quoteId.enum){const quote=annotated.quotes.find(q=>q.id===id);assert.ok(quote);assert.ok(source.text.includes(quote.text),'schema cannot invent an original-source quotation');assert.match(id,/^q\d+-\d+$/);}}
+  const saveQuotes=wire.evidence.find(s=>s.id==='save:current').quotes.map(q=>q.text);
   for(const fact of ['"equipment":[]','"pets":[]','"learnedTalents":[]','"kafra":0'])assert.ok(saveQuotes.includes(fact),fact);
+});
+
+test('quote IDs cannot cross sources and free-form quotes cannot bypass ID validation',async()=>{
+  for(const reply of [options=>{
+    const evidence=JSON.parse(JSON.parse(options.body).messages[1].content).evidence;
+    assert.ok(evidence.length>1);
+    return response({status:'answered',paragraphs:[{text:'精煉失敗可能損毀裝備。',citations:[{sourceId:evidence[0].id,quoteId:evidence[1].quotes[0].id}]}]});
+  },()=>response(draft)]){
+    const {generate,calls}=modelWith([reply]);await assert.rejects(generate({question,result:context}),{status:503});assert.equal(calls.length,1);
+  }
 });
 
 test('model reads current sanitized save and synthesizes personal answers even without wiki matches',async()=>{
