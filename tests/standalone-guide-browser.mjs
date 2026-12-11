@@ -10,6 +10,7 @@ import { townRealtimeFixture } from './fixtures/town-realtime.mjs';
 const root=new URL('../',import.meta.url),results=new URL('../test-results/guide/',import.meta.url);await mkdir(results,{recursive:true});
 const corpus=JSON.parse(await readFile(new URL('../server/guide-corpus.json',import.meta.url)));
 const published=process.env.RO_GUIDE_PUBLISHED==='1';
+const cachedAssets=published&&process.env.RO_GUIDE_CACHE_ASSETS==='1';
 const live=published||process.env.RO_GUIDE_LIVE==='1';
 const guide=live?null:createGuideServer({corpus,allowLocalhost:true,rateLimit:100});
 if(guide)await new Promise(resolve=>guide.listen(0,'127.0.0.1',resolve));
@@ -31,13 +32,21 @@ window.__guideTest={lobby:()=>ce,world:()=>W,
   freeze(){W.god=true;W.spawn=()=>{};for(const weapon of W.weapons)weapon.timer=99999;},
   end(){if(W.story){W.story.destroy();W.story=null;}W.events.onGameOver(false);}
 };`;
-const report={liveBackend:live,publishedFrontend:published,candidateFrontend:live&&!published,errors:[],requests:[],answers:[]};let browser,releasePending;
+const report={liveBackend:live,publishedFrontend:published,candidateFrontend:live&&!published,assetSource:cachedAssets?'verified-local-cache':'network',errors:[],requests:[],answers:[],networkFailures:[]};let browser,releasePending;
 try{
   const chrome=process.env.CHROME_PATH??'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
   browser=await chromium.launch({...(existsSync(chrome)?{executablePath:chrome}:{}),headless:true,args:['--enable-unsafe-swiftshader','--disable-features=LocalNetworkAccessChecks,LocalNetworkAccessChecksWebSockets']});
   const context=await browser.newContext({viewport:{width:1280,height:900},locale:'zh-TW',serviceWorkers:'block'});await context.grantPermissions(['local-network-access']);
   await context.addInitScript(()=>localStorage.setItem('ro-survivors:settings',JSON.stringify({lang:'zh-TW',muted:true})));
   const page=await context.newPage();page.on('pageerror',error=>report.errors.push(error.message));
+  if(cachedAssets){
+    const manifest=await context.request.get(new URL('assets/manifest.json',gameURL).href);
+    assert.equal(manifest.status(),200);assert.deepEqual(await manifest.body(),await readFile(new URL('../ro-survivors-frontend-2026-12-02/assets/manifest.json',import.meta.url)),'asset cache matches the published manifest');
+    await page.route(gameURL+'assets/**',async route=>{const relative=route.request().url().slice(gameURL.length);const response=await route.fetch({url:new URL(relative,url).href});await route.fulfill({response});});
+  }
+  const publicPath=raw=>{try{const url=new URL(raw);return url.origin+url.pathname;}catch{return 'invalid URL';}};
+  page.on('requestfailed',request=>report.networkFailures.push({url:publicPath(request.url()),error:request.failure()?.errorText}));
+  page.on('response',response=>{if(response.status()>=400)report.networkFailures.push({url:publicPath(response.url()),status:response.status()});});
   page.on('request',request=>{if(request.url()===guideURL+'ask')report.requests.push(request.postDataJSON());});
   page.on('response',async response=>{if(response.url()===guideURL+'ask'&&response.ok()){try{const answer=await response.json();report.answers.push({status:answer.status,generation:answer.generation,model:answer.model,verified:answer.verified});}catch{}}});
   // Serve the candidate build under the real game origin while using the live
@@ -53,11 +62,13 @@ try{
   await page.route('**/vendor/supabase-client.js',route=>route.fulfill({contentType:'text/javascript',body:bus.vendorSource}));
   await page.route('**/standalone-town-config.json',route=>route.fulfill({json:town}));
   await page.route(gameURL,async route=>{const response=await route.fetch(published?{}:{url}),headers={...response.headers()};if(headers['content-security-policy'])headers['content-security-policy']=headers['content-security-policy'].replace("connect-src 'self'",`connect-src 'self' ${bus.address}`);await route.fulfill({response,headers});});
-  await page.goto(gameURL);await page.waitForFunction(()=>window.__guideTest&&!document.querySelector('#sp-play').disabled,null,{timeout:120000});
+  // A slow external font must not gate the game readiness check. Public Pages
+  // can keep optional requests open long after the playable DOM is available.
+  await page.goto(gameURL,{waitUntil:'domcontentloaded',timeout:60000});await page.waitForFunction(()=>window.__guideTest&&!document.querySelector('#sp-play').disabled,null,{timeout:120000});
   assert.equal(await page.locator('#town-guide-launch').count(),0,'no guide on title screen');
   await page.locator('#sp-play').click();await page.locator('#charselect:not(.hidden)').waitFor();await page.evaluate(()=>window.__guideTest.make());
   assert.equal(await page.locator('#town-guide-launch').count(),0,'no guide at character selection');
-  await page.locator('#btn-town').click();await page.locator('#south-gate-town[data-connection="online"]').waitFor({timeout:60000});await page.locator('#loading').waitFor({state:'hidden'});
+  await page.locator('#btn-town').click();await page.locator('#south-gate-town[data-connection="online"]').waitFor({timeout:published?180000:60000});await page.locator('#loading').waitFor({state:'hidden'});
   await page.locator('#town-guide-launch').click();await page.locator('#town-guide-panel').waitFor({state:'visible'});
   const before=await page.evaluate(()=>localStorage.getItem('ro-survivors.characters.v1'));
   async function ask(question){await page.locator('#town-guide-question').fill(question);await page.locator('.guide-send').click();await page.locator('.guide-form[aria-busy]').waitFor({state:'detached'});return page.locator('.guide-librarian > p').last().textContent();}
