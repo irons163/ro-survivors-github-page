@@ -1,6 +1,7 @@
-// Glast Heim Castle (Lv 52–56): the stage after Labyrinth Forest.
+// Glast Heim Castle (Lv 52–56): the stage after Labyrinth Forest. It plays on the
+// client's own Glast Heim Churchyard (gl_chyard), Dark Lord's floor, with its BGM.
 // Skeletons and zombies from earlier stages open the waves; Ghoul, Wraith and
-// Khalitzburg take over in the later ones.
+// Khalitzburg, with their own client sprites and sounds, take over in the later ones.
 export const GLAST_HEIM_WAVES = Object.freeze([
   { from: 0, to: 90, pool: ["skeleton", "zombie", "whisper"], perSecond: 1.2, maxAlive: 55 },
   { from: 90, to: 180, pool: ["skeleton", "skel_soldier", "zombie", "ghoul"], perSecond: 2, maxAlive: 97 },

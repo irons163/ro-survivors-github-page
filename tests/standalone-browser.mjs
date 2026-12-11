@@ -598,7 +598,7 @@ try {
   report.glastHeim=await page.evaluate(async()=>{
     const t=window.__roTest;t.close();
     const stage=t.stage('glast_heim');
-    if(stage?.map!=='glast_01'||stage.bosses.map(b=>b.id).join()!=='abysmal_knight,skeleton_general,dark_lord')throw Error('Glast Heim stage definition is incomplete');
+    if(stage?.map!=='gl_chyard'||stage.bosses.map(b=>b.id).join()!=='abysmal_knight,skeleton_general,dark_lord')throw Error('Glast Heim stage definition is incomplete');
     // Glast Heim follows Labyrinth Forest in the solo stage picker and unlocks after Baphomet at GS 460.
     const index=t.We.findIndex(s=>s.id==='glast_heim');
     if(t.We[index-1]?.id!=='labyrinth'||!t.We[index].map)throw Error('Glast Heim is not open right after Labyrinth Forest');
@@ -608,10 +608,15 @@ try {
     if(gate(459).unlocked||!gate(460).unlocked)throw Error('Glast Heim does not unlock at GS 460 after Baphomet');
     const c=t.make('knight');await t.start(c,undefined,{...t.An,bank:1},'glast_heim');
     const w=t.getWorld();await w.world3d.whenReady();w.god=true;
-    if(w.map.name!=='glast_01'||!w.walk)throw Error('Glast Heim map did not load');
-    if(w.script.bgm!=='glast')throw Error('Glast Heim is not using the Glast Heim BGM');
-    // Dark Lord borrows the Osiris sprite, which no other Glast Heim monster uses.
-    if(!t.scene().sheets.get('osiris'))throw Error('Dark Lord sprite was not preloaded');
+    if(w.map.name!=='gl_chyard'||!w.walk)throw Error('Glast Heim map did not load');
+    if(w.script.bgm!=='glast_heim')throw Error('Glast Heim is not using its native BGM');
+    if(w.script.mood)throw Error('Glast Heim should show the native map without a mood overlay');
+    // Ghoul, Wraith, Khalitzburg, Abysmal Knight and Dark Lord use their own client sprites, untinted.
+    const natives=['ghoul','wraith','khalitzburg','abysmal_knight','dark_lord'];
+    for(const id of natives){
+      const def=t.Xe[id];if(def.sprite||def.tint||def.scale)throw Error(id+' still borrows a recoloured sprite');
+      if(!t.scene().sheets.get(id))throw Error(id+' sprite was not preloaded');
+    }
     w.waveTime=400;
     for(let tick=0;tick<600;tick++){w.state='playing';w.tick(.05);}
     const mobs=w.enemies.filter(e=>!e.dead&&!e.def.boss);
