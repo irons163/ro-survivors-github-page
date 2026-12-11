@@ -39,6 +39,8 @@ npm run check:light
 
 前端發布後執行 `npm run test:guide:published`，直接載入公開遊戲的素材與問答介面，核對已發布主模組與此版本相同，驗證即時存檔、Wiki、拒答、手機版與進入戰鬥後移除入口。角色建立與戰鬥控制使用測試掛鉤；只有南門聊天連線以隔離 fixture 取代，不向正式玩家送訊息。
 
+公開素材冷啟動下載過慢時，可明確設定 `RO_GUIDE_CACHE_ASSETS=1`。測試先逐位元組核對公開與本機素材清單，才使用同版本本機素材快取；頁面 HTML、程式模組、問答設定與正式 AI API 仍由公開服務載入。報告會標示 `assetSource=verified-local-cache`，此模式驗證 RAG 介面與生命週期，不宣稱測得 CDN 冷啟動效能。
+
 索引生成器以 Playwright 載入實際遊戲，直接呼叫匯出的圖書館員章節函式，額外遍歷職業選項，保留表格、圖片名稱與段落邊界。預設使用 macOS Chrome；其他環境先 `npx playwright install chromium`，或透過 `CHROME_PATH` 指定瀏覽器。
 
 ## 真正的模型 RAG

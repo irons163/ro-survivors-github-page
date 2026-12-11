@@ -10,6 +10,7 @@ import { townRealtimeFixture } from './fixtures/town-realtime.mjs';
 const root=new URL('../',import.meta.url),results=new URL('../test-results/guide/',import.meta.url);await mkdir(results,{recursive:true});
 const corpus=JSON.parse(await readFile(new URL('../server/guide-corpus.json',import.meta.url)));
 const published=process.env.RO_GUIDE_PUBLISHED==='1';
+const cachedAssets=published&&process.env.RO_GUIDE_CACHE_ASSETS==='1';
 const live=published||process.env.RO_GUIDE_LIVE==='1';
 const guide=live?null:createGuideServer({corpus,allowLocalhost:true,rateLimit:100});
 if(guide)await new Promise(resolve=>guide.listen(0,'127.0.0.1',resolve));
@@ -31,13 +32,18 @@ window.__guideTest={lobby:()=>ce,world:()=>W,
   freeze(){W.god=true;W.spawn=()=>{};for(const weapon of W.weapons)weapon.timer=99999;},
   end(){if(W.story){W.story.destroy();W.story=null;}W.events.onGameOver(false);}
 };`;
-const report={liveBackend:live,publishedFrontend:published,candidateFrontend:live&&!published,errors:[],requests:[],answers:[],networkFailures:[]};let browser,releasePending;
+const report={liveBackend:live,publishedFrontend:published,candidateFrontend:live&&!published,assetSource:cachedAssets?'verified-local-cache':'network',errors:[],requests:[],answers:[],networkFailures:[]};let browser,releasePending;
 try{
   const chrome=process.env.CHROME_PATH??'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
   browser=await chromium.launch({...(existsSync(chrome)?{executablePath:chrome}:{}),headless:true,args:['--enable-unsafe-swiftshader','--disable-features=LocalNetworkAccessChecks,LocalNetworkAccessChecksWebSockets']});
   const context=await browser.newContext({viewport:{width:1280,height:900},locale:'zh-TW',serviceWorkers:'block'});await context.grantPermissions(['local-network-access']);
   await context.addInitScript(()=>localStorage.setItem('ro-survivors:settings',JSON.stringify({lang:'zh-TW',muted:true})));
   const page=await context.newPage();page.on('pageerror',error=>report.errors.push(error.message));
+  if(cachedAssets){
+    const manifest=await context.request.get(new URL('assets/manifest.json',gameURL).href);
+    assert.equal(manifest.status(),200);assert.deepEqual(await manifest.body(),await readFile(new URL('../ro-survivors-frontend-2026-12-02/assets/manifest.json',import.meta.url)),'asset cache matches the published manifest');
+    await page.route(gameURL+'assets/**',async route=>{const relative=route.request().url().slice(gameURL.length);const response=await route.fetch({url:new URL(relative,url).href});await route.fulfill({response});});
+  }
   const publicPath=raw=>{try{const url=new URL(raw);return url.origin+url.pathname;}catch{return 'invalid URL';}};
   page.on('requestfailed',request=>report.networkFailures.push({url:publicPath(request.url()),error:request.failure()?.errorText}));
   page.on('response',response=>{if(response.status()>=400)report.networkFailures.push({url:publicPath(response.url()),status:response.status()});});
