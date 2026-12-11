@@ -322,6 +322,7 @@ export async function mountSouthGateTown({ lobby, area, camera, tileSize, name, 
   if(!disposed&&captain)captainUI=mountTownCaptain({...captain,lobby,area,getParty:()=>partyUI,onQuick:quickParty?chooseQuick:null,getQuick:()=>quickParty});
   if(!disposed&&services)servicesUI=mountTownServices({lobby,area,services,context:{
     solo:(title,launch)=>requestSoloLaunch({getParty:()=>partyUI,showDialog:captain?.showDialog??party?.showDialog,title,launch}),
+    getParty:()=>partyUI,
   }});
   if (!disposed) void boot();
   if(!disposed&&quick)startQuick(quick);

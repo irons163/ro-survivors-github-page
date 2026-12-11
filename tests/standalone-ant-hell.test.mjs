@@ -30,7 +30,7 @@ test("Ant Nest Practice is a special dungeon, not an expedition stage or Ms008 b
   assert.equal(ANT_NEST_SCRIPT.bgm, "ant_hell");
   // The special dungeon panel offers both runs, and the south gate launches whichever is chosen.
   assert.match(main, /data-stage="\$\{ANT_NEST_STAGE\}"/);
-  assert.match(main, /openSpecialDungeons\(characterId, \(_, stage = Ou\) => solo\(specialDungeonNpcName\(\), guard => launchSouthGateStage\(characterId, onBack, guard, stage, specialDungeonNpcName\(\)\)\)\)/);
+  assert.match(main, /openSpecialDungeons\(characterId, \(_, stage = Ou\) => solo\(specialDungeonNpcName\(\), guard => launchSouthGateStage\(characterId, onBack, guard, stage, specialDungeonNpcName\(\)\)\), getParty\)/);
   assert.match(main, /function specialDungeonGo\(a,stage=Ou\)\{if\(stage===Ou\)return HV\(a\);/);
   assert.equal(antNestBlock(true), "巢穴練習目前只能單人進行，請先離開隊伍。");
   assert.equal(antNestBlock(false), null);

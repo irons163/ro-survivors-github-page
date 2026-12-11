@@ -64,8 +64,29 @@ export const PARTY_DIFF_LIMITS = Object.freeze({count:3,damage:1.5,hp:2,speed:1.
 // Battle speed multipliers the leader may choose (matches the solo x1/x2/x3 picker).
 export const PARTY_PACES = Object.freeze([1,2,3]);
 export const partyStageAllowed = stage => typeof stage === "string" && partyStages.has(stage);
+// The world boss (Maya in Ant Hell, standalone-world-boss.js) can be hunted as a
+// party. It is not an expedition stage: its trip always says world: 1 and runs at
+// the fixed standard difficulty and normal speed; only the level-up banking and the
+// card pick time are the leader's. Ant Nest Practice stays solo.
+export const PARTY_WORLD_BOSS_STAGE = "ant_nest";
+const STANDARD_DIFF = Object.freeze({count:1,damage:1,hp:1,speed:1,events:1,pace:1});
+
+function worldBossTrip(value) {
+  if (!record(value.diff) || value.diff.world !== 1) return null;
+  const diff = {...STANDARD_DIFF, world:1};
+  if (value.diff.bank !== undefined) {
+    if (![0,1].includes(value.diff.bank)) return null;
+    diff.bank = value.diff.bank;
+  }
+  if (value.diff.pick !== undefined) {
+    if (!finite(value.diff.pick) || value.diff.pick < 0.1 || value.diff.pick > 10) return null;
+    diff.pick = value.diff.pick;
+  }
+  return {stage:PARTY_WORLD_BOSS_STAGE,diff};
+}
 
 export function validatePartyTrip(value) {
+  if (record(value) && value.stage === PARTY_WORLD_BOSS_STAGE) return worldBossTrip(value);
   if (!record(value) || !partyStageAllowed(value.stage) || !record(value.diff)) return null;
   const diff = {};
   for (const [key,max] of Object.entries(PARTY_DIFF_LIMITS)) {
