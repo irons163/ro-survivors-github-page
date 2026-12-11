@@ -23,7 +23,7 @@ export async function startupEntries(root=fileURLToPath(game)){
 export async function buildStartupPacks(root=fileURLToPath(game)){
  const {manifest,entries}=await startupEntries(root),packs=[];let batch={},bytes=0;
  const flush=()=>{if(!Object.keys(batch).length)return;const body=JSON.stringify(batch),hash=digest(body),file=`packs/startup-${hash.slice(0,16)}.json`;packs.push({file,sha256:hash,body});batch={};bytes=0;};
- for(const [file,entry]of entries){const size=JSON.stringify([file,entry]).length;if(bytes+size>750000)flush();batch[file]=entry;bytes+=size;}flush();
+ for(const [file,entry]of entries){const size=Buffer.byteLength(JSON.stringify([file,entry]));if(bytes+size>250000)flush();batch[file]=entry;bytes+=size;}flush();
  const assets=path.join(root,'assets'),directory=path.join(assets,'packs');await mkdir(directory,{recursive:true});
  for(const pack of packs)await writeFile(path.join(assets,pack.file),pack.body);
  const index={version:1,manifestHash:digest(JSON.stringify(manifest)),entries:entries.length,packs:packs.map(({file,sha256})=>({file,sha256}))};
