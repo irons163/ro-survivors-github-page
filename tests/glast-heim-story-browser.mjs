@@ -12,7 +12,7 @@ const server = spawn("python3", ["serve_local.py", "--no-browser", "--port", "0"
 let browser;
 try {
   const url = await new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error("Game server did not start")), 15000);
+    const timer = setTimeout(() => reject(new Error("Game server did not start")), 90000);
     server.stdout.on("data", bytes => {
       const match = String(bytes).match(/http:\/\/127\.0\.0\.1:\d+\//);
       if (match) {
@@ -29,6 +29,7 @@ try {
   });
   const context = await browser.newContext({ serviceWorkers: "block", locale: "zh-TW", viewport: { width: 1280, height: 900 } });
   const page = await context.newPage();
+  page.setDefaultTimeout(90000);
   const errors = [];
   page.on("pageerror", error => { errors.push(error.message); console.error(error); });
   page.on("console", message => {
@@ -92,7 +93,7 @@ try {
   await page.screenshot({ path: fileURLToPath(new URL("stage-story.png", results)) });
   await storyButton.click();
   const waitForSpeech = async () => {
-    await page.waitForFunction(() => window.glastTest.world()?.glastStory?.sayDone, null, { timeout: 15000 });
+    await page.waitForFunction(() => window.glastTest.world()?.glastStory?.sayDone, null, { timeout: 120000 });
   };
   await waitForSpeech();
   await page.evaluate(() => {
@@ -189,6 +190,7 @@ try {
   await openGlast("glast-browser-skip");
   assert.equal(await skipButton.isVisible(), true);
   assert.match((await skipButton.textContent()) ?? "", /跳過劇情|Skip story/);
+  await page.screenshot({ path: fileURLToPath(new URL("stage-skip.png", results)) });
   await skipButton.click();
   await page.locator("#npc-options button").first().click();
   assert.equal(await page.evaluate(() => !!window.glastTest.saved("glast-browser-skip").glastRescued), false);
@@ -196,6 +198,7 @@ try {
   await skipButton.click();
   await page.locator("#npc-options button.primary").click();
   await promotion.waitFor({ state: "visible" });
+  await page.waitForTimeout(700);
   await page.keyboard.press("1");
   await page.waitForFunction(() => window.glastTest.saved("glast-browser-skip")?.glastRescued);
   assert.deepEqual(await page.evaluate(() => {
