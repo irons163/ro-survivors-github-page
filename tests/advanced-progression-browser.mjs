@@ -51,8 +51,10 @@ try {
           const flatHp = starting.maxHp - starting.baseMaxHp;
           const expectedHp = Math.round((advancedBase + flatHp) * (1 + starting.maxHpPct));
           close(after.maxHp, expectedHp, "HP bonus "+job);
-          for(const key of ["powerMelee","powerRanged","powerMagic","powerHybrid",
-            "jumpMelee","jumpRanged","jumpMagic","jumpHybrid"])close(after[key],before[key],key+" after advancement");
+          for (const [key, gearKey] of [["atk", "atk"], ["atkRanged", "atk"], ["matk", "matk"]]) {
+            const gearAttack = starting[gearKey];
+            close(after[key], gearAttack + (before[key] - gearAttack) * 1.15, key + " after advancement");
+          }
           if(K5({...ordinary,advancedJob:"invalid"}).maxHp!==before.maxHp)throw Error("Invalid advancement got bonus");
           const experience = new Iw(oldSave);
           let gain = 0;
@@ -72,6 +74,21 @@ try {
       }
       const hero=st("advanced-progression");
       const job = Oc(hero);
+      const attackFrom = (weaponAtk, weaponMatk) => {
+        const stats = Ia(job);
+        Object.assign(stats, {str: 10, dex: 20, int: 15, atk: weaponAtk, matk: weaponMatk});
+        stats.ext.advancedJob = true;
+        Nm(stats, job.rank, job.id);
+        return stats;
+      };
+      const unarmed = attackFrom(0, 0);
+      const equipped = attackFrom(100, 40);
+      close(unarmed.atk, 34.5, "STR-derived melee ATK");
+      close(unarmed.atkRanged, 80.5, "STR- and DEX-derived ranged ATK");
+      close(unarmed.matk, 51.75, "INT-derived MATK");
+      close(equipped.atk - unarmed.atk, 100, "Gear contribution to melee ATK");
+      close(equipped.atkRanged - unarmed.atkRanged, 100, "Gear contribution to ranged ATK");
+      close(equipped.matk - unarmed.matk, 40, "Gear contribution to MATK");
       const withBonuses = (advanced) => {
         const stats = Ia(job);
         stats.ext.advancedJob = advanced;
@@ -107,7 +124,7 @@ try {
   const report = await page.evaluate(() => window.verifyAdvancedProgression());
   assert.equal(new Set(report).size, 13);
   assert.deepEqual(errors, []);
-  console.log("All 13 advancements gain HP, preserve their base attack scaling, reach Job Lv 100 and persist their talent points.");
+  console.log("All 13 advancements gain HP and attribute-based attack, reach Job Lv 100 and persist their talent points.");
 } finally {
   await browser?.close();
   server.kill();

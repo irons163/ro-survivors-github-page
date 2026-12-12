@@ -1,4 +1,5 @@
 export const ADVANCED_JOB_HP_MULTIPLIER = 1.25;
+export const ADVANCED_JOB_ATTRIBUTE_ATTACK_MULTIPLIER = 1.15;
 
 export function applyMaxHpMultiplier(stats, multiplier) {
   if (stats.ext?.advancedJob) stats.maxHpMultiplier *= multiplier;

@@ -22,10 +22,14 @@ try {
     assert.equal(sha(body), sha(expected), "Published game must match the checked version");
     report.sourceSha256 = sha(body);
     await route.fulfill({ response, contentType: "text/javascript", body: body.toString() + `
-      function expectedAdvancedHp(hero) {
+      function startingStats(hero) {
         const stats = Ia(Oc(hero));
         yg(hero).applyStats(stats);
         Q0(stats);
+        return stats;
+      }
+      function expectedAdvancedHp(hero) {
+        const stats = startingStats(hero);
         const base = Math.floor(stats.baseMaxHp * (1 + .02 * stats.vit) * 1.25);
         return Math.round((base + stats.maxHp - stats.baseMaxHp) * (1 + stats.maxHpPct));
       }
@@ -106,10 +110,12 @@ try {
             if (parts.body!==native.body || parts.weapon!==native.weapon || parts.shield!==native.shield) {
               throw Error("Original job or equipment layers incorrect for "+saved.id);
             }
-            const before=K5({...loaded,advancedJob:undefined}),after=K5(loaded);
+            const ordinary = {...loaded,advancedJob:undefined};
+            const before=K5(ordinary),after=K5(loaded),starting=startingStats(ordinary);
             close(after.maxHp,expectedAdvancedHp(loaded),"Automatic HP bonus");
-            for (const key of ["powerMelee","powerRanged","powerMagic","powerHybrid"]) {
-              close(after[key],before[key],key);
+            for (const [key, gearKey] of [["atk", "atk"], ["atkRanged", "atk"], ["matk", "matk"]]) {
+              const gearAttack = starting[gearKey];
+              close(after[key],gearAttack + (before[key] - gearAttack) * 1.15,key);
             }
             rows.push({id:saved.id,job:nativeJob,gender:saved.look.gender,jobLevel:loaded.jobLevel,
               maximum:Wi(loaded),hpBefore:before.maxHp,hpAfter:after.maxHp,powerRatio:after.powerMelee/before.powerMelee});
