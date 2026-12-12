@@ -48,6 +48,9 @@ runs:
     - name: Run premade PvP quick matchmaking browser tests
       shell: bash
       run: node tests/standalone-pvp-character-browser.mjs --quick --premade
+    - name: Run PvP background combat browser tests
+      shell: bash
+      run: npm run test:pvp:background
     - name: Run cross-scene PvP build configuration browser tests
       shell: bash
       run: node tests/standalone-pvp-browser.mjs --build-only

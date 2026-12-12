@@ -95,7 +95,8 @@ try{
  }
  report.checks.push('native equipment, refinement, cards, talents, pet intimacy/accessory and enabled account perks apply without mutating the save');console.log('Native character bonuses verified');
  if(background){
-  for(const {page} of people)await page.evaluate(()=>{const g=window.__characterPvp.world();g.spawn=()=>{};for(const e of [...g.enemies])g.vanishEnemy(e);g.weapons=[];});
+  for(const {page} of people)await page.evaluate(()=>{const g=window.__characterPvp.world();g.spawn=()=>{};for(const e of [...g.enemies])g.vanishEnemy(e);g.weapons=[];g.player.x=6400+g.coop.me*300;g.movePath=null;g.coop.sendMe();});
+  if(!duel)for(const {page} of people)await page.waitForFunction(()=>{const g=window.__characterPvp.world();return [...g.coop.mates.values()].every(m=>Math.abs(m.avatar.x-g.player.x)>150);});
   for(const [index,{page}] of people.slice(0,duel?1:2).entries()){
    const before=await page.evaluate(()=>{const t=window.__characterPvp,g=t.world();t.stopRendering();g.god=false;g.hp=g.stats.maxHp;g.stats.regen=0;g.stats.dodge=0;g.stats.def=0;g.movePath=null;return {ticks:g.ticks,hp:g.hp,mid:g.coop.me};});
    if(!duel&&index===0){for(let i=0;i<100&&room.hosts[0]!==2;i++)await new Promise(r=>setTimeout(r,20));assert.equal(room.hosts[0],2);}
