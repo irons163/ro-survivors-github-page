@@ -51,7 +51,7 @@ export function createGlastHeimStory(Base, { text, cell, actor, sound, enterThro
       super(game);
       this.character = character;
       this.approach = cell(150, 272);
-      this.escortGoal = cell(149, 246);
+      this.escortGoal = cell(147, 268);
       this.entry = cell(150, 89);
       this.prison = cell(147, 80);
       this.speakers = {
@@ -364,7 +364,7 @@ export function createGlastHeimStory(Base, { text, cell, actor, sound, enterThro
       this.lain ??= this.addActor("lain", "gunslinger", gate);
       this.selene ??= this.addActor("selene", "mage", gate);
       for (const [member, at] of [
-        [this.haru, cell(146, 249)], [this.lain, cell(152, 249)], [this.selene, cell(149, 251)],
+        [this.haru, cell(145, 271)], [this.lain, cell(151, 270)], [this.selene, cell(147, 273)],
       ]) {
         this.placeActor(member, at, gate);
         member.p.view.visible = true;
@@ -385,10 +385,10 @@ export function createGlastHeimStory(Base, { text, cell, actor, sound, enterThro
       ));
       this.hush();
       await Promise.all([
-        this.walk(this.haru, cell(147, 259).x, cell(147, 259).y, 200),
-        this.walk(this.lain, cell(149, 258).x, cell(149, 258).y, 200),
-        this.walk(this.selene, cell(150, 259).x, cell(150, 259).y, 200),
-        this.walk(this.princess, cell(148, 258).x, cell(148, 258).y, 175),
+        this.walk(this.haru, cell(145, 279).x, cell(145, 279).y, 200),
+        this.walk(this.lain, cell(151, 278).x, cell(151, 278).y, 200),
+        this.walk(this.selene, cell(149, 279).x, cell(149, 279).y, 200),
+        this.walk(this.princess, cell(147, 278).x, cell(147, 278).y, 175),
       ]);
       const companions = [this.haru.p.view, this.lain.p.view, this.selene.p.view, this.princess.view];
       await this.fadeOut(companions, 0.35);
@@ -469,8 +469,8 @@ export function createGlastHeimStory(Base, { text, cell, actor, sound, enterThro
       this.cut(this.view(cell(75, 46)));
       await this.blackout(0, 0.65);
       await this.say("haru", text(
-        "The princess, Lain, Selene... and you're back too. That's everyone. Last roll call.",
-        "公主、Lain、Selene……你也回來了。人都到齊了，這是最後一次點名。",
+        "The princess, Lain, Selene... and you're back too. That's everyone.",
+        "公主、Lain、Selene……你也回來了。人都到齊了。",
       ));
       await this.say("princess", text(
         "Thank you for bringing me home. One of the guards dropped the original transfer order. It bears the royal counterseal that went missing the night of the wedding. I'll find out who used it to let the wagons through.",
@@ -479,8 +479,8 @@ export function createGlastHeimStory(Base, { text, cell, actor, sound, enterThro
       const next = glastAdvancement(this.character);
       if (next && !hasGlastAdvancement(this.character)) {
         await this.say("selene", text(
-          "You brought the princess home and kept the team together, even after the last bell. Hold out your hand. Let's see how far you can take the power you've earned.",
-          "最後一聲鐘響過後，你帶回了公主，也讓隊伍平安撤離。把手伸出來，讓我看看你能把現在的力量推到哪一步。",
+          "Adventurer, you brought the princess home and kept the team together, even after the last bell. Hold out your hand. Let's see how far you can take the power you've earned.",
+          "冒險者，最後一聲鐘響過後，你帶回了公主，也讓隊伍平安撤離。把手伸出來，讓我看看你能把現在的力量推到哪一步。",
         ));
         this.hush();
         document.getElementById("story").classList.add("hidden");

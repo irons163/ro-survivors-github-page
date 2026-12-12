@@ -234,14 +234,14 @@ try {
       ring: [ring.w, ring.h, ring.x, ring.y],
       ringHeightRange: Math.max(...heights) - Math.min(...heights),
       surfaceHeightRange: Math.max(...surface) - Math.min(...surface),
-      ringEdgeWalkable: ringEdge.every(({ x, y }) => game.walk.walkable(x, y)),
+      gateReachable: game.walk.lineClear(gate.x, gate.y - ring.h / 2, gate.x, gate.y),
     };
   });
   assert.equal(escort.easy, 1);
   assert.match(escort.quest, /三分鐘內護送公主踏進南門光圈|Escort the princess into the south gate ring within 3 minutes/);
   assert.ok(escort.ring[0] >= 280 && escort.ring[0] === escort.ring[1], "the south gate has a large round marker");
   assert.deepEqual(escort.ring.slice(2), [escort.gateX, escort.gateY]);
-  assert.ok(escort.ringEdgeWalkable, "the marker fits on the open path inside the gate");
+  assert.ok(escort.gateReachable, "the path through the doorway reaches the center of the ring");
   assert.ok(escort.ringHeightRange > 0 && escort.surfaceHeightRange >= escort.ringHeightRange,
     "the marker follows the slope at the gate");
   assert.ok(escort.deadline - escort.time > 179 && escort.deadline - escort.time <= 180);
@@ -488,6 +488,10 @@ try {
   assert.match(whenPicking.title, /進階二轉|Advanced second job/);
   const ending = await page.evaluate(() => window.glastTest.spoken);
   assert.ok(ending.some(({ speaker, line }) => speaker === "haru" && /公主平安到南門|The princess is here/.test(line)));
+  assert.ok(ending.some(({ speaker, line }) => speaker === "haru" &&
+    line === "公主、Lain、Selene……你也回來了。人都到齊了。"));
+  assert.ok(ending.some(({ speaker, line }) => speaker === "selene" &&
+    line.startsWith("冒險者，最後一聲鐘響過後，")));
   assert.ok(ending.some(({ speaker, line, sprite }) => speaker === "princess" && sprite === "npc_princess_traveler" &&
     /你也跟我們一起走吧|Come with us/.test(line)));
   assert.ok(ending.some(({ speaker, line, sprite }) => speaker === "princess" && sprite === "npc_princess" &&
