@@ -1,9 +1,11 @@
-import {PVP_SECONDS,pvpMonster,applyPvpMonster,PVP_STATS,pvpRoomLimit,pvpFormat,pvpTeamSize,pvpRulesName,pvpCharacterBattle,PVP_FAIR_UI_ENABLED} from "./standalone-pvp-protocol.js";
+import {PVP_SECONDS,pvpMonster,applyPvpMonster,PVP_STATS,pvpRoomLimit,pvpFormat,pvpTeamSize,pvpRulesName,pvpCharacterBattle,PVP_FAIR_UI_ENABLED,PVP_COMBAT_TIMEOUT_MS} from "./standalone-pvp-protocol.js";
+import {createPvpClock} from "./standalone-pvp-clock.js";
 
 export function mountPvpBattle({game,coop,client,room,jobName,onFinish,onAbort,onStarted=()=>{},onConfigure=()=>{}}) {
   const team=room.members.find(m=>m.mid===client.me).team;
   const roster=room.members;
-  let snapshot=null,receivedAt=performance.now(),finished=false,destroyed=false,lastState=0,lastKills=0;
+  let snapshot=null,receivedAt=performance.now(),finished=false,destroyed=false,lastState=0,lastKills=0,lastProgress=-Infinity;
+  let clock=null,timer=null,unsubscribe=()=>{};
   const outbox=new Map(),applied=new Set(),pending=new Map(),receivedSpawns=new Map();
   const panel=document.createElement("section");panel.id="pvp-scoreboard";panel.className="ro-window";panel.setAttribute("aria-label","PVP 比賽狀態");
   const heading=document.createElement("b"),score=document.createElement("p"),enemies=document.createElement("div"),status=document.createElement("p");
@@ -17,7 +19,7 @@ export function mountPvpBattle({game,coop,client,room,jobName,onFinish,onAbort,o
     row.className="pvp-opponent";name.textContent=`${m.name} · ${jobName(m.look)}`;health.min=0;health.max=1;health.value=1;health.setAttribute("aria-label",`${m.name} 血量`);
     row.append(name,health,value);enemies.append(row);return {mid:m.mid,health,value};
   });
-  game.pvp={team,remaining:()=>PVP_SECONDS-elapsed(),destroy};
+  game.pvp={team,remaining:()=>PVP_SECONDS-elapsed(),update:()=>clock?.advance(),destroy};
   // Remove expedition endings and bosses; the match clock is the only ending.
   game.script={...game.script,bosses:[],runLength:PVP_SECONDS,rare:undefined};game.mvpUntil=-1;
   const takeHost=game.takeHost.bind(game);
@@ -80,6 +82,7 @@ export function mountPvpBattle({game,coop,client,room,jobName,onFinish,onAbort,o
   coop.updateRow=(mate,...args)=>{updateRow(mate,...args);if(mate.down)mate.row.querySelector(".bar > span").textContent="已陣亡";};
   coop.onData=(from,data)=>{
     const mate=coop.mates.get(from),onLoot=game.events.onLoot;
+    if(data?.k==="me"&&snapshot?.teams[team].players.find(p=>p.mid===from)?.down)data={...data,hp:0,down:true,rv:0};
     if(data?.k==="me"&&data.down&&mate&&!mate.down)game.events.onLoot=()=>onLoot(`${mate.avatar.name} 已陣亡，無法復活。`);
     try{return onData(from,data);}finally{game.events.onLoot=onLoot;}
   };
@@ -95,14 +98,22 @@ export function mountPvpBattle({game,coop,client,room,jobName,onFinish,onAbort,o
     heading.textContent=`${pvpFormat(room)} ${pvpRulesName(room)} · ${Math.floor(left/60)}:${String(left%60).padStart(2,"0")}`;
     const mine=snapshot.teams[team],other=snapshot.teams[1-team];
     score.textContent=`我方 ${mine.survivors} 人 / ${mine.kills} 殺 · 對手 ${other.survivors} 人 / ${other.kills} 殺`;
-    for(const row of rows){const p=other.players.find(p=>p.mid===row.mid);row.health.max=p.mhp;row.health.value=p.hp;row.value.textContent=!p.online?"連線中斷":p.down?"已陣亡":`${Math.ceil(p.hp)} / ${Math.ceil(p.mhp)}`;}
-    if(!game.player.dead){const count=mine.waves.reduce((sum,w)=>sum+w.count,0);status.textContent=count?`對手送來 ${count} 隻強化怪 · 三秒後抵達`:"擊殺的怪三秒後以兩倍強度送給對手";}
+    for(const row of rows){const p=other.players.find(p=>p.mid===row.mid);row.health.max=p.mhp;row.health.value=p.hp;row.value.textContent=p.inactive?"戰鬥中斷，已陣亡":p.down?"已陣亡":!p.online?"連線中斷":`${Math.ceil(p.hp)} / ${Math.ceil(p.mhp)}`;}
+    if(!game.player.dead){const count=mine.waves.reduce((sum,w)=>sum+w.count,0);status.textContent=count?`對手送來 ${count} 隻強化怪 · 三秒後抵達`:`背景仍會戰鬥；分頁凍結 ${PVP_COMBAT_TIMEOUT_MS/1000} 秒將判定陣亡。`;}
+    else if(mine.players.find(p=>p.mid===client.me)?.inactive)status.textContent=`戰鬥中斷超過 ${PVP_COMBAT_TIMEOUT_MS/1000} 秒，已判定陣亡。`;
   }
   function receive(message){
     if(destroyed)return;
     if(message.t==="pvp"){
       snapshot=message.d;receivedAt=performance.now();render();
-      if(snapshot.teams[team].players.find(p=>p.mid===client.me)?.down&&!game.player.dead){game.hp=0;game.player.die();}
+      for(const p of snapshot.teams[team].players){
+        if(!p.down)continue;
+        if(p.mid===client.me){if(!game.player.dead){game.hp=0;game.player.die();}}
+        else{
+          const mate=coop.mates.get(p.mid);
+          if(mate&&!mate.down){mate.down=true;mate.hp=0;mate.rv=0;mate.avatar.player?.die();game.events.onLoot(`${mate.avatar.name} 已陣亡${p.inactive?"：戰鬥中斷逾時":"，無法復活"}。`);}
+        }
+      }
       coop.nextNid=Math.max(coop.nextNid,snapshot.teams[team].lastNid+1);
       if(snapshot.cancelled&&!finished){finished=true;coop.over=true;game.state="over";onAbort(snapshot.cancelled);}
       if(snapshot.result&&!finished){
@@ -112,8 +123,10 @@ export function mountPvpBattle({game,coop,client,room,jobName,onFinish,onAbort,o
     }else if(message.t==="pvpKillsAck")for(const id of message.ids)outbox.delete(id);
     else if(message.t==="pvpWave"&&!applied.has(message.d.id)&&!pending.has(message.d.id))pending.set(message.d.id,{monsters:message.d.monsters,index:0,spawned:[]});
     else if(message.t==="pvpWave"&&applied.has(message.d.id)&&coop.isHost)client.sendPvp({t:"pvpAck",id:message.d.id});
+    // Room messages continue arriving while RAF is stopped in a background tab.
+    // Drive the same combat clock so monsters still attack and HP is reported.
+    clock?.advance();
   }
-  const unsubscribe=client.onPvp(receive);
   const update=coop.update.bind(coop);
   coop.update=dt=>{
     if(finished||destroyed)return;
@@ -123,8 +136,10 @@ export function mountPvpBattle({game,coop,client,room,jobName,onFinish,onAbort,o
     render();
     // Native population selection uses the shared match age even while choosing cards.
     game.waveStart=game.time-elapsed()-game.hostLag;
-    if(!coop.isHost||!coop.started)return;
+    if(!coop.started)return;
     const time=performance.now();
+    if(time-lastProgress>=1000){lastProgress=time;client.sendPvp({t:"pvpProgress",ticks:game.ticks});}
+    if(!coop.isHost)return;
     if(time-lastState>=200){
       lastState=time;
       const previous=snapshot?.teams[team].players??[];
@@ -155,6 +170,13 @@ export function mountPvpBattle({game,coop,client,room,jobName,onFinish,onAbort,o
       }
     }
   };
-  function destroy(){destroyed=true;unsubscribe?.();panel.remove();game.events.onGameOver=onGameOver;}
+  clock=createPvpClock({tick:dt=>game.tick(dt),update:dt=>coop.update(dt),
+    before:()=>{if(!coop.started||!client.online)coop.update(0);},
+    running:()=>coop.started&&client.online&&!finished&&!destroyed});
+  function visibility(){if(document.hidden){game.releaseKeys();game.movePath=null;}clock.advance();}
+  document.addEventListener("visibilitychange",visibility);
+  timer=setInterval(()=>{if(document.hidden)clock.advance();},250);
+  unsubscribe=client.onPvp(receive);
+  function destroy(){destroyed=true;clock?.destroy();clearInterval(timer);document.removeEventListener("visibilitychange",visibility);unsubscribe?.();panel.remove();game.events.onGameOver=onGameOver;}
   return game.pvp;
 }

@@ -4,7 +4,7 @@ import WebSocket from 'ws';
 import {createPartyServer} from '../server/party-server.mjs';
 import {createPvpCharacterSnapshots,PVP_CHARACTER_SNAPSHOT_KEY} from '../ro-survivors-frontend-2026-12-02/standalone-pvp-character.js';
 import {PVP_ELIMINATION_DELAY_MS,pvpRules,pvpRulesName} from '../ro-survivors-frontend-2026-12-02/standalone-pvp-protocol.js';
-const caps=['pvp','pvp-build-v1','pvp-preparation-v1','pvp-1v1-v1','pvp-character-v1'];
+const caps=['pvp','pvp-build-v1','pvp-preparation-v1','pvp-clock-v1','pvp-1v1-v1','pvp-character-v1'];
 const profile=name=>({name,look:{job:'mage',gender:'m',equip:{}}});
 const wait=async predicate=>{for(let i=0;i<200;i++){const result=predicate();if(result)return result;await new Promise(r=>setTimeout(r,10));}throw Error('Missing server event');};
 async function fixture(t,{teamSize=1,pvpRules='character'}={}){

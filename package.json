@@ -53,7 +53,8 @@
     "test:pvp:character": "node --test tests/standalone-pvp-character.test.mjs && node tests/standalone-pvp-character-browser.mjs",
     "test:pvp:character:1v1": "node --test tests/standalone-pvp-character.test.mjs && node tests/standalone-pvp-character-browser.mjs --duel",
     "test:pvp:quick": "node --test tests/standalone-pvp-quick.test.mjs && node tests/standalone-pvp-character-browser.mjs --quick --premade",
-    "test:pvp:quick:1v1": "node --test tests/standalone-pvp-quick.test.mjs && node tests/standalone-pvp-character-browser.mjs --quick --duel"
+    "test:pvp:quick:1v1": "node --test tests/standalone-pvp-quick.test.mjs && node tests/standalone-pvp-character-browser.mjs --quick --duel",
+    "test:pvp:background": "node --test tests/standalone-pvp-clock.test.mjs tests/standalone-pvp.test.mjs && node tests/standalone-pvp-character-browser.mjs --duel --background && node tests/standalone-pvp-character-browser.mjs --background"
   },
   "devDependencies": {
     "esbuild": "^0.28.2",

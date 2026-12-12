@@ -36,6 +36,11 @@ export function createSharedPartyLoot(game) {
 // host's tab went to the background. Returns null for other handoffs, which
 // keep their original "the leader left" wording.
 export function partyAwayHostText(why, role, name = "?") {
+  if (why === "inactive") {
+    if (role === "took") return "隊友的戰鬥運算已中斷，改由你接手。";
+    if (role === "gave") return `戰鬥運算中斷逾時，已交給 ${name}。`;
+    return `隊友的戰鬥運算已中斷，改由 ${name} 接手。`;
+  }
   if (why !== "away") return null;
   if (role === "took") return "隊友切到背景，改由你負責戰鬥運算。";
   if (role === "gave") return `你切到背景，戰鬥運算已交給 ${name}。`;

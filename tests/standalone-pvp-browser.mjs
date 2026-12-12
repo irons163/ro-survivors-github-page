@@ -128,7 +128,8 @@ try{
  }
  if(!buildOnly&&!duel){
  const room=[...app.rooms.values()][0],pages=people.map(p=>p.page);
- const setTime=value=>{time=value;for(const member of room.members.values())member.lastSeenAt=time;room.pvp.tick();};
+ // Advancing the match clock also represents the players continuing combat.
+ const setTime=value=>{while(time<value){time=Math.min(value,time+15000);for(const member of room.members.values()){member.lastSeenAt=time;if(member.running)room.pvp.handle(member,{t:"pvpProgress",ticks:time});}room.pvp.tick();}};
  assert.equal(room.mode,'pvp');
  assert.equal(await pages[0].locator('.party-members li').count(),4);
  await pages[3].setViewportSize({width:390,height:844});await pages[3].waitForTimeout(400);
@@ -247,7 +248,8 @@ try{
  }
  if(duel){
  const room=[...app.rooms.values()][0],pages=people.map(p=>p.page),[a,b]=pages;
- const setTime=value=>{time=value;for(const member of room.members.values())member.lastSeenAt=time;room.pvp.tick();};
+ // Advancing the match clock also represents the players continuing combat.
+ const setTime=value=>{while(time<value){time=Math.min(value,time+15000);for(const member of room.members.values()){member.lastSeenAt=time;if(member.running)room.pvp.handle(member,{t:"pvpProgress",ticks:time});}room.pvp.tick();}};
  assert.equal(room.teamSize,1);assert.equal(room.members.size,2);
  await a.locator('#npc-name').filter({hasText:/^1 vs 1 公平配點戰$/}).waitFor();assert.equal(await a.locator('.party-members li').count(),2);assert.equal(await a.locator('#town-party').textContent(),'PVP 2/2');
  await b.setViewportSize({width:390,height:844});await b.waitForTimeout(300);await b.screenshot({animations:'disabled',path:fileURLToPath(new URL('pvp-1v1-room-mobile.png',results))});
