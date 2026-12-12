@@ -13642,6 +13642,18 @@
         "Weight: 1"
       ]
     },
+    "4168": {
+      "name": "Dark Lord Card",
+      "image": "cards/4168.png",
+      "description": [
+        "10% chance to cast Lv 5 Meteor Storm when taking damage.",
+        "The meteors can stun enemies.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Shoes",
+        "Weight: 1"
+      ]
+    },
     "4172": {
       "name": "The Paper Card",
       "image": "cards/4172.png",

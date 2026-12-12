@@ -1,7 +1,7 @@
 {
   "version": 1,
   "source": "librarian",
-  "fingerprint": "a96a672f1b8cc16e62bde32bbe0b0a75a16a82bd8d5eba7c0c26aeefc5582cd3",
+  "fingerprint": "dcfe8d8ea4b686ccf305c97c58d4a8d9067e51c7f35477992d92278cffa839bf",
   "sections": [
     "start",
     "stats",
@@ -1419,7 +1419,7 @@
       "title": "各部位卡片",
       "subtitle": "加成與掉落怪物",
       "rank": null,
-      "text": "戰利品\n各部位卡片 關卡中掉落的所有卡片\n運作方式\n每張卡片只能插入一種裝備（頭飾卡片適用於頭部的三個部位）。每種怪物都會掉落自己的卡片，機率非常低；頭目（👑）高得多。卡片加成會隨卡片的階級（其怪物掉落的最低關卡的階級）與怪物類型提高：小頭目卡片多 25%，MVP 卡片多 50%；若一張卡片有兩種效果，每種只有 60%。裝備精煉不影響卡片加成。\n在燈籠節，一般怪物會掉落自己的卡片；頭目不會：頭目的卡片只會極少數地從廣場機器的扭蛋中開出。\n武器 32 盾牌 8 頭飾 12 護甲 17 披肩 14 鞋子 8 飾品 22\n武器 32\n小野豬卡片 命中時 +5% 暈眩 普隆德拉原野 T1: 小野豬\n沙漠幼狼卡片 +3 冷卻縮減 普隆德拉原野 T1: 沙漠幼狼\n曼陀蘿魔花卡片 +5% 傷害 普隆德拉原野 T1: 曼陀蘿魔花\n蜂兵卡片 +3% 傷害 · +1% 爆擊 普隆德拉原野 T1: 蜂兵\n吸血蝙蝠卡片 命中時 +3% 暈眩 普隆德拉地下水道 T1: 吸血蝙蝠\n夢羅克金字塔 T3: 吸血蝙蝠\n紅蝙蝠卡片 +5% 傷害 普隆德拉地下水道 T1: 紅蝙蝠\n夢羅克金字塔 T3: 紅蝙蝠\n浮勒盜蟲卡片 +2% 爆擊 · +2% 傷害 普隆德拉地下水道 T1: 母盜蟲\n漂浮蟲卡片 命中時 +4% 暈眩 普隆德拉地下水道 T1: 漂浮蟲\n水母卡片 命中時 +5% 暈眩 · +2% 傷害 失事輪 T1: 水母\n海盜之王卡片 對頭目與菁英傷害 +15% · +5% 傷害 失事輪 T1: 👑 海盜之王\n海葵卡片 +5% 傷害 失事輪 T1: 海葵\n狄奧斯卡片 +6% 傷害 柏伊亞嵐島 T2: 👑 狄奧斯\n海神卡片 對頭目與菁英傷害 +8% 柏伊亞嵐島 T2: 👑 海神\n螃蟹卡片 +5% 傷害 柏伊亞嵐島 T2: 螃蟹\n青蛇卡片 +3% 爆擊 · +2% 傷害 斐揚森林 T2: 青蛇\n狼卡片 +3% 傷害 · +2% 爆擊 斐揚森林 T2: 狼\n邪骸士兵卡片 +5% 爆擊 斐揚洞穴 T2: 邪骸士兵\n克雷斯特漢姆古城 T3: 邪骸士兵\n邪骸弓箭手卡片 +2% 爆擊 · +5% 爆擊傷害 斐揚洞穴 T2: 邪骸弓箭手\n克雷斯特漢姆古城 T3: 邪骸弓箭手\n邪骸戰士卡片 +4% 傷害 · 命中時 +2% 暈眩 斐揚洞穴 T2: 邪骸戰士\n夢羅克金字塔 T3: 邪骸戰士",
+      "text": "戰利品\n各部位卡片 關卡中掉落的所有卡片\n運作方式\n每張卡片只能插入一種裝備（頭飾卡片適用於頭部的三個部位）。每種怪物都會掉落自己的卡片，機率非常低；頭目（👑）高得多。卡片加成會隨卡片的階級（其怪物掉落的最低關卡的階級）與怪物類型提高：小頭目卡片多 25%，MVP 卡片多 50%；若一張卡片有兩種效果，每種只有 60%。裝備精煉不影響卡片加成。\n在燈籠節，一般怪物會掉落自己的卡片；頭目不會：頭目的卡片只會極少數地從廣場機器的扭蛋中開出。\n武器 32 盾牌 8 頭飾 12 護甲 17 披肩 14 鞋子 9 飾品 22\n武器 32\n小野豬卡片 命中時 +5% 暈眩 普隆德拉原野 T1: 小野豬\n沙漠幼狼卡片 +3 冷卻縮減 普隆德拉原野 T1: 沙漠幼狼\n曼陀蘿魔花卡片 +5% 傷害 普隆德拉原野 T1: 曼陀蘿魔花\n蜂兵卡片 +3% 傷害 · +1% 爆擊 普隆德拉原野 T1: 蜂兵\n吸血蝙蝠卡片 命中時 +3% 暈眩 普隆德拉地下水道 T1: 吸血蝙蝠\n夢羅克金字塔 T3: 吸血蝙蝠\n紅蝙蝠卡片 +5% 傷害 普隆德拉地下水道 T1: 紅蝙蝠\n夢羅克金字塔 T3: 紅蝙蝠\n浮勒盜蟲卡片 +2% 爆擊 · +2% 傷害 普隆德拉地下水道 T1: 母盜蟲\n漂浮蟲卡片 命中時 +4% 暈眩 普隆德拉地下水道 T1: 漂浮蟲\n水母卡片 命中時 +5% 暈眩 · +2% 傷害 失事輪 T1: 水母\n海盜之王卡片 對頭目與菁英傷害 +15% · +5% 傷害 失事輪 T1: 👑 海盜之王\n海葵卡片 +5% 傷害 失事輪 T1: 海葵\n狄奧斯卡片 +6% 傷害 柏伊亞嵐島 T2: 👑 狄奧斯\n海神卡片 對頭目與菁英傷害 +8% 柏伊亞嵐島 T2: 👑 海神\n螃蟹卡片 +5% 傷害 柏伊亞嵐島 T2: 螃蟹\n青蛇卡片 +3% 爆擊 · +2% 傷害 斐揚森林 T2: 青蛇\n狼卡片 +3% 傷害 · +2% 爆擊 斐揚森林 T2: 狼\n邪骸士兵卡片 +5% 爆擊 斐揚洞穴 T2: 邪骸士兵\n克雷斯特漢姆古城 T3: 邪骸士兵\n邪骸弓箭手卡片 +2% 爆擊 · +5% 爆擊傷害 斐揚洞穴 T2: 邪骸弓箭手\n克雷斯特漢姆古城 T3: 邪骸弓箭手\n邪骸戰士卡片 +4% 傷害 · 命中時 +2% 暈眩 斐揚洞穴 T2: 邪骸戰士\n夢羅克金字塔 T3: 邪骸戰士",
       "locale": "zh-TW"
     },
     {
@@ -1446,7 +1446,7 @@
       "title": "各部位卡片",
       "subtitle": "加成與掉落怪物",
       "rank": null,
-      "text": "戰利品\n各部位卡片 關卡中掉落的所有卡片\n運作方式\n群葉貓卡片 -5% 受到傷害 燈籠節 T2: 群葉貓\n機木人卡片 +2 護甲 · +1 HP/秒 燈籠節 T2: 節慶扭蛋\n披肩 14\n蛙王卡片 +5% 迴避 普隆德拉原野 T1: 👑 蛙王\n瘋兔卡片 +3% 爆擊 · +2% 迴避 普隆德拉原野 T1: 瘋兔\n龍蠅卡片 +1 AGI · +2% 迴避 普隆德拉原野 T1: 👑 龍蠅\n藍瘋兔卡片 +50 最大 HP · +1 護甲 普隆德拉原野 T1: 👑 日蝕\n白幽靈卡片 +8% 迴避 · +4% 受到傷害 失事輪 T1: 白幽靈\n夢羅克金字塔 T3: 白幽靈\n克雷斯特漢姆古城 T3: 白幽靈\n烏賊卡片 +5% 迴避 柏伊亞嵐島 T2: 烏賊\n魔鬼大烏賊卡片 +8% 迴避 · +3% 爆擊 柏伊亞嵐島 T2: 👑 魔鬼大烏賊\n九尾狐卡片 +2 AGI · +2.5% 迴避 斐揚森林 T2: 九尾狐\n斐揚洞穴 T2: 九尾狐\n刺尾蜻蜓卡片 +4% 移動速度 斐揚森林 T2: 刺尾蜻蜓\n流浪之狼卡片 +1 STR · +4% 傷害 斐揚森林 T2: 👑 流浪之狼\n迷宮森林 T3: 👑 流浪之狼\n惡魔波利卡片 -12% 受到傷害 斐揚森林 T2: 👑 惡魔波利\n夢羅克金字塔 T3: 👑 惡魔波利\n妖君卡片 -6% 受到傷害 · +3% 迴避 斐揚洞穴 T2: 👑 妖君\n哥布靈卡片 V +3% 迴避 哥布靈營地 T3: 刺刀哥布靈\n哥布靈王座 T3: 刺刀哥布靈\n釣魚河童卡片 -4% 受到傷害 · +30 最大 HP 燈籠節 T2: 釣魚河童\n鞋子 8\n虎王卡片 +12% 移動速度 · +2 護甲 斐揚森林 T2: 👑 虎王\n月夜貓卡片 +8% 移動速度 · 移動時 +0.6 HP/秒 斐揚洞穴 T2: 👑 月夜貓\n狂暴月夜貓卡片 +50 最大 HP · +0.5 HP/秒 斐揚洞穴 T2: 👑 狂暴月夜貓\n邪骸戰士長卡片 +6% 移動速度 · +5% 對頭目與不死族傷害 斐揚洞穴 T2: 👑 邪骸戰士長\n克雷斯特漢姆古城 T3: 👑 邪骸戰士長\n鬼女卡片 +4 冷卻縮減 · +15 最大 HP 斐揚洞穴 T2: 鬼女\n哥布靈王卡片 +10% 傷害 哥布靈營地 T3: 👑 哥布靈王\n哥布靈王座 T3: 👑 哥布靈王\n哥布靈卡片 III +5% 移動速度 哥布靈營地 T3: 刺刀哥布靈",
+      "text": "戰利品\n各部位卡片 關卡中掉落的所有卡片\n運作方式\n群葉貓卡片 -5% 受到傷害 燈籠節 T2: 群葉貓\n機木人卡片 +2 護甲 · +1 HP/秒 燈籠節 T2: 節慶扭蛋\n披肩 14\n蛙王卡片 +5% 迴避 普隆德拉原野 T1: 👑 蛙王\n瘋兔卡片 +3% 爆擊 · +2% 迴避 普隆德拉原野 T1: 瘋兔\n龍蠅卡片 +1 AGI · +2% 迴避 普隆德拉原野 T1: 👑 龍蠅\n藍瘋兔卡片 +50 最大 HP · +1 護甲 普隆德拉原野 T1: 👑 日蝕\n白幽靈卡片 +8% 迴避 · +4% 受到傷害 失事輪 T1: 白幽靈\n夢羅克金字塔 T3: 白幽靈\n克雷斯特漢姆古城 T3: 白幽靈\n烏賊卡片 +5% 迴避 柏伊亞嵐島 T2: 烏賊\n魔鬼大烏賊卡片 +8% 迴避 · +3% 爆擊 柏伊亞嵐島 T2: 👑 魔鬼大烏賊\n九尾狐卡片 +2 AGI · +2.5% 迴避 斐揚森林 T2: 九尾狐\n斐揚洞穴 T2: 九尾狐\n刺尾蜻蜓卡片 +4% 移動速度 斐揚森林 T2: 刺尾蜻蜓\n流浪之狼卡片 +1 STR · +4% 傷害 斐揚森林 T2: 👑 流浪之狼\n迷宮森林 T3: 👑 流浪之狼\n惡魔波利卡片 -12% 受到傷害 斐揚森林 T2: 👑 惡魔波利\n夢羅克金字塔 T3: 👑 惡魔波利\n妖君卡片 -6% 受到傷害 · +3% 迴避 斐揚洞穴 T2: 👑 妖君\n哥布靈卡片 V +3% 迴避 哥布靈營地 T3: 刺刀哥布靈\n哥布靈王座 T3: 刺刀哥布靈\n釣魚河童卡片 -4% 受到傷害 · +30 最大 HP 燈籠節 T2: 釣魚河童\n鞋子 9\n虎王卡片 +12% 移動速度 · +2 護甲 斐揚森林 T2: 👑 虎王\n月夜貓卡片 +8% 移動速度 · 移動時 +0.6 HP/秒 斐揚洞穴 T2: 👑 月夜貓\n狂暴月夜貓卡片 +50 最大 HP · +0.5 HP/秒 斐揚洞穴 T2: 👑 狂暴月夜貓\n邪骸戰士長卡片 +6% 移動速度 · +5% 對頭目與不死族傷害 斐揚洞穴 T2: 👑 邪骸戰士長\n克雷斯特漢姆古城 T3: 👑 邪骸戰士長\n鬼女卡片 +4 冷卻縮減 · +15 最大 HP 斐揚洞穴 T2: 鬼女\n哥布靈王卡片 +10% 傷害 哥布靈營地 T3: 👑 哥布靈王\n哥布靈王座 T3: 👑 哥布靈王\n哥布靈卡片 III +5% 移動速度 哥布靈營地 T3: 刺刀哥布靈",
       "locale": "zh-TW"
     },
     {
@@ -1455,7 +1455,7 @@
       "title": "各部位卡片",
       "subtitle": "加成與掉落怪物",
       "rank": null,
-      "text": "戰利品\n各部位卡片 關卡中掉落的所有卡片\n運作方式\n哥布靈王座 T3: 刺刀哥布靈\n邪骸浪人卡片 +6% 迴避 · +4% 移動速度 燈籠節 T2: 節慶扭蛋\n飾品 22\n土波利卡片 +6% 投射物速度 · +3% 傷害 普隆德拉原野 T1: 土波利\n克瑞米卡片 +4% 移動速度 · +2% 迴避 普隆德拉原野 T1: 克瑞米\n禿鷹卡片 +5% 迴避 普隆德拉原野 T1: 禿鷹\n波利之王卡片 +6% 迴避 · +3% 爆擊 普隆德拉原野 T1: 👑 波利之王\n搖滾蝗蟲卡片 +4% 傷害 普隆德拉原野 T1: 搖滾蝗蟲\n白鼠卡片 +2 STR 普隆德拉地下水道 T1: 白鼠\n邪骸海盜卡片 +15% 金幣 失事輪 T1: 邪骸海盜\n庫克雷卡片 +2 AGI 失事輪 T1: 庫克雷\n人魚士兵卡片 +0.6 HP/秒 柏伊亞嵐島 T2: 人魚士兵\n人魚卡片 +25 最大 HP 柏伊亞嵐島 T2: 人魚\n氣泡蟲卡片 +5% 範圍 柏伊亞嵐島 T2: 氣泡蟲\n劍魚卡片 +4 冷卻縮減 柏伊亞嵐島 T2: 劍魚\n毒魔菇卡片 +2 STR 斐揚森林 T2: 毒魔菇\n狸貓卡片 +12% 拾取範圍 · +3% 移動速度 斐揚森林 T2: 狸貓\n將軍魔碑卡片 +30 最大 HP · +1 護甲 斐揚森林 T2: 將軍魔碑\n森靈卡片 +2 DEX 斐揚森林 T2: 森靈\n妖道卡片 +2 VIT 斐揚洞穴 T2: 妖道\n鬼火卡片 +4% 範圍 斐揚洞穴 T2: 鬼火\n犬妖卡片 III +5% 傷害 吉芬原野 T3: 大斧犬妖, 👑 鐵鎚犬妖頭目\n哥布靈王座 T3: 大斧犬妖\n俄塞里斯卡片 每局可滿血復活一次 夢羅克金字塔 T3: 👑 俄塞里斯\n石砲火樹卡片 +5% 傷害 燈籠節 T2: 石砲火樹\n彈簧兔卡片 +50% 肉的治療量 燈籠節 T2: 節慶扭蛋",
+      "text": "戰利品\n各部位卡片 關卡中掉落的所有卡片\n運作方式\n哥布靈王座 T3: 刺刀哥布靈\n黑暗之王卡片 受到傷害時有 10% 機率自動念咒隕石術 Lv 5。隕石命中時可能暈眩怪物。 克雷斯特漢姆古城 T3: 👑 黑暗之王\n邪骸浪人卡片 +6% 迴避 · +4% 移動速度 燈籠節 T2: 節慶扭蛋\n飾品 22\n土波利卡片 +6% 投射物速度 · +3% 傷害 普隆德拉原野 T1: 土波利\n克瑞米卡片 +4% 移動速度 · +2% 迴避 普隆德拉原野 T1: 克瑞米\n禿鷹卡片 +5% 迴避 普隆德拉原野 T1: 禿鷹\n波利之王卡片 +6% 迴避 · +3% 爆擊 普隆德拉原野 T1: 👑 波利之王\n搖滾蝗蟲卡片 +4% 傷害 普隆德拉原野 T1: 搖滾蝗蟲\n白鼠卡片 +2 STR 普隆德拉地下水道 T1: 白鼠\n邪骸海盜卡片 +15% 金幣 失事輪 T1: 邪骸海盜\n庫克雷卡片 +2 AGI 失事輪 T1: 庫克雷\n人魚士兵卡片 +0.6 HP/秒 柏伊亞嵐島 T2: 人魚士兵\n人魚卡片 +25 最大 HP 柏伊亞嵐島 T2: 人魚\n氣泡蟲卡片 +5% 範圍 柏伊亞嵐島 T2: 氣泡蟲\n劍魚卡片 +4 冷卻縮減 柏伊亞嵐島 T2: 劍魚\n毒魔菇卡片 +2 STR 斐揚森林 T2: 毒魔菇\n狸貓卡片 +12% 拾取範圍 · +3% 移動速度 斐揚森林 T2: 狸貓\n將軍魔碑卡片 +30 最大 HP · +1 護甲 斐揚森林 T2: 將軍魔碑\n森靈卡片 +2 DEX 斐揚森林 T2: 森靈\n妖道卡片 +2 VIT 斐揚洞穴 T2: 妖道\n鬼火卡片 +4% 範圍 斐揚洞穴 T2: 鬼火\n犬妖卡片 III +5% 傷害 吉芬原野 T3: 大斧犬妖, 👑 鐵鎚犬妖頭目\n哥布靈王座 T3: 大斧犬妖\n俄塞里斯卡片 每局可滿血復活一次 夢羅克金字塔 T3: 👑 俄塞里斯\n石砲火樹卡片 +5% 傷害 燈籠節 T2: 石砲火樹\n彈簧兔卡片 +50% 肉的治療量 燈籠節 T2: 節慶扭蛋",
       "locale": "zh-TW"
     },
     {
@@ -4299,7 +4299,7 @@
       "title": "Cards by slot",
       "subtitle": "Their bonuses and who drops them",
       "rank": null,
-      "text": "Loot\nCards by slot Every card that drops in the stages\nHow they work\nEach card only fits one kind of piece (headgear cards fit all three head slots). Every monster drops its own, very rarely; bosses (👑) a lot more often. Its bonus grows with the card’s tier (that of the lowest stage where its monster drops) and with the monster’s class: mini-boss cards give 25% more and MVP cards 50% more; if a card gives two things, each one stays at 60%. The piece’s refine doesn’t change it.\nIn the Lantern Festival, regular monsters drop their cards; bosses don’t: their cards come, very rarely, from its balls at the machine in the plaza.\nWeapon 32 Shield 8 Headgear 12 Armor 17 Garment 14 Shoes 8 Accessory 22\nWeapon 32\nBaby Desert Wolf Card +3 Haste Prontera Fields T1: Baby Desert Wolf\nHornet Card +3% damage · +1% critical Prontera Fields T1: Hornet\nMandragora Card +5% damage Prontera Fields T1: Mandragora\nSavage Bebe Card +5% stun on hit Prontera Fields T1: Savage Babe",
+      "text": "Loot\nCards by slot Every card that drops in the stages\nHow they work\nEach card only fits one kind of piece (headgear cards fit all three head slots). Every monster drops its own, very rarely; bosses (👑) a lot more often. Its bonus grows with the card’s tier (that of the lowest stage where its monster drops) and with the monster’s class: mini-boss cards give 25% more and MVP cards 50% more; if a card gives two things, each one stays at 60%. The piece’s refine doesn’t change it.\nIn the Lantern Festival, regular monsters drop their cards; bosses don’t: their cards come, very rarely, from its balls at the machine in the plaza.\nWeapon 32 Shield 8 Headgear 12 Armor 17 Garment 14 Shoes 9 Accessory 22\nWeapon 32\nBaby Desert Wolf Card +3 Haste Prontera Fields T1: Baby Desert Wolf\nHornet Card +3% damage · +1% critical Prontera Fields T1: Hornet\nMandragora Card +5% damage Prontera Fields T1: Mandragora\nSavage Bebe Card +5% stun on hit Prontera Fields T1: Savage Babe",
       "locale": "en"
     },
     {
@@ -4362,7 +4362,7 @@
       "title": "Cards by slot",
       "subtitle": "Their bonuses and who drops them",
       "rank": null,
-      "text": "Loot\nCards by slot Every card that drops in the stages\nHow they work\nGoblin Card V +3% Flee Goblin Camp T3: Goblin\nGoblin Throne T3: Goblin\nKapha Card -4% damage taken · +30 max HP Lantern Festival T2: Kapha\nShoes 8\nEddga Card +12% movement speed · +2 armor Payon Forest T2: 👑 Eddga\nCat O' Nine Tails Card +50 max HP · +0.5 HP/s Payon Cave T2: 👑 Cat O' Nine Tails\nMoonlight Flower Card +8% movement speed · +0.6 HP/s while moving Payon Cave T2: 👑 Moonlight Flower\nSkeleton General Card +6% movement speed · +5% damage to bosses and undead Payon Cave T2: 👑 Skeleton General\nGlast Heim Castle T3: 👑 Skeleton General\nSohee Card +4 Haste · +15 max HP Payon Cave T2: Sohee\nGoblin Card III +5% movement speed Goblin Camp T3: Goblin\nGoblin Throne T3: Goblin\nGoblin King Card +10% damage Goblin Camp T3: 👑 Goblin King\nGoblin Throne T3: 👑 Goblin King\nWanderer Card +6% Flee · +4% movement speed Lantern Festival T2: Festival Ball\nAccessory 22\nCondor Card +5% Flee Prontera Fields T1: Condor\nCreamy Card +4% movement speed · +2% Flee Prontera Fields T1: Creamy",
+      "text": "Loot\nCards by slot Every card that drops in the stages\nHow they work\nGoblin Card V +3% Flee Goblin Camp T3: Goblin\nGoblin Throne T3: Goblin\nKapha Card -4% damage taken · +30 max HP Lantern Festival T2: Kapha\nShoes 9\nEddga Card +12% movement speed · +2 armor Payon Forest T2: 👑 Eddga\nCat O' Nine Tails Card +50 max HP · +0.5 HP/s Payon Cave T2: 👑 Cat O' Nine Tails\nMoonlight Flower Card +8% movement speed · +0.6 HP/s while moving Payon Cave T2: 👑 Moonlight Flower\nSkeleton General Card +6% movement speed · +5% damage to bosses and undead Payon Cave T2: 👑 Skeleton General\nGlast Heim Castle T3: 👑 Skeleton General\nSohee Card +4 Haste · +15 max HP Payon Cave T2: Sohee\nGoblin Card III +5% movement speed Goblin Camp T3: Goblin\nGoblin Throne T3: Goblin\nGoblin King Card +10% damage Goblin Camp T3: 👑 Goblin King\nGoblin Throne T3: 👑 Goblin King\nDark Lord Card 10% chance to cast Lv 5 Meteor Storm when taking damage. The meteors can stun enemies. Glast Heim Castle T3: 👑 Dark Lord\nWanderer Card +6% Flee · +4% movement speed Lantern Festival T2: Festival Ball",
       "locale": "en"
     },
     {
@@ -4371,7 +4371,7 @@
       "title": "Cards by slot",
       "subtitle": "Their bonuses and who drops them",
       "rank": null,
-      "text": "Loot\nCards by slot Every card that drops in the stages\nHow they work\nDrops Card +6% projectile speed · +3% damage Prontera Fields T1: Drops\nMastering Card +6% Flee · +3% critical Prontera Fields T1: 👑 Mastering\nRocker Card +4% damage Prontera Fields T1: Rocker\nTarou Card +2 STR Prontera Culverts T1: Tarou\nKukre Card +2 AGI Sunken Ship T1: Kukre\nPirate Skel Card +15% zeny Sunken Ship T1: Pirate Skeleton\nMarine Sphere Card +5% area Byalan Island T2: Marine Sphere\nMerman Card +0.6 HP/s Byalan Island T2: Merman\nObeaune Card +25 max HP Byalan Island T2: Obeaune\nPhen Card +4 Haste Byalan Island T2: Phen\nGreatest General Card +30 max HP · +1 armor Payon Forest T2: Greatest General\nPoison Spore Card +2 STR Payon Forest T2: Poison Spore\nSmokie Card +12% pickup radius · +3% movement speed Payon Forest T2: Smokie\nWormtail Card +2 DEX Payon Forest T2: Wormtail\nBongun Card +2 VIT Payon Cave T2: Bongun\nHorong Card +4% area Payon Cave T2: Horong\nKobold Card III +5% damage Geffen Fields T3: Kobold, 👑 Hammer Kobold\nGoblin Throne T3: Kobold",
+      "text": "Loot\nCards by slot Every card that drops in the stages\nHow they work\nAccessory 22\nCondor Card +5% Flee Prontera Fields T1: Condor\nCreamy Card +4% movement speed · +2% Flee Prontera Fields T1: Creamy\nDrops Card +6% projectile speed · +3% damage Prontera Fields T1: Drops\nMastering Card +6% Flee · +3% critical Prontera Fields T1: 👑 Mastering\nRocker Card +4% damage Prontera Fields T1: Rocker\nTarou Card +2 STR Prontera Culverts T1: Tarou\nKukre Card +2 AGI Sunken Ship T1: Kukre\nPirate Skel Card +15% zeny Sunken Ship T1: Pirate Skeleton\nMarine Sphere Card +5% area Byalan Island T2: Marine Sphere\nMerman Card +0.6 HP/s Byalan Island T2: Merman\nObeaune Card +25 max HP Byalan Island T2: Obeaune\nPhen Card +4 Haste Byalan Island T2: Phen\nGreatest General Card +30 max HP · +1 armor Payon Forest T2: Greatest General\nPoison Spore Card +2 STR Payon Forest T2: Poison Spore\nSmokie Card +12% pickup radius · +3% movement speed Payon Forest T2: Smokie\nWormtail Card +2 DEX Payon Forest T2: Wormtail\nBongun Card +2 VIT Payon Cave T2: Bongun",
       "locale": "en"
     },
     {
@@ -4380,7 +4380,7 @@
       "title": "Cards by slot",
       "subtitle": "Their bonuses and who drops them",
       "rank": null,
-      "text": "Loot\nCards by slot Every card that drops in the stages\nHow they work\nOsiris Card You revive once per run with full HP Morroc Pyramids T3: 👑 Osiris\nSpring Rabbit Card +50% meat heal Lantern Festival T2: Festival Ball\nStone Shooter Card +5% damage Lantern Festival T2: Stone Shooter",
+      "text": "Loot\nCards by slot Every card that drops in the stages\nHow they work\nHorong Card +4% area Payon Cave T2: Horong\nKobold Card III +5% damage Geffen Fields T3: Kobold, 👑 Hammer Kobold\nGoblin Throne T3: Kobold\nOsiris Card You revive once per run with full HP Morroc Pyramids T3: 👑 Osiris\nSpring Rabbit Card +50% meat heal Lantern Festival T2: Festival Ball\nStone Shooter Card +5% damage Lantern Festival T2: Stone Shooter",
       "locale": "en"
     },
     {

@@ -37,9 +37,16 @@ try {
     if (message.text().includes("Glast Heim scene failed")) errors.push(message.text());
   });
   const main = await readFile(new URL("ro-survivors-frontend-2026-12-02/build/main-B5fPZH1M.js", repo), "utf8");
-  const gearRoll = "ge()<ry(gear.id,gear.rate,f)*i";
-  assert.equal(main.split(gearRoll).length, 2, "the test controls the normal gear roll");
-  const instrumented = main.replace(gearRoll, "(window.glastGearRoll??ge())<ry(gear.id,gear.rate,f)*i");
+  const rolls = [
+    ["ge()<ry(gear.id,gear.rate,f)*i", "(window.glastGearRoll??ge())<ry(gear.id,gear.rate,f)*i"],
+    ["o&&ge()<u&&", "o&&(window.glastCardDropRoll??ge())<u&&"],
+    ["chance <= 0 || ge() >= chance", "chance <= 0 || (window.glastMeteorRoll??ge()) >= chance"],
+    ["t.stun&&ge()<(t.stunChance??1)", "t.stun&&(window.glastStunRoll??ge())<(t.stunChance??1)"],
+  ];
+  const instrumented = rolls.reduce((source, [original, replacement]) => {
+    assert.equal(source.split(original).length, 2, `the test controls one roll matching ${original}`);
+    return source.replace(original, replacement);
+  }, main);
   const hook = `
     const fixtureGearscore = hl;
     const fixtureScores = new Map();
@@ -109,6 +116,55 @@ try {
 
       world: () => W, character: () => st("glast-browser"), max: Wi, jobName: Ju,
       throneRequested: () => re.mapLoads.has(GLAST_EPILOGUE_MAP),
+      tryDarkLordCard() {
+        const game = W, hero = st("glast-browser");
+        const shoes = { uid: "glast-card-shoes", itemId: 2404, quality: 1, refine: 0, affixes: [], cards: [4168] };
+        const { loadout, god, schedule, enemiesInRadius, damageEnemy } = game;
+        game.loadout = yg({ ...hero, inventory: [...hero.inventory, shoes], equipped: { ...hero.equipped, shoes: shoes.uid } });
+        game.recomputeStats();
+        const chance = game.stats.ext.darkLordMeteorChance;
+        const slots = game.slots.length;
+        const target = game.spawnEnemy("zombie", 1, false, { x: game.player.x + 45, y: game.player.y });
+        target.maxHp = target.hp = 1e6;
+        game.pickShieldUntil = 0;
+        game.god = false;
+        window.glastMeteorRoll = .1;
+        game.hurtPlayer(1, target, true);
+        const failedRoll = !game.darkLordMeteor;
+        window.glastMeteorRoll = 0;
+        game.god = true;
+        game.hurtPlayer(1, target, true);
+        const immune = !game.darkLordMeteor;
+        game.god = false;
+
+        const impacts = [];
+        let hit;
+        game.schedule = (delay, callback) => impacts.push(callback);
+        game.enemiesInRadius = () => [target];
+        game.damageEnemy = function (enemy, damage, options) {
+          if (options.src === "meteor_storm") hit = options;
+          return damageEnemy.call(this, enemy, damage, options);
+        };
+        window.glastStunRoll = 0;
+        const hp = game.hp;
+        game.hurtPlayer(1, target, true);
+        const meteor = game.darkLordMeteor;
+        const result = {
+          card: dg.dark_lord, slot: Zt[4168].compound, chance, failedRoll, immune,
+          lostHp: hp - game.hp, addedSlots: game.slots.length - slots,
+          level: meteor?.level, aimedAtAttacker: meteor?.shot?.x === target.x && meteor?.shot?.y === target.y,
+          impacts: impacts.length,
+        };
+        for (const impact of impacts.slice()) impact();
+        result.stunChance = hit?.stunChance;
+        result.stunned = target.stunUntil >= game.time + 1.19;
+
+        Object.assign(game, { loadout, god, schedule, enemiesInRadius, damageEnemy });
+        game.recomputeStats();
+        delete window.glastMeteorRoll;
+        delete window.glastStunRoll;
+        return result;
+      },
       seedRewards() {
         const { x, y } = W.player;
         const item = 2107, card = dg.poring, egg = Object.values($n).find(pet => pet.egg)?.egg;
@@ -635,6 +691,11 @@ try {
   });
   await page.evaluate(snapshot => window.glastTest.launch("glast_heim", snapshot), advancedSave);
   assert.equal(await page.evaluate(() => window.glastTest.world().skillLevel("advanced_spiral")), 2);
+  assert.deepEqual(await page.evaluate(() => window.glastTest.tryDarkLordCard()), {
+    card: 4168, slot: "shoes", chance: .1, failedRoll: true, immune: true,
+    lostHp: 1, addedSlots: 0, level: 5, aimedAtAttacker: true, impacts: 6,
+    stunChance: .1, stunned: true,
+  });
   const regularVictory = await page.evaluate(() => {
     const game = window.glastTest.world();
     game.player.dead = false;
@@ -644,10 +705,12 @@ try {
     game.debugStart(540, true);
     game.step(0.01);
     const boss = game.bosses.find(enemy => enemy.def.id === "dark_lord");
+    window.glastCardDropRoll = 0;
     game.killEnemy(boss);
     game.step(0.01);
     return { remaining: game.closeAt - game.time, hasStory: !!game.glastStory, hp: boss.maxHp, damage: boss.damage,
-      gear: game.runLoot.length + game.pickups.filter(drop => drop.kind === "loot").length };
+      gear: game.runLoot.length + game.pickups.filter(drop => drop.kind === "loot").length,
+      card: game.pickups.some(drop => drop.kind === "card" && drop.ref === 4168) };
   });
   assert.equal(regularVictory.remaining, 15);
   assert.equal(regularVictory.hasStory, false);
@@ -655,6 +718,15 @@ try {
   assert.ok(Math.abs(duel.hp - regularVictory.hp * 0.1) <= 1);
   assert.equal(duel.damage, Math.round(regularVictory.damage * 0.1));
   assert.ok(regularVictory.gear > 0, "ordinary Easy combat still drops gear");
+  assert.equal(regularVictory.card, false, "Easy combat does not drop MVP cards");
+  assert.ok(await page.evaluate(() => {
+    const game = window.glastTest.world();
+    game.setDifficulty({ ...game.difficulty, easy: 0 });
+    const boss = game.spawnBoss("dark_lord", game.player.x, game.player.y);
+    game.killEnemy(boss);
+    delete window.glastCardDropRoll;
+    return game.pickups.some(drop => drop.kind === "card" && drop.ref === 4168);
+  }), "Dark Lord drops his MVP card on Standard");
   await page.evaluate(() => { delete window.glastGearRoll; });
   await page.evaluate(() => window.glastTest.launch("labyrinth"));
   assert.equal(await page.evaluate(() => !!window.glastTest.world().glastStory), false);
