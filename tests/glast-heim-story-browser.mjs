@@ -59,6 +59,18 @@ try {
       saved: id => st(id),
 
       world: () => W, character: () => st("glast-browser"), max: Wi, jobName: Ju,
+      throneRequested: () => re.mapLoads.has(GLAST_EPILOGUE_MAP),
+      seedRewards() {
+        const { x, y } = W.player;
+        const item = 2107, card = dg.poring, egg = Object.values($n).find(pet => pet.egg)?.egg;
+        const jewel = f_({color: "g", what: "str", quality: 0});
+        if (!card || !egg || !na(jewel)) throw new Error("Invalid test rewards");
+        W.dropPickup("loot", x + 900, y, 0, item, 1, "dark_lord");
+        W.dropPickup("card", x + 900, y, 0, card, 1);
+        W.dropPickup("egg", x + 900, y, 0, egg, 1);
+        W.spawnJewelPickup(x + 900, y, jewel, "dark_lord");
+        return { item, card, egg, jewel };
+      },
       async launch(stage, saved) {
         const hero = st("glast-browser");
         cl();
@@ -128,23 +140,44 @@ try {
   await page.evaluate(() => window.glastTest.world().debugStart(540, true));
   await page.waitForFunction(() => window.glastTest.world()?.glastStory?.phase === "confrontation");
   await page.waitForFunction(() => window.glastTest.world()?.state === "playing");
-  await page.evaluate(() => {
+  await page.waitForFunction(() => window.glastTest.throneRequested());
+  const { save, defeatedAt, rewards } = await page.evaluate(() => {
     const game = window.glastTest.world();
     const boss = game.bosses.find(enemy => enemy.def.id === "dark_lord");
     if (!boss) throw new Error("Dark Lord did not spawn");
+    // Another surviving boss must not hold up the story after Dark Lord falls.
+    game.spawnBoss("skeleton_general", game.player.x + 900, game.player.y);
+    const rewards = window.glastTest.seedRewards();
     game.killEnemy(boss);
+    const snapshot = game.snapshot();
+    return { save: snapshot, defeatedAt: game.time, rewards };
   });
-  await page.waitForFunction(() => window.glastTest.world()?.closeAt >= 0);
-  const save = await page.evaluate(() => window.glastTest.world().snapshot());
   assert.ok(save.mvpsKilled.includes("dark_lord"));
+  await page.waitForFunction(() => window.glastTest.world()?.glastStory?.phase === "ending", null, { timeout: 4000 });
+  assert.ok(await page.evaluate(before => window.glastTest.world().time - before < 1, defeatedAt),
+    "story takes over on the next tick without a loot countdown");
+  const assertRewards = (checkpoint) => {
+    assert.equal(checkpoint.runLoot.filter(item => item.id === rewards.item).length, 1);
+    assert.equal(checkpoint.runCards.filter(card => card === rewards.card).length, 1);
+    assert.equal(checkpoint.runEggs.filter(egg => egg === rewards.egg).length, 1);
+    assert.equal(checkpoint.runJewels.filter(jewel => jewel === rewards.jewel).length, 1);
+  };
+  const victory = await page.evaluate(() => window.glastTest.world().snapshot());
+  assertRewards(victory);
+  await page.waitForFunction(() => window.glastTest.world()?.glastStory?.sayDone, null, { timeout: 5000 });
 
-  // A resumed loot window reaches the same ending and retains the victory.
-  await page.evaluate(snapshot => window.glastTest.launch("glast_heim", snapshot), save);
-  await page.evaluate(() => {
-    const game = window.glastTest.world();
-    game.time = game.closeAt;
+  // A save from the old 15-second loot window should start the ending as soon
+  // as it is resumed, with the original pickups still credited once.
+  await page.evaluate(snapshot => window.glastTest.launch("glast_heim", snapshot), {
+    ...save, closeAt: save.time + 15, bosses: [],
   });
-  await page.waitForFunction(() => window.glastTest.world()?.glastStory?.phase === "ending");
+  await page.waitForFunction(() => window.glastTest.world()?.glastStory?.phase === "ending", null, { timeout: 4000 });
+  assert.ok(await page.evaluate(before => window.glastTest.world().time - before < 1, defeatedAt));
+  assertRewards(await page.evaluate(() => window.glastTest.world().snapshot()));
+  // A save made during the ending already contains the credited rewards.
+  await page.evaluate(snapshot => window.glastTest.launch("glast_heim", snapshot), victory);
+  await page.waitForFunction(() => window.glastTest.world()?.glastStory?.phase === "ending", null, { timeout: 4000 });
+  assertRewards(await page.evaluate(() => window.glastTest.world().snapshot()));
   await page.waitForFunction(() => !document.querySelector("#picker").classList.contains("hidden"), null, { timeout: 45000 });
   const whenPicking = await page.evaluate(() => {
     const { world, character } = window.glastTest;
@@ -191,6 +224,19 @@ try {
     const game = window.glastTest.world();
     return { story: !!game.glastStory, cap: game.charExp.jobCap };
   }), { story: false, cap: 70 });
+  const regularVictory = await page.evaluate(() => {
+    const game = window.glastTest.world();
+    game.player.dead = false;
+    game.god = true;
+    game.autoPick = true;
+    game.debugStart(540, true);
+    game.step(0.01);
+    const boss = game.bosses.find(enemy => enemy.def.id === "dark_lord");
+    game.killEnemy(boss);
+    game.step(0.01);
+    return { remaining: game.closeAt - game.time, hasStory: !!game.glastStory };
+  });
+  assert.deepEqual(regularVictory, { remaining: 15, hasStory: false });
   await page.evaluate(() => window.glastTest.launch("labyrinth"));
   assert.equal(await page.evaluate(() => !!window.glastTest.world().glastStory), false);
   await page.evaluate(() => window.glastTest.make("glast-browser-skip", "wizard", true, 1));
@@ -213,7 +259,7 @@ try {
     return { advanced: hero.advancedJob, jobLevel: hero.jobLevel, jobExp: hero.jobExp, exp: hero.exp, clear: hero.stagesCleared.includes("glast_heim") };
   }), { advanced: "high_wizard", jobLevel: 48, jobExp: 7, exp: 0, clear: true });
   assert.deepEqual(errors, []);
-  console.log("Glast Heim: story button, opening, rescue, advancement, normal departure and account skip passed");
+  console.log("Glast Heim: immediate rescue, automatic rewards, legacy and ending saves, regular loot timer and advancement passed");
 } catch (error) {
   console.error(error);
   process.exitCode = 1;

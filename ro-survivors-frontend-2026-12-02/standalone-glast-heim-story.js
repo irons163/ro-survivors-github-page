@@ -34,7 +34,6 @@ export function createGlastHeimStory(Base, { text, cell, actor, flag, flask, sou
   return class GlastHeimStory extends Base {
     phase = "arrival";
     actors = [];
-    endingReady = false;
     rescued = false;
     advanceTo = null;
     disposed = false;
@@ -242,13 +241,17 @@ export function createGlastHeimStory(Base, { text, cell, actor, flag, flask, sou
       this.resumeBattle();
     }
 
-    ending() {
-      if (this.phase !== "battle") return;
-      // The epilogue moves the player to another map. Keep a resumable copy
-      // of the victory and pickups before staging any actors.
-      this.checkpoint = this.g.snapshot();
+    checkVictory() {
+      const game = this.g;
+      if (this.phase !== "battle" || game.state !== "playing" ||
+          game.player.dead || !game.mvpsKilled.includes("dark_lord")) return false;
+      game.collectGlastVictoryLoot();
+      // Persist the rolled rewards in the checkpoint before staging the actors.
+      // Resuming the ending preserves the rewards without collecting them twice.
+      this.checkpoint = game.snapshot();
       this.phase = "ending";
       this.runScene(this.rescue(), () => this.finish());
+      return true;
     }
 
     async rescue() {
