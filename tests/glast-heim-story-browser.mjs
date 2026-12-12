@@ -226,6 +226,7 @@ try {
       gateX: gate.x, gateY: gate.y, quest: document.getElementById("quest-text").textContent,
       ring: [ring.w, ring.h, ring.x, ring.y],
       ringDepthTest: ring.mat.depthTest,
+      ringRenderOrder: ring.mesh.renderOrder,
       ringFloor: ring.floor,
       gateFloor: game.world3d.heightAt(gate.x, gate.y),
       gateReachable: game.walk.lineClear(gate.x, gate.y - ring.h / 2, gate.x, gate.y),
@@ -239,6 +240,7 @@ try {
   assert.ok(escort.gateReachable, "the path through the doorway reaches the center of the ring");
   assert.equal(escort.ringFloor, escort.gateFloor, "the ring is anchored to the gate floor");
   assert.equal(escort.ringDepthTest, false, "gate rubble cannot hide parts of the ring");
+  assert.equal(escort.ringRenderOrder, 10, "characters and combat effects render below the ring");
   assert.ok(escort.deadline - escort.time > 179 && escort.deadline - escort.time <= 180);
   assert.ok(escort.wagonDistance <= 128, "the escort starts near the northern wagon");
   assert.equal(await page.locator("#picker").isVisible(), false);

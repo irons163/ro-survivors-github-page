@@ -298,9 +298,10 @@ export function createGlastHeimStory(Base, { text, cell, actor, sound, enterThro
       ring.x = this.escortGoal.x;
       ring.y = this.escortGoal.y;
       ring.w = ring.h = 2 * ESCORT_GATE_RADIUS;
-      // Show the whole objective through the rubble at the gate.
+      // Draw the objective over gate rubble and combat effects.
       ring.floor = game.world3d.heightAt(ring.x, ring.y);
       ring.mat.depthTest = false;
+      ring.mesh.renderOrder = 10;
       ring.setTint(0.38, 0.88, 1);
       ring.progress = 1;
       this.quest(text("Escort the princess into the south gate ring within 3 minutes", "三分鐘內護送公主踏進南門光圈"), this.escortGoal);
