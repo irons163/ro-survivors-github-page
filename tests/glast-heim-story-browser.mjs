@@ -67,6 +67,34 @@ try {
         return We.findIndex(stage => stage.id === "glast_heim");
       },
       saved: id => st(id),
+      setupSpecialization() {
+        const character = st("glast-browser");
+        const nodes = [0, 1, 2].map(branch => Object.values(It).find(talent =>
+          talent.job === "knight" && talent.branch === branch && talent.row === 0 && talent.learn));
+        character.spec = 0;
+        character.talents[nodes[0].id] = 1;
+        io(character);
+        qw(300);
+        return nodes.map(({id,learn}) => ({id,learn}));
+      },
+      openTalents(id = "glast-browser") {
+        LG(id, {onBack() {}});
+      },
+      specializationState() {
+        const c = st("glast-browser");
+        return {
+          primary:c.spec, secondary:c.secondarySpec,
+          talents:c.talents, available:UP(c.job,c.jobLevel,c.talents,c.job),
+          learned:yg(c).learned,
+        };
+      },
+      roundTripSpecializationPreset() {
+        const original = st("glast-browser");
+        const config = v9(original);
+        const copy = { ...original, talents: {}, spec: undefined, secondarySpec: undefined };
+        w9(copy,config);
+        return { primary:copy.spec, secondary:copy.secondarySpec, talents:copy.talents };
+      },
 
       world: () => W, character: () => st("glast-browser"), max: Wi, jobName: Ju,
       throneRequested: () => re.mapLoads.has(GLAST_EPILOGUE_MAP),
@@ -368,6 +396,42 @@ try {
   if (await nextChapter.isVisible()) await nextChapter.click();
   await page.locator("#btn-restart").click();
   await page.locator("#loading").waitFor({ state: "hidden" });
+  const nodes = await page.evaluate(() => window.glastTest.setupSpecialization());
+  const readSpec = () => page.evaluate(() => window.glastTest.specializationState());
+  const initialSpec = await readSpec();
+  assert.equal(initialSpec.primary, 0);
+  assert.equal(initialSpec.secondary, undefined);
+  await page.evaluate(() => window.glastTest.openTalents());
+  await page.locator('#charpanel [data-tab="talents"]').click();
+  assert.equal(await page.locator('#cp-trees .tree-col.t0 .spec-btn').count(), 0);
+  await page.locator('#cp-trees .tree-col.t1 .spec-btn').click();
+  await page.locator("#npc-options button.primary").click();
+  assert.equal(await page.locator("#cp-trees .tree-col.t2.off-spec").count(), 1);
+  assert.equal(await page.locator("#cp-trees .spec-btn").count(), 0);
+  await page.locator(`#cp-trees .talent[data-t="${nodes[1].id}"]`).click();
+  const dualSpec = await readSpec();
+  assert.deepEqual(dualSpec.talents, { [nodes[0].id]: 1, [nodes[1].id]: 1 });
+  assert.equal(dualSpec.primary, 0);
+  assert.equal(dualSpec.secondary, 1);
+  assert.equal(dualSpec.available, initialSpec.available - 1);
+  assert.ok(nodes.slice(0, 2).every(node => dualSpec.learned.includes(node.learn)));
+  assert.ok(!dualSpec.learned.includes(nodes[2].learn));
+  assert.deepEqual(await page.evaluate(() => window.glastTest.roundTripSpecializationPreset()), {
+    primary:0, secondary:1, talents:dualSpec.talents,
+  });
+  await page.screenshot({path:fileURLToPath(new URL("dual-specializations.png", results))});
+  await page.locator("#cp-back").click();
+  await page.evaluate(() => window.glastTest.openTalents());
+  await page.locator('#charpanel [data-tab="talents"]').click();
+  assert.equal(await page.locator("#cp-trees .tree-col.t1 .spec-tag").textContent(), "第二專精");
+  await page.locator("#cp-spec-reset").click();
+  await page.locator("#npc-options button.primary").click();
+  const resetSpec = await readSpec();
+  assert.equal(resetSpec.primary, undefined);
+  assert.equal(resetSpec.secondary, undefined);
+  assert.equal(resetSpec.available, initialSpec.available + 1);
+  assert.deepEqual(resetSpec.talents, {});
+  await page.locator("#cp-back").click();
   await openGlast();
   assert.equal(await storyButton.isDisabled(), true);
   assert.equal(await skipButton.isVisible(), false);
@@ -422,7 +486,7 @@ try {
     return { advanced: hero.advancedJob, jobLevel: hero.jobLevel, jobExp: hero.jobExp, exp: hero.exp, clear: hero.stagesCleared.includes("glast_heim") };
   }), { advanced: "high_wizard", jobLevel: 48, jobExp: 7, exp: 0, clear: true });
   assert.deepEqual(errors, []);
-  console.log("Glast Heim: three-minute north-to-south escort, departure before the solo duel, Dark Lord spells, save continuity and advancement passed");
+  console.log("Glast Heim: three-minute north-to-south escort, departure before the solo duel, Dark Lord spells, save continuity, advancement and dual specializations passed");
 } catch (error) {
   console.error(error);
   process.exitCode = 1;
