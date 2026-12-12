@@ -122,6 +122,33 @@ try {
           game.loadout=yg({...saved,talents:{}});
           game.restore(snapshot);
           if(skills.some(skill=>game.skillLevel(skill.id)!==2)||game.slots.length!==6)throw Error("Six-skill resume failed "+job);
+          if(job==="crusader") {
+            const martyr=game.weapons.find(weapon=>weapon.id==="advanced_martyr");
+            const previousMaxHp=game.stats.maxHp,damageEnemy=game.damageEnemy,hits=[];
+            game.buffs.clear();
+            game.stats.maxHp=10000;
+            game.hp=5000;
+            game.damageEnemy=function(enemy,damage,status) {
+              hits.push({enemy,damage});
+              return damageEnemy.call(this,enemy,damage,status);
+            };
+            try {
+              const base=martyr.cfg.dmg(martyr.level)*(1+martyr.mod(game).dmg);
+              if(!martyr.fire(game)||game.hp!==4500)throw Error("Martyr did not spend 500 HP");
+              if(Math.abs(hits.find(hit=>hit.enemy===target).damage-base/78*578)>1e-7)
+                throw Error("Martyr did not convert all 500 HP into base damage");
+              hits.length=0;
+              game.god=true;
+              if(!martyr.fire(game)||game.hp!==4500)throw Error("Free Martyr cast spent HP");
+              if(Math.abs(hits.find(hit=>hit.enemy===target).damage-base)>1e-7)
+                throw Error("Free Martyr cast gained damage without spending HP");
+            } finally {
+              game.damageEnemy=damageEnemy;
+              game.stats.maxHp=previousMaxHp;
+              game.hp=Math.min(game.hp,previousMaxHp);
+              game.god=false;
+            }
+          }
           if(job==="monk") {
             game.buffs.clear();
             const nearby=game.spawnEnemy("poring",1,false,{x:game.player.x+115,y:game.player.y+15});
@@ -152,7 +179,7 @@ try {
   await page.locator('#charpanel [data-tab="talents"]').click();
   assert.equal(await page.locator("#cp-trees .talent.advanced").count(),6);
   assert.equal(await page.locator(".advanced-talent-section").count(),0);
-  assert.match(await page.locator(".advanced-talent-legend").textContent(), /第一、二層/);
+  assert.equal(await page.locator(".advanced-talent-legend").count(),0);
   for(const branch of [0,1]) {
     for(const id of await page.locator(`.tree-col.t${branch} .talent.advanced`).evaluateAll(nodes=>nodes.map(node=>node.dataset.t))) {
       await page.locator(`[data-t="${id}"]`).click();
@@ -188,6 +215,17 @@ try {
   const mobile=await page.locator("#cp-trees").boundingBox();
   await page.screenshot({path:fileURLToPath(new URL("mobile-talents.png",output)),
     clip:{x:mobile.x,y:mobile.y,width:mobile.width,height:Math.min(400,844-mobile.y)}});
+  await page.setViewportSize({width:1440,height:1000});
+  await page.evaluate(()=>window.openSixAdvancedTalents("crusader"));
+  await page.locator('#charpanel [data-tab="talents"]').click();
+  const martyr=page.locator('[data-t="advanced_martyr.mastery"]');
+  for(let rank=0;rank<5;rank++)await martyr.click();
+  await martyr.hover();
+  const tooltip=page.locator(".tooltip:visible");
+  assert.match(await tooltip.locator(".advanced-skill-description").textContent(),/每消耗 1 HP 追加 1 點基礎傷害/);
+  assert.doesNotMatch(await tooltip.locator(".advanced-skill-description").textContent(),/最多|上限|1\.8%/);
+  assert.match(await tooltip.locator(".advanced-talent-current").textContent(),/傷害 \+40%/);
+  await tooltip.screenshot({path:fileURLToPath(new URL("martyr-hp-cost.png",output))});
   assert.deepEqual(errors, []);
   console.log("All 13 routes have six skills, two early purple nodes per branch, branch-gated cards, preserved legacy talents and run restoration.");
 } finally {

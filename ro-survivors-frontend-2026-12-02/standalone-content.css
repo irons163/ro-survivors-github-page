@@ -244,18 +244,6 @@ body.pad-nav #sd-close { display: none; }
 #wb-result .wb-off { margin: 6px 0 0; color: #b3541e; }
 @media (max-width: 700px) { #wb-hud { top: 150px; font-size: 11px; } }
 
-.advanced-talent-legend {
-  grid-column: 1 / -1;
-  margin: 0;
-  padding: 8px 10px;
-  border: 1px solid #b9a2d5;
-  border-radius: 8px;
-  background: #f2ebfa;
-  color: #57426f;
-  font-size: var(--fs-md);
-  line-height: 1.6;
-}
-.advanced-talent-legend b { color: #69418d; }
 .talent.advanced {
   border-color: #9364bd;
   background: #f5effb;

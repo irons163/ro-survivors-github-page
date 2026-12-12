@@ -185,6 +185,39 @@ test("solid walls block a shot and remote visuals cannot apply effects or spend 
   assert.deepEqual(priest.buffs, []);
 });
 
+test("Martyr converts HP actually spent into equal base damage at different HP totals", () => {
+  for (const { maxHp, spent, damage } of [
+    { maxHp: 1000, spent: 50, damage: 128 },
+    { maxHp: 10000, spent: 500, damage: 578 },
+  ]) {
+    const f = fixture(routes[1]);
+    f.game.stats.maxHp = maxHp;
+    f.game.hp = maxHp / 2;
+    const previousHp = f.game.hp;
+    f.run();
+    assert.equal(previousHp - f.game.hp, spent);
+    assert.ok(Math.abs(f.hits.find(hit => hit.enemy === f.target).damage - damage) < 1e-8);
+    assert.ok(Math.abs(f.hits.find(hit => hit.enemy === f.nearby).damage - damage * 0.7) < 1e-8);
+  }
+  const f = fixture(routes[1]);
+  assert.match(f.definition.desc(), /每消耗 1 HP 追加 1 點基礎傷害/);
+  assert.doesNotMatch(f.definition.desc(), /最多|上限|1\.8%/);
+});
+
+test("Martyr's spent-HP damage benefits from mastery while free casts gain no HP contribution", () => {
+  const enhanced = fixture(routes[1]);
+  enhanced.weapon.mod = () => ({ dmg: 0.4, area: 0, duration: 0, hit: { src: enhanced.weapon.id } });
+  enhanced.run();
+  assert.equal(enhanced.game.hp, 950);
+  assert.ok(Math.abs(enhanced.hits.find(hit => hit.enemy === enhanced.target).damage - 179.2) < 1e-8);
+
+  const free = fixture(routes[1]);
+  free.game.god = true;
+  free.run();
+  assert.equal(free.game.hp, 1000);
+  assert.equal(free.hits.find(hit => hit.enemy === free.target).damage, 78);
+});
+
 test("advanced nodes reserve a column beyond existing native talents", () => {
   const talents = {native:{job:"assassin",col:4.5,row:1,branch:0}};
   registerAdvancedTalents(talents,[{id:"assassin"}],english=>english);
