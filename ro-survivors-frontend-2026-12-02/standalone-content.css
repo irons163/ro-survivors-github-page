@@ -277,7 +277,6 @@ body.pad-nav #sd-close { display: none; }
 .talent.advanced.locked img { filter: grayscale(1); }
 .advanced-talent-kind { margin: 5px 0; color: #74439e; }
 .advanced-skill-info p { margin: 5px 0 0; line-height: 1.5; }
-.advanced-skill-stats { color: var(--ro-muted); font-size: var(--fs-sm); }
 .advanced-talent-bonuses {
   margin-top: 6px;
   padding-top: 4px;

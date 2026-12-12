@@ -2055,7 +2055,6 @@ function advancedTalentDetails(talent, rank) {
   const next = rank < talent.maxRank ? `<p class="advanced-talent-next">${rank ? glastText("Next talent rank", "下一級天賦") : glastText("Talent rank 1", "第 1 級天賦")} · ${ot(talent.desc(rank + 1))}</p>` : "";
   return `<div class="advanced-skill-info">
     <p class="advanced-skill-description">${ot(skill.desc(1))}</p>
-    <p class="advanced-skill-stats">${ot(skill.details())}</p>
   </div><div class="advanced-talent-bonuses">${current}${next}</div>`;
 }
 function secondSpecializationLabel() {

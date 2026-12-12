@@ -198,7 +198,8 @@ try {
   await page.screenshot({path:fileURLToPath(new URL("desktop-talents.png",output)),
     clip:{x:trees.x,y:trees.y,width:trees.width,height:Math.min(400,1000-trees.y)}});
   await page.locator('[data-t="advanced_soul_rend.mastery"]').hover();
-  assert.match(await page.locator(".tooltip:visible .advanced-skill-info").textContent(), /基礎冷卻/);
+  assert.match(await page.locator(".tooltip:visible .advanced-skill-info").textContent(), /物理與魔法混合威力/);
+  assert.equal(await page.locator(".tooltip:visible .advanced-skill-stats").count(),0);
   assert.match(await page.locator(".tooltip:visible .advanced-talent-current").textContent(), /傷害 \+8%/);
   assert.match(await page.locator(".tooltip:visible .advanced-talent-next").textContent(), /傷害 \+16%/);
   await page.mouse.move(0,0);
@@ -222,7 +223,8 @@ try {
   for(let rank=0;rank<5;rank++)await martyr.click();
   await martyr.hover();
   const tooltip=page.locator(".tooltip:visible");
-  assert.match(await tooltip.locator(".advanced-skill-description").textContent(),/每消耗 1 HP 追加 1 點基礎傷害/);
+  assert.match(await tooltip.locator(".advanced-skill-description").textContent(),/每消耗 1 HP 追加 1 點傷害/);
+  assert.doesNotMatch(await tooltip.textContent(),/基礎傷害|基礎冷卻|基礎詠唱/);
   assert.doesNotMatch(await tooltip.locator(".advanced-skill-description").textContent(),/最多|上限|1\.8%/);
   assert.match(await tooltip.locator(".advanced-talent-current").textContent(),/傷害 \+40%/);
   await tooltip.screenshot({path:fileURLToPath(new URL("martyr-hp-cost.png",output))});

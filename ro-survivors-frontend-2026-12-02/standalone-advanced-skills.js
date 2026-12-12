@@ -18,7 +18,7 @@ const skills = {
   paladin: {
     id: "advanced_martyr", source: "PA_SACRIFICE", icon: "pa_sacrifice",
     name: ["Martyr's Reckoning", ORIGINAL_ADVANCED_SKILL_NAMES.PA_SACRIFICE],
-    description: ["Above 35% HP, spend 5% max HP to blast a target and nearby enemies. Each HP spent adds one point of base damage. Nearby enemies take 70% damage.", "生命高於 35% 時，消耗最大 HP 的 5% 轟擊目標及周圍敵人，每消耗 1 HP 追加 1 點基礎傷害。周圍敵人受到主目標傷害的 70%。"],
+    description: ["Above 35% HP, spend 5% max HP to blast a target and nearby enemies. Each HP spent adds one point of damage. Nearby enemies take 70% damage.", "生命高於 35% 時，消耗最大 HP 的 5% 轟擊目標及周圍敵人，每消耗 1 HP 追加 1 點傷害。周圍敵人受到主目標傷害的 70%。"],
     type: "aoe", tags: ["physical", "melee", "area", "holy"],
     range: 175, radius: 106, damage: 78, cooldown: 8, color: 0xffcc67, sound: "ef_endure", noRepeat: true,
     canCast: game => game.hp > game.stats.maxHp * 0.35,
@@ -351,7 +351,7 @@ const additionalSkills = [
     description: ["For 5 seconds, block 25% of incoming attacks.", "5 秒內有 25% 機率格擋攻擊。"],
     type: "buff", tags: ["buff", "neutral"], self: true, range: 200, duration: 5, cooldown: 15,
     color: 0xc4dbf6, sound: "ef_endure",
-    cast({ buff }) { buff({ block: 0.25 }); },
+    cast({ buff }) { buff({ autoguard: 0.25 }); },
   },
   {
     id: "advanced_berserk", source: "LK_BERSERK", icon: "lk_berserk", name: "Berserk",

@@ -200,7 +200,7 @@ test("Martyr converts HP actually spent into equal base damage at different HP t
     assert.ok(Math.abs(f.hits.find(hit => hit.enemy === f.nearby).damage - damage * 0.7) < 1e-8);
   }
   const f = fixture(routes[1]);
-  assert.match(f.definition.desc(), /每消耗 1 HP 追加 1 點基礎傷害/);
+  assert.match(f.definition.desc(), /每消耗 1 HP 追加 1 點傷害/);
   assert.doesNotMatch(f.definition.desc(), /最多|上限|1\.8%/);
 });
 

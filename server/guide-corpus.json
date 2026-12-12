@@ -1,7 +1,7 @@
 {
   "version": 1,
   "source": "librarian",
-  "fingerprint": "dd1db3dcc79bd316decbea4b76bbdd9a4f5c5b5e2ed0571075f4e60b8d1ae7ae",
+  "fingerprint": "af4c66f3180c6d3d435ff6d465729395445cc14236227f2284915a91fb8866dc",
   "sections": [
     "start",
     "stats",
@@ -1149,7 +1149,7 @@
       "title": "十字軍",
       "subtitle": "24 種職業：一轉與二轉",
       "rank": null,
-      "text": "十字軍 🛠️ 開發中\n騎著大嘴鳥的神聖戰士：盾牌、信仰與光之打擊。\nHP 380\n速度 150\n護甲 1\n成長依據 近戰 · STR 初始技能 狂擊 轉職自 劍士 坐騎 大嘴鳥\n狂擊 怒爆 劍舞 盾牌衝擊 挑釁 降低士氣的吶喊 霸體 快速恢復 長矛加速術 盾擊 聖十字攻擊 聖錘 十字星 迴旋盾擊 自動防禦\n進階二轉技能\n每職六招進階技能，三條專精各兩招，放在第一、二層的紫色節點。完成古城劇情並確認轉職後，選定專精便可從戰鬥升級卡選擇對應技能，也可在天賦樹花 Job 點數強化。\nJob Lv 上限 100，最大 HP +25%，物理與魔法的職階傷害倍率 +25%。\n聖殿十字軍 · 捨命攻擊 生命高於 35% 時，消耗最大 HP 的 5% 轟擊目標及周圍敵人，每消耗 1 HP 追加 1 點基礎傷害。周圍敵人受到主目標傷害的 70%。 聖殿十字軍 · 光之盾 架起防禦屏障，6 秒內增加 20 個百分點的減傷。 聖殿十字軍 · 神之威壓 以聖光柱攻擊敵群，對首領的傷害提高 25%。 聖殿十字軍 · 聖音 恢復最大 HP 的 10%，並獲得持續 6 秒的 12% 減傷。 聖殿十字軍 · 連續盾擊 以盾牌連擊同一名敵人五次。 聖殿十字軍 · 反射盾 5 秒內受擊時，反射攻擊者基礎攻擊的 30%。",
+      "text": "十字軍 🛠️ 開發中\n騎著大嘴鳥的神聖戰士：盾牌、信仰與光之打擊。\nHP 380\n速度 150\n護甲 1\n成長依據 近戰 · STR 初始技能 狂擊 轉職自 劍士 坐騎 大嘴鳥\n狂擊 怒爆 劍舞 盾牌衝擊 挑釁 降低士氣的吶喊 霸體 快速恢復 長矛加速術 盾擊 聖十字攻擊 聖錘 十字星 迴旋盾擊 自動防禦\n進階二轉技能\n每職六招進階技能，三條專精各兩招，放在第一、二層的紫色節點。完成古城劇情並確認轉職後，選定專精便可從戰鬥升級卡選擇對應技能，也可在天賦樹花 Job 點數強化。\nJob Lv 上限 100，最大 HP +25%，物理與魔法的職階傷害倍率 +25%。\n聖殿十字軍 · 捨命攻擊 生命高於 35% 時，消耗最大 HP 的 5% 轟擊目標及周圍敵人，每消耗 1 HP 追加 1 點傷害。周圍敵人受到主目標傷害的 70%。 聖殿十字軍 · 光之盾 架起防禦屏障，6 秒內增加 20 個百分點的減傷。 聖殿十字軍 · 神之威壓 以聖光柱攻擊敵群，對首領的傷害提高 25%。 聖殿十字軍 · 聖音 恢復最大 HP 的 10%，並獲得持續 6 秒的 12% 減傷。 聖殿十字軍 · 連續盾擊 以盾牌連擊同一名敵人五次。 聖殿十字軍 · 反射盾 5 秒內受擊時，反射攻擊者基礎攻擊的 30%。",
       "locale": "zh-TW"
     },
     {
@@ -3786,7 +3786,7 @@
       "title": "Crusader",
       "subtitle": "24 jobs: 1st and 2nd",
       "rank": null,
-      "text": "Crusader 🛠️ In development\nA holy warrior on his Peco: shield, faith and blows of light.\nHP 380\nPaladin · Martyr's Reckoning Above 35% HP, spend 5% max HP to blast a target and nearby enemies. Each HP spent adds one point of base damage. Nearby enemies take 70% damage. Paladin · Defender Raise a defensive barrier that grants 20% damage reduction for 6 seconds. Paladin · Pressure A holy pillar strikes a group. Bosses take 25% more damage. Paladin · Gospel Recover 10% HP and gain 12% damage reduction for 6 seconds. Paladin · Shield Chain Hit one enemy five times with a chained shield strike. Paladin · Reflect Shield For 5 seconds, reflect 30% of an attacker's base attack when hit.",
+      "text": "Crusader 🛠️ In development\nA holy warrior on his Peco: shield, faith and blows of light.\nHP 380\nPaladin · Martyr's Reckoning Above 35% HP, spend 5% max HP to blast a target and nearby enemies. Each HP spent adds one point of damage. Nearby enemies take 70% damage. Paladin · Defender Raise a defensive barrier that grants 20% damage reduction for 6 seconds. Paladin · Pressure A holy pillar strikes a group. Bosses take 25% more damage. Paladin · Gospel Recover 10% HP and gain 12% damage reduction for 6 seconds. Paladin · Shield Chain Hit one enemy five times with a chained shield strike. Paladin · Reflect Shield For 5 seconds, reflect 30% of an attacker's base attack when hit.",
       "locale": "en"
     },
     {
