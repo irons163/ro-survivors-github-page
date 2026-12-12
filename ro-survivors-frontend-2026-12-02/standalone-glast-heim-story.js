@@ -192,8 +192,8 @@ export function createGlastHeimStory(Base, { text, cell, actor, flag, sound, ent
       await this.fadeOut([shadow.view], 0.65);
       this.cut(this.view({ x: this.lain.x, y: this.lain.y }));
       await this.say("lain", text(
-        "It's the same cold as aboard the ship. Cover us while we open the wagon. Then lead the princess south. We'll go on ahead and clear the way to Selene.",
-        "跟沉船裡一樣冷。掩護我們開門，你再帶公主往南走。我和 Haru 先去找 Selene，替你們探路。",
+        "Cover us while we open the wagon. Then lead the princess south. We'll go on ahead and clear the way to Selene.",
+        "掩護我們開門，你再帶公主往南走。我和 Haru 先去找 Selene，替你們探路。",
       ));
     }
 
@@ -396,8 +396,8 @@ export function createGlastHeimStory(Base, { text, cell, actor, flag, sound, ent
       ));
       sound("bell_toll");
       await this.say("lain", text(
-        "Something followed us to the gate. You're staying to hold it off? We'll get the princess out. Come back to us.",
-        "有東西跟到南門了。你要留下斷後？好，我們先護送公主出去。你一定要回來。",
+        "Watch out! It's the Dark Lord! You're staying to hold him off? We'll get the princess out. Come back to us.",
+        "不好，是黑暗之王！你要留下斷後？好，我們先護送公主出去。你一定要回來。",
       ));
       this.hush();
       await Promise.all([
