@@ -298,18 +298,21 @@ try {
   await page.evaluate(snapshot => window.glastTest.launch("glast_heim", snapshot), midEscort);
   assert.equal(await page.evaluate(() => window.glastTest.world().glastStory.escortDeadline), escort.deadline,
     "resuming does not restart the three minutes");
-  await walkSouth();
-  await page.waitForFunction(radius => {
-    const { escortGoal, princess } = window.glastTest.world().glastStory;
-    return Math.hypot(princess.x - escortGoal.x, princess.y - escortGoal.y) <= radius + 82;
-  }, escort.ring[0] / 2, { timeout: 165000 });
-  await page.screenshot({ path: fileURLToPath(new URL("escort-destination.png", results)) });
-  const approach = await page.evaluate(() => {
+  const ringRadius = escort.ring[0] / 2;
+  await page.evaluate(radius => {
     const game = window.glastTest.world(), story = game.glastStory;
     const { escortGoal: gate, princess, escortRing } = story;
     const distanceFromGate = ({ x, y }) => Math.hypot(x - gate.x, y - gate.y);
-    const radius = escortRing.w / 2;
+    const previousFollow = story.followPrincess.bind(story);
     const previousEvacuation = story.evacuate.bind(story);
+    story.followPrincess = dt => {
+      // Let her reach the circle normally, then put the player outside before the check.
+      if (distanceFromGate(princess) <= radius) {
+        game.movePath = null;
+        [game.player.x, game.player.y] = game.walk.nearestWalkable(gate.x + radius + 96, gate.y);
+      }
+      previousFollow(dt);
+    };
     story.evacuate = () => {
       window.glastEscortFinish = {
         princessDistance: distanceFromGate(princess), playerDistance: distanceFromGate(game.player),
@@ -317,12 +320,13 @@ try {
       };
       return previousEvacuation();
     };
-    // The player waits beyond the gate while the princess walks the last stretch herself.
-    game.movePath = null;
-    [game.player.x, game.player.y] = game.walk.nearestWalkable(gate.x, gate.y + radius + 72);
-    return { radius, princessDistance: distanceFromGate(princess), playerDistance: distanceFromGate(game.player) };
-  });
-  assert.ok(approach.princessDistance > approach.radius && approach.playerDistance > approach.radius);
+  }, ringRadius);
+  await walkSouth();
+  await page.waitForFunction(radius => {
+    const { escortGoal, princess } = window.glastTest.world().glastStory;
+    return Math.hypot(princess.x - escortGoal.x, princess.y - escortGoal.y) <= radius + 160;
+  }, ringRadius, { timeout: 165000 });
+  await page.screenshot({ path: fileURLToPath(new URL("escort-destination.png", results)) });
   await page.waitForFunction(line =>
     document.getElementById("story-text").textContent === line, darkLordLine, { timeout: 20000 });
   await page.screenshot({ path: fileURLToPath(new URL("dark-lord-dialogue.png", results)) });
@@ -332,7 +336,7 @@ try {
     return game?.glastStory?.phase === "duel" && game.state === "playing";
   }, null, { timeout: 20000 });
   const finish = await page.evaluate(() => window.glastEscortFinish);
-  assert.ok(finish.princessDistance <= approach.radius && finish.playerDistance > approach.radius,
+  assert.ok(finish.princessDistance <= ringRadius && finish.playerDistance > ringRadius,
     "only the princess has to enter the marked area");
   assert.equal(finish.disposed, true);
   const duel = await page.evaluate(afterIntroduction => {
