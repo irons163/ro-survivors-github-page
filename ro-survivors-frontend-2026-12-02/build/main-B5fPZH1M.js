@@ -1502,7 +1502,7 @@ function pickGlastAdvancement(character, next) {
     onPick: () => resolve(next.id),
   }));
 }
-const GLAST_STORY_DUEL_HP = 0.4;
+const GLAST_STORY_DUEL_SCALE = 0.1;
 const GlastHeimStory = createGlastHeimStory(kA, {
   text: glastText, cell: me, actor: (...args) => new Cc(...args),
   flag: glastFlag, sound: name => H.play(name, 0.7),
@@ -1510,7 +1510,6 @@ const GlastHeimStory = createGlastHeimStory(kA, {
     game.bossArena = true;
     game.mvpUntil = game.time + 180;
     const boss = game.spawnBoss("dark_lord",x,y);
-    boss.maxHp = boss.hp = Math.max(1,Math.round(boss.maxHp * GLAST_STORY_DUEL_HP));
     H.music("boss");
     return boss;
   },
@@ -6895,13 +6894,13 @@ if((q=pt[e])!=null&&q.story||(j=pt[e])!=null&&j.arena||worldRun||glastStoryRun){
   if (showGlastStory) {
     t = { ...An, easy: 1 };
     if (e) {
-      // Older story saves used Normal. Keep their health percentage on Easy.
+      // Keep the remaining health percentage from older story saves.
       const bosses = e.bosses.map(boss => {
         const storyDuel = boss.id === "dark_lord";
         const baseHp = m.bossHp?.[boss.id];
         if ((!storyDuel && e.difficulty?.easy === 1) ||
             !baseHp || !Number.isFinite(boss.maxHp) || boss.maxHp <= 0) return boss;
-        const maxHp = Math.round(baseHp * 0.95 * _2 * (storyDuel ? GLAST_STORY_DUEL_HP : 1));
+        const maxHp = Math.round(baseHp * 0.95 * _2 * (storyDuel ? GLAST_STORY_DUEL_SCALE : 1));
         return { ...boss, maxHp, hp: Math.max(1,Math.min(maxHp,Math.round(maxHp * boss.hp / boss.maxHp))) };
       });
       e = { ...e, difficulty: t, bosses };
@@ -6919,6 +6918,13 @@ if((q=pt[e])!=null&&q.story||(j=pt[e])!=null&&j.arena||worldRun||glastStoryRun){
     const incense=useLocalFestivalIncense();
     if(incense)W.incenseNote=a.name;
     if(Math.random()<(incense?$b.incenseChance:m.rare.chance))W.addRareBoss();
+  }
+  if (showGlastStory) {
+    W.script = {
+      ...W.script,
+      bossHp: { ...m.bossHp, dark_lord: m.bossHp.dark_lord * GLAST_STORY_DUEL_SCALE },
+      bossDmg: { ...m.bossDmg, dark_lord: (m.bossDmg?.dark_lord ?? 1) * GLAST_STORY_DUEL_SCALE },
+    };
   }
   W.charExp=new Iw(a,{jobCap:m.jobCap,jobRank:stageJobRank(s),jobExp:m.jobExp,count:m.story?1:t.count,charExp:m.charExp}),W.look={look:characterSpriteLook(a),equip:Qs(a),promotion:a.promotion},W.recomputeStats();
     if (glastSolo && hasGlastAdvancement(a)) W.charExp.jobCap = Wi(a);}if(OR(s,a.job),W.perksLeft=c?{reroll:0,reroll_card:0,banish:0,banish_up:0,focus:0,revive:0}:_I(),W.perksMax={...W.perksLeft},W.jobLabel=Ju(a),yt=new J6(W,a.name,M),n?Ot=createStandaloneCoop(W,a,n):!c&&!a.dev&&a.id!=="dev"&&Uc()&&(mu=new HG(Ac(),()=>({name:a.name,look:Yf(a),stage:s,secs:(W==null?void 0:W.time)??0}))),c||W.setDifficulty(m.story?An:xn(s)>=Oi?{...t,pace:1}:t),!c&&!m.story?oW(e?.difficulty?.pace??W.difficulty.pace??1):W1(),W.storyRewards=()=>R3(a,s),e?W.restore(e):W.openingDue=!c&&!m.story&&!W.script.arena,showGlastStory && (W.glastStory = new GlastHeimStory(W, { snapshot: e, character: a, assets: glastActors })),

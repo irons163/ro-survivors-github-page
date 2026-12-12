@@ -208,6 +208,7 @@ try {
   assert.deepEqual(introduction.slice(0, 3).map(({ speaker }) => speaker), ["haru", "lain", "selene"]);
   assert.match(introduction[0].line, /獸人村找到押送令|transfer order in the Orc Village/);
   assert.ok(introduction.some(({ speaker, line }) => speaker === "princess" && /鐘每響一次|Every time that bell rings/.test(line)));
+  assert.ok(introduction.some(({ speaker, line }) => speaker === "lain" && line.startsWith("掩護我們開門")));
   await page.evaluate(() => {
     const game = window.glastTest.world();
     const target = game.glastStory.target;
@@ -217,19 +218,29 @@ try {
   await page.waitForFunction(() => window.glastTest.world()?.glastStory?.phase === "escort");
   const escort = await page.evaluate(() => {
     const game = window.glastTest.world(), story = game.glastStory;
+    const { escortGoal: gate, escortRing: ring } = story;
+    const ringEdge = Array.from({ length: 48 }, (_, index) => {
+      const angle = index * Math.PI / 24, radius = ring.w / 2;
+      return { x: gate.x + Math.cos(angle) * radius, y: gate.y + Math.sin(angle) * radius };
+    });
+    const heights = ringEdge.map(({ x, y }) => game.world3d.heightAt(x, y));
     return {
       easy: game.difficulty.easy,
       time: game.time, deadline: story.escortDeadline, playerY: game.player.y, princessY: story.princess.y,
-      gateY: story.approach.y, quest: document.getElementById("quest-text").textContent,
-      ring: [story.escortRing.w, story.escortRing.h, story.escortRing.x, story.escortRing.y],
+      wagonDistance: Math.hypot(story.princess.x - story.prison.x, story.princess.y - story.prison.y),
+      gateX: gate.x, gateY: gate.y, quest: document.getElementById("quest-text").textContent,
+      ring: [ring.w, ring.h, ring.x, ring.y],
+      ringHeightRange: Math.max(...heights) - Math.min(...heights),
+      ringEdgeWalkable: ringEdge.every(({ x, y }) => game.walk.walkable(x, y)),
     };
   });
   assert.equal(escort.easy, 1);
   assert.match(escort.quest, /三分鐘內護送公主踏進南門光圈|Escort the princess into the south gate ring within 3 minutes/);
   assert.ok(escort.ring[0] >= 280 && escort.ring[0] === escort.ring[1], "the south gate has a large round marker");
-  assert.equal(escort.ring[3], escort.gateY);
+  assert.deepEqual(escort.ring.slice(2), [escort.gateX, escort.gateY]);
+  assert.ok(escort.ringHeightRange < 32 && escort.ringEdgeWalkable, "the marker fits on the open path inside the gate");
   assert.ok(escort.deadline - escort.time > 179 && escort.deadline - escort.time <= 180);
-  assert.ok(escort.gateY - escort.princessY > 5500, "the escort starts near the northern wagon");
+  assert.ok(escort.wagonDistance <= 128, "the escort starts near the northern wagon");
   assert.equal(await page.locator("#picker").isVisible(), false);
   assert.ok(await page.evaluate(() => window.glastTest.world().enemies.filter(enemy => !enemy.dead).length >= 14),
     "the opening escort wave has more enemies");
@@ -255,13 +266,14 @@ try {
   await page.setViewportSize({ width: 1280, height: 900 });
   const walkSouth = () => page.evaluate(() => {
     const game = window.glastTest.world();
-    game.moveTo(game.glastStory.approach.x, game.glastStory.approach.y);
+    const { x, y } = game.glastStory.escortGoal;
+    game.moveTo(x, y);
   });
   await walkSouth();
   await page.waitForFunction(before => window.glastTest.world().glastStory.princess.y > before + 130, escort.princessY);
   const stride = await page.evaluate(() => {
     const game = window.glastTest.world(), story = game.glastStory, npc = story.princess;
-    const guide = story.guideLegs(game.player, story.approach)[0];
+    const guide = story.guideLegs(game.player, story.escortGoal)[0];
     return {
       x:npc.x, y:npc.y, time:game.time, action:npc.sprite.actionName,
       safeGuide:guide.every((point,index) => !index ||
@@ -288,13 +300,13 @@ try {
     "resuming does not restart the three minutes");
   await walkSouth();
   await page.waitForFunction(radius => {
-    const game = window.glastTest.world(), { approach, princess } = game.glastStory;
-    return Math.hypot(princess.x - approach.x, princess.y - approach.y) <= radius + 82;
+    const { escortGoal, princess } = window.glastTest.world().glastStory;
+    return Math.hypot(princess.x - escortGoal.x, princess.y - escortGoal.y) <= radius + 82;
   }, escort.ring[0] / 2, { timeout: 165000 });
   await page.screenshot({ path: fileURLToPath(new URL("escort-destination.png", results)) });
   const approach = await page.evaluate(() => {
     const game = window.glastTest.world(), story = game.glastStory;
-    const { approach: gate, princess, escortRing } = story;
+    const { escortGoal: gate, princess, escortRing } = story;
     const distanceFromGate = ({ x, y }) => Math.hypot(x - gate.x, y - gate.y);
     const radius = escortRing.w / 2;
     const previousEvacuation = story.evacuate.bind(story);
@@ -333,11 +345,12 @@ try {
     };
   }, introduction.length);
   assert.equal(duel.boss, "dark_lord");
-  assert.ok(Math.abs(duel.hp - 760000) <= 1);
-  assert.equal(duel.damage, 49);
+  assert.ok(Math.abs(duel.hp - 190000) <= 1);
+  assert.equal(duel.damage, 5);
   assert.equal(duel.companyGone, true);
   assert.ok(duel.time < escort.deadline);
   assert.deepEqual(duel.beforeDuel.map(entry => entry.speaker), ["haru", "princess", "lain", "darkLord"]);
+  assert.match(duel.beforeDuel.find(entry => entry.speaker === "lain").line, /^不好，是黑暗之王！/);
   assert.equal(duel.beforeDuel.at(-1).line, darkLordLine);
   assert.ok(duel.beforeDuel.every(({ line }) => !/押送令|transfer order/i.test(line)));
   await page.evaluate(() => {
@@ -349,15 +362,16 @@ try {
     if (!meteor || !silence) throw new Error("The Easy story duel is missing a boss spell");
     game.bossBrains.delete(boss);
     boss.busyUntil = game.time + 30;
-    window.glastMagic = { hits: 0, silence, boss };
+    window.glastMagic = { meteorDamage: [], silence, boss };
     const hurt = game.hurtPlayer.bind(game);
     game.hurtPlayer = (damage, source, raw) => {
-      if (source === boss) window.glastMagic.hits++;
+      if (source === boss) window.glastMagic.meteorDamage.push(damage);
       return hurt(damage, source, raw);
     };
     meteor.run(game, boss, { aim: () => ({ x: game.player.x, y: game.player.y }), rnd: () => 0.5 });
   });
-  await page.waitForFunction(() => window.glastMagic.hits > 0, null, { timeout: 8000 });
+  await page.waitForFunction(() => window.glastMagic.meteorDamage.length > 0, null, { timeout: 8000 });
+  assert.equal(await page.evaluate(() => window.glastMagic.meteorDamage[0]), duel.damage * 1.9);
   const outsidePulse = await page.evaluate(() => {
     const game = window.glastTest.world();
     const { boss, silence } = window.glastMagic;
@@ -390,6 +404,21 @@ try {
     return !game.buffValue("silence") && !game.silenceMark.visible;
   }, null, { timeout: 9000 });
   await page.waitForFunction(() => window.glastTest.throneRequested());
+  const oldDuelSave = await page.evaluate(() => {
+    const save = window.glastTest.world().snapshot();
+    save.bosses = save.bosses.map(boss =>
+      boss.id === "dark_lord" ? { ...boss, maxHp: 760000, hp: 380000 } : boss);
+    return save;
+  });
+  await page.evaluate(snapshot => window.glastTest.launch("glast_heim", snapshot), oldDuelSave);
+  const resumedDuel = await page.evaluate(() => {
+    const boss = window.glastTest.world().bosses.find(enemy => enemy.def.id === "dark_lord");
+    return { hp: boss.hp, maxHp: boss.maxHp, damage: boss.damage };
+  });
+  assert.equal(resumedDuel.maxHp, 190000);
+  assert.equal(resumedDuel.hp, resumedDuel.maxHp / 2, "older saves preserve the boss's remaining health percentage");
+  assert.equal(resumedDuel.damage, duel.damage);
+
   const { save, defeatedAt, rewards, drops } = await page.evaluate(() => {
     const game = window.glastTest.world();
     const boss = game.bosses.find(enemy => enemy.def.id === "dark_lord");
@@ -586,8 +615,8 @@ try {
   assert.equal(regularVictory.remaining, 15);
   assert.equal(regularVictory.hasStory, false);
   assert.ok(Math.abs(regularVictory.hp - 1900000) <= 1);
-  assert.ok(Math.abs(duel.hp - regularVictory.hp * 0.4) <= 1);
-  assert.equal(regularVictory.damage, duel.damage);
+  assert.ok(Math.abs(duel.hp - regularVictory.hp * 0.1) <= 1);
+  assert.equal(duel.damage, Math.round(regularVictory.damage * 0.1));
   assert.ok(regularVictory.gear > 0, "ordinary Easy combat still drops gear");
   await page.evaluate(() => { delete window.glastGearRoll; });
   await page.evaluate(() => window.glastTest.launch("labyrinth"));
