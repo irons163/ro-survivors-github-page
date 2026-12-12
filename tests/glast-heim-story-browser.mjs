@@ -86,6 +86,7 @@ try {
           primary:c.spec, secondary:c.secondarySpec,
           talents:c.talents, available:UP(c.job,c.jobLevel,c.talents,c.job),
           learned:yg(c).learned,
+          masteryDamage:yg(c).mods.advanced_spiral?.dmg,
         };
       },
       roundTripSpecializationPreset() {
@@ -379,6 +380,7 @@ try {
   assert.ok(checkpoint.mvpsKilled.includes("dark_lord"));
   const promotion = page.locator('#pk-cards .pk-card:not([tabindex="-1"])');
   await promotion.waitFor({ state: "visible" });
+  assert.match(await promotion.textContent(), /螺旋貫刺|Spiral Thrust/);
   await page.waitForTimeout(700);
   await page.screenshot({ path: fileURLToPath(new URL("promotion.png", results)) });
   await page.keyboard.press("1");
@@ -424,13 +426,26 @@ try {
   await page.evaluate(() => window.glastTest.openTalents());
   await page.locator('#charpanel [data-tab="talents"]').click();
   assert.equal(await page.locator("#cp-trees .tree-col.t1 .spec-tag").textContent(), "第二專精");
+  const mastery = page.locator('.advanced-talent-section [data-t="advanced_spiral.mastery"]');
+  assert.equal(await mastery.locator(".rank").textContent(), "0/5");
+  await mastery.click();
+  const withMastery = await readSpec();
+  assert.equal(withMastery.available, dualSpec.available - 1);
+  assert.equal(withMastery.masteryDamage, 0.08);
+  assert.equal(withMastery.talents["advanced_spiral.mastery"], 1);
+  assert.deepEqual(await page.evaluate(() => window.glastTest.roundTripSpecializationPreset()), {
+    primary:0, secondary:1, talents:withMastery.talents,
+  });
   await page.locator("#cp-spec-reset").click();
   await page.locator("#npc-options button.primary").click();
   const resetSpec = await readSpec();
   assert.equal(resetSpec.primary, undefined);
   assert.equal(resetSpec.secondary, undefined);
-  assert.equal(resetSpec.available, initialSpec.available + 1);
-  assert.deepEqual(resetSpec.talents, {});
+  assert.equal(resetSpec.available, initialSpec.available);
+  assert.deepEqual(resetSpec.talents, { "advanced_spiral.mastery": 1 });
+  await mastery.click();
+  assert.equal(await mastery.locator(".rank").textContent(), "2/5");
+  assert.equal((await readSpec()).masteryDamage, 0.16);
   await page.locator("#cp-back").click();
   await openGlast();
   assert.equal(await storyButton.isDisabled(), true);
@@ -444,6 +459,37 @@ try {
     const game = window.glastTest.world();
     return { story: !!game.glastStory, cap: game.charExp.jobCap };
   }), { story: false, cap: 70 });
+  await page.evaluate(() => {
+    const game = window.glastTest.world();
+    game.autoPick = false;
+    game.pendingLevelUps = 1;
+    game.openLevelUp();
+  });
+  const skillCard = page.locator('#pk-cards .pk-card:not([tabindex="-1"])')
+    .filter({ hasText: /螺旋貫刺|Spiral Thrust/ });
+  await skillCard.waitFor({ state: "visible" });
+  // The three-card picker ignores input during its opening animation.
+  await page.waitForTimeout(850);
+  await page.keyboard.press(await skillCard.locator(".pk-key").textContent());
+  await page.waitForFunction(() => window.glastTest.world()?.skillLevel("advanced_spiral") === 1);
+  await page.evaluate(() => {
+    const game = window.glastTest.world();
+    const { x, y } = game.player;
+    const target = game.spawnEnemy("zombie", 1, false, { x, y });
+    target.hp = target.maxHp = 1e6;
+    target.stunUntil = game.time + 5;
+    game.god = true;
+  });
+  await page.waitForFunction(() => window.glastTest.world().dmgLog.has("advanced_spiral"), null, { timeout: 10000 });
+  const advancedSave = await page.evaluate(() => {
+    const game = window.glastTest.world();
+    const card = game.upgradeChoices().find(pick => pick.id === "advanced_spiral");
+    if (!card) throw new Error("Expected a normal upgrade card for Spiral Thrust");
+    game.weapons.find(weapon => weapon.id === card.id).applyUpgrade(card.upgrade);
+    return game.snapshot();
+  });
+  await page.evaluate(snapshot => window.glastTest.launch("glast_heim", snapshot), advancedSave);
+  assert.equal(await page.evaluate(() => window.glastTest.world().skillLevel("advanced_spiral")), 2);
   const regularVictory = await page.evaluate(() => {
     const game = window.glastTest.world();
     game.player.dead = false;
