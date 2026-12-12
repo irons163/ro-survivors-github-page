@@ -35,6 +35,26 @@ export const WORLD_BOSS_NOTICE_MINUTES = 10;
 export const WORLD_BOSS_NOTICES = Object.freeze(["phase", "low", "defeated", "escaped"]);
 // The stream's state is sent at most this often, and only when it changed.
 export const WORLD_BOSS_STREAM_SECS = 5;
+// Phase three, rewards that resetting an anonymous id cannot farm: each finished
+// event is kept (about a week of them) with every player's rank and points; a
+// player claims their results once per event (the event id is the receipt) for
+// achievements, and the panel shows the last event and the week's ranking.
+export const WORLD_BOSS_HISTORY = 14;
+export const WORLD_BOSS_WEEK_DAYS = 7;
+// An event counts as taken part in from this many points; the top share of
+// the ranking (at least one player) is the "top 10%".
+export const WORLD_BOSS_JOIN_POINTS = 500;
+export const WORLD_BOSS_TOP_SHARE = .1;
+
+// What a finished event gave one player.
+export function worldBossResultTier({ rank, players, points }) {
+  return {
+    joined: points >= WORLD_BOSS_JOIN_POINTS,
+    top: rank >= 1 && rank <= Math.max(1, Math.ceil(players * WORLD_BOSS_TOP_SHARE)),
+    first: rank === 1,
+  };
+}
+
 // The shared pool is announced once when it drops to this share.
 export const WORLD_BOSS_LOW_SHARE = .1;
 // Burrows one report may claim; each needs a full bar of damage, so a couple per

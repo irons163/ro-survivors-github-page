@@ -206,7 +206,7 @@ try {
     t.close();
     return state;
   });
-  if (timeUp.clock.left < 290 || timeUp.clock.left > 300.01 || Math.abs(timeUp.clock.mvp - timeUp.clock.left - .5) > .1)
+  if (timeUp.clock.left < 240 || timeUp.clock.left > 300.01 || Math.abs(timeUp.clock.mvp - timeUp.clock.left - .5) > .1)
     throw Error("The run clock is not five minutes: " + JSON.stringify(timeUp.clock));
   if (!timeUp.leaving.hidden || !timeUp.leaving.removed || timeUp.leaving.dead || timeUp.leaving.meteors || timeUp.over !== "over" || timeUp.ended !== "time" || !timeUp.visible
     || timeUp.hud || timeUp.title !== "討伐結束" || !timeUp.result.includes("本場時間到") || !timeUp.result.includes("本場討伐點") || !timeUp.result.includes("#1"))

@@ -91,7 +91,7 @@ function createUI(lobby, area, onExit, onCharacter, onRetry, chatUI) {
   };
 }
 
-export async function mountSouthGateTown({ lobby, area, camera, tileSize, name, look, jobs, equipment, encodeFacing, applyPeerPose, createChat, formatEmote, onCharacter, onExit, configLoader, party, captain, services = null, quick = null, guide = null }) {
+export async function mountSouthGateTown({ lobby, area, camera, tileSize, name, look, jobs, equipment, encodeFacing, applyPeerPose, createChat, formatEmote, onCharacter, onExit, configLoader, party, captain, services = null, quick = null, guide = null, worldBoss = null }) {
   const whisperIdentity = await createWhisperIdentity();
   const id = whisperIdentity.id, remote = new Map();
   const restoreCamera = installTownCameraGuard(lobby, area, camera, tileSize);
@@ -278,7 +278,7 @@ export async function mountSouthGateTown({ lobby, area, camera, tileSize, name, 
   window.addEventListener("online", online);
   document.addEventListener("visibilitychange", visibility);
   // World boss announcements from the battle service, only while at the south gate.
-  const worldBossTicker = party ? mountWorldBossTicker({ root: ui.root, system: line => chatUI.system(line) }) : null;
+  const worldBossTicker = party ? mountWorldBossTicker({ root: ui.root, system: line => chatUI.system(line), onEnded: () => worldBoss?.onEnded?.() }) : null;
   const originalDestroy = lobby.destroy.bind(lobby);
   lobby.destroy = () => {
     if (!disposed) {

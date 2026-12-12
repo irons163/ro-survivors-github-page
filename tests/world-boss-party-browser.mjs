@@ -41,6 +41,7 @@ window.__wbParty={
  // Fixture players take no hits, so nobody falls and ends the run early.
  guard(){W.autoPick=true;W.autoChest=true;W.hurtPlayer=()=>{};},
  maya:()=>W?.bosses?.find(b=>b.def.id==="maya"&&!b.removed)??null,
+ account:()=>wa().worldBoss,unlocked:()=>Ga.filter(a=>a.cat==="world"&&Nc(a,wa())).map(a=>a.id),
 };`;
 const report={errors:[]};let browser;
 async function person(name){
@@ -166,6 +167,24 @@ try{
     assert.match(result.result,/本場時間到/);assert.match(result.result,/#\d+ \/ 9/);
   }
   await mate.page.screenshot({path:fileURLToPath(new URL("member-result.png",results))});
+
+  // Everyone else beats her; back at the south gate each player claims their result
+  // once: the host (900 points) took part and gets two achievements, the member
+  // (300) sees it did not count as taking part.
+  for(let i=0;!boss.view().event.result&&i<40;i++)boss.report({key:`anon:finisher-${String(i).padStart(14,"0")}`,name:`收尾${i}`,job:"wizard",run:`run-finish-${i}`,seq:1,points:1000});
+  assert.equal(boss.view().event.result,"defeated");
+  for(const p of [host,mate])await p.page.locator("#btn-restart").click();
+  for(const p of [host,mate])await p.page.waitForFunction(()=>document.body.innerText.includes("世界王結算"),null,{timeout:90000});
+  report.settlement=await Promise.all([host,mate].map(p=>run(p,()=>({text:document.querySelector("#npc-text")?.innerText??"",record:window.__wbParty.account(),unlocked:window.__wbParty.unlocked()}))));
+  const [hostSettled,mateSettled]=report.settlement;
+  assert.match(hostSettled.text,/全服擊敗 · #\d+ \/ \d+ · 900 討伐點/);
+  assert.match(hostSettled.text,/新成就: 蟻穴遠征 · 女王倒下/);
+  assert.deepEqual(hostSettled.unlocked,["wb_join","wb_win"]);
+  assert.equal(hostSettled.record.events,1);
+  assert.match(mateSettled.text,/300 討伐點\s*未滿 500 點，不算參與/);
+  assert.deepEqual(mateSettled.unlocked,[]);
+  assert.equal(mateSettled.record.claimed.length,1);
+  await host.page.screenshot({path:fileURLToPath(new URL("host-settlement.png",results))});
   assert.deepEqual(report.errors,[]);report.ok=true;
   console.log(JSON.stringify(report,null,1));
   console.log("World boss party: OK");

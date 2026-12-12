@@ -223,6 +223,13 @@ body.pad-nav #sd-close { display: none; }
 .special-dungeons-window .wb-top { margin: 6px 0 0; padding-left: 20px; }
 .special-dungeons-window .wb-top li { display: flex; gap: 6px; align-items: baseline; }
 .special-dungeons-window .wb-top li span { margin-left: auto; font-variant-numeric: tabular-nums; }
+.special-dungeons-window .wb-more { margin-top: 6px; }
+.special-dungeons-window .wb-more summary { cursor: pointer; font-weight: 700; }
+.special-dungeons-window .wb-more .wb-note { margin: 4px 0 0; }
+/* World boss settlement dialog (phase three). */
+.wb-results { margin: 0; padding-left: 18px; text-align: left; line-height: 1.6; }
+.wb-results .wb-mark { color: #b3541e; font-weight: 800; }
+.wb-unlocked { margin: 10px 0 0; text-align: left; }
 #wb-hud { position: fixed; top: 184px; left: 50%; transform: translateX(-50%); z-index: 30; width: min(420px, calc(100vw - 24px));
   padding: 6px 10px 7px; border-radius: 10px; background: rgba(18, 14, 12, .72); color: #f6ead9; font-size: 12px; line-height: 1.35;
   pointer-events: none; display: grid; gap: 3px; text-shadow: 0 1px 2px #000; }

@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync, renameSync } from "node:fs";
 import {
   WORLD_BOSS_FIRST_POOL, WORLD_BOSS_MAX_POINTS_PER_SEC, WORLD_BOSS_RESERVE, WORLD_BOSS_DEFAULT_TIMES,
-  WORLD_BOSS_DEFAULT_MINUTES, WORLD_BOSS_NOTICE_MINUTES, WORLD_BOSS_NOTICES, WORLD_BOSS_FEED_KEEP, WORLD_BOSS_FEED_SHOWN, WORLD_BOSS_LOW_SHARE, WORLD_BOSS_BURROW_BONUS,
+  WORLD_BOSS_DEFAULT_MINUTES, WORLD_BOSS_HISTORY, WORLD_BOSS_WEEK_DAYS, worldBossResultTier, WORLD_BOSS_NOTICE_MINUTES, WORLD_BOSS_NOTICES, WORLD_BOSS_FEED_KEEP, WORLD_BOSS_FEED_SHOWN, WORLD_BOSS_LOW_SHARE, WORLD_BOSS_BURROW_BONUS,
   worldBossShare, worldBossPhase, worldBossWindow, nextWorldBossPool, worldBossPoolTake,
 } from "../ro-survivors-frontend-2026-12-02/standalone-world-boss-protocol.js";
 
@@ -34,6 +34,9 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
   };
   // aliases: an anonymous key linked to an account key; requests under the old key count for the account.
   let pool = firstPool, event = null, dirty = false, noticed = null;
+  // Finished events, oldest first: { id, startsAt, endedAt, result, max, players,
+  // lastHit, lastHitKey, top, results: Map(key → [rank, points, name, job]) }.
+  let history = [], week = null;
   // Announcements for the south gate stream (party-server.mjs): "soon" before an
   // event, "open" when it starts, and the feed entries in WORLD_BOSS_NOTICES.
   const listeners = new Set();
@@ -47,6 +50,7 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
     try {
       const saved = JSON.parse(readFileSync(file, "utf8"));
       if (Number.isFinite(saved.pool) && saved.pool > 0) pool = saved.pool;
+      history = (saved.history ?? []).map(entry => ({ ...entry, results: new Map(entry.results ?? []) }));
       for (const [from, to] of saved.aliases ?? []) aliases.set(from, to);
       if (saved.event?.id) event = { ...saved.event, players: new Map(saved.event.players.map(player => {
         const key = player.key ?? `anon:${player.pid}`;
@@ -59,7 +63,7 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
   }
   function save() {
     if (!file || !dirty) return;
-    const snapshot = { v: 2, pool, aliases: [...aliases],
+    const snapshot = { v: 2, pool, aliases: [...aliases], history: history.map(entry => ({ ...entry, results: [...entry.results] })),
       event: event && { ...event, players: [...event.players.values()].map(player => ({ ...player, runs: [...player.runs] })) } };
     writeFileSync(`${file}.tmp`, JSON.stringify(snapshot));
     renameSync(`${file}.tmp`, file);
@@ -81,6 +85,14 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
     event.result = result;
     event.endedAt = at;
     say(result, at, player);
+    // The settlement: every player's rank and points, kept for about a week.
+    const ranked = ranking();
+    history.push({ id: event.id, startsAt: event.startsAt, endedAt: at, result, max: event.max, players: ranked.length,
+      lastHit: event.lastHit, lastHitKey: result === "defeated" ? player?.key ?? null : null,
+      top: ranked.slice(0, 10).map(({ name, job, points }) => ({ name, job, points: Math.floor(points) })),
+      results: new Map(ranked.map((entry, index) => [entry.key, [index + 1, Math.floor(entry.points), entry.name, entry.job]])) });
+    if (history.length > WORLD_BOSS_HISTORY) history.splice(0, history.length - WORLD_BOSS_HISTORY);
+    week = null;
     pool = nextWorldBossPool(event.max, { result, minutes: (at - event.startsAt) / 6e4, share: worldBossShare(event.left, event.max) }, minutes);
     dirty = true;
     log(`world boss ${event.id} ${result} left=${Math.round(event.left)}/${event.max} players=${event.players.size} next=${pool}`);
@@ -112,11 +124,48 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
     return [...event.players.values()].filter(player => player.points > 0).sort((a, b) => b.points - a.points || a.firstAt - b.firstAt);
   }
 
+  // The week's ranking: points summed over the finished events of the last
+  // WORLD_BOSS_WEEK_DAYS, top ten. Cached until an event ends or the day turns.
+  function weekTop(at) {
+    const day = Math.floor(at / 864e5);
+    if (week?.day === day) return week.top;
+    const since = at - WORLD_BOSS_WEEK_DAYS * 864e5, totals = new Map();
+    for (const entry of history) if (entry.startsAt >= since)
+      for (const [key, [, points, name, job]] of entry.results) {
+        const own = resolve(key), total = totals.get(own) ?? { points: 0, events: 0 };
+        // The newest event's name and job, as events are oldest first.
+        total.points += points; total.events++; total.name = name; total.job = job;
+        totals.set(own, total);
+      }
+    const top = [...totals.values()].sort((a, b) => b.points - a.points).slice(0, 10)
+      .map(({ name, job, points, events }) => ({ name, job, points, events }));
+    week = { day, top };
+    return top;
+  }
+
+  // One player's results in the kept events, newest first; each is claimed once.
+  function resultsFor(key) {
+    const own = resolve(key), list = [];
+    for (let i = history.length - 1; i >= 0; i--) {
+      const entry = history[i], row = entry.results.get(own) ?? entry.results.get(key);
+      if (!row) continue;
+      const [rank, points] = row;
+      list.push({ event: entry.id, startsAt: entry.startsAt, result: entry.result, rank, players: entry.players, points,
+        ...worldBossResultTier({ rank, players: entry.players, points }), lastHit: !!entry.lastHitKey && resolve(entry.lastHitKey) === own });
+    }
+    return list;
+  }
+
   function view(key = null, at = now()) {
     tick(at);
     const { next } = windowAt(at);
-    const base = { now: at, active: !!event && !event.result && at >= event.startsAt && at < event.endsAt, next: next?.startsAt ?? null };
-    if (!event) return { ...base, event: null, me: null };
+    // The last finished event and the week's ranking are public; a player's own
+    // results (to claim) come with their own status.
+    const lastEntry = history.at(-1);
+    const last = lastEntry ? (({ results, lastHitKey, ...shown }) => shown)(lastEntry) : null;
+    const base = { now: at, active: !!event && !event.result && at >= event.startsAt && at < event.endsAt, next: next?.startsAt ?? null,
+      last, week: weekTop(at) };
+    if (!event) return { ...base, event: null, me: key ? { points: 0, pooled: 0, rank: null, results: resultsFor(key) } : null };
     const ranked = ranking(), share = worldBossShare(event.left, event.max);
     const own = key ? event.players.get(resolve(key)) : null;
     return { ...base,
@@ -125,8 +174,8 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
         players: ranked.length, top: ranked.slice(0, 10).map(({ name, job, points }) => ({ name, job, points: Math.floor(points) })),
         feed: (event.feed ?? []).slice(-WORLD_BOSS_FEED_SHOWN).map(({ key: who, ...entry }) =>
           key && who !== undefined ? { ...entry, mine: who === resolve(key) } : entry) },
-      me: !key ? null : own ? { points: Math.floor(own.points), pooled: Math.floor(own.pooled), rank: ranked.indexOf(own) + 1 || null }
-        : { points: 0, pooled: 0, rank: null } };
+      me: !key ? null : { ...own ? { points: Math.floor(own.points), pooled: Math.floor(own.pooled), rank: ranked.indexOf(own) + 1 || null }
+        : { points: 0, pooled: 0, rank: null }, results: resultsFor(key) } };
   }
 
   // A report: points since the run's last accepted report. Sequence numbers only
