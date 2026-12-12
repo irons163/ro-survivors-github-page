@@ -28,6 +28,10 @@ export function glastStoryCleared(character) {
 }
 
 const GLAST_PRINCESS_SPRITE = "npc_princess_traveler";
+// Half the story engine's default NPC walk speed of 150 world units per second.
+const PRINCESS_ESCORT_SPEED = 75;
+const PRINCESS_STRIDE = 78;
+const ESCORT_GATE_RADIUS = 150;
 export const GLAST_STORY_SPRITES = [GLAST_PRINCESS_SPRITE, "npc_princess", "khalitzburg"];
 export const GLAST_EPILOGUE_MAP = "prt_throne";
 
@@ -39,6 +43,7 @@ export function createGlastHeimStory(Base, { text, cell, actor, flag, sound, ent
     advanceTo = null;
     disposed = false;
     princessStride = 0;
+    princessIdleTime = 0;
     followPath = [];
     nextFollowPathAt = 0;
 
@@ -75,6 +80,7 @@ export function createGlastHeimStory(Base, { text, cell, actor, flag, sound, ent
 
     destroy() {
       this.disposed = true;
+      this.clearEscortRing();
       for (const view of this.props ?? []) view.destroy();
       super.destroy();
     }
@@ -227,7 +233,7 @@ export function createGlastHeimStory(Base, { text, cell, actor, flag, sound, ent
       if (route?.phase === "escort") {
         const at = route.princess;
         this.addPrincess(Number.isFinite(at?.x) && Number.isFinite(at?.y) ? at : this.g.player);
-        this.beginEscort(Number.isFinite(route.deadline) ? route.deadline : this.g.time + 180);
+        this.beginEscort(Number.isFinite(route.deadline) ? route.deadline : this.g.time + 180, true);
         return;
       }
       if (route?.phase !== "wagon") this.placePlayer(this.entry, this.prison);
@@ -242,11 +248,20 @@ export function createGlastHeimStory(Base, { text, cell, actor, flag, sound, ent
       for (const member of this.actors) member.update(dt);
       if (this.princess) {
         const distance = Math.hypot(this.princess.x - princessX, this.princess.y - princessY);
-        // The native NPC sheet has only a standing frame in each direction.
-        // Use distance-driven motion on the sprite, keeping the shadow grounded.
-        this.princessStride += distance;
-        const lift = distance > 0.01 ? -3 * Math.abs(Math.sin(this.princessStride / 11)) : 0;
-        this.princess.sprite.y += (lift - this.princess.sprite.y) * Math.min(1, 18 * dt);
+        const sprite = this.princess.sprite;
+        if (distance > 0.01) {
+          this.princessIdleTime = 0;
+          sprite.play("walk");
+          this.princessStride = (this.princessStride + distance) % PRINCESS_STRIDE;
+        } else if ((this.princessIdleTime += dt) >= 0.12) {
+          sprite.play("idle");
+          this.princessStride = 0;
+        }
+        if (sprite.actionName === "walk") {
+          // Tie the footfalls to travel so slow walking and brief stops do not slide.
+          sprite.time = sprite.duration * this.princessStride / PRINCESS_STRIDE;
+          sprite.refresh();
+        }
       }
       if (this.wagon && this.princess) {
         const distance = Math.abs(this.princess.y - this.prison.y);
@@ -276,14 +291,30 @@ export function createGlastHeimStory(Base, { text, cell, actor, flag, sound, ent
       if (!this.disposed && !this.g.player.dead) this.beginEscort(this.g.time + 180);
     }
 
-    beginEscort(deadline) {
+    beginEscort(deadline, resumed = false) {
       this.phase = "escort";
       this.escortDeadline = deadline;
-      this.g.mvpUntil = deadline;
+      const game = this.g;
+      game.mvpUntil = deadline;
+      game.eliteEvery = 10;
+      game.nextEliteAt = resumed && Number.isFinite(game.nextEliteAt)
+        ? Math.min(game.nextEliteAt,game.time + game.eliteEvery) : game.time + 2;
+      if (!resumed) game.openingWave(game.script.waves[0].pool,game.mobHp,15);
       for (const member of [this.haru, this.lain]) {
         if (member) member.p.view.visible = false;
       }
-      this.quest(text("Escort the princess to the south gate within 3 minutes", "三分鐘內護送公主到南門"), this.approach);
+      const ring = this.escortRing = game.zoneDecal("ring", 0.956);
+      ring.x = this.approach.x;
+      ring.y = this.approach.y;
+      ring.w = ring.h = 2 * ESCORT_GATE_RADIUS;
+      ring.setTint(0.38, 0.88, 1);
+      ring.progress = 1;
+      this.quest(text("Escort the princess into the south gate ring within 3 minutes", "三分鐘內護送公主踏進南門光圈"), this.approach);
+    }
+
+    clearEscortRing() {
+      this.escortRing?.dispose();
+      this.escortRing = null;
     }
 
     async confrontation(boss) {
@@ -393,19 +424,26 @@ export function createGlastHeimStory(Base, { text, cell, actor, flag, sound, ent
       await this.confrontation(boss);
     }
 
+    guideLegs(player, target) {
+      if (this.phase !== "escort") return super.guideLegs(player, target);
+      const path = this.g.walk.pathTo(player.x, player.y, target.x, target.y);
+      return path?.length ? [[{ x: player.x, y: player.y }, ...path]] : super.guideLegs(player, target);
+    }
+
     followPrincess(dt) {
       const { player, walk } = this.g;
       const princess = this.princess, gate = this.approach;
-      const playerAtGate = Math.hypot(player.x - gate.x, player.y - gate.y) <= 90;
-      const goal = playerAtGate ? gate : player;
-      const distance = Math.hypot(princess.x - goal.x, princess.y - goal.y);
-      const followDistance = playerAtGate ? 32 : 70;
-      const direct = !walk || walk.lineClear(princess.x, princess.y, goal.x, goal.y);
-      if (playerAtGate && direct && distance <= followDistance + 1) {
+      if (Math.hypot(princess.x - gate.x, princess.y - gate.y) <= ESCORT_GATE_RADIUS) {
         this.phase = "evacuation";
+        this.clearEscortRing();
         this.runScene(this.evacuate(), () => this.beginDuel());
         return;
       }
+      const playerAtGate = Math.hypot(player.x - gate.x, player.y - gate.y) <= ESCORT_GATE_RADIUS;
+      const goal = playerAtGate ? gate : player;
+      const distance = Math.hypot(princess.x - goal.x, princess.y - goal.y);
+      const followDistance = playerAtGate ? 0 : 70;
+      const direct = !walk || walk.lineClear(princess.x, princess.y, goal.x, goal.y);
       if (direct && distance <= followDistance) return;
 
       let next = goal;
@@ -426,8 +464,7 @@ export function createGlastHeimStory(Base, { text, cell, actor, flag, sound, ent
       const dx = next.x - princess.x, dy = next.y - princess.y;
       const range = Math.hypot(dx, dy);
       if (range < 0.01) return;
-      const speed = Math.min(300, 140 + distance * 0.6);
-      const amount = Math.min(direct ? range - followDistance : range, speed * dt) / range;
+      const amount = Math.min(direct ? range - followDistance : range, PRINCESS_ESCORT_SPEED * dt) / range;
       const x = princess.x + dx * amount, y = princess.y + dy * amount;
       const [walkX, walkY] = walk ? walk.resolveSwept(princess.x, princess.y, x, y) : [x, y];
       princess.face(walkX, walkY);

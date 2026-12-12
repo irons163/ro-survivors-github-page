@@ -17251,6 +17251,7 @@
     "tex_spiderweb": "fxtex/tex_spiderweb.png",
     "tex_kobold_sword": "fxtex/tex_kobold_sword.png",
     "tex_goblin_spear": "fxtex/tex_goblin_spear.png",
-    "tex_goblin_trident": "fxtex/tex_goblin_trident.png"
+    "tex_goblin_trident": "fxtex/tex_goblin_trident.png",
+    "tex_silence_mark": "fxtex/tex_silence_mark.png"
   }
 }
