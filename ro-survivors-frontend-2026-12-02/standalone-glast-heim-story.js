@@ -30,7 +30,7 @@ export function glastStoryCleared(character) {
 export const GLAST_STORY_SPRITES = ["orc_lady", "npc_maid", "npc_princess", "khalitzburg"];
 export const GLAST_EPILOGUE_MAP = "prt_throne";
 
-export function createGlastHeimStory(Base, { text, cell, actor, cage, flag, flask, sound, enterThrone, pick, glow }) {
+export function createGlastHeimStory(Base, { text, cell, actor, flag, flask, sound, enterThrone, pick, glow }) {
   return class GlastHeimStory extends Base {
     phase = "arrival";
     actors = [];
@@ -121,9 +121,13 @@ export function createGlastHeimStory(Base, { text, cell, actor, cage, flag, flas
       this.lain.face(this.prison.x, this.prison.y);
       this.haru.face(this.prison.x, this.prison.y);
       this.addPrisoners();
-      this.cage = this.addProp(cage(), { x: this.prison.x, y: this.prison.y + 32 });
+      const world = this.g.world3d;
+      const { x, y } = this.prison;
+      this.wagon = world.addSceneryModels(this.sheets.wagon, [0, 1], x, y);
+      this.wagonDoor = world.addSceneryModels(this.sheets.wagon, [2], x, y, 12.5, 7);
+      this.wagonFloor = 5.4 * world.hScale;
       const distant = this.view(cell(148, 232), true);
-      const close = this.view(this.prison);
+      const close = this.view({ x: this.prison.x + 14, y: this.prison.y - 12 }, true);
       this.cut(distant);
       await this.blackout(0, 0.6);
       await this.pan(distant, close, 1.25);
@@ -137,6 +141,7 @@ export function createGlastHeimStory(Base, { text, cell, actor, cage, flag, flas
       const shadow = this.npc("khalitzburg", this.girl.x, this.girl.y + 5, this.lain.x, this.lain.y);
       shadow.sprite.tint = 0x798abc;
       shadow.view.alpha = 0.6;
+      shadow.view.groundLift = this.wagonFloor;
       this.actors.push(shadow);
       await this.walk(shadow, shadow.x - 42, shadow.y - 45, 100);
       await this.fadeOut([shadow.view], 0.7);
@@ -156,6 +161,7 @@ export function createGlastHeimStory(Base, { text, cell, actor, cage, flag, flas
       this.girl.face(this.prisoner.x, this.prisoner.y);
       this.prisoner.face(this.girl.x, this.girl.y);
       const water = this.addProp(flask(), { x: this.girl.x, y: this.girl.y + 10 });
+      water.groundLift = this.wagonFloor + 33;
       const start = this.clock;
       this.loop("pass water", 0, () => {
         const progress = Math.min(1, (this.clock - start) / 0.65);
@@ -173,17 +179,40 @@ export function createGlastHeimStory(Base, { text, cell, actor, cage, flag, flas
 
     step(dt, cutscene) {
       for (const member of this.actors) member.update(dt);
+      if (this.wagon && this.phase !== "ending" && this.phase !== "done") {
+        for (const prisoner of [this.girl, this.prisoner]) {
+          const distance = Math.abs(prisoner.y - this.prison.y);
+          prisoner.view.groundLift = this.wagonFloor * Math.max(0, Math.min(1, (62 - distance) / 26));
+        }
+      }
       if (cutscene || this.phase !== "battle" || !this.target || this.g.player.dead) return;
       const { x, y } = this.g.player;
       if (Math.hypot(x - this.prison.x, y - this.prison.y) > 100) return;
       this.target = null;
-      this.cage.visible = false;
+      this.openWagonDoor();
       sound("bell_ding");
       this.quest(text("Hold off the graveyard guard", "擋住墓地守軍，讓俘虜先走"));
       void this.walk(this.haru, this.exit.x + 30, this.exit.y + 50, 170);
       void this.walk(this.lain, this.exit.x - 35, this.exit.y + 50, 170);
-      void this.walk(this.girl, this.exit.x - 12, this.exit.y, 145);
-      void this.walk(this.prisoner, this.exit.x + 16, this.exit.y, 125);
+      void this.leaveWagon(this.girl, -12, 145);
+      void this.leaveWagon(this.prisoner, 16, 125);
+    }
+
+    openWagonDoor() {
+      if (!this.wagonDoor) return;
+      const start = this.clock;
+      this.loop("wagon door", 0, () => {
+        const progress = Math.min(1, (this.clock - start) / 0.5);
+        this.wagonDoor.rotation.y = Math.PI * 0.57 * (1 - (1 - progress) ** 2);
+        if (progress === 1) this.loops.delete("wagon door");
+      });
+    }
+
+    async leaveWagon(prisoner, offset, speed) {
+      await this.walk(prisoner, prisoner.x, this.prison.y + 68, speed);
+      if (!this.disposed && this.phase !== "ending" && this.phase !== "done") {
+        await this.walk(prisoner, this.exit.x + offset, this.exit.y, speed);
+      }
     }
 
     confront(boss) {
@@ -227,8 +256,9 @@ export function createGlastHeimStory(Base, { text, cell, actor, cage, flag, flas
       this.g.fadeMobs();
       this.target = null;
       this.questText("");
-      if (this.cage) this.cage.visible = false;
+      this.openWagonDoor();
       if (!this.girl) this.addPrisoners();
+      this.girl.view.groundLift = this.prisoner.view.groundLift = 0;
       for (const member of [this.haru, this.lain, this.girl, this.prisoner]) {
         if (member) member.goal = null;
       }

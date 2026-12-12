@@ -1294,14 +1294,15 @@ class Sz{constructor(e){w(this,"buffed",[]);w(this,"tick",0);w(this,"totems",[])
 function glastText(english, chinese) {
   return S(english, english, chinese, english, english);
 }
-async function loadGlastStoryActors() {
-  const [lain, haru, selene] = await Promise.all([
+async function loadGlastStoryAssets(loadWagon) {
+  const [lain, haru, selene, , wagon] = await Promise.all([
     Ta("gunslinger", xA, { weapon: Bf }),
     Ta("gunslinger", SA, { weapon: Bf }),
     Ta("professor", x8, { weapon: 1601 }),
     re.loadSheets(GLAST_STORY_SPRITES),
+    loadWagon ? re.loadSceneryModels(new URL("../assets/props/glast-wagon/", import.meta.url)) : null,
   ]);
-  return { lain, haru, selene };
+  return { lain, haru, selene, wagon };
 }
 function glastProp(width, height, draw) {
   const canvas = document.createElement("canvas");
@@ -1313,18 +1314,6 @@ function glastProp(width, height, draw) {
   sprite.anchor.set(0.5, 1);
   sprite.on("destroyed", () => texture.destroy(true));
   return sprite;
-}
-function glastCage() {
-  return glastProp(140, 114, context => {
-    context.fillStyle = "#3d474f";
-    for (const y of [0, 87, 108]) context.fillRect(0, y, 140, 6);
-    for (let x = 1; x < 140; x += 15) {
-      context.fillStyle = "#8899a1";
-      context.fillRect(x, 0, 4, 114);
-      context.fillStyle = "#303b42";
-      context.fillRect(x + 4, 0, 3, 114);
-    }
-  });
 }
 function glastFlag() {
   return glastProp(46, 87, context => {
@@ -1379,7 +1368,7 @@ function glastWaterFlask() {
 }
 const GlastHeimStory = createGlastHeimStory(kA, {
   text: glastText, cell: me, actor: (...args) => new Cc(...args),
-  cage: glastCage, flag: glastFlag, flask: glastWaterFlask, sound: name => H.play(name, 0.7),
+  flag: glastFlag, flask: glastWaterFlask, sound: name => H.play(name, 0.7),
   enterThrone: enterGlastEpilogue, pick: pickGlastAdvancement,
   glow: game => {
     H.play("ef_blessing", 0.8);
@@ -6591,7 +6580,7 @@ if((q=pt[e])!=null&&q.story||(j=pt[e])!=null&&j.arena||worldRun||glastStoryRun){
   const [M, , , glastActors] = await Promise.all([
     Ta(Cn(a),a.look,Qs(a)), re.loadMap(m.map),
     re.loadSheets([...x,...k,...v?[Wo(oo(v,a.pvpPets??Ln()))]:[]]),
-    showGlastStory ? loadGlastStoryActors() : null,
+    showGlastStory ? loadGlastStoryAssets(!e || e.time <= 0) : null,
   ]);ve("loading"),Gt.hide(),Ht=a,Js=!1;const E={onLevelUp:T=>{const q=W;if(q.autoPick){queueMicrotask(()=>{W!==q||q.state!=="levelup"||q.pendingLevelUps<=0||(q.choose(dE(q,T)),q.state!=="levelup"&&Ts())});return}Gw(q,T,j=>{q.pickShield(cE),q.choose(j)},void 0,()=>{q.autoPick=!0,rf(),ve("skill-tip");const j=q.hand&&"level"in q.hand?q.hand.level:T;q.choose(dE(q,j)),q.state!=="levelup"&&Ts()}),Ts()},onSkillDeity:T=>{const q=W;if(wantsAutoDeity(q)){queueMicrotask(()=>{if(W!==q||q.state!=="levelup"||!q.needsSkillDeity())return;const N=pickSkillDeity(q,q.skillDeitySkills());N&&(q.chooseSkillDeity(N),q.state!=="levelup"&&Ts())});return}const j=WE(q.level);ml({bar:[{label:S("Auto Deity","Auto deity","自動神祇","Deity auto","神格自動"),title:S("Elige esta y las siguientes Deity sola, en la skill con más mejoras, sin parar la partida.","Pick this and later deities on its own, on your most-upgraded skill, without pausing.","自動選擇本次及之後的神祇（升級次數最多的技能），遊戲不會暫停。","Escolhe esta e as próximas Deity sozinha, na skill mais melhorada, sem pausar.","今回以降の神格を、最も強化したスキルに自動で付けます。ゲームは止まりません。"),run:()=>{if(W!==q||!q.needsSkillDeity())return;q.autoDeity=!0,rf(),ve("skill-tip");const N=pickSkillDeity(q,q.skillDeitySkills());N&&q.chooseSkillDeity(N),Ts()}}],title:d("Elige tu Deity"),subtitle:d("Solo una: sube un rango cada {n} niveles",{n:Hu.every}),cards:T.map(N=>{const D=q.weapons.find(R=>R.id===N);return{color:"#a07ae0",icon:bn(N)?nl(q,N):re.icons.get(we[N].icon)??"",badge:d("Deity"),name:`${we[N].name} Deity`,sub:d("Rango {n}",{n:j}),lines:D?so.deityTexts(D,j):[]}}),compact:!0,onPick:N=>{W===q&&(q.chooseSkillDeity(T[N]),Ts())}}),Ts()},onChest:(T,q)=>{const j=W,N=B=>B.filter(U=>{const z=j.runItems.slots.get(U.slot);return!z||z.item===U.item});if(j.autoChest){const B=N(T);if(B.length){queueMicrotask(()=>{W!==j||j.state!=="levelup"||(j.chooseChest(uE(j,B)),j.state!=="levelup"&&Ts())});return}}const D=B=>{j.pickShield(cE),j.chooseChest(B)},R=()=>{j.autoChest=!0;const B=j.hand&&"chest"in j.hand?j.hand.chest:T,U=N(B);if(!U.length)return void _b(j,B,q,D,{fresh:[]});rf(),ve("skill-tip"),j.chooseChest(uE(j,U)),j.state!=="levelup"&&Ts()};_b(j,T,q,D,void 0,j.autoChest?void 0:R),Ts()},onRoulette:(T,q)=>m4(W,T,q),onLoot:(T,q)=>yt==null?void 0:yt.toast(T,q),onDrop:T=>yt==null?void 0:yt.reveal(T,()=>{(W==null?void 0:W.state)==="reveal"&&(W.state="playing")}),onGameOver:T=>{Ko||(Ot==null||Ot.gameOver(T),Pc(T))},onBosses:T=>yt==null?void 0:yt.bosses(T),onAnnounce:T=>!er&&(yt==null?void 0:yt.announce(T)),onBanhammer:()=>!er&&(yt==null?void 0:yt.banhammer())};if(c){const T=a.id,q=(u==null?void 0:u.last)??Math.max(1,Wc(a));gE=(u==null?void 0:u.wave)??Math.min(o,q),yE=u?{char:a,wave:u.wave,seed:u.seed,preset:u.preset??null}:{char:a,wave:gE,seed:(i==null?void 0:i.seed)??Gk(),tune:(i==null?void 0:i.tune)??QA()};const j=()=>{const D=W,R=()=>window.setTimeout(()=>W===D&&(W==null?void 0:W.endless)&&Pc(!0),4e3),B=D==null?void 0:D.endless;B&&!B.failed?q3(B.wave.n,R):R()},N={onStart:()=>{},onCleared:()=>{},onComplete:()=>{}};if(W=t9(Es,M,E,yE,i?N:u?{...N,onComplete:j,onPick:D=>{!er&&Qt?.local&&Qt.checkpoint();Rm(D)},onStart:()=>{!er&&Qt?.local&&Qt.checkpoint()},onCleared:(D,R)=>{!er&&Qt?.local&&Qt.clearFloor(D,R)}}:{onPick:Rm,onStart:D=>qu(T,R=>R.reached=Math.max(R.reached,D)),onCleared:(D,R)=>qu(T,B=>{B.best=Math.max(B.best,D),B.earned+=R,B.reached=Math.max(B.reached,Math.min(D+1,q))}),onComplete:j}),Qt==null||Qt.attach(W,D=>Gg(D.endless)),Qt){const D=W;Qt.onGone=()=>W===D&&!Js&&Pc(!1,!0)}!i&&W.endless&&rW(W.endless,u?u.best??0:Xn(a).best),!i&&!h&&((C=W.endless)!=null&&C.offer)&&Rm(W.endless)}else{sw(Gk()),W=new Is(Es,Oc(a),M,yg(a),E,s),W.standaloneParty=localParty,W.localStageLoot=standalone&&!i&&(!n||!!localParty),W.serverLoot=!standalone&&zv(a),W.serverDrops=b,W.dropCap=b?p.cap??null:null,W.dropSeed=W.dropCap&&p.seed?p.seed:null,W.incenseNote="inc"in p&&p.inc?a.name:null;const T=b?(L=m.rare)==null?void 0:L.id:void 0;T&&(W.rareAsk=async()=>{const q=await tB();return q&&await Promise.race([re.loadSheets([T]).catch(()=>{}),new Promise(j=>window.setTimeout(j,15e3))]),q}),W.onDrop=W.dropCap?Qx:null;
   if(localFestival&&m.rare&&!e){
     const incense=useLocalFestivalIncense();

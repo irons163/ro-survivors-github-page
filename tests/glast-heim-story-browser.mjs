@@ -103,11 +103,18 @@ try {
   const opening = await page.evaluate(() => {
     const { world, character } = window.glastTest;
     const game = world();
-    return { state: game.state, time: game.time, cage: game.glastStory.cage.visible, advanced: !!character().advancedJob };
+    return { state: game.state, time: game.time, wagonMeshes: game.glastStory.wagon.children.length, doorAngle: game.glastStory.wagonDoor.rotation.y, advanced: !!character().advancedJob };
   });
-  assert.deepEqual(opening, { state: "cutscene", time: 0, cage: true, advanced: false });
+  assert.equal(opening.state, "cutscene");
+  assert.equal(opening.time, 0);
+  assert.ok(opening.wagonMeshes > 0, "the native wagon has rendered meshes");
+  assert.equal(opening.doorAngle, 0);
+  assert.equal(opening.advanced, false);
   await page.waitForFunction(() => !window.glastTest.world().glastStory.typing);
   await page.screenshot({ path: fileURLToPath(new URL("opening.png", results)) });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: fileURLToPath(new URL("opening-mobile.png", results)) });
+  await page.setViewportSize({ width: 1280, height: 900 });
   await page.evaluate(() => {
     window.glastDrive = setInterval(() => window.glastTest.world()?.glastStory?.advance(), 140);
   });
@@ -117,7 +124,7 @@ try {
     const target = game.glastStory.target;
     game.moveTo(target.x, target.y);
   });
-  await page.waitForFunction(() => window.glastTest.world()?.glastStory?.cage?.visible === false, null, { timeout: 15000 });
+  await page.waitForFunction(() => window.glastTest.world()?.glastStory?.wagonDoor?.rotation.y > 1.7, null, { timeout: 15000 });
   await page.evaluate(() => window.glastTest.world().debugStart(540, true));
   await page.waitForFunction(() => window.glastTest.world()?.glastStory?.phase === "confrontation");
   await page.waitForFunction(() => window.glastTest.world()?.state === "playing");
