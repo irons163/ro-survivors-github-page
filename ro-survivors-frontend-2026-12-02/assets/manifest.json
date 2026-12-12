@@ -1794,7 +1794,10 @@
     "jewel_r": "icons/jewel_r.png",
     "jewel_y": "icons/jewel_y.png",
     "jewel_o": "icons/jewel_o.png",
-    "jewel_b": "icons/jewel_b.png"
+    "jewel_b": "icons/jewel_b.png",
+    "hw_ganbantein": "icons/hw_ganbantein.png",
+    "pf_mindbreaker": "icons/pf_mindbreaker.png",
+    "am_spheremine": "icons/am_spheremine.png"
   },
   "sounds": {
     "poring_move": "sounds/poring_move.wav",

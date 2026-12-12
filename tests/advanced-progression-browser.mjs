@@ -49,17 +49,17 @@ try {
           if(K5({...ordinary,advancedJob:"invalid"}).maxHp!==before.maxHp)throw Error("Invalid advancement got bonus");
           const experience = new Iw(oldSave);
           let gain = 0;
-          for(let level=70;level<80;level++)gain+=xh(level);
+          for(let level=70;level<100;level++)gain+=xh(level);
           experience.addJob(gain);
-          if(experience.jobMax!==80||experience.jobLevel!==80)throw Error("Could not grow beyond 70");
-          if(Rk(job,80,job)-Rk(job,70,job)!==10)throw Error("Missing talent points");
+          if(experience.jobMax!==100||experience.jobLevel!==100)throw Error("Could not grow beyond 70");
+          if(Rk(job,100,job)-Rk(job,70,job)!==30)throw Error("Missing talent points");
           io(oldSave);
           const result=Rw(oldSave,{
             skipped:true,win:false,time:0,kills:0,bossKills:0,mvps:[],baseExp:0,jobExp:gain,
             loot:[],cards:[],eggs:[],
           });
           const loaded=st(oldSave.id);
-          if(loaded.jobLevel!==80||result.talentPoints!==10)throw Error("Settlement did not preserve 80");
+          if(loaded.jobLevel!==100||result.talentPoints!==30)throw Error("Settlement did not preserve 100");
           report.push(character.advancedJob);
         }
       }
@@ -68,7 +68,7 @@ try {
       document.getElementById("splash").classList.add("hidden");
       await Zi(hero,undefined,An,"glast_heim");
       await W.world3d.whenReady();
-      if(W.charExp.jobCap!==80||W.charExp.jobMax!==80)throw Error("Stage cap did not follow advancement");
+      if(W.charExp.jobCap!==100||W.charExp.jobMax!==100)throw Error("Stage cap did not follow advancement");
       const first=W.stats;
       W.recomputeStats();
       close(W.stats.maxHp,first.maxHp,"recompute HP");
@@ -86,7 +86,7 @@ try {
   const report = await page.evaluate(() => window.verifyAdvancedProgression());
   assert.equal(new Set(report).size, 13);
   assert.deepEqual(errors, []);
-  console.log("All 13 advancements gain HP/damage, reach Job Lv 80 and persist the ten additional talent points.");
+  console.log("All 13 advancements gain HP/damage, reach Job Lv 100 and persist the thirty additional talent points.");
 } finally {
   await browser?.close();
   server.kill();

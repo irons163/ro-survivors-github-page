@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
-import { ADVANCED_TALENT_BRANCH, advancedSkillFor, advancedTalentIdFor, isAdvancedSkill, registerAdvancedSkills,
+import { advancedSkillFor, advancedSkillsFor, advancedTalentIdFor, advancedTalentIdsFor,
+  isAdvancedSkill, registerAdvancedSkills,
   registerAdvancedTalents } from
   "../ro-survivors-frontend-2026-12-02/standalone-advanced-skills.js";
 
@@ -13,7 +14,7 @@ const routes = [
 ];
 const character = ([job, advancedJob, gender = "m"]) => ({ job, advancedJob, look: { gender } });
 
-function fixture(route, roll = 0) {
+function fixture(route, roll = 0, index = null) {
   const registry = {};
   registerAdvancedSkills(registry, class {
     constructor(id) { this.level = 1; this.id = id; }
@@ -21,17 +22,28 @@ function fixture(route, roll = 0) {
   }, {
     text: (_english, chinese) => chinese, ring() {}, decal() {}, sound() {}, random: () => roll,
   });
-  const skill = advancedSkillFor(character(route));
+  const skill = index === null ? advancedSkillFor(character(route)) : advancedSkillsFor(character(route))[index];
   const weapon = registry[skill.id].create();
-  const enemy = (x, y, boss = false) => ({ x, y, hiddenUntil: 0, def: { radius: 12, boss } });
+  const enemy = (x, y, boss = false) => ({ x, y, damage: 60, hiddenUntil: 0, def: { radius: 12, boss } });
   const [target, nearby, far, flank] = [enemy(90, 0), enemy(104, 32), enemy(380, 0, true), enemy(108, 170)];
-  const hits = [], statuses = [], buffs = [], scheduled = [];
+  const hits = [], statuses = [], buffs = [], scheduled = [], heals = [];
   const game = {
     player: { x: 0, y: 0, cast() {} }, hp: 1000, time: 1, stats: { maxHp: 1000, areaMult: 1 },
+    weapons: [], basicAttack: "fixture-basic", buffs: new Map(),
     enemiesInRadius: (x, y, r) => [target, nearby, far, flank].filter(e => Math.hypot(e.x - x, e.y - y) <= r),
     damageEnemy: (enemy, damage, status) => hits.push({ enemy, damage, ...status }),
     applyStatus: (enemy, status) => statuses.push({ enemy, ...status }),
-    addBuff: (...buff) => buffs.push(buff),
+    addBuff(key, value, duration, source) {
+      buffs.push([key, value, duration, source]);
+      this.buffs.set(key, { value, until: this.time + duration, skill: source });
+    },
+    addChargeBuff(key, value, source) {
+      buffs.push([key, value, source]);
+      this.buffs.set(key, { value, until: Infinity, skill: source });
+    },
+    buffValue(key) { return this.buffs.get(key)?.value ?? 0; },
+    healPlayer(amount) { heals.push(amount); },
+    hidePlayer(duration) { this.hiddenUntil = this.time + duration; },
     schedule: (delay, fn) => scheduled.push({ delay, fn }),
     fxRoom: () => true,
   };
@@ -39,7 +51,7 @@ function fixture(route, roll = 0) {
     assert.equal(weapon.fire(game), true);
     scheduled.sort((a, b) => a.delay - b.delay).forEach(({ fn }) => fn());
   };
-  return { weapon, game, run, hits, statuses, buffs, target, nearby, far, flank };
+  return { weapon, definition: registry[skill.id], game, run, hits, statuses, buffs, heals, target, nearby, far, flank };
 }
 
 test("each Glast Heim promotion unlocks one matching skill with an available icon", () => {
@@ -61,23 +73,70 @@ test("each Glast Heim promotion unlocks one matching skill with an available ico
   assert.equal(advancedSkillFor({ job: "star_gladiator", advancedJob: "lord_knight" }), undefined);
 });
 
-test("each advancement has one five-rank talent that modifies its own skill", () => {
+test("each advancement has six early five-rank talents that modify its own skills", () => {
   const talents = {};
   const jobs = [...new Set(routes.map(([id]) => id)), "soul_linker"].map(id => ({ id }));
   registerAdvancedTalents(talents, jobs, english => english);
-  assert.equal(Object.keys(talents).length, 13);
+  assert.equal(Object.keys(talents).length, 73);
   for (const route of routes) {
     const hero = character(route);
     const skill = advancedSkillFor(hero);
     const talent = talents[advancedTalentIdFor(hero)];
     assert.equal(talent.job, hero.job);
-    assert.equal(talent.branch, ADVANCED_TALENT_BRANCH);
+    assert.equal(talent.advanced, true);
+    assert.equal(talent.branch, skill.branch);
+    assert.equal(talent.row, skill.row);
+    assert.equal(talent.col, 4);
     assert.equal(talent.maxRank, 5);
     assert.equal(talent.mod.skill, skill.id);
     assert.equal(talent.mod.per.cd, 0.03);
     assert.equal(advancedTalentIdFor({ ...hero, advancedJob: undefined }), undefined);
   }
   assert.equal(talents["advanced_assumptio.mastery"].mod.per.duration, 0.1);
+  for (const route of routes) {
+    const skills = advancedSkillsFor(character(route));
+    const ids = advancedTalentIdsFor(character(route));
+    assert.equal(ids.length, 6);
+    assert.equal(new Set(ids).size, 6);
+    for (let branch=0;branch<3;branch++) {
+      const nodes=ids.map(id=>talents[id]).filter(talent=>talent.branch===branch);
+      assert.deepEqual(nodes.map(talent=>talent.row), [0,1]);
+    }
+    assert.deepEqual(ids.map(id => talents[id].mod.skill), skills.map(skill => skill.id));
+    assert.ok(ids.every(id => talents[id].desc(1).includes(talents[id].name)));
+  }
+});
+
+test("every route unlocks exactly six original PC skill names and each skill has a gameplay effect", () => {
+  const { icons } = JSON.parse(readFileSync(new URL(
+    "../ro-survivors-frontend-2026-12-02/assets/manifest.json", import.meta.url,
+  )));
+  const all = new Set();
+  for (const route of routes) {
+    const skills = advancedSkillsFor(character(route));
+    assert.equal(skills.length, 6);
+    assert.equal(new Set(skills.map(skill => skill.source)).size, 6);
+    for (const [index, skill] of skills.entries()) {
+      assert.ok(icons[skill.icon], skill.icon);
+      assert.ok(skill.name[1]?.length > 0);
+      const f = fixture(route, 0.5, index);
+      assert.ok(f.definition.desc(1).length > 10, skill.id);
+      assert.ok(f.definition.details().includes(String(skill.cooldown)), skill.id);
+      f.game.hp = 500;
+      f.run();
+      assert.ok(f.hits.length || f.buffs.length || f.heals.length || f.game.hiddenUntil, skill.id);
+      all.add(skill.source);
+    }
+  }
+  assert.equal(all.size, 73);
+  assert.equal(advancedSkillFor(character(routes[0])).name[1], "螺旋擊刺");
+  assert.equal(advancedSkillFor(character(routes[4])).name[1], "銳利射擊");
+  assert.equal(advancedSkillFor(character(routes[9])).name[1], "心靈震波");
+  const sniper = fixture(routes[4]);
+  assert.match(sniper.definition.desc(1), /貫穿箭/);
+  assert.match(sniper.definition.desc(1), /15 個百分點/);
+  assert.match(sniper.definition.details(), /單次基礎傷害 74/);
+  assert.match(sniper.definition.details(), /基礎冷卻 7.5 秒/);
 });
 
 test("all thirteen skills cast their advertised damage, control or protection", () => {
@@ -124,4 +183,10 @@ test("solid walls block a shot and remote visuals cannot apply effects or spend 
   const priest = fixture(routes[7]);
   assert.equal(priest.weapon.fire(priest.game, { kind: "self", r: 0 }, true), true);
   assert.deepEqual(priest.buffs, []);
+});
+
+test("advanced nodes reserve a column beyond existing native talents", () => {
+  const talents = {native:{job:"assassin",col:4.5,row:1,branch:0}};
+  registerAdvancedTalents(talents,[{id:"assassin"}],english=>english);
+  assert.ok(advancedTalentIdsFor(character(routes[9])).every(id=>talents[id].col===6));
 });

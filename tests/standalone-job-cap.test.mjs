@@ -7,20 +7,20 @@ const build = new URL("../ro-survivors-frontend-2026-12-02/build/", import.meta.
 const main = readFileSync(new URL("main-B5fPZH1M.js", build), "utf8");
 const soul = readFileSync(new URL("soul_linker-JI7_ZzFw.js", build), "utf8");
 
-const jobMaxByRank = Function(`return ${soul.match(/,XK=(\{1:50,2:50,3:80\}),/)[1]}`)();
+const jobMaxByRank = Function(`return ${soul.match(/,XK=(\{1:50,2:50,3:100\}),/)[1]}`)();
 const jobRankOffset = Function("Oa", `${main.match(/function jobRankOffset\(a\)\{[^}]*\}/)[0]};return jobRankOffset`)(jobMaxByRank);
 const jobRank = job => ({ rank: ["swordsman","mage","archer","acolyte","thief","merchant"].includes(job) ? 1 : 2 });
 const capFor = Function("_e", "hasGlastAdvancement", "Oa",
   main.slice(main.indexOf("function Wi(a)"), main.indexOf("function jobRankOffset(")) + ";return Wi",
 )(jobRank, hasGlastAdvancement, jobMaxByRank);
 
-test("every advanced second job can reach Job Lv 80", () => {
+test("every advanced second job can reach Job Lv 100", () => {
   for (const job of ["knight","crusader","wizard","sage","hunter","bard","priest","monk",
     "assassin","rogue","blacksmith","alchemist"]) {
     for (const gender of ["m","f"]) {
       const character = { job, look: { gender } };
       assert.equal(capFor(character), 50);
-      assert.equal(capFor({ ...character, advancedJob: glastAdvancement(character).id }), 80);
+      assert.equal(capFor({ ...character, advancedJob: glastAdvancement(character).id }), 100);
       assert.equal(capFor({ ...character, advancedJob: "invalid" }), 50);
     }
   }
