@@ -31,7 +31,7 @@ try {
         document.documentElement.style.setProperty("--ui",scale);
         const character = {
           ...OI("hunter"),id:"spec-fx",name:"專精對齊測試",slot:0,job:"hunter",level:99,
-          advancedJob:"sniper",jobLevel:80,look:{gender:"m",hair:1,hairColor:0,cloth:0},record:II(),
+          advancedJob:"sniper",jobLevel:100,look:{gender:"m",hair:1,hairColor:0,cloth:0},record:II(),
         };
         io(character);
         Gt.hide();

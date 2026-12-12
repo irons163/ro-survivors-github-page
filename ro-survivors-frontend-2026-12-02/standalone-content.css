@@ -244,28 +244,60 @@ body.pad-nav #sd-close { display: none; }
 #wb-result .wb-off { margin: 6px 0 0; color: #b3541e; }
 @media (max-width: 700px) { #wb-hud { top: 150px; font-size: 11px; } }
 
-.advanced-talent-section {
+.advanced-talent-legend {
   grid-column: 1 / -1;
-  padding: 10px 12px;
-  background: var(--ro-panel-2);
-  border: 1px solid var(--ro-line);
-  border-radius: 12px;
-}
-.advanced-talent-section h3 {
-  margin: 0 0 8px;
-  color: var(--ro-title);
-  font-size: var(--fs-lg);
-}
-.advanced-talent-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-.advanced-talent-row .talent { flex-shrink: 0; }
-.advanced-talent-row p {
-  margin: 2px 0 0;
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid #b9a2d5;
+  border-radius: 8px;
+  background: #f2ebfa;
+  color: #57426f;
   font-size: var(--fs-md);
+  line-height: 1.6;
 }
+.advanced-talent-legend b { color: #69418d; }
+.talent.advanced {
+  border-color: #9364bd;
+  background: #f5effb;
+}
+.talent.advanced.can, .talent.advanced.some {
+  border-color: #9364bd;
+  box-shadow: 0 0 6px #9364bd55;
+}
+.talent.advanced.maxed {
+  border-color: #74439e;
+  background: #e4d4f3;
+  box-shadow: 0 0 8px #9364bd66;
+}
+.talent.advanced .rank { color: #74439e; border-color: #9364bd; }
+.talent.advanced.maxed .rank { color: white; background: #74439e; border-color: #633787; }
+.talent.advanced::before {
+  content: "進";
+  position: absolute;
+  top: -7px;
+  left: -7px;
+  padding: 0 3px;
+  border: 1px solid #9364bd;
+  border-radius: 4px;
+  background: #f5effb;
+  color: #633787;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  line-height: 1.3;
+}
+.talent.advanced.locked { filter: none; opacity: .55; }
+.talent.advanced.locked img { filter: grayscale(1); }
+.advanced-talent-kind { margin: 5px 0; color: #74439e; }
+.advanced-skill-info p { margin: 5px 0 0; line-height: 1.5; }
+.advanced-skill-stats { color: var(--ro-muted); font-size: var(--fs-sm); }
+.advanced-talent-bonuses {
+  margin-top: 6px;
+  padding-top: 4px;
+  border-top: 1px solid var(--ro-line);
+}
+.advanced-talent-bonuses p { margin: 2px 0 0; line-height: 1.5; }
+.advanced-talent-current { color: var(--ro-blue-3); }
+.advanced-talent-next { color: var(--ro-muted); }
 
 .tree-head .spec-tag {
   font-size: var(--fs-sm);

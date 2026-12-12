@@ -498,7 +498,7 @@ try {
   assert.ok(checkpoint.mvpsKilled.includes("dark_lord"));
   const promotion = page.locator('#pk-cards .pk-card:not([tabindex="-1"])');
   await promotion.waitFor({ state: "visible" });
-  assert.match(await promotion.textContent(), /螺旋貫刺|Spiral Thrust/);
+  assert.match(await promotion.textContent(), /螺旋擊刺|Spiral Pierce/);
   await page.waitForTimeout(700);
   await page.screenshot({ path: fileURLToPath(new URL("promotion.png", results)) });
   await page.keyboard.press("1");
@@ -509,7 +509,7 @@ try {
     const hero = character();
     return { rescued: hero.glastRescued, advanced: hero.advancedJob, job: hero.job, max: max(hero), jobName: jobName(hero), clear: hero.stagesCleared.includes("glast_heim"), level: hero.jobLevel };
   });
-  assert.deepEqual({ ...outcome, jobName: "" }, { rescued: true, advanced: "lord_knight", job: "knight", max: 80, clear: true, level: 48, jobName: "" });
+  assert.deepEqual({ ...outcome, jobName: "" }, { rescued: true, advanced: "lord_knight", job: "knight", max: 100, clear: true, level: 48, jobName: "" });
   assert.match(outcome.jobName, /騎士領主|Lord Knight/);
   assert.equal(await page.evaluate(() => window.glastTest.world().look.look.advancedOutfit), true,
     "the new outfit appears during awakening");
@@ -546,7 +546,7 @@ try {
   await page.evaluate(() => window.glastTest.openTalents());
   await page.locator('#charpanel [data-tab="talents"]').click();
   assert.equal(await page.locator("#cp-trees .tree-col.t1 .spec-tag").textContent(), "第二專精");
-  const mastery = page.locator('.advanced-talent-section [data-t="advanced_spiral.mastery"]');
+  const mastery = page.locator('.tree-col.t1 [data-t="advanced_spiral.mastery"]');
   assert.equal(await mastery.locator(".rank").textContent(), "0/5");
   await mastery.click();
   const withMastery = await readSpec();
@@ -561,8 +561,12 @@ try {
   const resetSpec = await readSpec();
   assert.equal(resetSpec.primary, undefined);
   assert.equal(resetSpec.secondary, undefined);
-  assert.equal(resetSpec.available, initialSpec.available);
-  assert.deepEqual(resetSpec.talents, { "advanced_spiral.mastery": 1 });
+  assert.equal(resetSpec.available, initialSpec.available + 1);
+  assert.deepEqual(resetSpec.talents, {});
+  // Integrated advanced nodes reset with their branch and unlock again when that branch is selected.
+  await page.locator('#cp-trees .tree-col.t1 .spec-btn').click();
+  await page.locator("#npc-options button.primary").click();
+  await mastery.click();
   await mastery.click();
   assert.equal(await mastery.locator(".rank").textContent(), "2/5");
   assert.equal((await readSpec()).masteryDamage, 0.16);
@@ -578,7 +582,7 @@ try {
   assert.deepEqual(await page.evaluate(() => {
     const game = window.glastTest.world();
     return { story: !!game.glastStory, cap: game.charExp.jobCap, outfit: game.look.look.advancedOutfit };
-  }), { story: false, cap: 80, outfit: true });
+  }), { story: false, cap: 100, outfit: true });
   await page.evaluate(() => {
     const game = window.glastTest.world();
     game.autoPick = false;
@@ -586,7 +590,7 @@ try {
     game.openLevelUp();
   });
   const skillCard = page.locator('#pk-cards .pk-card:not([tabindex="-1"])')
-    .filter({ hasText: /螺旋貫刺|Spiral Thrust/ });
+    .filter({ hasText: /螺旋擊刺|Spiral Pierce/ });
   await skillCard.waitFor({ state: "visible" });
   // The three-card picker ignores input during its opening animation.
   await page.waitForTimeout(850);

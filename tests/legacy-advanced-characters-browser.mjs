@@ -3,8 +3,8 @@ import { createHash } from "node:crypto";
 import { readFile, mkdir, writeFile } from "node:fs/promises";
 import { chromium } from "playwright";
 
-// Run against the published game with isolated browser storage.
-const site = "https://irons163.github.io/ro-survivors-github-page/";
+// Run against the selected game with isolated browser storage.
+const site = process.env.RO_GAME_URL ?? "https://irons163.github.io/ro-survivors-github-page/";
 const root = new URL("../ro-survivors-frontend-2026-12-02/", import.meta.url);
 const results = new URL("../test-results/legacy-advanced-characters/", import.meta.url);
 const sha = bytes => createHash("sha256").update(bytes).digest("hex");
@@ -44,10 +44,16 @@ try {
                 stagesCleared:["prt_castle","glast_heim"],mvpsDefeated:["dark_lord"],
               };
               const wanted = Object.values(It).filter(talent => ao(job).includes(talent.job) &&
-                talent.row===0 && (talent.job!==job || specs.includes(talent.branch)))
+                !talent.advanced && talent.row===0 && (talent.job!==job || specs.includes(talent.branch)))
                 .map(talent=>[talent.id,1]);
               if (mounted) wanted.push([DL(job),1]);
               character.talents = PE(wanted,job,70,specs);
+              const legacyPrimary={lord_knight:"spiral",paladin:"martyr",high_wizard:"gravity",
+                professor:"fog",sniper:"sharpshot",clown:"marionette",gypsy:"tarot",
+                high_priest:"assumptio",champion:"glacier_fist",assassin_cross:"soul_rend",
+                stalker:"full_strip",whitesmith:"shatter",creator:"acid_bomb"};
+              // These stable IDs existed when advanced talents lived outside the three specializations.
+              character.talents["advanced_"+legacyPrimary[character.advancedJob]+".mastery"]=2;
               if (mounted && !(character.talents[DL(job)]>0)) throw Error("Invalid riding fixture");
               for (const item of character.inventory) item.owner=id;
               inventory.push(...character.inventory);
@@ -80,8 +86,11 @@ try {
             }
             equal(Pt().inventory,inventory,"Account inventory");
             equal(Pt().cards,{[dg.poring]:3},"Account cards");
-            if (loaded.jobLevel!==70 || Wi(loaded)!==80) throw Error("Old level or new cap incorrect");
-            if (Rk(loaded.job,80,loaded.job)-Rk(loaded.job,70,loaded.job)!==10) throw Error("Talent budget incorrect");
+            if (loaded.jobLevel!==70 || Wi(loaded)!==100) throw Error("Old level or new cap incorrect");
+            if (Rk(loaded.job,100,loaded.job)-Rk(loaded.job,70,loaded.job)!==30) throw Error("Talent budget incorrect");
+            const owned=Object.keys(saved.talents).filter(id=>It[id].advanced);
+            if(owned.some(id=>!yg(loaded).advancedSkills.includes(It[id].mod.skill)))
+              throw Error("Legacy off-branch mastery lost its skill");
             const look=characterSpriteLook(loaded);
             if (saved.look.advancedOutfit!==undefined || look.advancedOutfit!==true) throw Error("Appearance did not apply automatically");
             const nativeJob=loaded.advancedJob+(cC(loaded)?"_peco":"");
@@ -123,7 +132,7 @@ try {
           Es.ticker.stop();
           const before=K5({...hero,advancedJob:undefined}),start=W.startStats();
           if(W.time!==42||W.hp!==150||W.charExp.job!==123) throw Error("Suspended run progress changed");
-          if(W.charExp.jobCap!==80||W.charExp.jobMax!==80||hero.jobLevel!==70) throw Error("Resumed run cap incorrect");
+          if(W.charExp.jobCap!==100||W.charExp.jobMax!==100||hero.jobLevel!==70) throw Error("Resumed run cap incorrect");
           const native=await Ta("lord_knight",hero.look,Qs(hero));
           if(W.player.sprite.sheets.body!==native.body) throw Error("Resumed run did not load the original body");
           if(Math.abs(start.maxHp-before.maxHp*1.25)>1) throw Error("Resumed HP bonus missing");
