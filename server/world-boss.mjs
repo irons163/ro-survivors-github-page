@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync, renameSync } from "node:fs";
 import {
   WORLD_BOSS_FIRST_POOL, WORLD_BOSS_MAX_POINTS_PER_SEC, WORLD_BOSS_RESERVE, WORLD_BOSS_DEFAULT_TIMES,
-  WORLD_BOSS_DEFAULT_MINUTES, WORLD_BOSS_LIFETIME_MINUTES, worldBossPoint, nextPointWorldBossPool, WORLD_BOSS_HISTORY, WORLD_BOSS_WEEK_DAYS, worldBossResultTier, WORLD_BOSS_NOTICE_MINUTES, WORLD_BOSS_NOTICES, WORLD_BOSS_FEED_KEEP, WORLD_BOSS_FEED_SHOWN, WORLD_BOSS_LOW_SHARE, WORLD_BOSS_BURROW_BONUS,
+  WORLD_BOSS_DEFAULT_MINUTES, WORLD_BOSS_LIFETIME_MINUTES, worldBossPoint, nextPointWorldBossPool, WORLD_BOSS_HISTORY_DAYS, WORLD_BOSS_HISTORY_MAX, WORLD_BOSS_WEEK_DAYS, worldBossResultTier, WORLD_BOSS_NOTICE_MINUTES, WORLD_BOSS_NOTICES, WORLD_BOSS_FEED_KEEP, WORLD_BOSS_FEED_SHOWN, WORLD_BOSS_LOW_SHARE, WORLD_BOSS_BURROW_BONUS,
   worldBossShare, worldBossPhase, worldBossWindow, nextWorldBossPool, worldBossPoolTake,
 } from "../ro-survivors-frontend-2026-12-02/standalone-world-boss-protocol.js";
 
@@ -97,6 +97,14 @@ export function createWorldBoss({ now = Date.now, every = null, lifetime = WORLD
     if (WORLD_BOSS_NOTICES.includes(type)) { const { key, ...shown } = entry; notify("feed", { event: event.id, ...shown }); }
   }
 
+  // Drops settlements older than WORLD_BOSS_HISTORY_DAYS, then the oldest past the cap.
+  function pruneHistory(at) {
+    const since = at - WORLD_BOSS_HISTORY_DAYS * 864e5, before = history.length;
+    history = history.filter(entry => (entry.endedAt ?? entry.startsAt) >= since);
+    if (history.length > WORLD_BOSS_HISTORY_MAX) history.splice(0, history.length - WORLD_BOSS_HISTORY_MAX);
+    if (history.length !== before) week = null;
+  }
+
   function finish(result, at, player = null) {
     if (!event || event.result) return;
     event.result = result;
@@ -108,7 +116,7 @@ export function createWorldBoss({ now = Date.now, every = null, lifetime = WORLD
       lastHit: event.lastHit, lastHitKey: result === "defeated" ? player?.key ?? null : null,
       top: ranked.slice(0, 10).map(({ name, job, points }) => ({ name, job, points: Math.floor(points) })),
       results: new Map(ranked.map((entry, index) => [entry.key, [index + 1, Math.floor(entry.points), entry.name, entry.job]])) });
-    if (history.length > WORLD_BOSS_HISTORY) history.splice(0, history.length - WORLD_BOSS_HISTORY);
+    pruneHistory(at);
     week = null;
     const lived = { result, minutes: (at - event.startsAt) / 6e4, share: worldBossShare(event.left, event.max) };
     pool = every !== null ? nextPointWorldBossPool(event.max, lived) : nextWorldBossPool(event.max, lived, minutes);

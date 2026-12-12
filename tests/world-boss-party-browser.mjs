@@ -174,15 +174,20 @@ try{
   for(let i=0;!boss.view().event.result&&i<40;i++)boss.report({key:`anon:finisher-${String(i).padStart(14,"0")}`,name:`收尾${i}`,job:"wizard",run:`run-finish-${i}`,seq:1,points:1000});
   assert.equal(boss.view().event.result,"defeated");
   for(const p of [host,mate])await p.page.locator("#btn-restart").click();
-  for(const p of [host,mate])await p.page.waitForFunction(()=>document.body.innerText.includes("世界王結算"),null,{timeout:90000});
-  report.settlement=await Promise.all([host,mate].map(p=>run(p,()=>({text:document.querySelector("#npc-text")?.innerText??"",record:window.__wbParty.account(),unlocked:window.__wbParty.unlocked()}))));
+  // The result arrives as a letter in the guest mailbox (read from the south gate postman), not a dialog.
+  const letter=()=>{try{return JSON.parse(localStorage.getItem("ro-survivors.mailbox.v1")??"{}").mail?.find(m=>m.key?.startsWith("world-boss:"))?.body?.zh??"";}catch{return "";}};
+  for(const p of [host,mate])await p.page.waitForFunction(`(${letter})().length>0`,null,{timeout:90000});
+  report.settlement=await Promise.all([host,mate].map(p=>run(p,new Function(`return {text:(${letter})(),record:window.__wbParty.account(),unlocked:window.__wbParty.unlocked(),dialog:!document.querySelector("#npc-dialog")?.classList.contains("hidden"),alert:!!document.querySelector('[data-town-service="postman"] .npc-alert')};`))));
   const [hostSettled,mateSettled]=report.settlement;
+  for(const settled of report.settlement)assert.equal(settled.dialog,false,"no settlement dialog");
+  assert.equal(hostSettled.alert,true,"the postman shows the new letter");
   // Her refill and the shares are fractions: the total may round down to 899.
-  assert.match(hostSettled.text,/全服擊敗 · #\d+ \/ \d+ · (899|900) 討伐點/);
-  assert.match(hostSettled.text,/新成就: 蟻穴遠征 · 女王倒下/);
+  assert.match(hostSettled.text,/結果：全服擊敗/);
+  assert.match(hostSettled.text,/討伐點：(899|900)/);
+  assert.match(hostSettled.text,/新成就：蟻穴遠征 · 女王倒下/);
   assert.deepEqual(hostSettled.unlocked,["wb_join","wb_win"]);
   assert.equal(hostSettled.record.events,1);
-  assert.match(mateSettled.text,/300 討伐點\s*未滿 500 點，不算參與/);
+  assert.match(mateSettled.text,/討伐點：300\n[\s\S]*未滿 500 點，不算參與/);
   assert.deepEqual(mateSettled.unlocked,[]);
   assert.equal(mateSettled.record.claimed.length,1);
   await host.page.screenshot({path:fileURLToPath(new URL("host-settlement.png",results))});

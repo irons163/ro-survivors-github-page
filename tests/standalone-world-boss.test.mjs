@@ -624,3 +624,60 @@ test("countdowns show hours once a queen has more than an hour left", async () =
   assert.equal(worldBossTickerText(state, at, zh), "世界王蟻后出現中！ 100% · 23:05:09 · 到特殊副本參加");
   assert.match(worldBossTickerText({ ...state, event: { ...state.event, endsAt: at + 59 * 6e4 } }, at, zh), / · 59:00 · /);
 });
+
+test("settlements stay for 14 days, however many events there were", () => {
+  let at = NOON + 6e4;
+  const boss = createWorldBoss({ now: () => at, every: 30, lifetime: 30, firstPool: 1000 });
+  // Queens that live 30 minutes and are never finished: the point she leaves at is
+  // still hers, so one queen an hour, 24 events a day, for 15 days.
+  for (let i = 0; i < 15 * 48; i++) { boss.report(report(PID, `run-hist-${i}`, 1, 10)); at += 30 * 6e4; boss.tick(); }
+  const results = boss.view(KEY).me.results;
+  // Every event of the last 14 days is still claimable (not just the last 14 events).
+  assert.ok(results.length >= 14 * 24 - 1 && results.length <= 14 * 24 + 1, results.length);
+  // Old ones go when an event ends, so the oldest can be up to one event past the line.
+  assert.ok(results.every(result => at - result.startsAt <= 14 * 864e5 + 90 * 6e4));
+});
+
+test("the guest mailbox keeps world boss letters once each, newest first", async () => {
+  const { createLocalMailbox, MAILBOX_KEPT } = await import("../ro-survivors-frontend-2026-12-02/standalone-mailbox.js");
+  const { worldBossLetters } = await import("../ro-survivors-frontend-2026-12-02/standalone-world-boss.js");
+  const store = new Map(), storage = { getItem: key => store.get(key) ?? null, setItem: (key, value) => store.set(key, value) };
+  const box = createLocalMailbox(storage, () => 1000);
+  const result = { event: "202612121100", startsAt: NOON, result: "defeated", rank: 2, players: 9, points: 4100, joined: true, top: true, first: false, lastHit: true };
+  const letters = worldBossLetters([result, { ...result, event: "202612121030", rank: 1, first: true, lastHit: false }], ["蟻穴遠征"]);
+  assert.equal(letters[0].key, "world-boss:202612121100");
+  assert.equal(letters[0].title.zh, "世界王結算");
+  assert.match(letters[0].body.zh, /結果：全服擊敗/);
+  assert.match(letters[0].body.zh, /你的名次：#2 \/ 9/);
+  assert.match(letters[0].body.zh, /前 10% · 最後一擊/);
+  assert.match(letters[0].body.zh, /新成就：蟻穴遠征/);
+  assert.doesNotMatch(letters[1].body.zh, /新成就/, "achievements go in the newest letter only");
+  assert.match(letters[1].body.en, /1st place/);
+  assert.equal(box.add(letters), 2);
+  assert.equal(box.add(letters), 0, "a settlement is delivered once");
+  assert.equal(box.unread(), 2);
+  let view = await box.load();
+  // Results come newest first and stay in that order, on top of older letters.
+  assert.deepEqual(view.mail.map(letter => letter.key), ["world-boss:202612121100", "world-boss:202612121030"]);
+  assert.ok(view.mail.every(letter => Number.isSafeInteger(letter.id) && letter.at === 1000 && !letter.read && !letter.attach));
+  await box.markRead();
+  assert.equal(box.unread(), 0);
+  view = await box.remove(view.mail[0].id);
+  assert.equal(view.mail.length, 1);
+  await assert.rejects(box.claim(1));
+  for (let i = 0; i < MAILBOX_KEPT + 5; i++) box.add([{ key: `k-${i}`, title: { es: "x" }, body: { es: "y" } }]);
+  assert.equal((await box.load()).mail.length, MAILBOX_KEPT);
+  // A broken store starts empty.
+  store.set("ro-survivors.mailbox.v1", "{");
+  assert.deepEqual((await createLocalMailbox(storage).load()).mail, []);
+});
+
+test("in the single-player game the postman stands only at the south gate and reads the guest mailbox", () => {
+  const main = readFileSync(new URL("../ro-survivors-frontend-2026-12-02/build/main-B5fPZH1M.js", import.meta.url), "utf8");
+  assert.match(main, /!e\.dev&&!isStandaloneGame\(\)\)\{const l=ce;ce\.addNpc\("postman"/);
+  assert.match(main, /\{ id:"postman", sheet:"npc_postman", name:d\("Cartero"\), action:d\("Mirar el correo"\), alert:\(\) => guestMailbox\.unread\(\) > 0,/);
+  assert.match(main, /"npc_lantern_girl","npc_postman"\];/);
+  assert.match(main, /function C9\(a,src=serverMailbox\)\{/);
+  assert.match(main, /if\(guestMailbox\.add\(worldBossLetters\(fresh,unlocked\.map\(x=>d\(x\.name\)\)\)\)\)ce\?\.setNpcAlert\?\.\("postman",!0\);/);
+  assert.doesNotMatch(main, /worldBossResultsHtml\(fresh,S\)/, "results arrive as letters, not a dialog");
+});

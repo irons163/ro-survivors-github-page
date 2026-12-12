@@ -36,10 +36,14 @@ export const WORLD_BOSS_NOTICES = Object.freeze(["phase", "low", "defeated", "es
 // The stream's state is sent at most this often, and only when it changed.
 export const WORLD_BOSS_STREAM_SECS = 5;
 // Phase three, rewards that resetting an anonymous id cannot farm: each finished
-// event is kept (about a week of them) with every player's rank and points; a
+// event is kept (see WORLD_BOSS_HISTORY_DAYS) with every player's rank and points; a
 // player claims their results once per event (the event id is the receipt) for
 // achievements, and the panel shows the last event and the week's ranking.
-export const WORLD_BOSS_HISTORY = 14;
+// Settlements are kept by time, not by count: a queen can appear every half hour,
+// so "the last 14 events" could be a few hours. Kept for WORLD_BOSS_HISTORY_DAYS
+// (two weeks to come back and claim), at most WORLD_BOSS_HISTORY_MAX events.
+export const WORLD_BOSS_HISTORY_DAYS = 14;
+export const WORLD_BOSS_HISTORY_MAX = 1000;
 export const WORLD_BOSS_WEEK_DAYS = 7;
 // An event counts as taken part in from this many points; the top share of
 // the ranking (at least one player) is the "top 10%".

@@ -1,7 +1,7 @@
 {
   "version": 1,
   "source": "librarian",
-  "fingerprint": "89440ba7b6908debcb3a1ca3e603a1a3d83d9e81508f6c7fa7235d5b3bb0ae21",
+  "fingerprint": "8ecf3c05e30fe05eb3dcdc01f9be2da32a9ae879469b40f02e1838700c312920",
   "sections": [
     "start",
     "stats",
@@ -1509,7 +1509,7 @@
       "title": "成就與劇情",
       "subtitle": "事蹟記錄者與劇情模式",
       "rank": null,
-      "text": "帳號\n事蹟與故事 整個帳號共用的紀錄\n成就\n成就是帳號共用的里程碑：通關關卡、二轉、擊敗 MVP、狩獵怪物… 每個成就首次達成時給予事蹟點數，事蹟記錄者可用點數兌換抽卡特權等級：每一級為每局多一次使用次數。\n擊敗每個關卡首領 200 次還會獲得它的外觀，所有角色都能使用（「外觀」分頁）。\n分類 | 成就 | 點數 |\n關卡 | 26 | 77 |\n職業與等級 | 10 | 30 |\n頭目 | 63 | 104 |\n狩獵 | 13 | 19 |\n寵物 | 8 | 19 |\n壯舉 | 9 | 27 |\n劇情模式\n部分關卡有包含對話與過場動畫的劇情版本。劇情版沒有難度設定也沒有戰利品：結束時從卡片中選擇獎勵。劇情要先於關卡的一般版本遊玩，一般版本要在劇情中擊敗其 MVP 後才會開啟。\n⚓ 失事輪 你和萊恩、哈魯兄妹在瑟蕾娜指揮下的第一個正式任務。\n🏰 普隆德拉城 皇家婚禮、獸人襲擊與你的二轉晉升。",
+      "text": "帳號\n事蹟與故事 整個帳號共用的紀錄\n成就\n成就是帳號共用的里程碑：通關關卡、二轉、擊敗 MVP、狩獵怪物… 每個成就首次達成時給予事蹟點數，事蹟記錄者可用點數兌換抽卡特權等級：每一級為每局多一次使用次數。\n擊敗每個關卡首領 200 次還會獲得它的外觀，所有角色都能使用（「外觀」分頁）。\n分類 | 成就 | 點數 |\n關卡 | 26 | 77 |\n職業與等級 | 10 | 30 |\n頭目 | 63 | 104 |\n狩獵 | 13 | 19 |\n寵物 | 8 | 19 |\n壯舉 | 9 | 27 |\n世界王 | 6 | 24 |\n劇情模式\n部分關卡有包含對話與過場動畫的劇情版本。劇情版沒有難度設定也沒有戰利品：結束時從卡片中選擇獎勵。劇情要先於關卡的一般版本遊玩，一般版本要在劇情中擊敗其 MVP 後才會開啟。\n⚓ 失事輪 你和萊恩、哈魯兄妹在瑟蕾娜指揮下的第一個正式任務。\n🏰 普隆德拉城 皇家婚禮、獸人襲擊與你的二轉晉升。",
       "locale": "zh-TW"
     },
     {
@@ -4344,7 +4344,7 @@
       "title": "Achievements & story",
       "subtitle": "Chronicler and story mode",
       "rank": null,
-      "text": "Account\nDeeds and stories What counts for the whole account\nAchievements\nAchievements are account-wide milestones: stages cleared, 2nd jobs, MVPs defeated, monsters hunted… Each grants Deed Points the first time, and the Chronicler trades them for card-roll perk ranks: each rank is one more use per run.\nDefeating each stage boss 200 times also gives its cosmetic, for all your characters (Cosmetics tab).\nCategory | Achievements | Points |\nStages | 26 | 77 |\nJobs & levels | 10 | 30 |\nBosses | 63 | 104 |\nHunting | 13 | 19 |\nPets | 8 | 19 |\nFeats | 9 | 27 |\nStory mode\nSome stages have a story version with dialogue and cutscenes. They have no difficulty settings or loot: the reward is chosen from cards at the end. The story is played before the stage’s normal version, which only opens after beating its MVP in the story.\n⚓ Sunken Ship Your first official mission with siblings Lain and Haru, under Selene’s command.",
+      "text": "Account\nDeeds and stories What counts for the whole account\nAchievements\nAchievements are account-wide milestones: stages cleared, 2nd jobs, MVPs defeated, monsters hunted… Each grants Deed Points the first time, and the Chronicler trades them for card-roll perk ranks: each rank is one more use per run.\nDefeating each stage boss 200 times also gives its cosmetic, for all your characters (Cosmetics tab).\nCategory | Achievements | Points |\nStages | 26 | 77 |\nJobs & levels | 10 | 30 |\nBosses | 63 | 104 |\nHunting | 13 | 19 |\nPets | 8 | 19 |\nFeats | 9 | 27 |\nWorld boss | 6 | 24 |\nStory mode\nSome stages have a story version with dialogue and cutscenes. They have no difficulty settings or loot: the reward is chosen from cards at the end. The story is played before the stage’s normal version, which only opens after beating its MVP in the story.\n⚓ Sunken Ship Your first official mission with siblings Lain and Haru, under Selene’s command.",
       "locale": "en"
     },
     {

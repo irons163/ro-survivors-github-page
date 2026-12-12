@@ -45,7 +45,7 @@ python3 serve_local.py --port 0 --party-server http://127.0.0.1:8787
 - `WORLD_BOSS_LIFETIME_MINUTES`：一隻蟻后最多存活多久，預設 1440（一天），時間到就逃走。
 - `WORLD_BOSS_TIMES`：設定後改用舊的每日固定時段（台灣時間，逗號分隔，例如 `12:30,21:00`），本機試玩可設 `always`；預設不設。
 - `WORLD_BOSS_MINUTES`：固定時段模式下每場的時限，預設 60。
-- `WORLD_BOSS_FILE`：狀態快照，每 10 秒與關閉時寫入；Compose 使用 `world-boss` volume。
+- `WORLD_BOSS_FILE`：狀態快照，每 10 秒與關閉時寫入；Compose 使用 `world-boss` volume。快照包含最近 14 天的結算（最多 1000 場），玩家可在這段期間領取，每週排行取最近 7 天。
 - `WORLD_BOSS=off`：關閉世界王，路由回 404，前端只提供練習。
 
 下一隻的全服血量依上一隻存活多久調整：30 分鐘內被擊敗 ×1.25；超過 6 小時才被擊敗 ×0.9；一天內沒被打完依剩餘比例下修，最多減半。（固定時段模式維持舊規則：30 分鐘內擊敗 ×1.25，沒打完最多 ×0.8。）本機試玩：`WORLD_BOSS_TIMES=always npm run party:server`，再用 `python3 serve_local.py --port 0 --party-server http://127.0.0.1:8787` 開遊戲。

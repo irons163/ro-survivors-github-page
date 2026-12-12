@@ -45,6 +45,7 @@ window.__wbTest={st,io,OI,II,_e,An,Xe,
  // Ticks without forcing the state, so a run that ended stays over.
  play:(w,n)=>{for(let i=0;i<n&&w.state!=='over';i++)w.tick(.05);},
  wbRun:()=>currentWorldBossRun(),armed:()=>worldBossRunArmed(),Nr,OT,cell:()=>dt/2,
+ claimWorld:id=>worldBossClaim(id),mailbox:()=>guestMailbox.load(),account:()=>wa(),
  async armWorld(c){const endpoint=await worldBossServer(),pid=worldBossPlayerId(),job=c.promotion??c.job,
   view=await askWorldBoss(endpoint,{kind:'anon',id:pid,name:c.name,job});armWorldBossRun(createWorldBossRun({endpoint,pid,name:c.name,job,view}));},
  async battle(c){await Zi(c,undefined,{...An,bank:1},'ant_nest');const w=W;await w.world3d.whenReady();w.god=true;
@@ -293,6 +294,23 @@ try {
   });
   if (practice.bossAt !== 120 || practice.start.join() !== "234,241" || practice.mvpAt) throw Error("Practice layout changed: " + JSON.stringify(practice));
   console.log("Custom difficulty:", JSON.stringify(custom));
+
+  // Results arrive as letters in the guest mailbox, once each, and count for the
+  // achievements; no settlement dialog interrupts.
+  const mail = await page.evaluate(async () => {
+    const t = window.__wbTest;
+    localStorage.removeItem("ro-survivors.mailbox.v1");
+    await t.claimWorld("wb-test");
+    const box = await t.mailbox(), record = t.account().worldBoss;
+    await t.claimWorld("wb-test");
+    return { letters: box.mail.map(letter => ({ key: letter.key, title: letter.title.zh, from: letter.from.zh, body: letter.body.zh, read: letter.read })),
+      again: (await t.mailbox()).mail.length, events: record?.events ?? 0, claimed: record?.claimed?.length ?? 0,
+      dialog: !document.querySelector("#npc-dialog")?.classList.contains("hidden") };
+  });
+  if (!mail.letters.length || mail.letters.some(letter => !letter.key.startsWith("world-boss:") || letter.title !== "世界王結算" || letter.from !== "蟻穴守衛" || !letter.body.includes("討伐點") || letter.read)
+    || mail.again !== mail.letters.length || mail.claimed < mail.letters.length || mail.dialog)
+    throw Error("Results did not arrive as letters: " + JSON.stringify(mail));
+  console.log("Mail:", JSON.stringify({ letters: mail.letters.length, events: mail.events, first: mail.letters[0].body.split("\n").slice(0, 3) }));
   if (errors.length) throw Error("Page errors: " + errors.join(" | "));
   console.log("World boss: OK");
 } finally {

@@ -5,7 +5,7 @@ import {createTownArea} from '../ro-survivors-frontend-2026-12-02/standalone-tow
 import {townCaptainPosition} from '../ro-survivors-frontend-2026-12-02/standalone-town-captain.js';
 import {TOWN_GATE_DX,TOWN_PLAZA_LAYOUT,TOWN_SERVICE_LAYOUT,TOWN_ARRIVAL,TOWN_TALK_RANGE,townArrivalPoint,townServicePosition,mountTownServices,requestSoloLaunch,soloLaunchBlock} from '../ro-survivors-frontend-2026-12-02/standalone-town-services.js';
 
-const SERVICES=['vendor','armory','smith','jeweler','chronicle','petkeeper','presets','stylist','librarian','festival','event'];
+const SERVICES=['vendor','armory','smith','jeweler','chronicle','petkeeper','presets','stylist','librarian','festival','event','postman'];
 
 test('every central-plaza service has a south-gate slot on reachable ground, apart from the captain and each other',()=>{
   assert.deepEqual(Object.keys(TOWN_SERVICE_LAYOUT).sort(),[...SERVICES].sort());
@@ -18,7 +18,7 @@ test('every central-plaza service has a south-gate slot on reachable ground, apa
     const slot=TOWN_PLAZA_LAYOUT[index?SERVICES[index-1]:'captain'];assert.ok(Math.hypot(point.x-area.spawn.x-TOWN_GATE_DX-slot.x,point.y-area.spawn.y-slot.y)<1.5,index?SERVICES[index-1]:'captain');
     for(const other of points.slice(index+1))assert.ok(Math.hypot(point.x-other.x,point.y-other.y)>=4,'NPCs keep their name labels apart');
   }
-  assert.equal(townServicePosition(area,'postman'),null);
+  assert.equal(townServicePosition(area,'tower'),null,'the tower keeper stays at the fountain plaza');
   assert.equal(townServicePosition(area,'captain'),null,'the captain module owns its NPC');
   // The gate passage is a four-cell gap in the wall row north of the plaza;
   // the layout's centre line runs through its middle.
@@ -29,11 +29,13 @@ test('every central-plaza service has a south-gate slot on reachable ground, apa
 test('the plaza mirrors the fountain plaza: two arcs around the gate path, each side with its Prontera company',()=>{
   const east=['captain','smith','jeweler','vendor','armory'],west=['chronicle','petkeeper','stylist','presets','librarian'];
   // The battle NPCs stand at the head of the plaza: Ms008 on the gate path,
-  // the festival host east of it, like the fountain's festival host.
-  assert.deepEqual(Object.keys(TOWN_PLAZA_LAYOUT).sort(),[...east,...west,'event','festival'].sort());
+  // the festival host east of it, like the fountain's festival host. The postman
+  // (the guest mailbox) mirrors the festival host west of the gate.
+  assert.deepEqual(Object.keys(TOWN_PLAZA_LAYOUT).sort(),[...east,...west,'event','festival','postman'].sort());
   assert.equal(TOWN_PLAZA_LAYOUT.event.x,0);assert.ok(TOWN_PLAZA_LAYOUT.festival.x>0);
+  assert.deepEqual([TOWN_PLAZA_LAYOUT.postman.x,TOWN_PLAZA_LAYOUT.postman.y],[-TOWN_PLAZA_LAYOUT.festival.x,TOWN_PLAZA_LAYOUT.festival.y]);
   const arcTop=Math.min(...[...east,...west].map(id=>TOWN_PLAZA_LAYOUT[id].y));
-  for(const id of ['event','festival'])assert.ok(TOWN_PLAZA_LAYOUT[id].y<=arcTop,id);
+  for(const id of ['event','festival','postman'])assert.ok(TOWN_PLAZA_LAYOUT[id].y<=arcTop,id);
   for(const id of east)assert.ok(TOWN_PLAZA_LAYOUT[id].x>0,id);
   for(const id of west)assert.ok(TOWN_PLAZA_LAYOUT[id].x<0,id);
   const slots=id=>`${Math.abs(TOWN_PLAZA_LAYOUT[id].x)},${TOWN_PLAZA_LAYOUT[id].y}`;
@@ -69,7 +71,7 @@ test('services open their own panel, skip missing sprites and duplicates, and go
     {id:'smith',sheet:'npc_smith',name:'鐵匠',action:'與鐵匠交談',open:()=>opened.push('smith')},
     {id:'chronicle',sheet:'npc_minister',name:'史官',action:'與史官交談',alert:()=>unread,open:()=>opened.push('chronicle')},
     {id:'stylist',sheet:'broken',name:'造型師',action:'與造型師交談',open:()=>opened.push('stylist')},
-    {id:'postman',sheet:'npc_postman',name:'郵差',action:'看信',open:()=>opened.push('postman')},
+    {id:'tower',sheet:'npc_tower',name:'守塔人',action:'交談',open:()=>opened.push('tower')},
   ];
   const controller=mountTownServices({lobby,area,services});
   assert.deepEqual(controller.ids,['smith','chronicle']);

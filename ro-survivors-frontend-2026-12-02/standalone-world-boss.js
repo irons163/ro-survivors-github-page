@@ -390,3 +390,38 @@ export function worldBossResultsHtml(fresh, text) {
       + `</li>`;
   }).join("")}</ul>`;
 }
+
+// ---- Guest mailbox letters -------------------------------------------------------
+// Each newly claimed result becomes a letter for the south gate postman
+// (standalone-mailbox.js), instead of a dialog. Title, body and sender are kept in
+// Spanish, English and Chinese, the languages letters carry; the achievements
+// the claim completed (names already in the player's language) go in the newest one.
+export function worldBossLetters(fresh, unlocked = []) {
+  const when = at => `${new Date(at).toLocaleDateString([], { month: "numeric", day: "numeric" })} ${hhmm(at)}`;
+  const versions = build => ({ es: build(0), en: build(1), zh: build(2) });
+  return fresh.map((result, index) => {
+    const t = (...texts) => i => texts[i];
+    const lines = i => {
+      const pick = (...texts) => texts[i], colon = pick(": ", ": ", "：");
+      const marks = [result.first && pick("1.º puesto", "1st place", "第 1 名"), !result.first && result.top && pick("Top 10 %", "Top 10%", "前 10%"),
+        result.lastHit && pick("Último golpe", "Last hit", "最後一擊")].filter(Boolean);
+      const out = [
+        pick("Caza de Maya (empezó el {t})", "Maya hunt (started {t})", "蟻后討伐（{t} 開始）").replace("{t}", when(result.startsAt)),
+        pick("Resultado", "Result", "結果") + colon + (result.result === "defeated" ? pick("derrotada por todos", "defeated by everyone", "全服擊敗") : pick("volvió al fondo del nido", "retreated into the nest", "蟻后退回巢穴深處")),
+        pick("Tu puesto", "Your rank", "你的名次") + colon + "#" + result.rank + " / " + format(result.players),
+        pick("Puntos", "Points", "討伐點") + colon + format(result.points),
+      ];
+      if (marks.length) out.push(marks.join(" · "));
+      if (!result.joined) out.push(pick("Menos de 500 puntos: no cuenta como participación.", "Under 500 points: not counted as taking part.", "未滿 500 點，不算參與。"));
+      if (index === 0 && unlocked.length) out.push("", pick("Logros nuevos", "New achievements", "新成就") + colon + unlocked.join(" · "),
+        pick("Míralos con el Cronista de hazañas.", "See them with the Feats Chronicler.", "到事蹟記錄者查看。"));
+      return out.join("\n");
+    };
+    return {
+      key: `world-boss:${result.event}`, kind: "notice",
+      from: versions(t("Guardia del nido", "Nest Guard", "蟻穴守衛")),
+      title: versions(t("Resultado de la caza de Maya", "Maya hunt results", "世界王結算")),
+      body: versions(lines),
+    };
+  });
+}
