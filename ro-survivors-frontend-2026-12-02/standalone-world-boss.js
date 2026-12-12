@@ -126,7 +126,11 @@ export function closeWorldBossRun() {
 }
 
 const format = n => Math.floor(n).toLocaleString("en-US");
-const clock = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+// m:ss, or h:mm:ss from an hour (a queen can stay up to a day).
+const clock = ms => {
+  const s = Math.max(0, Math.ceil(ms / 1000)), pad = n => String(n).padStart(2, "0");
+  return s >= 3600 ? `${Math.floor(s / 3600)}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}` : `${Math.floor(s / 60)}:${pad(s % 60)}`;
+};
 
 // One line of the event feed, or null for kinds this client does not know.
 // text(es, en, zh, pt, ja); the name stays as sent (show it with textContent).
@@ -226,8 +230,15 @@ export function worldBossPanelHtml(view, { text, escape, jobName = id => id, now
   const share = event ? event.share : 1;
   const bar = event ? `<div class="wb-bar"><i style="width:${(share * 100).toFixed(1)}%"></i></div><small>${format(event.left)} / ${format(event.max)} · ${text("Fase", "Phase", "階段", "Fase", "フェーズ")} ${event.phase} · ${text("{n} jugadores", "{n} players", "{n} 人參與", "{n} jogadores", "{n} 人参加").replace("{n}", event.players)}</small>` : "";
   const me = view.me ? `<p class="wb-me">${text("Tus puntos", "Your points", "你的討伐點", "Seus pontos", "あなたの討伐ポイント")}: <b>${format(view.me.points)}</b>${view.me.rank ? ` · #${view.me.rank}` : ""}</p>` : "";
-  const top = event?.top?.length ? `<ol class="wb-top">${event.top.slice(0, 5).map(row => `<li><b>${escape(row.name)}</b> <small>${escape(jobName(row.job))}</small> <span>${format(row.points)}</span></li>`).join("")}</ol>` : "";
-  return `<p class="wb-head">${head}</p>${bar}${me}${top}`;
+  const rows = list => list.map(row => `<li><b>${escape(row.name)}</b> <small>${escape(jobName(row.job))}</small> <span>${format(row.points)}</span></li>`).join("");
+  const top = event?.top?.length ? `<ol class="wb-top">${rows(event.top.slice(0, 5))}</ol>` : "";
+  // The last finished event (when the current one is not it) and the week's ranking.
+  const last = view.last && view.last.id !== event?.id ? view.last : null;
+  const lastHtml = last ? `<details class="wb-more"><summary>${text("Última caza", "Last hunt", "上一場", "Última caçada", "前回")} · ${new Date(last.startsAt).toLocaleDateString([], { month: "numeric", day: "numeric" })} ${time(last.startsAt)} · ${last.result === "defeated" ? text("Derrotada", "Defeated", "已擊敗", "Derrotada", "撃破") : text("Escapó", "Escaped", "退回巢穴", "Escapou", "逃走")} · ${text("{n} jugadores", "{n} players", "{n} 人", "{n} jogadores", "{n} 人").replace("{n}", last.players)}</summary>`
+    + (last.lastHit ? `<p class="wb-note">${text("Último golpe", "Last hit", "最後一擊", "Último golpe", "とどめ")}: <b>${escape(last.lastHit.name)}</b></p>` : "")
+    + `<ol class="wb-top">${rows(last.top.slice(0, 5))}</ol></details>` : "";
+  const weekHtml = view.week?.length ? `<details class="wb-more"><summary>${text("Clasificación de la semana", "This week's ranking", "本週排行", "Classificação da semana", "今週のランキング")}</summary><ol class="wb-top">${rows(view.week)}</ol></details>` : "";
+  return `<p class="wb-head">${head}</p>${bar}${me}${top}${lastHtml}${weekHtml}`;
 }
 
 // The world boss part of the result screen: this run's points, the player's
@@ -311,7 +322,8 @@ export function worldBossTickerText(state, at, text) {
 
 // The south gate ticker under the quick party button, plus a chat line for each
 // notice. system(line) writes a local system line in the town chat (not posted).
-export function mountWorldBossTicker({ root, system = () => {}, text = (es, en, zh) => zh, subscribe = subscribeWorldBossNews, doc = globalThis.document }) {
+// onEnded() runs when an event ends while the player is here (its results can be claimed).
+export function mountWorldBossTicker({ root, system = () => {}, onEnded = () => {}, text = (es, en, zh) => zh, subscribe = subscribeWorldBossNews, doc = globalThis.document }) {
   const ticker = doc.createElement("div");
   ticker.className = "town-wb-ticker";
   ticker.id = "town-wb-ticker";
@@ -333,9 +345,83 @@ export function mountWorldBossTicker({ root, system = () => {}, text = (es, en, 
       if (notice.type === "open" && state) state = { ...state, active: true, event: { ...state.event, id: notice.event, startsAt: notice.startsAt, endsAt: notice.endsAt, max: notice.max, left: notice.max, result: null } };
       if ((notice.type === "defeated" || notice.type === "escaped") && state?.event)
         state = { ...state, active: false, event: { ...state.event, result: notice.type, endedAt: notice.at, ...notice.type === "defeated" ? { left: 0, lastHit: { name: notice.name, job: notice.job } } : {} } };
+      if (notice.type === "defeated" || notice.type === "escaped") onEnded();
       render();
     },
   });
   const timer = setInterval(render, 1000);
   return { destroy() { clearInterval(timer); news?.close(); ticker.remove(); } };
+}
+
+// ---- Phase three: results and achievements --------------------------------------
+// A finished event's result is claimed once (the event id is the receipt) into
+// the account's world boss record, which the chronicle's achievements read:
+// events taken part in, kills shared, top 10%, first places and last hits.
+export const WORLD_BOSS_CLAIMS_KEPT = 60;
+export function applyWorldBossResults(record, results = []) {
+  const next = { claimed: [], events: 0, wins: 0, top: 0, first: 0, lastHits: 0, best: null, ...record };
+  next.claimed = [...next.claimed];
+  const fresh = [];
+  // Oldest first, so the newest claims are the ones kept.
+  for (const result of [...results].reverse()) {
+    if (!result?.event || next.claimed.includes(result.event)) continue;
+    next.claimed.push(result.event);
+    fresh.push(result);
+    if (result.joined) { next.events++; if (result.result === "defeated") next.wins++; }
+    if (result.top) next.top++;
+    if (result.first) next.first++;
+    if (result.lastHit) next.lastHits++;
+    if (result.rank && (next.best === null || result.rank < next.best)) next.best = result.rank;
+  }
+  if (next.claimed.length > WORLD_BOSS_CLAIMS_KEPT) next.claimed = next.claimed.slice(-WORLD_BOSS_CLAIMS_KEPT);
+  return { record: next, fresh: fresh.reverse() };
+}
+
+// The settlement dialog for newly claimed results, newest first.
+export function worldBossResultsHtml(fresh, text) {
+  const when = at => `${new Date(at).toLocaleDateString([], { month: "numeric", day: "numeric" })} ${hhmm(at)}`;
+  return `<ul class="wb-results">${fresh.map(result => {
+    const marks = [result.first && text("1.º puesto", "1st place", "第 1 名", "1º lugar", "1位"), !result.first && result.top && text("Top 10 %", "Top 10%", "前 10%", "Top 10%", "上位10%"),
+      result.lastHit && text("Último golpe", "Last hit", "最後一擊", "Último golpe", "とどめ")].filter(Boolean);
+    return `<li><b>${when(result.startsAt)}</b> · ${result.result === "defeated" ? text("Derrotada", "Defeated", "全服擊敗", "Derrotada", "撃破") : text("Escapó", "Escaped", "退回巢穴", "Escapou", "逃走")}`
+      + ` · #${result.rank} / ${format(result.players)} · ${format(result.points)} ${text("puntos", "points", "討伐點", "pontos", "ポイント")}`
+      + (marks.length ? ` · <span class="wb-mark">${marks.join(" · ")}</span>` : "")
+      + (result.joined ? "" : `<br><small>${text("Menos de 500 puntos: no cuenta como participación", "Under 500 points: not counted as taking part", "未滿 500 點，不算參與", "Menos de 500 pontos: não conta como participação", "500ポイント未満のため参加扱いにならない")}</small>`)
+      + `</li>`;
+  }).join("")}</ul>`;
+}
+
+// ---- Guest mailbox letters -------------------------------------------------------
+// Each newly claimed result becomes a letter for the south gate postman
+// (standalone-mailbox.js), instead of a dialog. Title, body and sender are kept in
+// Spanish, English and Chinese, the languages letters carry; the achievements
+// the claim completed (names already in the player's language) go in the newest one.
+export function worldBossLetters(fresh, unlocked = []) {
+  const when = at => `${new Date(at).toLocaleDateString([], { month: "numeric", day: "numeric" })} ${hhmm(at)}`;
+  const versions = build => ({ es: build(0), en: build(1), zh: build(2) });
+  return fresh.map((result, index) => {
+    const t = (...texts) => i => texts[i];
+    const lines = i => {
+      const pick = (...texts) => texts[i], colon = pick(": ", ": ", "：");
+      const marks = [result.first && pick("1.º puesto", "1st place", "第 1 名"), !result.first && result.top && pick("Top 10 %", "Top 10%", "前 10%"),
+        result.lastHit && pick("Último golpe", "Last hit", "最後一擊")].filter(Boolean);
+      const out = [
+        pick("Caza de Maya (empezó el {t})", "Maya hunt (started {t})", "蟻后討伐（{t} 開始）").replace("{t}", when(result.startsAt)),
+        pick("Resultado", "Result", "結果") + colon + (result.result === "defeated" ? pick("derrotada por todos", "defeated by everyone", "全服擊敗") : pick("volvió al fondo del nido", "retreated into the nest", "蟻后退回巢穴深處")),
+        pick("Tu puesto", "Your rank", "你的名次") + colon + "#" + result.rank + " / " + format(result.players),
+        pick("Puntos", "Points", "討伐點") + colon + format(result.points),
+      ];
+      if (marks.length) out.push(marks.join(" · "));
+      if (!result.joined) out.push(pick("Menos de 500 puntos: no cuenta como participación.", "Under 500 points: not counted as taking part.", "未滿 500 點，不算參與。"));
+      if (index === 0 && unlocked.length) out.push("", pick("Logros nuevos", "New achievements", "新成就") + colon + unlocked.join(" · "),
+        pick("Míralos con el Cronista de hazañas.", "See them with the Feats Chronicler.", "到事蹟記錄者查看。"));
+      return out.join("\n");
+    };
+    return {
+      key: `world-boss:${result.event}`, kind: "notice",
+      from: versions(t("Guardia del nido", "Nest Guard", "蟻穴守衛")),
+      title: versions(t("Resultado de la caza de Maya", "Maya hunt results", "世界王結算")),
+      body: versions(lines),
+    };
+  });
 }

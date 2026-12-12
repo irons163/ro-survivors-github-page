@@ -20,6 +20,9 @@ export const TOWN_GATE_DX = -4.5;
 export const TOWN_PLAZA_LAYOUT = Object.freeze({
   event: { x: 0, y: -15, dir: 0 },
   festival: { x: 7, y: -18, dir: 1 },
+  // The postman, for the guest mailbox (world boss results), mirrors the festival
+  // host on the west side of the gate.
+  postman: { x: -7, y: -18, dir: 7 },
   chronicle: { x: -4, y: -15, dir: 7 },
   captain: { x: 4, y: -15, dir: 0 },
   petkeeper: { x: -9, y: -14, dir: 7 },

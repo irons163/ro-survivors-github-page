@@ -17,6 +17,8 @@ import {
 // 2026-12-11 12:30 Taiwan time is 04:30 UTC.
 const NOON = Date.UTC(2026, 11, 11, 4, 30);
 const PID = "player-aaaaaaaaaaaa", OTHER = "player-bbbbbbbbbbbb", KEY = `anon:${PID}`;
+// A player's standing without the results they can claim (tested on their own).
+const mine = me => { const { results, ...rest } = me ?? {}; return rest; };
 // A report as the service sees it, after the HTTP layer resolved the player key.
 const report = (id, run, seq, points, name = "測試") => ({ key: `anon:${id}`, name, job: "knight", run, seq, points });
 const ask = (id, run, seq, points, name = "測試") => ({ kind: "anon", id, name, job: "knight", run, seq, points });
@@ -61,9 +63,9 @@ test("reports take points off one shared pool, once per sequence number, within 
   assert.equal(boss.report(report(PID, "run-0001", 3, 1e6)).accepted, 5 * WORLD_BOSS_MAX_POINTS_PER_SEC);
   boss.report(report(OTHER, "run-0002", 1, 200, "第二"));
   const view = boss.view(KEY);
-  const mine = WORLD_BOSS_RESERVE + 5 * WORLD_BOSS_MAX_POINTS_PER_SEC;
-  assert.equal(view.event.left, 50000 - mine - 200);
-  assert.deepEqual(view.me, { points: mine, pooled: mine, rank: 1 });
+  const own = WORLD_BOSS_RESERVE + 5 * WORLD_BOSS_MAX_POINTS_PER_SEC;
+  assert.equal(view.event.left, 50000 - own - 200);
+  assert.deepEqual(mine(view.me), { points: own, pooled: own, rank: 1 });
   assert.deepEqual(view.event.top.map(row => row.name), ["測試", "第二"]);
   assert.equal(view.event.players, 2);
   assert.equal(view.event.phase, worldBossPhase(view.event.share));
@@ -91,7 +93,7 @@ test("beyond a tenth of the pool a player's points rank in full but take a quart
   const result = boss.report(report(PID, "run-0001", 1, 800));
   const ceiling = 5000 * WORLD_BOSS_PLAYER_SHARE;
   assert.deepEqual(result, { accepted: 800, pooled: ceiling + (800 - ceiling) * WORLD_BOSS_OVERFLOW_RATE, reason: "ceiling" });
-  assert.deepEqual(boss.view(KEY).me, { points: 800, pooled: 575, rank: 1 });
+  assert.deepEqual(mine(boss.view(KEY).me), { points: 800, pooled: 575, rank: 1 });
   assert.equal(boss.view().event.left, 5000 - 575);
 });
 
@@ -122,13 +124,13 @@ test("an event that runs out of time ends with the queen escaping, and the next 
   const view = boss.view(KEY);
   assert.equal(view.active, false);
   assert.equal(view.event.result, "escaped");
-  assert.deepEqual(view.me, { points: 500, pooled: 500, rank: 1 });
+  assert.deepEqual(mine(view.me), { points: 500, pooled: 500, rank: 1 });
   assert.equal(boss.pool, 8000);
   at = NOON + 8.5 * 36e5 + 1000;
   const evening = boss.view(KEY);
   assert.equal(evening.active, true);
   assert.equal(evening.event.max, 8000);
-  assert.deepEqual(evening.me, { points: 0, pooled: 0, rank: null });
+  assert.deepEqual(mine(evening.me), { points: 0, pooled: 0, rank: null });
 });
 
 test("an anonymous player linked to an account keeps their points, and the old id counts for the account", () => {
@@ -137,7 +139,7 @@ test("an anonymous player linked to an account keeps their points, and the old i
   boss.report(report(PID, "run-0001", 1, 300));
   boss.report({ ...report(PID, "run-0009", 1, 200), key: "account:42" });
   assert.equal(boss.link(KEY, "account:42"), true);
-  assert.deepEqual(boss.view("account:42").me, { points: 500, pooled: 500, rank: 1 });
+  assert.deepEqual(mine(boss.view("account:42").me), { points: 500, pooled: 500, rank: 1 });
   assert.equal(boss.view().event.players, 1);
   at += 5000;
   assert.equal(boss.report(report(PID, "run-0010", 1, 100)).accepted, 100);
@@ -159,7 +161,7 @@ test("the snapshot restores the event, pool, players and links after a restart",
     at += 5000;
     const second = createWorldBoss({ now: () => at, firstPool: 50000, file });
     assert.equal(second.view(KEY).event.left, 49600);
-    assert.deepEqual(second.view(KEY).me, { points: 400, pooled: 400, rank: 1 });
+    assert.deepEqual(mine(second.view(KEY).me), { points: 400, pooled: 400, rank: 1 });
     // The same report number from before the restart still counts once.
     assert.equal(second.report(report(PID, "run-0001", 1, 400)).accepted, 0);
     second.report({ ...report("someone-else-00000", "run-0002", 1, 50) });
@@ -196,7 +198,7 @@ test("the battle service answers world boss status and reports over HTTP", async
     assert.equal(answer.headers.get("access-control-allow-origin"), "http://127.0.0.1:8765");
     const view = await answer.json();
     assert.deepEqual(view.report, { accepted: 250, pooled: 250, reason: "ok" });
-    assert.deepEqual(view.me, { points: 250, pooled: 250, rank: 1 });
+    assert.deepEqual(mine(view.me), { points: 250, pooled: 250, rank: 1 });
     assert.equal((await post({ kind: "anon", id: "bad" })).status, 400);
     // Account ids are a valid format but need a login this service does not have yet.
     assert.equal((await post({ kind: "account", id: PID, name: "測試" })).status, 401);
@@ -493,4 +495,189 @@ test("the south gate ticker and chat lines read the stream", async () => {
   assert.equal(worldBossNoticeText({ type: "open" }, zh), "世界王蟻后出現了！到特殊副本參加討伐！");
   assert.equal(worldBossNoticeText({ type: "phase", phase: 3 }, zh), "全服蟻后進入狂怒！");
   assert.equal(worldBossNoticeText({ type: "defeated", name: "甲" }, zh), "甲 給了最後一擊，蟻后倒下了！");
+});
+
+test("each finished event is settled: ranks, points, top 10%, first place and the last hit, kept for a week and across restarts", () => {
+  const folder = mkdtempSync(join(tmpdir(), "world-boss-history-")), file = join(folder, "state.json");
+  try {
+    let at = NOON + 6e4;
+    const boss = createWorldBoss({ now: () => at, firstPool: 3000, file });
+    // Eleven players; the twelfth report empties the pool, so P11 lands the last hit.
+    for (let i = 0; i < 12 && !boss.view().event.result; i++)
+      boss.report(report(`player-${String(i).padStart(14, "0")}`, `run-set-${i}`, 1, i === 0 ? 1000 : 400 + i, `P${i}`));
+    const event = boss.view().event;
+    assert.equal(event.result, "defeated");
+    const results = id => boss.view(`anon:${id}`).me.results;
+    const first = results("player-00000000000000")[0];
+    assert.deepEqual({ ...first, startsAt: undefined }, { event: event.id, startsAt: undefined, result: "defeated", rank: 1, players: event.players, points: 1000, joined: true, top: true, first: true, lastHit: false });
+    const last = boss.view().last;
+    assert.equal(last.id, event.id);
+    assert.equal(last.lastHit.name, event.lastHit.name);
+    assert.equal(last.top[0].name, "P0");
+    assert.equal("results" in last || "lastHitKey" in last, false, "keys and all results stay private");
+    const hitter = Number(event.lastHit.name.slice(1)), mineLast = results(`player-${String(hitter).padStart(14, "0")}`)[0];
+    assert.equal(mineLast.lastHit, true);
+    assert.equal(mineLast.joined, false, "under 500 points is not taking part");
+    assert.deepEqual(results("nobody-0000000000000"), []);
+    assert.equal(boss.view().week[0].name, "P0");
+    boss.save();
+    // After a restart the results are still there; the next evening's event adds to the week.
+    at = NOON + 8.5 * 36e5 + 6e4;
+    const again = createWorldBoss({ now: () => at, firstPool: 3000, file });
+    assert.equal(again.view("anon:player-00000000000000").me.results[0].event, event.id);
+    again.report(report("player-00000000000003", "run-evening", 1, 900, "P3"));
+    at = NOON + 9.5 * 36e5 + 6e4; again.tick();
+    const week = again.view().week;
+    assert.deepEqual(week.slice(0, 2).map(row => [row.name, row.points, row.events]), [["P3", 403 + 900, 2], ["P0", 1000, 1]]);
+    // A week later the old event drops out of the week's ranking.
+    at = NOON + 8 * 864e5;
+    assert.equal(again.view().week.some(row => row.name === "P0"), false);
+  } finally { rmSync(folder, { recursive: true, force: true }); }
+});
+
+test("results are claimed once per event into the account record, and the panel shows the last hunt and the week", async () => {
+  const { applyWorldBossResults, worldBossResultsHtml } = await import("../ro-survivors-frontend-2026-12-02/standalone-world-boss.js");
+  const zh = (es, en, text) => text;
+  const results = [
+    { event: "b", startsAt: NOON + 8.5 * 36e5, result: "defeated", rank: 1, players: 40, points: 2400, joined: true, top: true, first: true, lastHit: true },
+    { event: "a", startsAt: NOON, result: "escaped", rank: 12, players: 40, points: 300, joined: false, top: false, first: false, lastHit: false },
+  ];
+  const once = applyWorldBossResults({}, results);
+  assert.deepEqual(once.record, { claimed: ["a", "b"], events: 1, wins: 1, top: 1, first: 1, lastHits: 1, best: 1 });
+  assert.deepEqual(once.fresh.map(result => result.event), ["b", "a"]);
+  const twice = applyWorldBossResults(once.record, results);
+  assert.deepEqual(twice, { record: once.record, fresh: [] });
+  const html = worldBossResultsHtml(once.fresh, zh);
+  assert.match(html, /#1 \/ 40 · 2,400 討伐點 · <span class="wb-mark">第 1 名 · 最後一擊<\/span>/);
+  assert.match(html, /#12 \/ 40 · 300 討伐點<br><small>未滿 500 點，不算參與<\/small>/);
+  const view = { active: false, now: NOON + 9 * 36e5, next: NOON + 24 * 36e5, event: { id: "b", result: "defeated", share: 0, left: 0, max: 1000, players: 40, top: [], lastHit: { name: "甲" } },
+    last: { id: "a", startsAt: NOON, result: "escaped", players: 40, lastHit: null, top: [{ name: "乙", job: "knight", points: 300 }] },
+    week: [{ name: "甲", job: "knight", points: 2400, events: 1 }], me: null };
+  const panel = worldBossPanelHtml(view, { text: zh, escape: value => value });
+  assert.match(panel, /上一場 · .+ · 退回巢穴 · 40 人/);
+  assert.match(panel, /本週排行<\/summary><ol class="wb-top"><li><b>甲<\/b>/);
+  // The current event is not repeated as the last one.
+  assert.doesNotMatch(worldBossPanelHtml({ ...view, last: { ...view.last, id: "b" } }, { text: zh, escape: value => value }), /上一場/);
+});
+
+test("appearance points every 30 minutes: a queen appears unless one lives, lives at most a day, and the next pool follows how long she lived", async () => {
+  const { worldBossPoint, nextPointWorldBossPool } = await import("../ro-survivors-frontend-2026-12-02/standalone-world-boss-protocol.js");
+  // 20:10 Taiwan time: the 20:00 point has no queen yet, so she appears at once.
+  const T = Date.UTC(2026, 11, 11, 12, 10);
+  assert.deepEqual(worldBossPoint(T), { start: T - 10 * 6e4, next: T + 20 * 6e4 });
+  let at = T;
+  const boss = createWorldBoss({ now: () => at, every: 30, firstPool: 3000 });
+  const heard = [];
+  boss.subscribe((type, data) => heard.push(type === "feed" ? data.type : `${type}:${data.event}`));
+  let view = boss.view();
+  assert.equal(view.active, true);
+  assert.equal(view.event.id, "202612112000");
+  assert.equal(view.event.endsAt, T - 10 * 6e4 + 864e5);
+  assert.equal(view.next, null, "no next appearance while she lives");
+  // 21:00 and 21:30 pass while she lives: skipped, the same queen stays.
+  at = T + 80 * 6e4;
+  assert.equal(boss.view().event.id, "202612112000");
+  // Killed at 21:35: the next one waits for 22:00, announced at 21:50.
+  at = T + 85 * 6e4;
+  for (let i = 0; i < 12 && !boss.view().event.result; i++) boss.report(report(`player-${String(i).padStart(14, "0")}`, `run-pt-${i}`, 1, 1000, `P${i}`));
+  view = boss.view();
+  assert.equal(view.event.result, "defeated");
+  assert.equal(view.next, T + 110 * 6e4);
+  // Lived 95 minutes: neither quick nor slow, so the same pool.
+  assert.equal(boss.pool, 3000);
+  at = T + 99 * 6e4; boss.tick();
+  assert.ok(!heard.includes("soon:202612112200"));
+  at = T + 100 * 6e4; boss.tick();
+  assert.ok(heard.includes("soon:202612112200"));
+  at = T + 110 * 6e4;
+  view = boss.view();
+  assert.equal(view.event.id, "202612112200");
+  assert.equal(view.event.result, null);
+  // Nobody fights her for a day: she escapes at 22:00. That point was still hers, so the
+  // next one comes at 22:30, at half strength.
+  at = T + 110 * 6e4 + 864e5 + 6e4;
+  view = boss.view();
+  assert.equal(view.event.result, "escaped");
+  assert.equal(view.next, T + 140 * 6e4 + 864e5);
+  at = T + 140 * 6e4 + 864e5 + 6e4;
+  view = boss.view();
+  assert.equal(view.event.id, "202612122230");
+  assert.equal(view.event.max, 1500);
+  assert.equal(boss.view(KEY).me.results.length, 0);
+  assert.deepEqual(heard.filter(entry => entry.startsWith("open")), ["open:202612112000", "open:202612112200", "open:202612122230"]);
+  assert.ok(heard.includes("escaped"));
+  // How long she lived sets the next pool: quick, ordinary, slow, unfinished.
+  assert.equal(nextPointWorldBossPool(10000, { result: "defeated", minutes: 25, share: 0 }), 12500);
+  assert.equal(nextPointWorldBossPool(10000, { result: "defeated", minutes: 120, share: 0 }), 10000);
+  assert.equal(nextPointWorldBossPool(10000, { result: "defeated", minutes: 400, share: 0 }), 9000);
+  assert.equal(nextPointWorldBossPool(10000, { result: "escaped", minutes: 1440, share: .3 }), 7000);
+  assert.equal(nextPointWorldBossPool(10000, { result: "escaped", minutes: 1440, share: .9 }), 5000);
+  // Settings that cannot split a day are refused.
+  assert.throws(() => createWorldBoss({ every: 7 }), RangeError);
+  assert.throws(() => createWorldBoss({ every: 30, lifetime: 10 }), RangeError);
+});
+
+test("countdowns show hours once a queen has more than an hour left", async () => {
+  const { worldBossTickerText } = await import("../ro-survivors-frontend-2026-12-02/standalone-world-boss.js");
+  const zh = (es, en, text) => text, at = NOON;
+  const state = { now: at, active: true, next: null, event: { id: "e", endsAt: at + 23 * 36e5 + 5 * 6e4 + 9e3, max: 1000, left: 1000, result: null } };
+  assert.equal(worldBossTickerText(state, at, zh), "世界王蟻后出現中！ 100% · 23:05:09 · 到特殊副本參加");
+  assert.match(worldBossTickerText({ ...state, event: { ...state.event, endsAt: at + 59 * 6e4 } }, at, zh), / · 59:00 · /);
+});
+
+test("settlements stay for 14 days, however many events there were", () => {
+  let at = NOON + 6e4;
+  const boss = createWorldBoss({ now: () => at, every: 30, lifetime: 30, firstPool: 1000 });
+  // Queens that live 30 minutes and are never finished: the point she leaves at is
+  // still hers, so one queen an hour, 24 events a day, for 15 days.
+  for (let i = 0; i < 15 * 48; i++) { boss.report(report(PID, `run-hist-${i}`, 1, 10)); at += 30 * 6e4; boss.tick(); }
+  const results = boss.view(KEY).me.results;
+  // Every event of the last 14 days is still claimable (not just the last 14 events).
+  assert.ok(results.length >= 14 * 24 - 1 && results.length <= 14 * 24 + 1, results.length);
+  // Old ones go when an event ends, so the oldest can be up to one event past the line.
+  assert.ok(results.every(result => at - result.startsAt <= 14 * 864e5 + 90 * 6e4));
+});
+
+test("the guest mailbox keeps world boss letters once each, newest first", async () => {
+  const { createLocalMailbox, MAILBOX_KEPT } = await import("../ro-survivors-frontend-2026-12-02/standalone-mailbox.js");
+  const { worldBossLetters } = await import("../ro-survivors-frontend-2026-12-02/standalone-world-boss.js");
+  const store = new Map(), storage = { getItem: key => store.get(key) ?? null, setItem: (key, value) => store.set(key, value) };
+  const box = createLocalMailbox(storage, () => 1000);
+  const result = { event: "202612121100", startsAt: NOON, result: "defeated", rank: 2, players: 9, points: 4100, joined: true, top: true, first: false, lastHit: true };
+  const letters = worldBossLetters([result, { ...result, event: "202612121030", rank: 1, first: true, lastHit: false }], ["蟻穴遠征"]);
+  assert.equal(letters[0].key, "world-boss:202612121100");
+  assert.equal(letters[0].title.zh, "世界王結算");
+  assert.match(letters[0].body.zh, /結果：全服擊敗/);
+  assert.match(letters[0].body.zh, /你的名次：#2 \/ 9/);
+  assert.match(letters[0].body.zh, /前 10% · 最後一擊/);
+  assert.match(letters[0].body.zh, /新成就：蟻穴遠征/);
+  assert.doesNotMatch(letters[1].body.zh, /新成就/, "achievements go in the newest letter only");
+  assert.match(letters[1].body.en, /1st place/);
+  assert.equal(box.add(letters), 2);
+  assert.equal(box.add(letters), 0, "a settlement is delivered once");
+  assert.equal(box.unread(), 2);
+  let view = await box.load();
+  // Results come newest first and stay in that order, on top of older letters.
+  assert.deepEqual(view.mail.map(letter => letter.key), ["world-boss:202612121100", "world-boss:202612121030"]);
+  assert.ok(view.mail.every(letter => Number.isSafeInteger(letter.id) && letter.at === 1000 && !letter.read && !letter.attach));
+  await box.markRead();
+  assert.equal(box.unread(), 0);
+  view = await box.remove(view.mail[0].id);
+  assert.equal(view.mail.length, 1);
+  await assert.rejects(box.claim(1));
+  for (let i = 0; i < MAILBOX_KEPT + 5; i++) box.add([{ key: `k-${i}`, title: { es: "x" }, body: { es: "y" } }]);
+  assert.equal((await box.load()).mail.length, MAILBOX_KEPT);
+  // A broken store starts empty.
+  store.set("ro-survivors.mailbox.v1", "{");
+  assert.deepEqual((await createLocalMailbox(storage).load()).mail, []);
+});
+
+test("in the single-player game the postman stands only at the south gate and reads the guest mailbox", () => {
+  const main = readFileSync(new URL("../ro-survivors-frontend-2026-12-02/build/main-B5fPZH1M.js", import.meta.url), "utf8");
+  assert.match(main, /!e\.dev&&!isStandaloneGame\(\)\)\{const l=ce;ce\.addNpc\("postman"/);
+  assert.match(main, /\{ id:"postman", sheet:"npc_postman", name:d\("Cartero"\), action:d\("Mirar el correo"\), alert:\(\) => guestMailbox\.unread\(\) > 0,/);
+  assert.match(main, /"npc_lantern_girl","npc_postman"\];/);
+  assert.match(main, /function C9\(a,src=serverMailbox\)\{/);
+  assert.match(main, /if\(guestMailbox\.add\(worldBossLetters\(fresh,unlocked\.map\(x=>d\(x\.name\)\)\)\)\)ce\?\.setNpcAlert\?\.\("postman",!0\);/);
+  assert.doesNotMatch(main, /worldBossResultsHtml\(fresh,S\)/, "results arrive as letters, not a dialog");
 });

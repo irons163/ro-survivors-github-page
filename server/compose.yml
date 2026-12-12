@@ -9,7 +9,11 @@ services:
       MAX_ROOMS: ${MAX_ROOMS:-32}
       # World boss (server/world-boss.mjs): WORLD_BOSS=off disables it.
       WORLD_BOSS: ${WORLD_BOSS:-on}
-      WORLD_BOSS_TIMES: ${WORLD_BOSS_TIMES:-12:30,21:00}
+      # A queen can appear every WORLD_BOSS_EVERY minutes and lives at most a day;
+      # setting WORLD_BOSS_TIMES switches to fixed daily windows instead.
+      WORLD_BOSS_EVERY: ${WORLD_BOSS_EVERY:-30}
+      WORLD_BOSS_LIFETIME_MINUTES: ${WORLD_BOSS_LIFETIME_MINUTES:-1440}
+      WORLD_BOSS_TIMES: ${WORLD_BOSS_TIMES:-}
       WORLD_BOSS_MINUTES: ${WORLD_BOSS_MINUTES:-60}
       WORLD_BOSS_FILE: /data/world-boss.json
     ports:

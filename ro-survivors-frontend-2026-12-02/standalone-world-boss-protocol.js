@@ -35,6 +35,30 @@ export const WORLD_BOSS_NOTICE_MINUTES = 10;
 export const WORLD_BOSS_NOTICES = Object.freeze(["phase", "low", "defeated", "escaped"]);
 // The stream's state is sent at most this often, and only when it changed.
 export const WORLD_BOSS_STREAM_SECS = 5;
+// Phase three, rewards that resetting an anonymous id cannot farm: each finished
+// event is kept (see WORLD_BOSS_HISTORY_DAYS) with every player's rank and points; a
+// player claims their results once per event (the event id is the receipt) for
+// achievements, and the panel shows the last event and the week's ranking.
+// Settlements are kept by time, not by count: a queen can appear every half hour,
+// so "the last 14 events" could be a few hours. Kept for WORLD_BOSS_HISTORY_DAYS
+// (two weeks to come back and claim), at most WORLD_BOSS_HISTORY_MAX events.
+export const WORLD_BOSS_HISTORY_DAYS = 14;
+export const WORLD_BOSS_HISTORY_MAX = 1000;
+export const WORLD_BOSS_WEEK_DAYS = 7;
+// An event counts as taken part in from this many points; the top share of
+// the ranking (at least one player) is the "top 10%".
+export const WORLD_BOSS_JOIN_POINTS = 500;
+export const WORLD_BOSS_TOP_SHARE = .1;
+
+// What a finished event gave one player.
+export function worldBossResultTier({ rank, players, points }) {
+  return {
+    joined: points >= WORLD_BOSS_JOIN_POINTS,
+    top: rank >= 1 && rank <= Math.max(1, Math.ceil(players * WORLD_BOSS_TOP_SHARE)),
+    first: rank === 1,
+  };
+}
+
 // The shared pool is announced once when it drops to this share.
 export const WORLD_BOSS_LOW_SHARE = .1;
 // Burrows one report may claim; each needs a full bar of damage, so a couple per
@@ -93,6 +117,30 @@ export function nextWorldBossPool(pool, { result, minutes, share }, length = WOR
   let next = pool;
   if (result === "defeated" && minutes <= length / 2) next = pool * 1.25;
   else if (result === "escaped") next = pool * Math.max(.8, 1 - share);
+  return Math.max(1000, Math.round(next / 100) * 100);
+}
+
+// The production schedule: an appearance point every WORLD_BOSS_DEFAULT_EVERY
+// minutes (on the hour and half past). At a point the queen appears unless one is
+// still alive: then the point is skipped and she stays. A queen leaves after at most
+// WORLD_BOSS_LIFETIME_MINUTES. (The timed windows below remain for other settings.)
+export const WORLD_BOSS_DEFAULT_EVERY = 30;
+export const WORLD_BOSS_LIFETIME_MINUTES = 24 * 60;
+
+// Appearance points: the one at or before `at` and the next, `every` minutes apart.
+export function worldBossPoint(at, every = WORLD_BOSS_DEFAULT_EVERY) {
+  const length = every * 6e4, start = Math.floor(at / length) * length;
+  return { start, next: start + length };
+}
+
+// The next queen's pool under the appearance-point schedule follows how long the
+// last one lived: killed within half an hour she comes back a quarter stronger, after
+// six hours a tenth weaker, and a queen nobody finished in a day comes back weaker by
+// the share she had left (at most by half).
+export function nextPointWorldBossPool(pool, { result, minutes, share }) {
+  let next = pool;
+  if (result === "defeated") next = minutes <= 30 ? pool * 1.25 : minutes > 360 ? pool * .9 : pool;
+  else if (result === "escaped") next = pool * Math.max(.5, 1 - share);
   return Math.max(1000, Math.round(next / 100) * 100);
 }
 

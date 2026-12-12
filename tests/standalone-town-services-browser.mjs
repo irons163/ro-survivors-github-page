@@ -34,7 +34,7 @@ const PANELS={
   vendor:['#shop','#shop-close'],armory:['#npc-dialog','#npc-options button:last-child'],smith:['#smith','#smith-close'],
   jeweler:['#jeweler','#jw-close'],chronicle:['#chronicle','#chr-close'],petkeeper:['#petkeeper','#pk-close'],
   presets:['#presets','#ps-close'],stylist:['#stylist','#st-close'],librarian:['#wiki','#wk-close'],
-  festival:['#festival','#festival-close'],event:['#special-dungeons','#sd-close'],
+  festival:['#festival','#festival-close'],event:['#special-dungeons','#sd-close'],postman:['#mailbox','#mb-close'],
 };
 // The battle NPCs start their stage from here and their settlement comes back here.
 const BATTLES={festival:['#festival','#festival-play'],event:['#special-dungeons','#sd-go']};
@@ -50,6 +50,9 @@ try{
   await page.route('**/standalone-town-config.json',route=>route.fulfill({json:town}));
   await page.route(url,async route=>{const response=await route.fetch(),headers={...response.headers()};headers['content-security-policy']=headers['content-security-policy'].replace("connect-src 'self'",`connect-src 'self' ${bus.address}`);await route.fulfill({response,headers});});
   await page.goto(url);await page.waitForFunction(()=>window.__servicesTest&&!document.querySelector('#sp-play').disabled,null,{timeout:120000});
+  // A world boss settlement waiting in the guest mailbox (standalone-mailbox.js).
+  await page.evaluate(()=>localStorage.setItem('ro-survivors.mailbox.v1',JSON.stringify({seq:1,mail:[{id:1,key:'world-boss:202612121100',kind:'notice',read:false,at:Date.now(),
+    from:{es:'Guardia del nido',en:'Nest Guard',zh:'蟻穴守衛'},title:{es:'Resultado de la caza de Maya',en:'Maya hunt results',zh:'世界王結算'},body:{es:'Puntos: 4100',en:'Points: 4100',zh:'討伐點：4100'}}]})));
   await page.locator('#sp-play').click();await page.locator('#charselect:not(.hidden)').waitFor();await page.evaluate(()=>window.__servicesTest.make('南門服務測試'));await page.locator('#btn-town').click();
   await page.locator('#south-gate-town[data-connection="online"]').waitFor({timeout:60000});await page.locator('#loading').waitFor({state:'hidden'});
   await page.locator('[data-town-service]').first().waitFor();
@@ -63,12 +66,16 @@ try{
   }
   await page.evaluate(([arrival,eventY])=>window.__servicesTest.arrive(0,0,arrival,eventY),[TOWN_ARRIVAL,TOWN_PLAZA_LAYOUT.event.y]);await page.waitForTimeout(300);
   report.npcs=await page.evaluate(()=>window.__servicesTest.npcs());
-  assert.deepEqual(report.npcs.map(npc=>npc.id).sort(),['armory','captain','chronicle','event','festival','jeweler','librarian','petkeeper','presets','smith','stylist','vendor']);
+  assert.deepEqual(report.npcs.map(npc=>npc.id).sort(),['armory','captain','chronicle','event','festival','jeweler','librarian','petkeeper','postman','presets','smith','stylist','vendor']);
   // East and west arcs mirror each other across the gate path.
   const at=Object.fromEntries(report.npcs.map(npc=>[npc.id,npc])),axis=(at.chronicle.x+at.captain.x)/2;
   for(const [west,east]of [['chronicle','captain'],['petkeeper','smith'],['stylist','jeweler'],['presets','vendor'],['librarian','armory']]){
     assert.ok(Math.abs((axis-at[west].x)-(at[east].x-axis))<1&&Math.abs(at[west].y-at[east].y)<1,`${west} mirrors ${east}`);
   }
+  // The postman stands left of the gate entrance, across from the festival host; an unread letter shows his alert.
+  assert.ok(Math.abs((axis-at.postman.x)-(at.festival.x-axis))<40&&Math.abs(at.postman.y-at.festival.y)<40,'postman mirrors the festival host');
+  report.postmanAlert=await page.evaluate(()=>!!window.__servicesTest.lobby().npcs.find(npc=>npc.id==='postman').label.querySelector('.npc-alert'));
+  assert.equal(report.postmanAlert,true,'an unread letter shows the postman alert');
   assert.equal(await page.locator('#south-gate-town').getAttribute('data-players'),'1','NPCs are scenery, not players');
   await page.screenshot({path:fileURLToPath(new URL('south-gate-services.png',results)),animations:'disabled'});
   for(const [id,[panel,close]]of Object.entries(PANELS)){
@@ -76,11 +83,19 @@ try{
     await page.locator(`[data-town-service="${id}"]`).click();
     await page.locator(`${panel}:not(.hidden)`).waitFor({timeout:20000});
     if(id==='armory')assert.ok((await page.locator('#npc-dialog .ro-title').textContent()).length>0);
+    if(id==='postman'){
+      // The guest mailbox: the world boss letter, from the Nest Guard; reading it clears the alert on close.
+      await page.locator('#mb-list .mb-row').first().waitFor();
+      report.letter={list:await page.locator('#mb-list').textContent(),meta:await page.locator('#mb-read .mb-meta').textContent(),body:await page.locator('#mb-read .mb-body').textContent()};
+      assert.ok(report.letter.list.includes('世界王結算')&&report.letter.meta.includes('蟻穴守衛')&&report.letter.body.includes('討伐點：4100'),JSON.stringify(report.letter));
+    }
     await page.screenshot({path:fileURLToPath(new URL(`panel-${id}.png`,results)),animations:'disabled'});
     await page.locator(close).click();await page.locator(panel).waitFor({state:'hidden'});
     assert.equal(await page.evaluate(()=>!!document.querySelector('#south-gate-town[data-connection="online"]')),true,`${id} keeps the south gate open`);
     report.opened.push(id);
   }
+  report.postmanAlertAfter=await page.evaluate(()=>!!window.__servicesTest.lobby().npcs.find(npc=>npc.id==='postman').label.querySelector('.npc-alert'));
+  assert.equal(report.postmanAlertAfter,false,'reading the mail clears the postman alert');
   for(const [id,[panel,go]]of Object.entries(BATTLES)){
     await page.evaluate(id=>window.__servicesTest.near(id),id);await page.waitForTimeout(150);
     await page.locator(`[data-town-service="${id}"]`).click();await page.locator(`${panel}:not(.hidden)`).waitFor({timeout:20000});
