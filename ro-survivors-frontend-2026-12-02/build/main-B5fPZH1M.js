@@ -1367,19 +1367,9 @@ function pickGlastAdvancement(character, next) {
     onPick: () => resolve(next.id),
   }));
 }
-function glastWaterFlask() {
-  return glastProp(9, 12, context => {
-    context.fillStyle = "#9d8963";
-    context.fillRect(3, 0, 3, 4);
-    context.fillStyle = "#93d5e0";
-    context.fillRect(1, 4, 7, 7);
-    context.fillStyle = "#d4eef1";
-    context.fillRect(2, 4, 2, 5);
-  });
-}
 const GlastHeimStory = createGlastHeimStory(kA, {
   text: glastText, cell: me, actor: (...args) => new Cc(...args),
-  flag: glastFlag, flask: glastWaterFlask, sound: name => H.play(name, 0.7),
+  flag: glastFlag, sound: name => H.play(name, 0.7),
   enterThrone: enterGlastEpilogue, pick: pickGlastAdvancement,
   glow: game => {
     H.play("ef_blessing", 0.8);

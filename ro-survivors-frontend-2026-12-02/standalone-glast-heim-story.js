@@ -28,10 +28,10 @@ export function glastStoryCleared(character) {
 }
 
 const GLAST_PRINCESS_SPRITE = "npc_princess_traveler";
-export const GLAST_STORY_SPRITES = ["orc_lady", GLAST_PRINCESS_SPRITE, "npc_princess", "khalitzburg"];
+export const GLAST_STORY_SPRITES = [GLAST_PRINCESS_SPRITE, "npc_princess", "khalitzburg"];
 export const GLAST_EPILOGUE_MAP = "prt_throne";
 
-export function createGlastHeimStory(Base, { text, cell, actor, flag, flask, sound, enterThrone, pick, glow }) {
+export function createGlastHeimStory(Base, { text, cell, actor, flag, sound, enterThrone, pick, glow }) {
   return class GlastHeimStory extends Base {
     phase = "arrival";
     actors = [];
@@ -42,9 +42,10 @@ export function createGlastHeimStory(Base, { text, cell, actor, flag, flask, sou
     constructor(game, { resumed, character, assets }) {
       super(game);
       this.character = character;
-      // All staging positions sit on the south approach to the graveyard.
+      this.approach = cell(150, 272);
       this.entry = cell(150, 244);
       this.prison = cell(146, 219);
+      this.shelter = cell(148, 233);
       this.exit = cell(149, 239);
       this.speakers = {
         lain: { name: "Lain", color: "#e68baa", actor: () => this.lain },
@@ -84,10 +85,14 @@ export function createGlastHeimStory(Base, { text, cell, actor, flag, flask, sou
       return member;
     }
 
-    addPrisoners() {
-      this.girl = this.npc("orc_lady", this.prison.x - 24, this.prison.y, this.prison.x, this.prison.y + 36, 0.78);
-      this.princess = this.npc(GLAST_PRINCESS_SPRITE, this.prison.x + 24, this.prison.y, this.prison.x, this.prison.y + 36);
-      this.actors.push(this.girl, this.princess);
+    addPrincess(at) {
+      this.princess = this.npc(GLAST_PRINCESS_SPRITE, at.x, at.y, at.x + 32, at.y + 60);
+      this.actors.push(this.princess);
+    }
+
+    placeActor(member, at, face) {
+      [member.p.x, member.p.y] = this.walkable(at.x, at.y);
+      member.face(face.x, face.y);
     }
 
     addProp(view, at) {
@@ -114,66 +119,79 @@ export function createGlastHeimStory(Base, { text, cell, actor, flag, flask, sou
     async opening() {
       this.begin();
       await this.blackout(1, 0);
-      this.placePlayer(this.entry, this.prison);
-      this.lain = this.addActor("lain", "gunslinger", cell(144, 225));
-      this.haru = this.addActor("haru", "gunslinger", cell(150, 227));
-      this.lain.face(this.prison.x, this.prison.y);
-      this.haru.face(this.prison.x, this.prison.y);
-      this.addPrisoners();
-      const world = this.g.world3d;
-      const { x, y } = this.prison;
-      this.wagon = world.addSceneryModels(this.sheets.wagon, [0, 1], x, y);
-      this.wagonDoor = world.addSceneryModels(this.sheets.wagon, [2], x, y, 12.5, 7);
-      this.wagonFloor = 5.4 * world.hScale;
-      const distant = this.view(cell(148, 232), true);
-      const close = this.view({ x: this.prison.x + 14, y: this.prison.y - 12 }, true);
-      this.cut(distant);
-      await this.blackout(0, 0.6);
-      await this.pan(distant, close, 1.25);
-      await this.passWater();
-      this.princess.face(this.princess.x + 32, this.princess.y + 60);
-      await this.say("lain", text(
-        "Your Highness! An orc who escaped in the forest said you and his sister were in the first wagon.",
-        "公主殿下！森林裡逃出來的獸人說，您和他妹妹都在第一輛囚車上。",
-      ));
-      await this.say("princess", text(
-        "Quiet. Her ankle is bleeding. Can you help me get her out?",
-        "小聲點。她的腳踝還在流血，你們能幫我把她帶出去嗎？",
-      ));
-      this.hush();
-      sound("bell_toll");
-      const shadow = this.npc("khalitzburg", this.girl.x, this.girl.y + 5, this.lain.x, this.lain.y);
-      shadow.sprite.tint = 0x798abc;
-      shadow.view.alpha = 0.6;
-      shadow.view.groundLift = this.wagonFloor;
-      this.actors.push(shadow);
-      await this.walk(shadow, shadow.x - 42, shadow.y - 45, 100);
-      await this.fadeOut([shadow.view], 0.7);
-      this.portal(this.girl.x, this.girl.y, [0.45, 0.7, 1], 0.8);
-      this.cut(this.view({ x: this.lain.x, y: this.lain.y }));
-      await this.say("lain", text(
-        "It's the same cold as aboard the ship. Cover us while we open the wagon. We have to get them out before the bell rings again.",
-        "跟沉船裡一樣。快，掩護我們開門，得在下一聲鐘響前把公主她們救出來。",
-      ));
+      await this.atTheGate();
+      await this.blackout(1, 0.45);
+      await this.findTheWagon();
       this.hush();
       this.quest(text("Reach the wagon and cover Haru and Lain", "靠近囚車，掩護 Haru 和 Lain 救出公主"), this.prison);
       await this.backToPlayer(0.6);
       this.resumeBattle();
     }
 
-    async passWater() {
-      this.girl.face(this.princess.x, this.princess.y);
-      this.princess.face(this.girl.x, this.girl.y);
-      const water = this.addProp(flask(), { x: this.princess.x, y: this.princess.y + 10 });
-      water.groundLift = this.wagonFloor + 33;
-      const start = this.clock;
-      this.loop("pass water", 0, () => {
-        const progress = Math.min(1, (this.clock - start) / 0.65);
-        water.x = this.princess.x + (this.girl.x - this.princess.x) * progress;
-      });
-      await this.wait(0.65);
-      this.loops.delete("pass water");
-      water.visible = false;
+    async atTheGate() {
+      const gate = cell(150, 264);
+      this.placePlayer(cell(150, 274), this.approach);
+      this.haru = this.addActor("haru", "gunslinger", cell(148, 271.5));
+      this.lain = this.addActor("lain", "gunslinger", cell(152.3, 271.8));
+      this.selene = this.addActor("selene", "mage", cell(150, 269.8));
+      for (const member of [this.haru, this.lain, this.selene]) {
+        member.face(this.g.player.x, this.g.player.y);
+      }
+      const wide = { eye: cell(152, 287), at: cell(150, 266.5), h: 7, fov: 46 };
+      const group = { eye: cell(155, 285), at: this.approach, h: 5.6, fov: 47 };
+      this.cut(wide);
+      await this.blackout(0, 0.65);
+      await this.pan(wide, group, 0.95);
+      await this.say("haru", text(
+        "We found the transfer order in the Orc Village. It says they brought the princess here, to Glast Heim.",
+        "我們在獸人村找到押送令。上面寫得很清楚，公主被押到克雷斯特漢姆古城了。",
+      ));
+      this.lain.face(gate.x, gate.y);
+      await this.say("lain", text(
+        "Look at the wheel tracks. They go straight through the south gate. The wagon must still be inside.",
+        "地上的車轍一路進了南門。囚車應該還在裡面。",
+      ));
+      await this.say("selene", text(
+        "Haru, Lain, go with our friend and find the princess. I'll hold the gate so you have a way out.",
+        "Haru、Lain，你們跟冒險者進去找公主。我守在門外，替你們留一條退路。",
+      ));
+      this.hush();
+    }
+
+    async findTheWagon() {
+      this.selene.p.view.visible = false;
+      this.placePlayer(this.entry, this.prison);
+      this.placeActor(this.lain, cell(144, 225), this.prison);
+      this.placeActor(this.haru, cell(150, 227), this.prison);
+      this.addPrincess(this.prison);
+      const world = this.g.world3d;
+      const { x, y } = this.prison;
+      this.wagon = world.addSceneryModels(this.sheets.wagon, [0, 1], x, y);
+      this.wagonDoor = world.addSceneryModels(this.sheets.wagon, [2], x, y, 12.5, 7);
+      this.wagonFloor = 5.4 * world.hScale;
+      const distant = this.view(cell(148, 232), true);
+      const close = this.view({ x: x + 14, y: y - 12 }, true);
+      this.cut(distant);
+      await this.blackout(0, 0.5);
+      await this.pan(distant, close, 0.9);
+      await this.say("princess", text(
+        "You made it. Keep your voices down. Every time that bell rings, more of the dead rise.",
+        "你們找到這裡了。小聲一點，鐘每響一次，就有更多亡兵從墓裡爬起來。",
+      ));
+      this.hush();
+      sound("bell_toll");
+      const guardAt = cell(150, 215);
+      const shadow = this.npc("khalitzburg", guardAt.x, guardAt.y, x, y);
+      shadow.sprite.tint = 0x798abc;
+      shadow.view.alpha = 0.6;
+      this.actors.push(shadow);
+      this.portal(shadow.x, shadow.y, [0.45, 0.7, 1], 0.8);
+      await this.fadeOut([shadow.view], 0.65);
+      this.cut(this.view({ x: this.lain.x, y: this.lain.y }));
+      await this.say("lain", text(
+        "It's the same cold as aboard the ship. Cover us while we open the wagon.",
+        "跟沉船裡一樣冷。掩護我們開門，把公主救出來。",
+      ));
     }
 
     resumeBattle() {
@@ -183,11 +201,9 @@ export function createGlastHeimStory(Base, { text, cell, actor, flag, flask, sou
 
     step(dt, cutscene) {
       for (const member of this.actors) member.update(dt);
-      if (this.wagon && this.phase !== "ending" && this.phase !== "done") {
-        for (const prisoner of [this.girl, this.princess]) {
-          const distance = Math.abs(prisoner.y - this.prison.y);
-          prisoner.view.groundLift = this.wagonFloor * Math.max(0, Math.min(1, (62 - distance) / 26));
-        }
+      if (this.wagon && this.princess) {
+        const distance = Math.abs(this.princess.y - this.prison.y);
+        this.princess.view.groundLift = this.wagonFloor * Math.max(0, Math.min(1, (62 - distance) / 26));
       }
       if (cutscene || this.phase !== "battle" || !this.target || this.g.player.dead) return;
       const { x, y } = this.g.player;
@@ -195,11 +211,10 @@ export function createGlastHeimStory(Base, { text, cell, actor, flag, flask, sou
       this.target = null;
       this.openWagonDoor();
       sound("bell_ding");
-      this.quest(text("Hold off the graveyard guard", "擋住墓地守軍，讓俘虜先走"));
+      this.quest(text("Hold off the graveyard guard", "擋住墓地守軍，掩護公主撤離"));
       void this.walk(this.haru, this.exit.x + 30, this.exit.y + 50, 170);
       void this.walk(this.lain, this.exit.x - 35, this.exit.y + 50, 170);
-      void this.leaveWagon(this.girl, -12, 145);
-      void this.leaveWagon(this.princess, 16, 125);
+      void this.leaveWagon();
     }
 
     openWagonDoor() {
@@ -212,10 +227,10 @@ export function createGlastHeimStory(Base, { text, cell, actor, flag, flask, sou
       });
     }
 
-    async leaveWagon(prisoner, offset, speed) {
-      await this.walk(prisoner, prisoner.x, this.prison.y + 68, speed);
+    async leaveWagon() {
+      await this.walk(this.princess, this.princess.x, this.prison.y + 68, 140);
       if (!this.disposed && this.phase !== "ending" && this.phase !== "done") {
-        await this.walk(prisoner, this.exit.x + offset, this.exit.y, speed);
+        await this.walk(this.princess, this.shelter.x, this.shelter.y, 140);
       }
     }
 
@@ -265,9 +280,9 @@ export function createGlastHeimStory(Base, { text, cell, actor, flag, flask, sou
       this.target = null;
       this.questText("");
       this.openWagonDoor();
-      if (!this.girl) this.addPrisoners();
-      this.girl.view.groundLift = this.princess.view.groundLift = 0;
-      for (const member of [this.haru, this.lain, this.girl, this.princess]) {
+      if (this.princess) this.princess.goal = null;
+      else this.addPrincess(this.shelter);
+      for (const member of [this.haru, this.lain]) {
         if (member) member.goal = null;
       }
       this.haru ??= this.addActor("haru", "gunslinger", this.exit);
@@ -280,28 +295,28 @@ export function createGlastHeimStory(Base, { text, cell, actor, flag, flask, sou
       await this.walk(guard, grave.x, grave.y - 10, 95);
       this.addProp(flag(), grave);
       await this.fadeOut([guard.view], 0.8);
-      this.cut(this.view(this.exit));
-      this.placePlayer(this.exit, this.prison);
-      await this.say("haru", text("Where is the princess? She went back for the orc girl. Neither of them is here.", "公主呢？她剛才回去找那個獸人女孩，兩個人都還沒出來。"));
-      this.hush();
-      const [x, y] = this.walkable(grave.x - 34, grave.y - 40);
-      this.girl.x = x;
-      this.girl.y = y;
-      this.princess.x = x + 28;
-      this.princess.y = y;
-      this.princess.face(x, y + 65);
-      this.girl.face(this.princess.x, y + 40);
+      // The princess may still be in the wagon or on her way to cover.
+      const { x, y } = this.princess;
       this.cut(this.view({ x, y }));
       this.placePlayer({ x: x + 32, y: y + 72 }, { x, y });
-      await this.say("princess", text("She can't put weight on her foot. Take her other arm. We'll walk her out together.", "她的腳不能踩地。麻煩你扶她另一邊，我們一起帶她出去。"));
+      this.princess.face(x + 32, y + 72);
+      await this.say("princess", text(
+        "The bell stopped. The guard dropped the original transfer order when he ran. I picked it up. Let's get it back to Prontera.",
+        "鐘聲停了。守衛逃走時掉了押送令的正本，我撿到了。我們把它帶回普隆德拉吧。",
+      ));
       this.hush();
+      if (this.wagon && Math.abs(y - this.prison.y) < 62) {
+        await this.walk(this.princess, x, this.prison.y + 68, 175);
+      }
       await Promise.all([
-        this.walk(this.girl, this.exit.x - 18, this.exit.y, 120),
-        this.walk(this.princess, this.exit.x + 18, this.exit.y, 120),
+        this.walk(this.princess, this.exit.x + 18, this.exit.y, 175),
+        this.walkPlayerToExit(),
       ]);
-      await this.walkPlayerToExit();
       this.cut(this.view(this.exit, true));
-      await this.say("haru", text("The princess and the girl are both out. One last count before we close the gate.", "公主跟那個女孩都出來了。再點一次名，就可以關門。"));
+      await this.say("haru", text(
+        "The princess is safe. Lain, you're here. And our friend is here. That's everyone. Let's go home.",
+        "公主平安。Lain 在，冒險者也在。人到齊了，我們回家。",
+      ));
       this.hush();
       this.rescued = true;
       await this.epilogue();
@@ -339,14 +354,14 @@ export function createGlastHeimStory(Base, { text, cell, actor, flag, flask, sou
       this.cut(this.view(cell(75, 46)));
       await this.blackout(0, 0.65);
       await this.say("princess", text(
-        "Thank you for bringing us home. I saw that royal counterseal on the orders they carried. It vanished the night of the wedding. I'll find out who used it to let the wagons through.",
-        "謝謝你把我們帶回來。我在囚車上見過押送令上的王室副印。它在婚禮那晚失竊了，我會查清楚是誰用它替押送隊放行。",
+        "Thank you for bringing me home. That is the royal counterseal on the transfer order. It vanished the night of the wedding. I'll find out who used it to let the wagons through.",
+        "謝謝你救我回來。押送令上蓋的是王室副印。它在婚禮那晚失竊了，我會查清楚是誰用它替押送隊放行。",
       ));
       const next = glastAdvancement(this.character);
       if (next && !hasGlastAdvancement(this.character)) {
         await this.say("selene", text(
-          "Haru said the gate was about to close when you turned back. You brought them all home. Hold out your hand. Let's see how far you can take the power you've earned.",
-          "Haru 說，城門都快關了，你聽見少一個人就回去了。今天你把大家都帶回來了。把手伸出來，讓我看看你能把現在的力量推到哪一步。",
+          "You brought the princess home and kept the team together, even after the last bell. Hold out your hand. Let's see how far you can take the power you've earned.",
+          "最後一聲鐘響過後，你帶回了公主，也讓隊伍平安撤離。把手伸出來，讓我看看你能把現在的力量推到哪一步。",
         ));
         this.hush();
         document.getElementById("story").classList.add("hidden");
@@ -357,7 +372,7 @@ export function createGlastHeimStory(Base, { text, cell, actor, flag, flask, sou
         await this.wait(0.9);
         await this.say("selene", text(`Rise, ${next.en}.`, `起身吧，${next.zh}。`));
       } else {
-        await this.say("selene", text("You brought everyone home. I'll see that they get safely to their families.", "你把所有人都帶回來了。我會派人護送他們回家。"));
+        await this.say("selene", text("You brought the princess home. I'll see that she gets safely to the king.", "你把公主帶回來了。我會護送她去見國王。"));
       }
       this.hush();
     }

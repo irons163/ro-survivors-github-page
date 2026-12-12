@@ -119,18 +119,47 @@ try {
     const game = window.glastTest.world();
     game.god = game.autoPick = game.autoChest = true;
   });
-  const opening = await page.evaluate(() => {
-    const { world, character } = window.glastTest;
-    const game = world();
-    return { state: game.state, time: game.time, wagonMeshes: game.glastStory.wagon.children.length, doorAngle: game.glastStory.wagonDoor.rotation.y, princessSprite: game.glastStory.princess.sprite.sheet.id, advanced: !!character().advancedJob };
+  const outside = await page.evaluate(() => {
+    const { world } = window.glastTest;
+    const game = world(), story = game.glastStory;
+    return {
+      state: game.state, time: game.time, beforeGate: game.player.y > story.entry.y,
+      actors: story.actors.length, wagon: !!story.wagon, princess: !!story.princess,
+    };
   });
-  assert.equal(opening.state, "cutscene");
-  assert.equal(opening.time, 0);
-  assert.ok(opening.wagonMeshes > 0, "the native wagon has rendered meshes");
-  assert.equal(opening.doorAngle, 0);
-  assert.equal(opening.princessSprite, "npc_princess_traveler");
-  assert.equal(opening.advanced, false);
+  assert.deepEqual(outside, { state: "cutscene", time: 0, beforeGate: true, actors: 3, wagon: false, princess: false });
   await page.waitForFunction(() => !window.glastTest.world().glastStory.typing);
+  await page.screenshot({ path: fileURLToPath(new URL("opening-outside.png", results)) });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: fileURLToPath(new URL("opening-outside-mobile.png", results)) });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.evaluate(() => {
+    window.glastDrive = setInterval(() => {
+      const story = window.glastTest.world()?.glastStory;
+      if (story?.phase === "arrival" && story.princess && story.sayDone) {
+        clearInterval(window.glastDrive);
+        return;
+      }
+      story?.advance();
+    }, 140);
+  });
+  await page.waitForFunction(() => {
+    const story = window.glastTest.world()?.glastStory;
+    return story?.princess && story.sayDone && !story.typing;
+  });
+  const wagon = await page.evaluate(() => {
+    const game = window.glastTest.world(), story = game.glastStory;
+    return {
+      meshes: story.wagon.children.length, doorAngle: story.wagonDoor.rotation.y,
+      occupants: story.actors.filter(actor => actor === story.princess || actor.x === story.prison.x && actor.y === story.prison.y)
+        .map(actor => actor.sprite.sheet.id),
+      advanced: !!window.glastTest.character().advancedJob,
+    };
+  });
+  assert.ok(wagon.meshes > 0, "the native wagon has rendered meshes");
+  assert.equal(wagon.doorAngle, 0);
+  assert.deepEqual(wagon.occupants, ["npc_princess_traveler"]);
+  assert.equal(wagon.advanced, false);
   await page.screenshot({ path: fileURLToPath(new URL("opening.png", results)) });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: fileURLToPath(new URL("opening-mobile.png", results)) });
@@ -140,8 +169,9 @@ try {
   });
   await page.waitForFunction(() => window.glastTest.world()?.state === "playing" && window.glastTest.world().glastStory?.target);
   const introduction = await page.evaluate(() => window.glastTest.spoken);
-  assert.ok(introduction.some(({ speaker, line }) => speaker === "lain" && /公主殿下|Your Highness/.test(line)));
-  assert.ok(introduction.some(({ speaker, line }) => speaker === "princess" && /腳踝|ankle/.test(line)));
+  assert.deepEqual(introduction.slice(0, 3).map(({ speaker }) => speaker), ["haru", "lain", "selene"]);
+  assert.match(introduction[0].line, /獸人村找到押送令|transfer order in the Orc Village/);
+  assert.ok(introduction.some(({ speaker, line }) => speaker === "princess" && /鐘每響一次|Every time that bell rings/.test(line)));
   await page.evaluate(() => {
     const game = window.glastTest.world();
     const target = game.glastStory.target;
@@ -202,11 +232,11 @@ try {
   assert.deepEqual({ ...whenPicking, title: "" }, { rescued: true, ranked: false, map: "prt_throne", gameover: false, title: "" });
   assert.match(whenPicking.title, /進階二轉|Advanced second job/);
   const ending = await page.evaluate(() => window.glastTest.spoken);
-  assert.ok(ending.some(({ speaker, line }) => speaker === "haru" && /公主跟那個女孩都出來了|princess and the girl are both out/.test(line)));
+  assert.ok(ending.some(({ speaker, line }) => speaker === "haru" && /公主平安|princess is safe/.test(line)));
   assert.ok(ending.some(({ speaker, line, sprite }) => speaker === "princess" && sprite === "npc_princess_traveler" &&
-    /扶她另一邊|Take her other arm/.test(line)));
+    /鐘聲停了|The bell stopped/.test(line)));
   assert.ok(ending.some(({ speaker, line, sprite }) => speaker === "princess" && sprite === "npc_princess" &&
-    /謝謝你把我們帶回來|Thank you for bringing us home/.test(line)));
+    /謝謝你救我回來|Thank you for bringing me home/.test(line)));
   const checkpoint = await page.evaluate(() => window.glastTest.world().snapshot());
   assert.equal(checkpoint.stage, "glast_heim");
   assert.ok(checkpoint.mvpsKilled.includes("dark_lord"));
