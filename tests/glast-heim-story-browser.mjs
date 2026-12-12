@@ -36,6 +36,9 @@ try {
     if (message.text().includes("Glast Heim scene failed")) errors.push(message.text());
   });
   const main = await readFile(new URL("ro-survivors-frontend-2026-12-02/build/main-B5fPZH1M.js", repo), "utf8");
+  const gearRoll = "ge()<ry(gear.id,gear.rate,f)*i";
+  assert.equal(main.split(gearRoll).length, 2, "the test controls the normal gear roll");
+  const instrumented = main.replace(gearRoll, "(window.glastGearRoll??ge())<ry(gear.id,gear.rate,f)*i");
   const hook = `
     const fixtureGearscore = hl;
     hl = character => character.id.startsWith("glast-browser") ? 460 : fixtureGearscore(character);
@@ -89,7 +92,7 @@ try {
       },
     };
   `;
-  await page.route("**/build/main-B5fPZH1M.js", route => route.fulfill({ contentType: "text/javascript", body: main + hook }));
+  await page.route("**/build/main-B5fPZH1M.js", route => route.fulfill({ contentType: "text/javascript", body: instrumented + hook }));
   await page.goto(url, { waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => window.glastTest && !document.querySelector("#sp-play").disabled, null, { timeout: 90000 });
   const storyButton = page.locator("#stg-story");
@@ -178,22 +181,88 @@ try {
     game.moveTo(target.x, target.y);
   });
   await page.waitForFunction(() => window.glastTest.world()?.glastStory?.wagonDoor?.rotation.y > 1.7, null, { timeout: 15000 });
-  await page.evaluate(() => window.glastTest.world().debugStart(540, true));
-  await page.waitForFunction(() => window.glastTest.world()?.glastStory?.phase === "confrontation");
-  await page.waitForFunction(() => window.glastTest.world()?.state === "playing");
+  await page.waitForFunction(() => window.glastTest.world()?.glastStory?.phase === "escort");
+  const escort = await page.evaluate(() => {
+    const game = window.glastTest.world(), story = game.glastStory;
+    return {
+      easy: game.difficulty.easy,
+      time: game.time, deadline: story.escortDeadline, playerY: game.player.y, princessY: story.princess.y,
+      gateY: story.approach.y, quest: document.getElementById("quest-text").textContent,
+    };
+  });
+  assert.equal(escort.easy, 1);
+  assert.match(escort.quest, /三分鐘內護送公主到南門|Escort the princess to the south gate within 3 minutes/);
+  assert.ok(escort.deadline - escort.time > 179 && escort.deadline - escort.time <= 180);
+  assert.ok(escort.gateY - escort.princessY > 5500, "the escort starts near the northern wagon");
+  assert.equal(await page.locator("#picker").isVisible(), false);
+
+  await page.keyboard.down("ArrowDown");
+  try {
+    await page.waitForFunction(before => window.glastTest.world().player.y > before + 22, escort.playerY, { timeout: 8000 });
+  } finally {
+    await page.keyboard.up("ArrowDown");
+  }
+  await page.screenshot({ path: fileURLToPath(new URL("escort.png", results)) });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: fileURLToPath(new URL("escort-mobile.png", results)) });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const walkSouth = () => page.evaluate(() => {
+    const game = window.glastTest.world();
+    game.moveTo(game.glastStory.approach.x, game.glastStory.approach.y);
+  });
+  await walkSouth();
+  await page.waitForFunction(before => window.glastTest.world().glastStory.princess.y > before + 130, escort.princessY);
+  const midEscort = await page.evaluate(() => {
+    const game = window.glastTest.world();
+    if (game.bosses.some(enemy => enemy.def.id === "dark_lord")) throw new Error("Dark Lord spawned before the evacuation");
+    return game.snapshot();
+  });
+  assert.equal(midEscort.glastRoute.phase, "escort");
+  await page.evaluate(snapshot => window.glastTest.launch("glast_heim", snapshot), midEscort);
+  assert.equal(await page.evaluate(() => window.glastTest.world().glastStory.escortDeadline), escort.deadline,
+    "resuming does not restart the three minutes");
+  await walkSouth();
+  await page.waitForFunction(() => {
+    const game = window.glastTest.world();
+    return game?.glastStory?.phase === "duel" && game.state === "playing";
+  }, null, { timeout: 100000 });
+  const duel = await page.evaluate(() => {
+    const game = window.glastTest.world(), story = game.glastStory;
+    const boss = game.bosses.find(enemy => enemy.def.id === "dark_lord");
+    return {
+      time: game.time, boss: boss?.def.id, hp: boss?.maxHp, damage: boss?.damage,
+      companyGone: [story.haru.p.view, story.lain.p.view, story.selene.p.view, story.princess.view].every(view => view.alpha === 0),
+      lastSpeakers: window.glastTest.spoken.slice(-5).map(entry => entry.speaker),
+    };
+  });
+  assert.equal(duel.boss, "dark_lord");
+  assert.ok(Math.abs(duel.hp - 1900000) <= 1);
+  assert.equal(duel.damage, 49);
+  assert.equal(duel.companyGone, true);
+  assert.ok(duel.time < escort.deadline);
+  assert.deepEqual(duel.lastSpeakers, ["haru", "princess", "lain", "darkLord", "darkLord"]);
+  assert.ok(await page.evaluate(() => window.glastTest.spoken.some(({ speaker, line }) =>
+    speaker === "darkLord" && /普隆德拉會由我統治|Prontera will be mine/.test(line))));
   await page.waitForFunction(() => window.glastTest.throneRequested());
-  const { save, defeatedAt, rewards } = await page.evaluate(() => {
+  const { save, defeatedAt, rewards, drops } = await page.evaluate(() => {
     const game = window.glastTest.world();
     const boss = game.bosses.find(enemy => enemy.def.id === "dark_lord");
     if (!boss) throw new Error("Dark Lord did not spawn");
-    // Another surviving boss must not hold up the story after Dark Lord falls.
-    game.spawnBoss("skeleton_general", game.player.x + 900, game.player.y);
-    const rewards = window.glastTest.seedRewards();
+    const treasure = () => game.pickups.filter(drop =>
+      ["loot", "card", "egg"].includes(drop.kind) || drop.kind === "drop" && drop.value === 2);
+    // Even a guaranteed successful gear roll must not drop treasure in the story.
+    window.glastGearRoll = 0;
+    const guard = game.spawnEnemy("khalitzburg", 1, false, { x: boss.x, y: boss.y });
+    game.killEnemy(guard);
     game.killEnemy(boss);
-    const snapshot = game.snapshot();
-    return { save: snapshot, defeatedAt: game.time, rewards };
+    const drops = treasure().map(drop => drop.kind);
+    // Test that rewards already on the ground in old saved games still settle.
+    const rewards = window.glastTest.seedRewards();
+    return { save: game.snapshot(), defeatedAt: game.time, rewards, drops };
   });
   assert.ok(save.mvpsKilled.includes("dark_lord"));
+  assert.deepEqual(drops, [], "the escort enemies and the boss do not drop treasure");
+
   await page.waitForFunction(() => window.glastTest.world()?.glastStory?.phase === "ending", null, { timeout: 4000 });
   assert.ok(await page.evaluate(before => window.glastTest.world().time - before < 1, defeatedAt),
     "story takes over on the next tick without a loot countdown");
@@ -210,7 +279,7 @@ try {
   // A save from the old 15-second loot window should start the ending as soon
   // as it is resumed, with the original pickups still credited once.
   await page.evaluate(snapshot => window.glastTest.launch("glast_heim", snapshot), {
-    ...save, closeAt: save.time + 15, bosses: [],
+    ...save, glastRoute: undefined, closeAt: save.time + 15, bosses: [],
   });
   await page.waitForFunction(() => window.glastTest.world()?.glastStory?.phase === "ending", null, { timeout: 4000 });
   assert.ok(await page.evaluate(before => window.glastTest.world().time - before < 1, defeatedAt));
@@ -232,9 +301,9 @@ try {
   assert.deepEqual({ ...whenPicking, title: "" }, { rescued: true, ranked: false, map: "prt_throne", gameover: false, title: "" });
   assert.match(whenPicking.title, /進階二轉|Advanced second job/);
   const ending = await page.evaluate(() => window.glastTest.spoken);
-  assert.ok(ending.some(({ speaker, line }) => speaker === "haru" && /公主平安|princess is safe/.test(line)));
+  assert.ok(ending.some(({ speaker, line }) => speaker === "haru" && /公主平安到南門|The princess is here/.test(line)));
   assert.ok(ending.some(({ speaker, line, sprite }) => speaker === "princess" && sprite === "npc_princess_traveler" &&
-    /鐘聲停了|The bell stopped/.test(line)));
+    /押送令的正本|original transfer order/.test(line)));
   assert.ok(ending.some(({ speaker, line, sprite }) => speaker === "princess" && sprite === "npc_princess" &&
     /謝謝你救我回來|Thank you for bringing me home/.test(line)));
   const checkpoint = await page.evaluate(() => window.glastTest.world().snapshot());
@@ -275,15 +344,22 @@ try {
     const game = window.glastTest.world();
     game.player.dead = false;
     game.god = true;
+    game.setDifficulty({ ...game.difficulty, easy: 1 });
     game.autoPick = true;
     game.debugStart(540, true);
     game.step(0.01);
     const boss = game.bosses.find(enemy => enemy.def.id === "dark_lord");
     game.killEnemy(boss);
     game.step(0.01);
-    return { remaining: game.closeAt - game.time, hasStory: !!game.glastStory };
+    return { remaining: game.closeAt - game.time, hasStory: !!game.glastStory, hp: boss.maxHp, damage: boss.damage,
+      gear: game.runLoot.length + game.pickups.filter(drop => drop.kind === "loot").length };
   });
-  assert.deepEqual(regularVictory, { remaining: 15, hasStory: false });
+  assert.equal(regularVictory.remaining, 15);
+  assert.equal(regularVictory.hasStory, false);
+  assert.equal(regularVictory.hp, duel.hp);
+  assert.equal(regularVictory.damage, duel.damage);
+  assert.ok(regularVictory.gear > 0, "ordinary Easy combat still drops gear");
+  await page.evaluate(() => { delete window.glastGearRoll; });
   await page.evaluate(() => window.glastTest.launch("labyrinth"));
   assert.equal(await page.evaluate(() => !!window.glastTest.world().glastStory), false);
   await page.evaluate(() => window.glastTest.make("glast-browser-skip", "wizard", true, 1));
@@ -306,7 +382,7 @@ try {
     return { advanced: hero.advancedJob, jobLevel: hero.jobLevel, jobExp: hero.jobExp, exp: hero.exp, clear: hero.stagesCleared.includes("glast_heim") };
   }), { advanced: "high_wizard", jobLevel: 48, jobExp: 7, exp: 0, clear: true });
   assert.deepEqual(errors, []);
-  console.log("Glast Heim: immediate rescue, automatic rewards, legacy and ending saves, regular loot timer and advancement passed");
+  console.log("Glast Heim: three-minute north-to-south escort, departure before the solo duel, save continuity and advancement passed");
 } catch (error) {
   console.error(error);
   process.exitCode = 1;
