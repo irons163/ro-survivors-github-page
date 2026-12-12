@@ -116,6 +116,30 @@ export function nextWorldBossPool(pool, { result, minutes, share }, length = WOR
   return Math.max(1000, Math.round(next / 100) * 100);
 }
 
+// The production schedule: an appearance point every WORLD_BOSS_DEFAULT_EVERY
+// minutes (on the hour and half past). At a point the queen appears unless one is
+// still alive: then the point is skipped and she stays. A queen leaves after at most
+// WORLD_BOSS_LIFETIME_MINUTES. (The timed windows below remain for other settings.)
+export const WORLD_BOSS_DEFAULT_EVERY = 30;
+export const WORLD_BOSS_LIFETIME_MINUTES = 24 * 60;
+
+// Appearance points: the one at or before `at` and the next, `every` minutes apart.
+export function worldBossPoint(at, every = WORLD_BOSS_DEFAULT_EVERY) {
+  const length = every * 6e4, start = Math.floor(at / length) * length;
+  return { start, next: start + length };
+}
+
+// The next queen's pool under the appearance-point schedule follows how long the
+// last one lived: killed within half an hour she comes back a quarter stronger, after
+// six hours a tenth weaker, and a queen nobody finished in a day comes back weaker by
+// the share she had left (at most by half).
+export function nextPointWorldBossPool(pool, { result, minutes, share }) {
+  let next = pool;
+  if (result === "defeated") next = minutes <= 30 ? pool * 1.25 : minutes > 360 ? pool * .9 : pool;
+  else if (result === "escaped") next = pool * Math.max(.5, 1 - share);
+  return Math.max(1000, Math.round(next / 100) * 100);
+}
+
 // Event windows: times are "HH:MM" in the given UTC offset (minutes), each
 // lasting `minutes`. Returns the window containing `at`, or null, and the next start.
 export function worldBossWindow(at, { times = WORLD_BOSS_DEFAULT_TIMES, minutes = WORLD_BOSS_DEFAULT_MINUTES, offset = 480 } = {}) {

@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync, renameSync } from "node:fs";
 import {
   WORLD_BOSS_FIRST_POOL, WORLD_BOSS_MAX_POINTS_PER_SEC, WORLD_BOSS_RESERVE, WORLD_BOSS_DEFAULT_TIMES,
-  WORLD_BOSS_DEFAULT_MINUTES, WORLD_BOSS_HISTORY, WORLD_BOSS_WEEK_DAYS, worldBossResultTier, WORLD_BOSS_NOTICE_MINUTES, WORLD_BOSS_NOTICES, WORLD_BOSS_FEED_KEEP, WORLD_BOSS_FEED_SHOWN, WORLD_BOSS_LOW_SHARE, WORLD_BOSS_BURROW_BONUS,
+  WORLD_BOSS_DEFAULT_MINUTES, WORLD_BOSS_LIFETIME_MINUTES, worldBossPoint, nextPointWorldBossPool, WORLD_BOSS_HISTORY, WORLD_BOSS_WEEK_DAYS, worldBossResultTier, WORLD_BOSS_NOTICE_MINUTES, WORLD_BOSS_NOTICES, WORLD_BOSS_FEED_KEEP, WORLD_BOSS_FEED_SHOWN, WORLD_BOSS_LOW_SHARE, WORLD_BOSS_BURROW_BONUS,
   worldBossShare, worldBossPhase, worldBossWindow, nextWorldBossPool, worldBossPoolTake,
 } from "../ro-survivors-frontend-2026-12-02/standalone-world-boss-protocol.js";
 
@@ -22,10 +22,27 @@ import {
 // makes the queen burrow, the pool enters a new phase or runs low, the last hit,
 // the escape. Players see the others' entries while they fight.
 //
-// times: ["HH:MM", ...] in Taiwan time, or "always" for back-to-back events (local trials).
-export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIMES, minutes = WORLD_BOSS_DEFAULT_MINUTES,
-  firstPool = WORLD_BOSS_FIRST_POOL, file = null, log = () => {} } = {}) {
+// Two schedules:
+// - every: appearance points every `every` minutes (the production one, 30): a queen
+//   appears at a point unless one is alive, and leaves after `lifetime` minutes;
+// - times: ["HH:MM", ...] in Taiwan time (or "always" for back-to-back windows, for
+//   local trials), each event lasting `minutes`.
+export function createWorldBoss({ now = Date.now, every = null, lifetime = WORLD_BOSS_LIFETIME_MINUTES, times = WORLD_BOSS_DEFAULT_TIMES,
+  minutes = WORLD_BOSS_DEFAULT_MINUTES, firstPool = WORLD_BOSS_FIRST_POOL, file = null, log = () => {} } = {}) {
   if (!Number.isFinite(minutes) || minutes < 1 || minutes > 24 * 60) throw new RangeError("WORLD_BOSS_MINUTES must be 1–1440");
+  if (every !== null && (!Number.isInteger(every) || every < 1 || every > 24 * 60 || 1440 % every !== 0)) throw new RangeError("WORLD_BOSS_EVERY must divide a day (1–1440)");
+  if (every !== null && (!Number.isFinite(lifetime) || lifetime < every || lifetime > 7 * 1440)) throw new RangeError("WORLD_BOSS_LIFETIME_MINUTES must be at least WORLD_BOSS_EVERY and at most a week");
+  // Event ids are the start in Taiwan time, YYYYMMDDHHMM.
+  const pointId = start => new Date(start + 480 * 6e4).toISOString().slice(0, 16).replace(/[-:T]/g, "");
+  // Under appearance points: when the next queen can appear (null while one is alive).
+  const nextOpening = at => {
+    if (event && !event.result) return null;
+    // A point at the very moment the last queen left was still hers: the next one counts.
+    let { start, next } = worldBossPoint(at, every);
+    if (!event || start > event.endedAt) return start;
+    while (next <= event.endedAt) next += every * 6e4;
+    return next;
+  };
   const length = minutes * 6e4;
   const windowAt = at => {
     if (times !== "always") return worldBossWindow(at, { times, minutes });
@@ -93,14 +110,34 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
       results: new Map(ranked.map((entry, index) => [entry.key, [index + 1, Math.floor(entry.points), entry.name, entry.job]])) });
     if (history.length > WORLD_BOSS_HISTORY) history.splice(0, history.length - WORLD_BOSS_HISTORY);
     week = null;
-    pool = nextWorldBossPool(event.max, { result, minutes: (at - event.startsAt) / 6e4, share: worldBossShare(event.left, event.max) }, minutes);
+    const lived = { result, minutes: (at - event.startsAt) / 6e4, share: worldBossShare(event.left, event.max) };
+    pool = every !== null ? nextPointWorldBossPool(event.max, lived) : nextWorldBossPool(event.max, lived, minutes);
     dirty = true;
     log(`world boss ${event.id} ${result} left=${Math.round(event.left)}/${event.max} players=${event.players.size} next=${pool}`);
   }
 
   // Opens the current event, closes an expired one. Called on every request.
+  function open(id, startsAt, endsAt) {
+    event = { id, startsAt, endsAt, max: pool, left: pool,
+      result: null, endedAt: null, lastHit: null, players: new Map(), feed: [], feedSeq: 0, low: false };
+    dirty = true;
+    log(`world boss ${event.id} opened pool=${pool}`);
+    notify("open", { event: event.id, startsAt: event.startsAt, endsAt: event.endsAt, max: event.max });
+  }
+
   function tick(at = now()) {
     if (event && !event.result && at >= event.endsAt) finish("escaped", event.endsAt);
+    if (every !== null) {
+      // A point with no live queen opens one; a point while she lives is skipped.
+      const opening = nextOpening(at);
+      if (opening !== null && opening <= at) open(pointId(opening), opening, opening + lifetime * 6e4);
+      const coming = nextOpening(at);
+      if (coming !== null && coming - at <= WORLD_BOSS_NOTICE_MINUTES * 6e4 && noticed !== pointId(coming)) {
+        noticed = pointId(coming);
+        notify("soon", { event: noticed, startsAt: coming });
+      }
+      return;
+    }
     const { current } = windowAt(at);
     if (current && current.id !== event?.id) {
       event = { id: current.id, startsAt: current.startsAt, endsAt: current.endsAt, max: pool, left: pool,
@@ -158,12 +195,12 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
 
   function view(key = null, at = now()) {
     tick(at);
-    const { next } = windowAt(at);
+    const next = every !== null ? nextOpening(at) : windowAt(at).next?.startsAt ?? null;
     // The last finished event and the week's ranking are public; a player's own
     // results (to claim) come with their own status.
     const lastEntry = history.at(-1);
     const last = lastEntry ? (({ results, lastHitKey, ...shown }) => shown)(lastEntry) : null;
-    const base = { now: at, active: !!event && !event.result && at >= event.startsAt && at < event.endsAt, next: next?.startsAt ?? null,
+    const base = { now: at, active: !!event && !event.result && at >= event.startsAt && at < event.endsAt, next,
       last, week: weekTop(at) };
     if (!event) return { ...base, event: null, me: key ? { points: 0, pooled: 0, rank: null, results: resultsFor(key) } : null };
     const ranked = ranking(), share = worldBossShare(event.left, event.max);

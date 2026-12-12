@@ -559,3 +559,68 @@ test("results are claimed once per event into the account record, and the panel 
   // The current event is not repeated as the last one.
   assert.doesNotMatch(worldBossPanelHtml({ ...view, last: { ...view.last, id: "b" } }, { text: zh, escape: value => value }), /上一場/);
 });
+
+test("appearance points every 30 minutes: a queen appears unless one lives, lives at most a day, and the next pool follows how long she lived", async () => {
+  const { worldBossPoint, nextPointWorldBossPool } = await import("../ro-survivors-frontend-2026-12-02/standalone-world-boss-protocol.js");
+  // 20:10 Taiwan time: the 20:00 point has no queen yet, so she appears at once.
+  const T = Date.UTC(2026, 11, 11, 12, 10);
+  assert.deepEqual(worldBossPoint(T), { start: T - 10 * 6e4, next: T + 20 * 6e4 });
+  let at = T;
+  const boss = createWorldBoss({ now: () => at, every: 30, firstPool: 3000 });
+  const heard = [];
+  boss.subscribe((type, data) => heard.push(type === "feed" ? data.type : `${type}:${data.event}`));
+  let view = boss.view();
+  assert.equal(view.active, true);
+  assert.equal(view.event.id, "202612112000");
+  assert.equal(view.event.endsAt, T - 10 * 6e4 + 864e5);
+  assert.equal(view.next, null, "no next appearance while she lives");
+  // 21:00 and 21:30 pass while she lives: skipped, the same queen stays.
+  at = T + 80 * 6e4;
+  assert.equal(boss.view().event.id, "202612112000");
+  // Killed at 21:35: the next one waits for 22:00, announced at 21:50.
+  at = T + 85 * 6e4;
+  for (let i = 0; i < 12 && !boss.view().event.result; i++) boss.report(report(`player-${String(i).padStart(14, "0")}`, `run-pt-${i}`, 1, 1000, `P${i}`));
+  view = boss.view();
+  assert.equal(view.event.result, "defeated");
+  assert.equal(view.next, T + 110 * 6e4);
+  // Lived 95 minutes: neither quick nor slow, so the same pool.
+  assert.equal(boss.pool, 3000);
+  at = T + 99 * 6e4; boss.tick();
+  assert.ok(!heard.includes("soon:202612112200"));
+  at = T + 100 * 6e4; boss.tick();
+  assert.ok(heard.includes("soon:202612112200"));
+  at = T + 110 * 6e4;
+  view = boss.view();
+  assert.equal(view.event.id, "202612112200");
+  assert.equal(view.event.result, null);
+  // Nobody fights her for a day: she escapes at 22:00. That point was still hers, so the
+  // next one comes at 22:30, at half strength.
+  at = T + 110 * 6e4 + 864e5 + 6e4;
+  view = boss.view();
+  assert.equal(view.event.result, "escaped");
+  assert.equal(view.next, T + 140 * 6e4 + 864e5);
+  at = T + 140 * 6e4 + 864e5 + 6e4;
+  view = boss.view();
+  assert.equal(view.event.id, "202612122230");
+  assert.equal(view.event.max, 1500);
+  assert.equal(boss.view(KEY).me.results.length, 0);
+  assert.deepEqual(heard.filter(entry => entry.startsWith("open")), ["open:202612112000", "open:202612112200", "open:202612122230"]);
+  assert.ok(heard.includes("escaped"));
+  // How long she lived sets the next pool: quick, ordinary, slow, unfinished.
+  assert.equal(nextPointWorldBossPool(10000, { result: "defeated", minutes: 25, share: 0 }), 12500);
+  assert.equal(nextPointWorldBossPool(10000, { result: "defeated", minutes: 120, share: 0 }), 10000);
+  assert.equal(nextPointWorldBossPool(10000, { result: "defeated", minutes: 400, share: 0 }), 9000);
+  assert.equal(nextPointWorldBossPool(10000, { result: "escaped", minutes: 1440, share: .3 }), 7000);
+  assert.equal(nextPointWorldBossPool(10000, { result: "escaped", minutes: 1440, share: .9 }), 5000);
+  // Settings that cannot split a day are refused.
+  assert.throws(() => createWorldBoss({ every: 7 }), RangeError);
+  assert.throws(() => createWorldBoss({ every: 30, lifetime: 10 }), RangeError);
+});
+
+test("countdowns show hours once a queen has more than an hour left", async () => {
+  const { worldBossTickerText } = await import("../ro-survivors-frontend-2026-12-02/standalone-world-boss.js");
+  const zh = (es, en, text) => text, at = NOON;
+  const state = { now: at, active: true, next: null, event: { id: "e", endsAt: at + 23 * 36e5 + 5 * 6e4 + 9e3, max: 1000, left: 1000, result: null } };
+  assert.equal(worldBossTickerText(state, at, zh), "世界王蟻后出現中！ 100% · 23:05:09 · 到特殊副本參加");
+  assert.match(worldBossTickerText({ ...state, event: { ...state.event, endsAt: at + 59 * 6e4 } }, at, zh), / · 59:00 · /);
+});

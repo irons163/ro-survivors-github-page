@@ -467,7 +467,12 @@ export function createPartyServer({worldBoss=null,worldBossIdentity=anonymousWor
 }
 
 if(process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url)){
-  const env=process.env,worldBoss=env.WORLD_BOSS==="off"?null:createWorldBoss({
+  // Appearance points every WORLD_BOSS_EVERY minutes (default 30), a queen living at
+  // most WORLD_BOSS_LIFETIME_MINUTES (default a day); WORLD_BOSS_TIMES instead sets the
+  // older timed windows ("HH:MM,…" or "always") lasting WORLD_BOSS_MINUTES.
+  const env=process.env,timed=!!env.WORLD_BOSS_TIMES,worldBoss=env.WORLD_BOSS==="off"?null:createWorldBoss({
+    every:timed?null:Number(env.WORLD_BOSS_EVERY||30),
+    lifetime:env.WORLD_BOSS_LIFETIME_MINUTES?Number(env.WORLD_BOSS_LIFETIME_MINUTES):undefined,
     times:env.WORLD_BOSS_TIMES==="always"?"always":env.WORLD_BOSS_TIMES?env.WORLD_BOSS_TIMES.split(",").map(time=>time.trim()).filter(time=>/^\d{2}:\d{2}$/.test(time)):undefined,
     minutes:env.WORLD_BOSS_MINUTES?Number(env.WORLD_BOSS_MINUTES):undefined,
     firstPool:env.WORLD_BOSS_FIRST_POOL?Number(env.WORLD_BOSS_FIRST_POOL):undefined,

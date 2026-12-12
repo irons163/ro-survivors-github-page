@@ -126,7 +126,11 @@ export function closeWorldBossRun() {
 }
 
 const format = n => Math.floor(n).toLocaleString("en-US");
-const clock = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+// m:ss, or h:mm:ss from an hour (a queen can stay up to a day).
+const clock = ms => {
+  const s = Math.max(0, Math.ceil(ms / 1000)), pad = n => String(n).padStart(2, "0");
+  return s >= 3600 ? `${Math.floor(s / 3600)}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}` : `${Math.floor(s / 60)}:${pad(s % 60)}`;
+};
 
 // One line of the event feed, or null for kinds this client does not know.
 // text(es, en, zh, pt, ja); the name stays as sent (show it with textContent).
