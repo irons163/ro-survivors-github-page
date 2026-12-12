@@ -279,7 +279,8 @@
     "soldier_andre": "sprites/ant_hell/soldier_andre.json",
     "vitata": "sprites/ant_hell/vitata.json",
     "giearth": "sprites/ant_hell/giearth.json",
-    "ant_egg": "sprites/ant_hell/ant_egg.json"
+    "ant_egg": "sprites/ant_hell/ant_egg.json",
+    "npc_princess_traveler": "sprites/story/npc_princess_traveler.json"
   },
   "icons": {
     "job_knight": "icons/job_knight.png",

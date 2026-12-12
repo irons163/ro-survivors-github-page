@@ -42,7 +42,7 @@ try {
     const spoken = [];
     const say = GlastHeimStory.prototype.say;
     GlastHeimStory.prototype.say = function (speaker, line) {
-      spoken.push({ speaker, line });
+      spoken.push({ speaker, line, sprite: this.speakers[speaker]?.sprite });
       return say.call(this, speaker, line);
     };
     window.glastTest = {
@@ -128,7 +128,7 @@ try {
   assert.equal(opening.time, 0);
   assert.ok(opening.wagonMeshes > 0, "the native wagon has rendered meshes");
   assert.equal(opening.doorAngle, 0);
-  assert.equal(opening.princessSprite, "npc_princess");
+  assert.equal(opening.princessSprite, "npc_princess_traveler");
   assert.equal(opening.advanced, false);
   await page.waitForFunction(() => !window.glastTest.world().glastStory.typing);
   await page.screenshot({ path: fileURLToPath(new URL("opening.png", results)) });
@@ -203,7 +203,10 @@ try {
   assert.match(whenPicking.title, /進階二轉|Advanced second job/);
   const ending = await page.evaluate(() => window.glastTest.spoken);
   assert.ok(ending.some(({ speaker, line }) => speaker === "haru" && /公主跟那個女孩都出來了|princess and the girl are both out/.test(line)));
-  assert.ok(ending.some(({ speaker, line }) => speaker === "princess" && /謝謝你把我們帶回來|Thank you for bringing us home/.test(line)));
+  assert.ok(ending.some(({ speaker, line, sprite }) => speaker === "princess" && sprite === "npc_princess_traveler" &&
+    /扶她另一邊|Take her other arm/.test(line)));
+  assert.ok(ending.some(({ speaker, line, sprite }) => speaker === "princess" && sprite === "npc_princess" &&
+    /謝謝你把我們帶回來|Thank you for bringing us home/.test(line)));
   const checkpoint = await page.evaluate(() => window.glastTest.world().snapshot());
   assert.equal(checkpoint.stage, "glast_heim");
   assert.ok(checkpoint.mvpsKilled.includes("dark_lord"));

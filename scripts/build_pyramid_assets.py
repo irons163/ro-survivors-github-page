@@ -169,7 +169,7 @@ def build_map(client, target, name="moc_pryd06", map_id="pyramid"):
 
 
 def build_sprite(client,name,target,manifest,source=None,effect=False,sound_files=None,
-                 folder="pyramid",truecolor=False):
+                 folder="pyramid",truecolor=False,states=None):
     source = source or f"data/sprite/몬스터/{name}"
     if truecolor:
         images,colour = read_sprite(client.read(source+'.spr'),truecolor=True)
@@ -177,7 +177,8 @@ def build_sprite(client,name,target,manifest,source=None,effect=False,sound_file
         images,colour = read_sprite(client.read(source+'.spr')),[]
     actions,sounds = read_actions(client.read(source+'.act'))
     directions = 1 if effect else 8
-    states = ("a0",) if effect else ("idle","walk","attack","hurt","die")
+    if states is None:
+        states = ("a0",) if effect else ("idle","walk","attack","hurt","die")
     rendered,lookup,exported = [],{},{}
     for group,state in enumerate(states):
         dirs,events = [],{}

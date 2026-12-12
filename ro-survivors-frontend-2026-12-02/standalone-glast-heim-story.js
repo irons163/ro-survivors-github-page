@@ -27,7 +27,8 @@ export function glastStoryCleared(character) {
   return !!character.glastRescued && (!glastAdvancement(character) || hasGlastAdvancement(character));
 }
 
-export const GLAST_STORY_SPRITES = ["orc_lady", "npc_princess", "khalitzburg"];
+const GLAST_PRINCESS_SPRITE = "npc_princess_traveler";
+export const GLAST_STORY_SPRITES = ["orc_lady", GLAST_PRINCESS_SPRITE, "npc_princess", "khalitzburg"];
 export const GLAST_EPILOGUE_MAP = "prt_throne";
 
 export function createGlastHeimStory(Base, { text, cell, actor, flag, flask, sound, enterThrone, pick, glow }) {
@@ -49,7 +50,7 @@ export function createGlastHeimStory(Base, { text, cell, actor, flag, flask, sou
         lain: { name: "Lain", color: "#e68baa", actor: () => this.lain },
         haru: { name: "Haru", color: "#84baf4", actor: () => this.haru },
         selene: { name: "Selene", color: "#be9ce8", actor: () => this.selene },
-        princess: { name: text("Princess", "公主"), color: "#e68baa", sprite: "npc_princess" },
+        princess: { name: text("Princess", "公主"), color: "#e68baa", sprite: GLAST_PRINCESS_SPRITE },
         darkLord: { name: text("Dark Lord", "黑暗之王"), color: "#ec8a83", sprite: "dark_lord" },
       };
       this.sheets = assets;
@@ -85,7 +86,7 @@ export function createGlastHeimStory(Base, { text, cell, actor, flag, flask, sou
 
     addPrisoners() {
       this.girl = this.npc("orc_lady", this.prison.x - 24, this.prison.y, this.prison.x, this.prison.y + 36, 0.78);
-      this.princess = this.npc("npc_princess", this.prison.x + 24, this.prison.y, this.prison.x, this.prison.y + 36);
+      this.princess = this.npc(GLAST_PRINCESS_SPRITE, this.prison.x + 24, this.prison.y, this.prison.x, this.prison.y + 36);
       this.actors.push(this.girl, this.princess);
     }
 
@@ -332,6 +333,7 @@ export function createGlastHeimStory(Base, { text, cell, actor, flag, flask, sou
       this.placePlayer(hall, cell(70, 46));
       const princess = cell(72, 46);
       this.npc("npc_princess", princess.x, princess.y, hall.x, hall.y);
+      this.speakers.princess.sprite = "npc_princess";
       this.selene = this.addActor("selene", "mage", cell(77, 45));
       this.selene.face(hall.x, hall.y);
       this.cut(this.view(cell(75, 46)));
