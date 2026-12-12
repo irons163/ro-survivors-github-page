@@ -224,6 +224,8 @@ try {
       return { x: gate.x + Math.cos(angle) * radius, y: gate.y + Math.sin(angle) * radius };
     });
     const heights = ringEdge.map(({ x, y }) => game.world3d.heightAt(x, y));
+    const positions = ring.mesh.geometry.attributes.position;
+    const surface = Array.from({ length: positions.count }, (_, index) => positions.getY(index));
     return {
       easy: game.difficulty.easy,
       time: game.time, deadline: story.escortDeadline, playerY: game.player.y, princessY: story.princess.y,
@@ -231,6 +233,7 @@ try {
       gateX: gate.x, gateY: gate.y, quest: document.getElementById("quest-text").textContent,
       ring: [ring.w, ring.h, ring.x, ring.y],
       ringHeightRange: Math.max(...heights) - Math.min(...heights),
+      surfaceHeightRange: Math.max(...surface) - Math.min(...surface),
       ringEdgeWalkable: ringEdge.every(({ x, y }) => game.walk.walkable(x, y)),
     };
   });
@@ -238,7 +241,9 @@ try {
   assert.match(escort.quest, /三分鐘內護送公主踏進南門光圈|Escort the princess into the south gate ring within 3 minutes/);
   assert.ok(escort.ring[0] >= 280 && escort.ring[0] === escort.ring[1], "the south gate has a large round marker");
   assert.deepEqual(escort.ring.slice(2), [escort.gateX, escort.gateY]);
-  assert.ok(escort.ringHeightRange < 32 && escort.ringEdgeWalkable, "the marker fits on the open path inside the gate");
+  assert.ok(escort.ringEdgeWalkable, "the marker fits on the open path inside the gate");
+  assert.ok(escort.ringHeightRange > 0 && escort.surfaceHeightRange >= escort.ringHeightRange,
+    "the marker follows the slope at the gate");
   assert.ok(escort.deadline - escort.time > 179 && escort.deadline - escort.time <= 180);
   assert.ok(escort.wagonDistance <= 128, "the escort starts near the northern wagon");
   assert.equal(await page.locator("#picker").isVisible(), false);
@@ -445,6 +450,8 @@ try {
   await page.waitForFunction(() => window.glastTest.world()?.glastStory?.phase === "ending", null, { timeout: 4000 });
   assert.ok(await page.evaluate(before => window.glastTest.world().time - before < 1, defeatedAt),
     "story takes over on the next tick without a loot countdown");
+  assert.equal(await page.evaluate(() => window.glastTest.world().glastStory.rescued), true,
+    "victory starts the return to Prontera immediately");
   const assertRewards = (checkpoint) => {
     assert.equal(checkpoint.runLoot.filter(item => item.id === rewards.item).length, 1);
     assert.equal(checkpoint.runCards.filter(card => card === rewards.card).length, 1);

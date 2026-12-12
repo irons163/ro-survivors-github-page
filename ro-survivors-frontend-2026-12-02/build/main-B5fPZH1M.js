@@ -1432,31 +1432,6 @@ async function loadGlastStoryAssets(loadWagon) {
   ]);
   return { lain, haru, selene, wagon };
 }
-function glastProp(width, height, draw) {
-  const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
-  draw(canvas.getContext("2d"));
-  const texture = Mn.from(canvas);
-  const sprite = new ja(texture);
-  sprite.anchor.set(0.5, 1);
-  sprite.on("destroyed", () => texture.destroy(true));
-  return sprite;
-}
-function glastFlag() {
-  return glastProp(46, 87, context => {
-    context.fillStyle = "#9d8963";
-    context.fillRect(1, 0, 4, 87);
-    context.fillStyle = "#60405a";
-    context.beginPath();
-    context.moveTo(5, 3);
-    context.lineTo(45, 7);
-    context.lineTo(37, 22);
-    context.lineTo(45, 34);
-    context.lineTo(5, 31);
-    context.fill();
-  });
-}
 async function enterGlastEpilogue(game, isDisposed) {
   const loading = window.setTimeout(() => {
     if (isDisposed() || W !== game) return;
@@ -1505,7 +1480,7 @@ function pickGlastAdvancement(character, next) {
 const GLAST_STORY_DUEL_SCALE = 0.1;
 const GlastHeimStory = createGlastHeimStory(kA, {
   text: glastText, cell: me, actor: (...args) => new Cc(...args),
-  flag: glastFlag, sound: name => H.play(name, 0.7),
+  sound: name => H.play(name, 0.7),
   startDuel: (game,x,y) => {
     game.bossArena = true;
     game.mvpUntil = game.time + 180;

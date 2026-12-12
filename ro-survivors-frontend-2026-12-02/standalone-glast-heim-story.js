@@ -35,7 +35,7 @@ const ESCORT_GATE_RADIUS = 150;
 export const GLAST_STORY_SPRITES = [GLAST_PRINCESS_SPRITE, "npc_princess", "khalitzburg"];
 export const GLAST_EPILOGUE_MAP = "prt_throne";
 
-export function createGlastHeimStory(Base, { text, cell, actor, flag, sound, enterThrone, startDuel, pick, glow }) {
+export function createGlastHeimStory(Base, { text, cell, actor, sound, enterThrone, startDuel, pick, glow }) {
   return class GlastHeimStory extends Base {
     phase = "arrival";
     actors = [];
@@ -51,10 +51,9 @@ export function createGlastHeimStory(Base, { text, cell, actor, flag, sound, ent
       super(game);
       this.character = character;
       this.approach = cell(150, 272);
-      this.escortGoal = cell(149, 252);
+      this.escortGoal = cell(149, 246);
       this.entry = cell(150, 89);
       this.prison = cell(147, 80);
-      this.duelSpot = cell(149, 248);
       this.speakers = {
         lain: { name: "Lain", color: "#e68baa", actor: () => this.lain },
         haru: { name: "Haru", color: "#84baf4", actor: () => this.haru },
@@ -82,7 +81,6 @@ export function createGlastHeimStory(Base, { text, cell, actor, flag, sound, ent
     destroy() {
       this.disposed = true;
       this.clearEscortRing();
-      for (const view of this.props ?? []) view.destroy();
       super.destroy();
     }
 
@@ -102,14 +100,6 @@ export function createGlastHeimStory(Base, { text, cell, actor, flag, sound, ent
     placeActor(member, at, face) {
       [member.p.x, member.p.y] = this.walkable(at.x, at.y);
       member.face(face.x, face.y);
-    }
-
-    addProp(view, at) {
-      view.position.set(at.x, at.y);
-      view.zIndex = at.y;
-      (this.props ??= []).push(view);
-      this.g.entityLayer.addChild(view);
-      return view;
     }
 
     placePlayer(at, face) {
@@ -308,7 +298,7 @@ export function createGlastHeimStory(Base, { text, cell, actor, flag, sound, ent
       ring.x = this.escortGoal.x;
       ring.y = this.escortGoal.y;
       ring.w = ring.h = 2 * ESCORT_GATE_RADIUS;
-      ring.floor = game.world3d.heightAt(ring.x, ring.y);
+      ring.conformToTerrain(game.world3d);
       ring.setTint(0.38, 0.88, 1);
       ring.progress = 1;
       this.quest(text("Escort the princess into the south gate ring within 3 minutes", "三分鐘內護送公主踏進南門光圈"), this.escortGoal);
@@ -356,14 +346,6 @@ export function createGlastHeimStory(Base, { text, cell, actor, flag, sound, ent
       this.g.fadeMobs();
       this.target = null;
       this.questText("");
-      const grave = this.duelSpot;
-      this.portal(grave.x, grave.y, [0.45, 0.7, 1], 0.9);
-      this.cut(this.view(grave));
-      const guard = this.npc("khalitzburg", grave.x - 45, grave.y + 25, grave.x, grave.y);
-      this.actors.push(guard);
-      await this.walk(guard, grave.x, grave.y - 10, 95);
-      this.addProp(flag(), grave);
-      await this.fadeOut([guard.view], 0.8);
       this.rescued = true;
       await this.epilogue();
       this.finish();
@@ -382,7 +364,7 @@ export function createGlastHeimStory(Base, { text, cell, actor, flag, sound, ent
       this.lain ??= this.addActor("lain", "gunslinger", gate);
       this.selene ??= this.addActor("selene", "mage", gate);
       for (const [member, at] of [
-        [this.haru, cell(146, 252)], [this.lain, cell(152, 252)], [this.selene, cell(149, 254)],
+        [this.haru, cell(146, 249)], [this.lain, cell(152, 249)], [this.selene, cell(149, 251)],
       ]) {
         this.placeActor(member, at, gate);
         member.p.view.visible = true;
@@ -473,7 +455,6 @@ export function createGlastHeimStory(Base, { text, cell, actor, flag, sound, ent
     async epilogue() {
       await this.blackout(1, 0.6);
       for (const member of this.actors) (member.p?.view ?? member.view).visible = false;
-      for (const prop of this.props ?? []) prop.visible = false;
       await enterThrone(this.g, () => this.disposed);
       if (this.disposed) return;
       const hall = cell(75, 46);
