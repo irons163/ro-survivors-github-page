@@ -512,7 +512,7 @@ try {
     const hero = character();
     return { rescued: hero.glastRescued, advanced: hero.advancedJob, job: hero.job, max: max(hero), jobName: jobName(hero), clear: hero.stagesCleared.includes("glast_heim"), level: hero.jobLevel };
   });
-  assert.deepEqual({ ...outcome, jobName: "" }, { rescued: true, advanced: "lord_knight", job: "knight", max: 70, clear: true, level: 48, jobName: "" });
+  assert.deepEqual({ ...outcome, jobName: "" }, { rescued: true, advanced: "lord_knight", job: "knight", max: 80, clear: true, level: 48, jobName: "" });
   assert.match(outcome.jobName, /騎士領主|Lord Knight/);
   assert.equal(await page.evaluate(() => window.glastTest.world().look.look.advancedOutfit), true,
     "the new outfit appears during awakening");
@@ -581,7 +581,7 @@ try {
   assert.deepEqual(await page.evaluate(() => {
     const game = window.glastTest.world();
     return { story: !!game.glastStory, cap: game.charExp.jobCap, outfit: game.look.look.advancedOutfit };
-  }), { story: false, cap: 70, outfit: true });
+  }), { story: false, cap: 80, outfit: true });
   await page.evaluate(() => {
     const game = window.glastTest.world();
     game.autoPick = false;
