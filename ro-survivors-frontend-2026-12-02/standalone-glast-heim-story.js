@@ -51,6 +51,7 @@ export function createGlastHeimStory(Base, { text, cell, actor, flag, sound, ent
       super(game);
       this.character = character;
       this.approach = cell(150, 272);
+      this.escortGoal = cell(149, 252);
       this.entry = cell(150, 89);
       this.prison = cell(147, 80);
       this.duelSpot = cell(149, 248);
@@ -304,12 +305,13 @@ export function createGlastHeimStory(Base, { text, cell, actor, flag, sound, ent
         if (member) member.p.view.visible = false;
       }
       const ring = this.escortRing = game.zoneDecal("ring", 0.956);
-      ring.x = this.approach.x;
-      ring.y = this.approach.y;
+      ring.x = this.escortGoal.x;
+      ring.y = this.escortGoal.y;
       ring.w = ring.h = 2 * ESCORT_GATE_RADIUS;
+      ring.floor = game.world3d.heightAt(ring.x, ring.y);
       ring.setTint(0.38, 0.88, 1);
       ring.progress = 1;
-      this.quest(text("Escort the princess into the south gate ring within 3 minutes", "三分鐘內護送公主踏進南門光圈"), this.approach);
+      this.quest(text("Escort the princess into the south gate ring within 3 minutes", "三分鐘內護送公主踏進南門光圈"), this.escortGoal);
     }
 
     clearEscortRing() {
@@ -368,7 +370,7 @@ export function createGlastHeimStory(Base, { text, cell, actor, flag, sound, ent
     }
 
     async evacuate() {
-      const game = this.g, gate = this.approach;
+      const game = this.g, gate = this.escortGoal;
       this.target = null;
       this.questText("");
       game.releaseKeys();
@@ -380,7 +382,7 @@ export function createGlastHeimStory(Base, { text, cell, actor, flag, sound, ent
       this.lain ??= this.addActor("lain", "gunslinger", gate);
       this.selene ??= this.addActor("selene", "mage", gate);
       for (const [member, at] of [
-        [this.haru, cell(146, 271)], [this.lain, cell(153, 271)], [this.selene, cell(151, 274)],
+        [this.haru, cell(146, 252)], [this.lain, cell(152, 252)], [this.selene, cell(149, 254)],
       ]) {
         this.placeActor(member, at, gate);
         member.p.view.visible = true;
@@ -401,10 +403,10 @@ export function createGlastHeimStory(Base, { text, cell, actor, flag, sound, ent
       ));
       this.hush();
       await Promise.all([
-        this.walk(this.haru, cell(147, 279).x, cell(147, 279).y, 200),
-        this.walk(this.lain, cell(153, 278).x, cell(153, 278).y, 200),
-        this.walk(this.selene, cell(151, 279).x, cell(151, 279).y, 200),
-        this.walk(this.princess, cell(149, 278).x, cell(149, 278).y, 175),
+        this.walk(this.haru, cell(147, 259).x, cell(147, 259).y, 200),
+        this.walk(this.lain, cell(149, 258).x, cell(149, 258).y, 200),
+        this.walk(this.selene, cell(150, 259).x, cell(150, 259).y, 200),
+        this.walk(this.princess, cell(148, 258).x, cell(148, 258).y, 175),
       ]);
       const companions = [this.haru.p.view, this.lain.p.view, this.selene.p.view, this.princess.view];
       await this.fadeOut(companions, 0.35);
@@ -428,7 +430,7 @@ export function createGlastHeimStory(Base, { text, cell, actor, flag, sound, ent
 
     followPrincess(dt) {
       const { player, walk } = this.g;
-      const princess = this.princess, gate = this.approach;
+      const princess = this.princess, gate = this.escortGoal;
       if (Math.hypot(princess.x - gate.x, princess.y - gate.y) <= ESCORT_GATE_RADIUS) {
         this.phase = "evacuation";
         this.clearEscortRing();

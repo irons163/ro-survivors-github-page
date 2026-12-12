@@ -218,17 +218,26 @@ try {
   await page.waitForFunction(() => window.glastTest.world()?.glastStory?.phase === "escort");
   const escort = await page.evaluate(() => {
     const game = window.glastTest.world(), story = game.glastStory;
+    const { escortGoal: gate, escortRing: ring } = story;
+    const ringEdge = Array.from({ length: 48 }, (_, index) => {
+      const angle = index * Math.PI / 24, radius = ring.w / 2;
+      return { x: gate.x + Math.cos(angle) * radius, y: gate.y + Math.sin(angle) * radius };
+    });
+    const heights = ringEdge.map(({ x, y }) => game.world3d.heightAt(x, y));
     return {
       easy: game.difficulty.easy,
       time: game.time, deadline: story.escortDeadline, playerY: game.player.y, princessY: story.princess.y,
-      gateY: story.approach.y, quest: document.getElementById("quest-text").textContent,
-      ring: [story.escortRing.w, story.escortRing.h, story.escortRing.x, story.escortRing.y],
+      gateX: gate.x, gateY: gate.y, quest: document.getElementById("quest-text").textContent,
+      ring: [ring.w, ring.h, ring.x, ring.y],
+      ringHeightRange: Math.max(...heights) - Math.min(...heights),
+      ringEdgeWalkable: ringEdge.every(({ x, y }) => game.walk.walkable(x, y)),
     };
   });
   assert.equal(escort.easy, 1);
   assert.match(escort.quest, /三分鐘內護送公主踏進南門光圈|Escort the princess into the south gate ring within 3 minutes/);
   assert.ok(escort.ring[0] >= 280 && escort.ring[0] === escort.ring[1], "the south gate has a large round marker");
-  assert.equal(escort.ring[3], escort.gateY);
+  assert.deepEqual(escort.ring.slice(2), [escort.gateX, escort.gateY]);
+  assert.ok(escort.ringHeightRange < 32 && escort.ringEdgeWalkable, "the marker fits on the open path inside the gate");
   assert.ok(escort.deadline - escort.time > 179 && escort.deadline - escort.time <= 180);
   assert.ok(escort.gateY - escort.princessY > 5500, "the escort starts near the northern wagon");
   assert.equal(await page.locator("#picker").isVisible(), false);
@@ -256,13 +265,14 @@ try {
   await page.setViewportSize({ width: 1280, height: 900 });
   const walkSouth = () => page.evaluate(() => {
     const game = window.glastTest.world();
-    game.moveTo(game.glastStory.approach.x, game.glastStory.approach.y);
+    const { x, y } = game.glastStory.escortGoal;
+    game.moveTo(x, y);
   });
   await walkSouth();
   await page.waitForFunction(before => window.glastTest.world().glastStory.princess.y > before + 130, escort.princessY);
   const stride = await page.evaluate(() => {
     const game = window.glastTest.world(), story = game.glastStory, npc = story.princess;
-    const guide = story.guideLegs(game.player, story.approach)[0];
+    const guide = story.guideLegs(game.player, story.escortGoal)[0];
     return {
       x:npc.x, y:npc.y, time:game.time, action:npc.sprite.actionName,
       safeGuide:guide.every((point,index) => !index ||
@@ -289,13 +299,13 @@ try {
     "resuming does not restart the three minutes");
   await walkSouth();
   await page.waitForFunction(radius => {
-    const game = window.glastTest.world(), { approach, princess } = game.glastStory;
-    return Math.hypot(princess.x - approach.x, princess.y - approach.y) <= radius + 82;
+    const { escortGoal, princess } = window.glastTest.world().glastStory;
+    return Math.hypot(princess.x - escortGoal.x, princess.y - escortGoal.y) <= radius + 82;
   }, escort.ring[0] / 2, { timeout: 165000 });
   await page.screenshot({ path: fileURLToPath(new URL("escort-destination.png", results)) });
   const approach = await page.evaluate(() => {
     const game = window.glastTest.world(), story = game.glastStory;
-    const { approach: gate, princess, escortRing } = story;
+    const { escortGoal: gate, princess, escortRing } = story;
     const distanceFromGate = ({ x, y }) => Math.hypot(x - gate.x, y - gate.y);
     const radius = escortRing.w / 2;
     const previousEvacuation = story.evacuate.bind(story);
