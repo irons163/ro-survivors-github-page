@@ -21,7 +21,7 @@ import {townRealtimeFixture} from "./fixtures/town-realtime.mjs";
 const root=new URL("../",import.meta.url),results=new URL("../test-results/world-boss-party/",import.meta.url);
 await mkdir(results,{recursive:true});
 // 20,000 points: seven outside players take it into phase two while the party waits.
-const boss=createWorldBoss({times:"always",minutes:60,firstPool:20000});
+const boss=createWorldBoss({times:"always",minutes:1440,firstPool:20000});
 const battle=createPartyServer({worldBoss:boss}),battleURL=await battle.listen();
 const server=spawn("python3",["serve_local.py","--no-browser","--port","0","--party-server",battleURL+"/"],{cwd:fileURLToPath(root)});
 const url=await new Promise((resolve,reject)=>{
@@ -177,7 +177,8 @@ try{
   for(const p of [host,mate])await p.page.waitForFunction(()=>document.body.innerText.includes("世界王結算"),null,{timeout:90000});
   report.settlement=await Promise.all([host,mate].map(p=>run(p,()=>({text:document.querySelector("#npc-text")?.innerText??"",record:window.__wbParty.account(),unlocked:window.__wbParty.unlocked()}))));
   const [hostSettled,mateSettled]=report.settlement;
-  assert.match(hostSettled.text,/全服擊敗 · #\d+ \/ \d+ · 900 討伐點/);
+  // Her refill and the shares are fractions: the total may round down to 899.
+  assert.match(hostSettled.text,/全服擊敗 · #\d+ \/ \d+ · (899|900) 討伐點/);
   assert.match(hostSettled.text,/新成就: 蟻穴遠征 · 女王倒下/);
   assert.deepEqual(hostSettled.unlocked,["wb_join","wb_win"]);
   assert.equal(hostSettled.record.events,1);

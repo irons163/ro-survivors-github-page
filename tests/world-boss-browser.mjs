@@ -19,7 +19,8 @@ await mkdir(results, { recursive: true });
 // A small pool, so one player's points (soft ceiling included) reach phase two.
 // The service's clock can jump to the end of the event.
 let shift = 0;
-const boss = createWorldBoss({ times: "always", minutes: 60, firstPool: 900, now: () => Date.now() + shift });
+// Day-long back-to-back events, so a run never straddles a change of event by chance.
+const boss = createWorldBoss({ times: "always", minutes: 1440, firstPool: 900, now: () => Date.now() + shift });
 const service = createPartyServer({ worldBoss: boss });
 const serviceUrl = await service.listen();
 const server = spawn("python3", ["serve_local.py", "--no-browser", "--port", "0", "--party-server", serviceUrl + "/"], { cwd: repo });
