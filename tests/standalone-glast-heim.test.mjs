@@ -161,6 +161,7 @@ test("Dark Lord's meteors lock on once, warn before impact and stop when he fall
 test("area silence warns at a fixed point, interrupts skills and keeps basic attacks running", () => {
   const buffs = new Map(), casts = [], updates = [], zones = [];
   const scope = vm.createContext({
+    DARK_LORD_SILENCE_RADIUS: 350,
     ke: (_game, _boss, zone, warning, hit) => zones.push({ zone, warning, hit }),
     Fe() {},
   });
@@ -170,7 +171,7 @@ test("area silence warns at a fixed point, interrupts skills and keeps basic att
   const weaponStart = main.indexOf("applyDarkLordSilence(duration) {");
   const weaponEnd = main.indexOf("addBuff(e,t,s,n,o){", weaponStart);
   const methods = vm.runInContext("({" + main.slice(weaponStart, weaponEnd)
-    .replace(/\nupdateRunWeapons\(/, ",\nupdateRunWeapons(") + "})", scope);
+    .replace(/\n(canUseRunWeapon|updateRunWeapons|renderSilenceMark)\(/g, ",\n$1(") + "})", scope);
   const game = {
     ...methods, player: { dead: false }, basicAttack: "sword",
     addBuff: (id, value, duration, skill) => buffs.set(id, { value, duration, skill }),
@@ -185,7 +186,7 @@ test("area silence warns at a fixed point, interrupts skills and keeps basic att
   scope.darkLordAreaSilence(game, boss);
   assert.deepEqual(buffs.size, 0, "players have time to dodge");
   assert.equal(zones[0].warning, 1400);
-  assert.equal(zones[0].zone.r, 260);
+  assert.equal(zones[0].zone.r, 350);
   assert.equal(zones[0].zone.x, 120);
   assert.equal(zones[0].zone.purple, true);
   zones[0].hit();

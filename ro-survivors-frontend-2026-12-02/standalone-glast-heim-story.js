@@ -227,7 +227,7 @@ export function createGlastHeimStory(Base, { text, cell, actor, flag, sound, ent
       if (route?.phase === "escort") {
         const at = route.princess;
         this.addPrincess(Number.isFinite(at?.x) && Number.isFinite(at?.y) ? at : this.g.player);
-        this.beginEscort(Number.isFinite(route.deadline) ? route.deadline : this.g.time + 180);
+        this.beginEscort(Number.isFinite(route.deadline) ? route.deadline : this.g.time + 180, true);
         return;
       }
       if (route?.phase !== "wagon") this.placePlayer(this.entry, this.prison);
@@ -276,10 +276,15 @@ export function createGlastHeimStory(Base, { text, cell, actor, flag, sound, ent
       if (!this.disposed && !this.g.player.dead) this.beginEscort(this.g.time + 180);
     }
 
-    beginEscort(deadline) {
+    beginEscort(deadline, resumed = false) {
       this.phase = "escort";
       this.escortDeadline = deadline;
-      this.g.mvpUntil = deadline;
+      const game = this.g;
+      game.mvpUntil = deadline;
+      game.eliteEvery = 10;
+      game.nextEliteAt = resumed && Number.isFinite(game.nextEliteAt)
+        ? Math.min(game.nextEliteAt,game.time + game.eliteEvery) : game.time + 2;
+      if (!resumed) game.openingWave(game.script.waves[0].pool,game.mobHp,15);
       for (const member of [this.haru, this.lain]) {
         if (member) member.p.view.visible = false;
       }
