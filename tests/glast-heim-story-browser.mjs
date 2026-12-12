@@ -42,7 +42,8 @@ try {
   const instrumented = main.replace(gearRoll, "(window.glastGearRoll??ge())<ry(gear.id,gear.rate,f)*i");
   const hook = `
     const fixtureGearscore = hl;
-    hl = character => character.id.startsWith("glast-browser") ? 460 : fixtureGearscore(character);
+    const fixtureScores = new Map();
+    hl = character => fixtureScores.get(character.id) ?? fixtureGearscore(character);
     const spoken = [];
     const say = GlastHeimStory.prototype.say;
     GlastHeimStory.prototype.say = function (speaker, line) {
@@ -51,15 +52,23 @@ try {
     };
     window.glastTest = {
       spoken,
-      make(id, job, unlocked, slot = 0) {
+      make(id, job, unlocked, slot = 0, { jobLevel = 50, gearscore = 460 } = {}) {
         const character = {
           ...OI(job), id, name: "古城試玩" + slot, slot, job,
           promotion: job, look: {gender:"m",hair:1,hairColor:0,cloth:0},
-          record: II(), createdAt: Date.now(), level: 60, jobLevel: 48, jobExp: 7,
+          record: II(), createdAt: Date.now(), level: 60, jobLevel, jobExp: 0,
           mvpsDefeated: unlocked ? ["baphomet"] : [],
         };
+        fixtureScores.set(id, gearscore);
         io(character);
         return character;
+      },
+      setGearscore(id, gearscore) {
+        fixtureScores.set(id, gearscore);
+      },
+      async tryEnterGlast(id) {
+        await Zi(st(id), undefined, An, "glast_heim");
+        return !!W?.glastStory;
       },
       open(id = "glast-browser") {
         cl();
@@ -128,6 +137,7 @@ try {
   const storyButton = page.locator("#stg-story");
   const skipButton = page.locator("#stg-skip");
   const departButton = page.locator("#stg-go");
+  const requirements = page.locator("#stg-detail .stg-reqs");
   const openGlast = async id => {
     const index = await page.evaluate(id => window.glastTest.open(id), id);
     await page.locator(`#stg-list .stg-card[data-i="${index}"]`).click();
@@ -136,10 +146,17 @@ try {
   await openGlast();
   assert.equal(await storyButton.isDisabled(), true, "Baphomet still gates the story");
   assert.equal(await skipButton.isVisible(), false);
-  await page.evaluate(() => window.glastTest.make("glast-browser", "knight", true));
+  await page.evaluate(() => window.glastTest.make("glast-browser", "knight", true, 0, { jobLevel: 49 }));
+  await openGlast();
+  assert.equal(await storyButton.isDisabled(), true, "Job 49 cannot start the story even with GS 460");
+  assert.equal(await page.evaluate(() => window.glastTest.tryEnterGlast("glast-browser")), false);
+  await page.locator("#npc-options button.primary").click();
+  await page.evaluate(() => window.glastTest.make("glast-browser", "knight", true, 0, { gearscore: 200 }));
   await openGlast();
   assert.equal(await storyButton.isVisible(), true);
-  assert.equal(await storyButton.isEnabled(), true);
+  assert.equal(await storyButton.isEnabled(), true, "Job 50 can start the story below GS 460");
+  assert.match(await requirements.textContent(), /50/);
+  assert.doesNotMatch(await requirements.textContent(), /460|Gearscore|裝備分數/);
   assert.equal(await skipButton.isVisible(), false, "the first character cannot skip");
   assert.equal(await departButton.isDisabled(), true);
   await page.screenshot({ path: fileURLToPath(new URL("stage-story.png", results)) });
@@ -509,7 +526,7 @@ try {
     const hero = character();
     return { rescued: hero.glastRescued, advanced: hero.advancedJob, job: hero.job, max: max(hero), jobName: jobName(hero), clear: hero.stagesCleared.includes("glast_heim"), level: hero.jobLevel };
   });
-  assert.deepEqual({ ...outcome, jobName: "" }, { rescued: true, advanced: "lord_knight", job: "knight", max: 100, clear: true, level: 48, jobName: "" });
+  assert.deepEqual({ ...outcome, jobName: "" }, { rescued: true, advanced: "lord_knight", job: "knight", max: 100, clear: true, level: 50, jobName: "" });
   assert.match(outcome.jobName, /騎士領主|Lord Knight/);
   assert.equal(await page.evaluate(() => window.glastTest.world().look.look.advancedOutfit), true,
     "the new outfit appears during awakening");
@@ -574,6 +591,10 @@ try {
   await openGlast();
   assert.equal(await storyButton.isDisabled(), true);
   assert.equal(await skipButton.isVisible(), false);
+  assert.equal(await departButton.isDisabled(), true, "normal Glast Heim still requires GS 460");
+  assert.match(await requirements.textContent(), /460/);
+  await page.evaluate(() => window.glastTest.setGearscore("glast-browser", 460));
+  await openGlast();
   assert.equal(await departButton.isEnabled(), true);
   await departButton.click();
   await page.locator("#npc-text .diff").waitFor();
@@ -637,7 +658,10 @@ try {
   await page.evaluate(() => { delete window.glastGearRoll; });
   await page.evaluate(() => window.glastTest.launch("labyrinth"));
   assert.equal(await page.evaluate(() => !!window.glastTest.world().glastStory), false);
-  await page.evaluate(() => window.glastTest.make("glast-browser-skip", "wizard", true, 1));
+  await page.evaluate(() => window.glastTest.make("glast-browser-skip", "wizard", true, 1, { jobLevel: 49 }));
+  await openGlast("glast-browser-skip");
+  assert.equal(await skipButton.isVisible(), false, "Job 49 cannot skip the story even if another character has finished it");
+  await page.evaluate(() => window.glastTest.make("glast-browser-skip", "wizard", true, 1, { gearscore: 200 }));
   await openGlast("glast-browser-skip");
   assert.equal(await skipButton.isVisible(), true);
   assert.match((await skipButton.textContent()) ?? "", /跳過劇情|Skip story/);
@@ -655,7 +679,7 @@ try {
   assert.deepEqual(await page.evaluate(() => {
     const hero = window.glastTest.saved("glast-browser-skip");
     return { advanced: hero.advancedJob, jobLevel: hero.jobLevel, jobExp: hero.jobExp, exp: hero.exp, clear: hero.stagesCleared.includes("glast_heim") };
-  }), { advanced: "high_wizard", jobLevel: 48, jobExp: 7, exp: 0, clear: true });
+  }), { advanced: "high_wizard", jobLevel: 50, jobExp: 0, exp: 0, clear: true });
   assert.deepEqual(errors, []);
   console.log("Glast Heim: three-minute north-to-south escort, departure before the solo duel, Dark Lord spells, save continuity, advancement and dual specializations passed");
 } catch (error) {

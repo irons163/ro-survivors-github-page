@@ -1,7 +1,7 @@
 {
   "version": 1,
   "source": "librarian",
-  "fingerprint": "a090444c96353bb1640f6f8c560a9e8fd4b42865562ae64dc4a57689bd4e02bf",
+  "fingerprint": "4f773ea11e54fa4fa60f259eebdf90ba7135cd2659ef2948c20f169b5d1ec5cc",
   "sections": [
     "start",
     "stats",
@@ -1473,7 +1473,7 @@
       "title": "關卡",
       "subtitle": "地圖、頭目與條件",
       "rank": null,
-      "text": "世界\n關卡 擊敗前一個 MVP 即可開啟\n條件\n要進入關卡，你必須用該角色 擊敗前一個 MVP，且身上裝備達到最低裝備分數。普隆德拉城還需要職業等級 50：這是二轉的劇情，只能玩一次。\n每局都從本局等級 1 開始，因此在高等關卡中，怪物一開始較弱，前幾分鐘內才達到完整強度。頭目永遠以完整強度登場。\n一般關卡從第一分鐘起就會混合出現所有怪物，血量、傷害與經驗值依本局進行到的時間而定：不必等到最後才能獵殺最後登場的怪物（或取得牠們的卡片）。劇情與無盡之塔仍按波次出現。\nLv 1–8 Tier 1\n普隆德拉原野 普隆德拉南方 · 15 min\n👑 波利之王 日蝕 蛙王 龍蠅 蝗蟲之王\n一開始就開放\nLv 9–12 Tier 1\n普隆德拉地下水道 普隆德拉街道地底 · 11 min\n👑 黃金蟲 啃咬白鼠 瘟疫白鼠 鑽地白鼠\n普隆德拉原野的 MVP GS 20\nLv 13–15 Tier 1 📜 劇情\n失事輪 艾爾貝塔海岸 · 13 min\n👑 海盜之王 幽靈波利 梅納海葵\n普隆德拉地下水道的 MVP GS 40\nLv 16–20 Tier 2\n柏伊亞嵐島 依斯魯得島海盜地洞 · 15 min\n👑 魔鬼大烏賊 狄奧斯 海神 大腳龍蝦\n失事輪的 MVP GS 110\nLv 21–25 Tier 2\n斐揚森林 斐揚近郊 · 17 min\n👑 虎王 天使波利 惡魔波利 流浪之狼\n柏伊亞嵐島的 MVP GS 135\nLv 26–30 Tier 2\n斐揚洞穴 斐揚山脈地底 · 17 min\n👑 月夜貓 邪骸戰士長 狂暴月夜貓 妖君\n斐揚森林的 MVP GS 165\nLv 31–35 Tier 2 📜 劇情\n普隆德拉城 王座廳\n👑 獸人戰士長\n斐揚洞穴的 MVP GS 185 Job Lv 50\nLv 31–34 Tier 3\n吉芬原野 吉芬近郊 · 9 min\n👑 犬妖首領 巨蜈蚣 大斧犬妖頭目 鐵鎚犬妖頭目 狼牙棒犬妖頭目\n普隆德拉城的 MVP GS 280\nLv 34–37 Tier 3\n哥布靈營地 吉芬森林 · 9 min\n👑 哥布靈王 哥布靈首領\n吉芬原野的 MVP GS 310\nLv 37–40 Tier 3\n哥布靈王座 吉芬山區 · 9 min\n👑 哥布靈王\n哥布靈營地的 MVP GS 340\nLv 41–44 Tier 3",
+      "text": "世界\n關卡 擊敗前一個 MVP 即可開啟\n條件\n要進入關卡，你必須用該角色 擊敗前一個 MVP，且身上裝備達到最低裝備分數。普隆德拉城還需要職業等級 50：這是二轉的劇情，只能玩一次。\n古城劇情需用同一角色擊敗巴風特，且職業等級達 50。一般古城遠征需要裝備分數 460。\n每局都從本局等級 1 開始，因此在高等關卡中，怪物一開始較弱，前幾分鐘內才達到完整強度。頭目永遠以完整強度登場。\n一般關卡從第一分鐘起就會混合出現所有怪物，血量、傷害與經驗值依本局進行到的時間而定：不必等到最後才能獵殺最後登場的怪物（或取得牠們的卡片）。劇情與無盡之塔仍按波次出現。\nLv 1–8 Tier 1\n普隆德拉原野 普隆德拉南方 · 15 min\n👑 波利之王 日蝕 蛙王 龍蠅 蝗蟲之王\n一開始就開放\nLv 9–12 Tier 1\n普隆德拉地下水道 普隆德拉街道地底 · 11 min\n👑 黃金蟲 啃咬白鼠 瘟疫白鼠 鑽地白鼠\n普隆德拉原野的 MVP GS 20\nLv 13–15 Tier 1 📜 劇情\n失事輪 艾爾貝塔海岸 · 13 min\n👑 海盜之王 幽靈波利 梅納海葵\n普隆德拉地下水道的 MVP GS 40\nLv 16–20 Tier 2\n柏伊亞嵐島 依斯魯得島海盜地洞 · 15 min\n👑 魔鬼大烏賊 狄奧斯 海神 大腳龍蝦\n失事輪的 MVP GS 110\nLv 21–25 Tier 2\n斐揚森林 斐揚近郊 · 17 min\n👑 虎王 天使波利 惡魔波利 流浪之狼\n柏伊亞嵐島的 MVP GS 135\nLv 26–30 Tier 2\n斐揚洞穴 斐揚山脈地底 · 17 min\n👑 月夜貓 邪骸戰士長 狂暴月夜貓 妖君\n斐揚森林的 MVP GS 165\nLv 31–35 Tier 2 📜 劇情\n普隆德拉城 王座廳\n👑 獸人戰士長\n斐揚洞穴的 MVP GS 185 Job Lv 50\nLv 31–34 Tier 3\n吉芬原野 吉芬近郊 · 9 min\n👑 犬妖首領 巨蜈蚣 大斧犬妖頭目 鐵鎚犬妖頭目 狼牙棒犬妖頭目\n普隆德拉城的 MVP GS 280\nLv 34–37 Tier 3\n哥布靈營地 吉芬森林 · 9 min\n👑 哥布靈王 哥布靈首領\n吉芬原野的 MVP GS 310\nLv 37–40 Tier 3\n哥布靈王座 吉芬山區 · 9 min\n👑 哥布靈王",
       "locale": "zh-TW"
     },
     {
@@ -1482,7 +1482,7 @@
       "title": "關卡",
       "subtitle": "地圖、頭目與條件",
       "rank": null,
-      "text": "世界\n關卡 擊敗前一個 MVP 即可開啟\n條件\n夢羅克金字塔 蘇克拉特沙漠 · 12 min\n👑 俄塞里斯 幽靈波利 惡魔波利\n哥布靈王座的 MVP GS 370\nLv 44–48 Tier 3\n獸人村 吉芬西部 · 12 min\n👑 獸人英雄 獸人戰士長 哥布靈首領\n夢羅克金字塔的 MVP GS 400\nLv 48–52 Tier 3\n迷宮森林 普隆德拉北部 · 12 min\n👑 巴風特 流浪之狼 幽靈波利\n獸人村的 MVP GS 430\nLv 52–56 Tier 3\n克雷斯特漢姆古城 吉芬西北 · 12 min\n👑 黑暗之王 深淵騎士 邪骸戰士長\n迷宮森林的 MVP GS 460",
+      "text": "世界\n關卡 擊敗前一個 MVP 即可開啟\n條件\n哥布靈營地的 MVP GS 340\nLv 41–44 Tier 3\n夢羅克金字塔 蘇克拉特沙漠 · 12 min\n👑 俄塞里斯 幽靈波利 惡魔波利\n哥布靈王座的 MVP GS 370\nLv 44–48 Tier 3\n獸人村 吉芬西部 · 12 min\n👑 獸人英雄 獸人戰士長 哥布靈首領\n夢羅克金字塔的 MVP GS 400\nLv 48–52 Tier 3\n迷宮森林 普隆德拉北部 · 12 min\n👑 巴風特 流浪之狼 幽靈波利\n獸人村的 MVP GS 430\nLv 52–56 Tier 3\n克雷斯特漢姆古城 吉芬西北 · 12 min\n👑 黑暗之王 深淵騎士 邪骸戰士長\n迷宮森林的 MVP GS 460",
       "locale": "zh-TW"
     },
     {
@@ -4416,7 +4416,7 @@
       "title": "Stages",
       "subtitle": "Maps, bosses and requirements",
       "rank": null,
-      "text": "World\nStages Each one opens by beating the previous MVP\nRequirements\nTo enter a stage you need to have beaten the previous MVP with that character and meet its minimum gearscore with what you wear. Prontera Castle also needs Job Lv 50: it’s the 2nd job advancement story and is played only once.\nRuns always start at run level 1, so in higher stages monsters start weakened and reach full strength over the first minutes. Bosses always come at full strength.\nIn normal stages all of their monsters show up from the first minute, mixed together, with the HP, damage and EXP that fit that point of the run: there’s no need to wait until the end to hunt the last ones (or their cards). Stories and the Endless Tower go by waves.\nLv 1–8 Tier 1\nProntera Fields South of Prontera · 15 min\n👑 Mastering Eclipse Toad Dragon Fly Vocal\nOpen from the start\nLv 9–12 Tier 1\nProntera Culverts Beneath the streets of Prontera · 11 min\n👑 Golden Thief Bug Biting Tarou Plague Tarou Burrowing Tarou",
+      "text": "World\nStages Each one opens by beating the previous MVP\nRequirements\nTo enter a stage you need to have beaten the previous MVP with that character and meet its minimum gearscore with what you wear. Prontera Castle also needs Job Lv 50: it’s the 2nd job advancement story and is played only once.\nFor the Glast Heim story, defeat Baphomet with that character and reach Job Lv 50. The normal expedition requires 460 gearscore.\nRuns always start at run level 1, so in higher stages monsters start weakened and reach full strength over the first minutes. Bosses always come at full strength.\nIn normal stages all of their monsters show up from the first minute, mixed together, with the HP, damage and EXP that fit that point of the run: there’s no need to wait until the end to hunt the last ones (or their cards). Stories and the Endless Tower go by waves.\nLv 1–8 Tier 1\nProntera Fields South of Prontera · 15 min\n👑 Mastering Eclipse Toad Dragon Fly Vocal\nOpen from the start\nLv 9–12 Tier 1",
       "locale": "en"
     },
     {
@@ -4425,7 +4425,7 @@
       "title": "Stages",
       "subtitle": "Maps, bosses and requirements",
       "rank": null,
-      "text": "World\nStages Each one opens by beating the previous MVP\nRequirements\nProntera Fields MVP GS 20\nLv 13–15 Tier 1 📜 Story\nSunken Ship Alberta Coast · 13 min\n👑 Drake Ghostring Penomena\nProntera Culverts MVP GS 40\nLv 16–20 Tier 2\nByalan Island The Izlude dungeon · 15 min\n👑 Kraken Deviace Strouf King Dramoh\nSunken Ship MVP GS 110\nLv 21–25 Tier 2\nPayon Forest Outskirts of Payon · 17 min\n👑 Eddga Angeling Deviling Vagabond Wolf\nByalan Island MVP GS 135\nLv 26–30 Tier 2\nPayon Cave Beneath the Payon mountains · 17 min\n👑 Moonlight Flower Skeleton General Cat O' Nine Tails Hyegun\nPayon Forest MVP GS 165\nLv 31–35 Tier 2 📜 Story\nProntera Castle Throne room\n👑 High Orc\nPayon Cave MVP GS 185 Job Lv 50\nLv 31–34 Tier 3\nGeffen Fields Outskirts of Geffen · 9 min\n👑 Kobold Leader Argiope Axe Kobold Hammer Kobold Mace Kobold\nProntera Castle MVP GS 280\nLv 34–37 Tier 3\nGoblin Camp Geffen Woods · 9 min\n👑 Goblin King Goblin Leader\nGeffen Fields MVP GS 310\nLv 37–40 Tier 3\nGoblin Throne Geffen Hills · 9 min\n👑 Goblin King\nGoblin Camp MVP GS 340\nLv 41–44 Tier 3",
+      "text": "World\nStages Each one opens by beating the previous MVP\nRequirements\nProntera Culverts Beneath the streets of Prontera · 11 min\n👑 Golden Thief Bug Biting Tarou Plague Tarou Burrowing Tarou\nProntera Fields MVP GS 20\nLv 13–15 Tier 1 📜 Story\nSunken Ship Alberta Coast · 13 min\n👑 Drake Ghostring Penomena\nProntera Culverts MVP GS 40\nLv 16–20 Tier 2\nByalan Island The Izlude dungeon · 15 min\n👑 Kraken Deviace Strouf King Dramoh\nSunken Ship MVP GS 110\nLv 21–25 Tier 2\nPayon Forest Outskirts of Payon · 17 min\n👑 Eddga Angeling Deviling Vagabond Wolf\nByalan Island MVP GS 135\nLv 26–30 Tier 2\nPayon Cave Beneath the Payon mountains · 17 min\n👑 Moonlight Flower Skeleton General Cat O' Nine Tails Hyegun\nPayon Forest MVP GS 165\nLv 31–35 Tier 2 📜 Story\nProntera Castle Throne room\n👑 High Orc\nPayon Cave MVP GS 185 Job Lv 50\nLv 31–34 Tier 3\nGeffen Fields Outskirts of Geffen · 9 min\n👑 Kobold Leader Argiope Axe Kobold Hammer Kobold Mace Kobold\nProntera Castle MVP GS 280\nLv 34–37 Tier 3\nGoblin Camp Geffen Woods · 9 min\n👑 Goblin King Goblin Leader\nGeffen Fields MVP GS 310",
       "locale": "en"
     },
     {
@@ -4434,7 +4434,7 @@
       "title": "Stages",
       "subtitle": "Maps, bosses and requirements",
       "rank": null,
-      "text": "World\nStages Each one opens by beating the previous MVP\nRequirements\nMorroc Pyramids Morroc Desert · 12 min\n👑 Osiris Ghostring Deviling\nGoblin Throne MVP GS 370\nLv 44–48 Tier 3\nOrc Village West of Geffen · 12 min\n👑 Orc Hero High Orc Goblin Leader\nMorroc Pyramids MVP GS 400\nLv 48–52 Tier 3\nLabyrinth Forest North of Prontera · 12 min\n👑 Baphomet Vagabond Wolf Ghostring\nOrc Village MVP GS 430\nLv 52–56 Tier 3\nGlast Heim Castle Northwest of Geffen · 12 min\n👑 Dark Lord Abysmal Knight Skeleton General\nLabyrinth Forest MVP GS 460",
+      "text": "World\nStages Each one opens by beating the previous MVP\nRequirements\nLv 37–40 Tier 3\nGoblin Throne Geffen Hills · 9 min\n👑 Goblin King\nGoblin Camp MVP GS 340\nLv 41–44 Tier 3\nMorroc Pyramids Morroc Desert · 12 min\n👑 Osiris Ghostring Deviling\nGoblin Throne MVP GS 370\nLv 44–48 Tier 3\nOrc Village West of Geffen · 12 min\n👑 Orc Hero High Orc Goblin Leader\nMorroc Pyramids MVP GS 400\nLv 48–52 Tier 3\nLabyrinth Forest North of Prontera · 12 min\n👑 Baphomet Vagabond Wolf Ghostring\nOrc Village MVP GS 430\nLv 52–56 Tier 3\nGlast Heim Castle Northwest of Geffen · 12 min\n👑 Dark Lord Abysmal Knight Skeleton General\nLabyrinth Forest MVP GS 460",
       "locale": "en"
     },
     {
