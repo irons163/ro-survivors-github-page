@@ -88,7 +88,7 @@ export async function openParty({serverUrl,profile,code=null,trip=PARTY_DEFAULT_
     }finally{if(quick)requestSignal?.removeEventListener("abort",cancelRequest);if(cancellation)await cancellation;}
   }
   const forget=()=>{try{if(JSON.parse(storage?.getItem(SAVED_PARTY) ?? "null")?.token===credentials.token)storage.removeItem(SAVED_PARTY);}catch{}};
-  let socket=null,closed=false,welcomed=false,runJoined=false,callbacks=null,timer=null,timeout=null,retry=500,lastRun=null,fatalReason=null;
+  let socket=null,closed=false,welcomed=false,runJoined=false,battleHost=null,callbacks=null,timer=null,timeout=null,retry=500,lastRun=null,fatalReason=null;
   let pvpHandler=null,pvpState=null;
   const pvpQueue=[],preparations=new Map();let preparationId=0,desiredPreparation=null;
   // again: the room service can return a finished match to the lobby; afterRun: we asked it to.
@@ -160,10 +160,10 @@ export async function openParty({serverUrl,profile,code=null,trip=PARTY_DEFAULT_
         break;
       case "runWelcome":
         if(!callbacks)break;
-        runJoined=true;callbacks.welcome(message.me,message.host,message.mates);callbacks.status("online");break;
+        runJoined=true;battleHost=message.host;callbacks.welcome(message.me,message.host,message.mates);callbacks.status("online");break;
       case "runJoin": callbacks?.join(message.m);break;
       case "runLeave": callbacks?.leave(message.mid);break;
-      case "runHost": callbacks?.host(message.mid,message.why);break;
+      case "runHost": battleHost=message.mid;callbacks?.host(message.mid,message.why);break;
       case "run":
         if(message.d?.k==="over"){room={...room,phase:"finished"};remember();}
         if(runJoined)callbacks?.data(message.from,message.d);
@@ -173,13 +173,17 @@ export async function openParty({serverUrl,profile,code=null,trip=PARTY_DEFAULT_
       case "pvpWave": case "pvpKillsAck": if(pvpHandler)pvpHandler(message);else pvpQueue.push(message);break;
       case "loot": if(runJoined)callbacks?.loot?.(message.d);break;
       case "chat": if(callbacks)callbacks.chat(message);else onChat(message);break;
-      case "error": if(message.error==="upgrade_required")fatal(message.error);else onError(message.error);break;
+      case "error":
+        // The away report and one last captain packet can cross in flight.
+        // A confirmed handoff makes that rejection expected, not a lost link.
+        if(message.error==="host_only"&&room?.mode==="pvp"&&battleHost!==null&&battleHost!==credentials.mid)break;
+        if(message.error==="upgrade_required")fatal(message.error);else onError(message.error);break;
     }
   }
   function connect(){
     if(closed)return;
     const previous=socket;socket=null;previous?.close();
-    clearTimeout(timer);welcomed=false;runJoined=false;pingSentAt=0;status("connecting");
+    clearTimeout(timer);welcomed=false;runJoined=false;battleHost=null;pingSentAt=0;status("connecting");
     const ws=new WebSocketImpl(socketURL.href);socket=ws;
     timeout=setTimeout(()=>{if(!welcomed&&socket===ws)ws.close();},10000);
     ws.addEventListener("open",()=>{if(socket===ws)raw({t:"hello",v:PARTY_VERSION,code:credentials.code,mid:credentials.mid,token:credentials.token,capabilities:["pvp-character-v1","pvp-quick-v1",PVP_COMBAT_CAPABILITY]});});

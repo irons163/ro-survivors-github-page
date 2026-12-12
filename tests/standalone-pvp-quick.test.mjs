@@ -120,3 +120,16 @@ test('a refresh using credentials from before the migration rejoins the same ass
 for(const teamSize of [1,2])test(`same display names match ${teamSize}v${teamSize} by unique player slots`,async t=>{
  const f=await setup(t),people=[];for(let i=0;i<teamSize*2;i++)people.push(await f.person('同名玩家',{quick:true,teamSize}));await until(()=>people.every(p=>p.starts.length));assert.equal(new Set(people.map(p=>p.client.me)).size,teamSize*2);assert.equal(new Set(people.map(p=>p.client.room.code)).size,1);
 });
+
+test('in-flight captain reports rejected after a background handoff do not show a connection error',async t=>{
+ const f=await setup(t),[a,b]=await f.duo('交接甲'),[c,d]=await f.duo('交接乙'),people=[a,b,c,d];
+ a.client.queuePvp(2);c.client.queuePvp(2);await until(()=>people.every(p=>p.starts.length));
+ for(const p of people){p.host=null;p.client.createRunLink({welcome:(me,host)=>{p.host=host;},host:mid=>{p.host=mid;},status(){},join(){},leave(){},data(){},loot(){},chat(){},fatal(){}});}
+ await until(()=>people.every(p=>p.host!==null));assert.equal(a.host,a.client.me);
+ const raw=[];a.sockets.at(-1).on('message',data=>raw.push(JSON.parse(data)));
+ a.sockets.at(-1).send(JSON.stringify({t:'away',away:true}));
+ a.client.sendPvp({t:'pvpState',players:[a,b].map(p=>({mid:p.client.me,hp:100,mhp:100,down:false}))});
+ await until(()=>raw.some(m=>m.t==='error'&&m.error==='host_only'));
+ assert.equal(a.host,b.client.me);assert.deepEqual(a.errors,[],'the service has already told this client it is no longer captain');
+ assert.ok(people.every(p=>p.client.online));
+});
