@@ -234,10 +234,10 @@ try {
   });
   assert.equal(escort.easy, 1);
   assert.match(escort.quest, /三分鐘內護送公主踏進南門光圈|Escort the princess into the south gate ring within 3 minutes/);
-  assert.ok(escort.ring[0] >= 280 && escort.ring[0] === escort.ring[1], "the south gate has a large round marker");
+  assert.deepEqual(escort.ring.slice(0, 2), [212, 212], "the marker fits the stone landing");
   assert.deepEqual(escort.ring.slice(2), [escort.gateX, escort.gateY]);
-  assert.deepEqual([escort.gateX, escort.gateY], [148 * 32, 264.5 * 32], "the marker is centered in the rubble gap");
-  assert.ok(escort.gateReachable, "the path through the doorway reaches the center of the ring");
+  assert.deepEqual([escort.gateX, escort.gateY], [147.75 * 32, 275.875 * 32], "the marker is centered on the stone landing south of the gap");
+  assert.ok(escort.gateReachable, "the landing is accessible through the doorway");
   assert.equal(escort.ringFloor, escort.gateFloor, "the ring is anchored to the gate floor");
   assert.equal(escort.ringDepthTest, false, "gate rubble cannot hide parts of the ring");
   assert.equal(escort.ringRenderOrder, 10, "characters and combat effects render below the ring");

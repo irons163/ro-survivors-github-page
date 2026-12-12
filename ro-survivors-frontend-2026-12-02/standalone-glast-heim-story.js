@@ -31,7 +31,7 @@ const GLAST_PRINCESS_SPRITE = "npc_princess_traveler";
 // Half the story engine's default NPC walk speed of 150 world units per second.
 const PRINCESS_ESCORT_SPEED = 75;
 const PRINCESS_STRIDE = 78;
-const ESCORT_GATE_RADIUS = 150;
+const ESCORT_GATE_RADIUS = 106;
 export const GLAST_STORY_SPRITES = [GLAST_PRINCESS_SPRITE, "npc_princess", "khalitzburg"];
 export const GLAST_EPILOGUE_MAP = "prt_throne";
 
@@ -51,7 +51,7 @@ export function createGlastHeimStory(Base, { text, cell, actor, sound, enterThro
       super(game);
       this.character = character;
       this.approach = cell(150, 272);
-      this.escortGoal = cell(147.5, 264);
+      this.escortGoal = cell(147.25, 275.375);
       this.entry = cell(150, 89);
       this.prison = cell(147, 80);
       this.speakers = {
@@ -298,7 +298,7 @@ export function createGlastHeimStory(Base, { text, cell, actor, sound, enterThro
       ring.x = this.escortGoal.x;
       ring.y = this.escortGoal.y;
       ring.w = ring.h = 2 * ESCORT_GATE_RADIUS;
-      // Draw the objective over gate rubble and combat effects.
+      // Keep the destination outline visible over terrain and combat effects.
       ring.floor = game.world3d.heightAt(ring.x, ring.y);
       ring.mat.depthTest = false;
       ring.mesh.renderOrder = 10;
@@ -367,7 +367,7 @@ export function createGlastHeimStory(Base, { text, cell, actor, sound, enterThro
       this.lain ??= this.addActor("lain", "gunslinger", gate);
       this.selene ??= this.addActor("selene", "mage", gate);
       for (const [member, at] of [
-        [this.haru, cell(145, 271)], [this.lain, cell(151, 270)], [this.selene, cell(147, 273)],
+        [this.haru, cell(144.5, 274)], [this.lain, cell(151, 274)], [this.selene, cell(147, 277)],
       ]) {
         this.placeActor(member, at, gate);
         member.p.view.visible = true;
@@ -388,10 +388,10 @@ export function createGlastHeimStory(Base, { text, cell, actor, sound, enterThro
       ));
       this.hush();
       await Promise.all([
-        this.walk(this.haru, cell(145, 279).x, cell(145, 279).y, 200),
-        this.walk(this.lain, cell(151, 278).x, cell(151, 278).y, 200),
-        this.walk(this.selene, cell(149, 279).x, cell(149, 279).y, 200),
-        this.walk(this.princess, cell(147, 278).x, cell(147, 278).y, 175),
+        this.walk(this.haru, cell(145, 281).x, cell(145, 281).y, 200),
+        this.walk(this.lain, cell(152, 280).x, cell(152, 280).y, 200),
+        this.walk(this.selene, cell(149, 282).x, cell(149, 282).y, 200),
+        this.walk(this.princess, cell(147, 281).x, cell(147, 281).y, 175),
       ]);
       const companions = [this.haru.p.view, this.lain.p.view, this.selene.p.view, this.princess.view];
       await this.fadeOut(companions, 0.35);
