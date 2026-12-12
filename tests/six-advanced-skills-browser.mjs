@@ -63,6 +63,8 @@ try {
           for (const chosen of [[0],[0,1],[0,2],[1,2]]) {
             const freshHero={...hero,spec:chosen[0],secondarySpec:chosen[1],talents:{}};
             const expected=skills.filter(skill=>chosen.includes(skill.branch)).map(skill=>skill.id);
+            if(yg(freshHero).advancedSkills.length)throw Error("Uninvested advanced skills entered the card pool");
+            freshHero.talents=Object.fromEntries(expected.map(id=>[id+".mastery",1]));
             if(JSON.stringify(yg(freshHero).advancedSkills)!==JSON.stringify(expected))
               throw Error("Wrong branch cards "+job+JSON.stringify(chosen));
             const selection=Mv(freshHero);
