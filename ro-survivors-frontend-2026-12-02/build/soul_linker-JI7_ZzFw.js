@@ -4723,22 +4723,7 @@ ${n.fragmentShader.slice(0,i)}  ${a}
     vec3 col = mix(red, hot, clamp(line * 0.55 + frontGlow * 0.7 + flash, 0.0, 1.0));
     gl_FragColor = vec4(col, clamp(a, 0.0, 1.0) * opacity);
   }
-`,hG=120;const GROUND_ZONE_PADDING=16;class FS{constructor(e,a=0){_(this,"x",0);_(this,"y",0);_(this,"rotation",0);_(this,"w",64);_(this,"h",64);_(this,"progress",0);_(this,"alpha",1);_(this,"flash",0);_(this,"visible",!0);_(this,"disposed",!1);_(this,"mesh");_(this,"mat");_(this,"born",performance.now());_(this,"floor");const o=new gs(1,1);o.rotateX(-Math.PI/2),this.mat=new aa({vertexShader:KE,fragmentShader:mG,uniforms:{shape:{value:e==="circle"?0:e==="cone"?1:e==="ring"?3:2},dims:{value:new Ee(64,64)},quad:{value:new Ee(64,64)},halfAngle:{value:a},progress:{value:0},opacity:{value:1},flash:{value:0},time:{value:0},tint:{value:new D(1,.18,.1)}},transparent:!0,depthWrite:!1,side:ua,polygonOffset:!0,polygonOffsetFactor:-3,polygonOffsetUnits:-3}),this.mesh=new Oe(o,this.mat),this.mesh.renderOrder=1,this.mesh.frustumCulled=!1}get size(){return Math.max(this.w,this.h)}place(e){this.mesh.visible=this.visible&&this.alpha>.01,this.mesh.position.set(this.x,e+1.5,this.y),this.mesh.rotation.y=-this.rotation;const a=GROUND_ZONE_PADDING;this.mesh.scale.set(this.w+a,1,this.h+a);const o=this.mat.uniforms;o.dims.value.set(this.w,this.h),o.quad.value.set(this.w+a,this.h+a),o.progress.value=this.progress,o.opacity.value=Math.min(1,this.alpha),o.flash.value=this.flash,o.time.value=(performance.now()-this.born)/1e3}
-  conformToTerrain(world) {
-    const geometry = new gs(1, 1, 24, 24);
-    geometry.rotateX(-Math.PI / 2);
-    const positions = geometry.attributes.position;
-    const width = this.w + GROUND_ZONE_PADDING, height = this.h + GROUND_ZONE_PADDING;
-    this.floor = world.heightAt(this.x, this.y);
-    for (let index = 0; index < positions.count; index++) {
-      const x = this.x + positions.getX(index) * width;
-      const y = this.y + positions.getZ(index) * height;
-      positions.setY(index, world.heightAt(x, y) - this.floor);
-    }
-    this.mesh.geometry.dispose();
-    this.mesh.geometry = geometry;
-  }
-  setTint(e,a,o){this.mat.uniforms.tint.value.set(e,a,o)}dispose(){this.disposed=!0}free(){this.mesh.geometry.dispose(),this.mat.dispose()}}const pG=`
+`,hG=120;class FS{constructor(e,a=0){_(this,"x",0);_(this,"y",0);_(this,"rotation",0);_(this,"w",64);_(this,"h",64);_(this,"progress",0);_(this,"alpha",1);_(this,"flash",0);_(this,"visible",!0);_(this,"disposed",!1);_(this,"mesh");_(this,"mat");_(this,"born",performance.now());_(this,"floor");const o=new gs(1,1);o.rotateX(-Math.PI/2),this.mat=new aa({vertexShader:KE,fragmentShader:mG,uniforms:{shape:{value:e==="circle"?0:e==="cone"?1:e==="ring"?3:2},dims:{value:new Ee(64,64)},quad:{value:new Ee(64,64)},halfAngle:{value:a},progress:{value:0},opacity:{value:1},flash:{value:0},time:{value:0},tint:{value:new D(1,.18,.1)}},transparent:!0,depthWrite:!1,side:ua,polygonOffset:!0,polygonOffsetFactor:-3,polygonOffsetUnits:-3}),this.mesh=new Oe(o,this.mat),this.mesh.renderOrder=1,this.mesh.frustumCulled=!1}get size(){return Math.max(this.w,this.h)}place(e){this.mesh.visible=this.visible&&this.alpha>.01,this.mesh.position.set(this.x,e+1.5,this.y),this.mesh.rotation.y=-this.rotation;const a=16;this.mesh.scale.set(this.w+a,1,this.h+a);const o=this.mat.uniforms;o.dims.value.set(this.w,this.h),o.quad.value.set(this.w+a,this.h+a),o.progress.value=this.progress,o.opacity.value=Math.min(1,this.alpha),o.flash.value=this.flash,o.time.value=(performance.now()-this.born)/1e3}setTint(e,a,o){this.mat.uniforms.tint.value.set(e,a,o)}dispose(){this.disposed=!0}free(){this.mesh.geometry.dispose(),this.mat.dispose()}}const pG=`
   uniform int shape;
   uniform vec2 quad;
   uniform float outer;

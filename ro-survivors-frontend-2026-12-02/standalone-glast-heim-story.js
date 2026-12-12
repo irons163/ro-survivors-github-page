@@ -51,7 +51,7 @@ export function createGlastHeimStory(Base, { text, cell, actor, sound, enterThro
       super(game);
       this.character = character;
       this.approach = cell(150, 272);
-      this.escortGoal = cell(147, 268);
+      this.escortGoal = cell(147.5, 264);
       this.entry = cell(150, 89);
       this.prison = cell(147, 80);
       this.speakers = {
@@ -298,7 +298,9 @@ export function createGlastHeimStory(Base, { text, cell, actor, sound, enterThro
       ring.x = this.escortGoal.x;
       ring.y = this.escortGoal.y;
       ring.w = ring.h = 2 * ESCORT_GATE_RADIUS;
-      ring.conformToTerrain(game.world3d);
+      // Show the whole objective through the rubble at the gate.
+      ring.floor = game.world3d.heightAt(ring.x, ring.y);
+      ring.mat.depthTest = false;
       ring.setTint(0.38, 0.88, 1);
       ring.progress = 1;
       this.quest(text("Escort the princess into the south gate ring within 3 minutes", "三分鐘內護送公主踏進南門光圈"), this.escortGoal);

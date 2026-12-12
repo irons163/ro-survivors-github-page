@@ -219,21 +219,15 @@ try {
   const escort = await page.evaluate(() => {
     const game = window.glastTest.world(), story = game.glastStory;
     const { escortGoal: gate, escortRing: ring } = story;
-    const ringEdge = Array.from({ length: 48 }, (_, index) => {
-      const angle = index * Math.PI / 24, radius = ring.w / 2;
-      return { x: gate.x + Math.cos(angle) * radius, y: gate.y + Math.sin(angle) * radius };
-    });
-    const heights = ringEdge.map(({ x, y }) => game.world3d.heightAt(x, y));
-    const positions = ring.mesh.geometry.attributes.position;
-    const surface = Array.from({ length: positions.count }, (_, index) => positions.getY(index));
     return {
       easy: game.difficulty.easy,
       time: game.time, deadline: story.escortDeadline, playerY: game.player.y, princessY: story.princess.y,
       wagonDistance: Math.hypot(story.princess.x - story.prison.x, story.princess.y - story.prison.y),
       gateX: gate.x, gateY: gate.y, quest: document.getElementById("quest-text").textContent,
       ring: [ring.w, ring.h, ring.x, ring.y],
-      ringHeightRange: Math.max(...heights) - Math.min(...heights),
-      surfaceHeightRange: Math.max(...surface) - Math.min(...surface),
+      ringDepthTest: ring.mat.depthTest,
+      ringFloor: ring.floor,
+      gateFloor: game.world3d.heightAt(gate.x, gate.y),
       gateReachable: game.walk.lineClear(gate.x, gate.y - ring.h / 2, gate.x, gate.y),
     };
   });
@@ -241,9 +235,10 @@ try {
   assert.match(escort.quest, /三分鐘內護送公主踏進南門光圈|Escort the princess into the south gate ring within 3 minutes/);
   assert.ok(escort.ring[0] >= 280 && escort.ring[0] === escort.ring[1], "the south gate has a large round marker");
   assert.deepEqual(escort.ring.slice(2), [escort.gateX, escort.gateY]);
+  assert.deepEqual([escort.gateX, escort.gateY], [148 * 32, 264.5 * 32], "the marker is centered in the rubble gap");
   assert.ok(escort.gateReachable, "the path through the doorway reaches the center of the ring");
-  assert.ok(escort.ringHeightRange > 0 && escort.surfaceHeightRange >= escort.ringHeightRange,
-    "the marker follows the slope at the gate");
+  assert.equal(escort.ringFloor, escort.gateFloor, "the ring is anchored to the gate floor");
+  assert.equal(escort.ringDepthTest, false, "gate rubble cannot hide parts of the ring");
   assert.ok(escort.deadline - escort.time > 179 && escort.deadline - escort.time <= 180);
   assert.ok(escort.wagonDistance <= 128, "the escort starts near the northern wagon");
   assert.equal(await page.locator("#picker").isVisible(), false);
@@ -314,7 +309,7 @@ try {
       // Let her reach the circle normally, then put the player outside before the check.
       if (distanceFromGate(princess) <= radius) {
         game.movePath = null;
-        [game.player.x, game.player.y] = game.walk.nearestWalkable(gate.x + radius + 96, gate.y);
+        [game.player.x, game.player.y] = game.walk.nearestWalkable(gate.x, gate.y + radius + 96);
       }
       previousFollow(dt);
     };
