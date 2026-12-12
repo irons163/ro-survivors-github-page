@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import vm from "node:vm";
 import { readFileSync, readdirSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { GLAST_HEIM_WAVES, GLAST_HEIM_MOB_LEVELS, GLAST_HEIM_BOSS_LEVELS } from "../ro-survivors-frontend-2026-12-02/standalone-glast-heim.js";
@@ -122,4 +123,78 @@ test("Glast Heim's gear drops carry a ★ effect", () => {
   const xo = data.slice(start, data.indexOf("}", start));
   assert.match(xo, /2115:\["armor"\]/);
   assert.match(xo, /2614:\["hp"\]/);
+});
+
+test("Dark Lord's meteors lock on once, warn before impact and stop when he falls", () => {
+  const scheduled = [], zones = [], impacts = [];
+  const scope = vm.createContext({
+    Ze() {}, ee: Math.cos, Q: Math.sin,
+    ke: (_game, _boss, zone, warning, hit, impact) => zones.push({ zone, warning, hit, impact }),
+    je: (_game, fx) => impacts.push(fx), xt: name => name,
+    ue: (_game, _boss, mult) => impacts.push(mult),
+    Fe() {}, H: { play() {} },
+  });
+  const from = main.indexOf("function darkLordMeteorStorm(");
+  const to = main.indexOf("function glz(", from);
+  vm.runInContext(main.slice(from, to), scope);
+  const boss = { setState() {}, dead: false };
+  const game = { schedule: (at, run) => scheduled.push({ at, run }) };
+  let aimCalls = 0;
+  scope.darkLordMeteorStorm(game, boss, { aim: () => ({ x: ++aimCalls * 100, y: 80 }), rnd: () => 0.5 });
+  assert.equal(aimCalls, 1);
+  assert.equal(scheduled.length, 7);
+  const casts = scheduled.splice(0);
+  casts[0].run();
+  assert.equal(zones[0].warning, 1250);
+  assert.equal(zones[0].zone.x, 100);
+  assert.equal(zones[0].zone.y, 80);
+  assert.equal(scheduled[0].at, 0.75);
+  assert.deepEqual(impacts, []);
+  scheduled[0].run();
+  zones[0].hit();
+  assert.deepEqual(impacts, ["str_meteor3", 1.9]);
+  boss.dead = true;
+  for (const event of casts.slice(1)) event.run();
+  assert.equal(zones.length, 1);
+});
+
+test("area silence warns at a fixed point, interrupts skills and keeps basic attacks running", () => {
+  const buffs = new Map(), casts = [], updates = [], zones = [];
+  const scope = vm.createContext({
+    ke: (_game, _boss, zone, warning, hit) => zones.push({ zone, warning, hit }),
+    Fe() {},
+  });
+  const from = main.indexOf("function darkLordAreaSilence(");
+  const to = main.indexOf("function glz(", from);
+  vm.runInContext(main.slice(from, to), scope);
+  const weaponStart = main.indexOf("applyDarkLordSilence(duration) {");
+  const weaponEnd = main.indexOf("addBuff(e,t,s,n,o){", weaponStart);
+  const methods = vm.runInContext("({" + main.slice(weaponStart, weaponEnd)
+    .replace(/\nupdateRunWeapons\(/, ",\nupdateRunWeapons(") + "})", scope);
+  const game = {
+    ...methods, player: { dead: false }, basicAttack: "sword",
+    addBuff: (id, value, duration, skill) => buffs.set(id, { value, duration, skill }),
+    buffValue: id => buffs.get(id)?.value ?? 0,
+    weapons: [
+      { id: "sword", update: () => updates.push("sword") },
+      { id: "bash", casting: true, timer: 1, endCast: (_game, completed) => casts.push(completed),
+        update: () => updates.push("bash") },
+    ],
+  };
+  const boss = { x: 120, y: 150, setState() {} };
+  scope.darkLordAreaSilence(game, boss);
+  assert.deepEqual(buffs.size, 0, "players have time to dodge");
+  assert.equal(zones[0].warning, 1400);
+  assert.equal(zones[0].zone.r, 260);
+  assert.equal(zones[0].zone.x, 120);
+  assert.equal(zones[0].zone.purple, true);
+  zones[0].hit();
+  assert.deepEqual(buffs.get("silence"), { value: 1, duration: 3, skill: "dark_lord_silence" });
+  assert.deepEqual(casts, [false]);
+  game.updateRunWeapons(0.25);
+  assert.deepEqual(updates, ["sword"]);
+  assert.equal(game.weapons[1].timer, 0.75);
+  buffs.delete("silence");
+  game.updateRunWeapons(0.25);
+  assert.deepEqual(updates, ["sword", "sword", "bash"]);
 });

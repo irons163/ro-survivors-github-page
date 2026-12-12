@@ -243,6 +243,46 @@ try {
   assert.deepEqual(duel.lastSpeakers, ["haru", "princess", "lain", "darkLord", "darkLord"]);
   assert.ok(await page.evaluate(() => window.glastTest.spoken.some(({ speaker, line }) =>
     speaker === "darkLord" && /普隆德拉會由我統治|Prontera will be mine/.test(line))));
+  await page.evaluate(() => {
+    const game = window.glastTest.world();
+    const boss = game.bosses.find(enemy => enemy.def.id === "dark_lord");
+    const brain = game.bossBrains.get(boss);
+    const meteor = brain.skills.find(skill => skill.name === "Meteoros oscuros");
+    const silence = brain.skills.find(skill => skill.name === "Silencio de área");
+    if (!meteor || !silence) throw new Error("The Easy story duel is missing a boss spell");
+    game.bossBrains.delete(boss);
+    boss.busyUntil = game.time + 30;
+    window.glastMagic = { hits: 0, silence, boss };
+    const hurt = game.hurtPlayer.bind(game);
+    game.hurtPlayer = (damage, source, raw) => {
+      if (source === boss) window.glastMagic.hits++;
+      return hurt(damage, source, raw);
+    };
+    meteor.run(game, boss, { aim: () => ({ x: game.player.x, y: game.player.y }), rnd: () => 0.5 });
+  });
+  await page.waitForFunction(() => window.glastMagic.hits > 0, null, { timeout: 8000 });
+  const outsidePulse = await page.evaluate(() => {
+    const game = window.glastTest.world();
+    const { boss, silence } = window.glastMagic;
+    [game.player.x, game.player.y] = game.walk.nearestWalkable(boss.x, boss.y + 470);
+    silence.run(game, boss);
+    return game.time + 1.55;
+  });
+  await page.waitForFunction(time => window.glastTest.world().time >= time, outsidePulse);
+  assert.equal(await page.evaluate(() => window.glastTest.world().buffValue("silence")), 0);
+  await page.evaluate(() => {
+    const game = window.glastTest.world();
+    const { boss, silence } = window.glastMagic;
+    [game.player.x, game.player.y] = game.walk.nearestWalkable(boss.x, boss.y + 125);
+    silence.run(game, boss);
+  });
+  await page.locator('#buffs [data-buff="dark_lord_silence"]').waitFor({ timeout: 8000 });
+  const silenced = await page.evaluate(() => {
+    const game = window.glastTest.world();
+    return { value: game.buffValue("silence"), remaining: game.snapshot().silenceLeft };
+  });
+  assert.equal(silenced.value, 1);
+  assert.ok(silenced.remaining > 0 && silenced.remaining <= 3);
   await page.waitForFunction(() => window.glastTest.throneRequested());
   const { save, defeatedAt, rewards, drops } = await page.evaluate(() => {
     const game = window.glastTest.world();
@@ -382,7 +422,7 @@ try {
     return { advanced: hero.advancedJob, jobLevel: hero.jobLevel, jobExp: hero.jobExp, exp: hero.exp, clear: hero.stagesCleared.includes("glast_heim") };
   }), { advanced: "high_wizard", jobLevel: 48, jobExp: 7, exp: 0, clear: true });
   assert.deepEqual(errors, []);
-  console.log("Glast Heim: three-minute north-to-south escort, departure before the solo duel, save continuity and advancement passed");
+  console.log("Glast Heim: three-minute north-to-south escort, departure before the solo duel, Dark Lord spells, save continuity and advancement passed");
 } catch (error) {
   console.error(error);
   process.exitCode = 1;
