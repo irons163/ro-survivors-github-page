@@ -54,7 +54,8 @@
     "test:pvp:character:1v1": "node --test tests/standalone-pvp-character.test.mjs && node tests/standalone-pvp-character-browser.mjs --duel",
     "test:pvp:quick": "node --test tests/standalone-pvp-quick.test.mjs && node tests/standalone-pvp-character-browser.mjs --quick --premade",
     "test:pvp:quick:1v1": "node --test tests/standalone-pvp-quick.test.mjs && node tests/standalone-pvp-character-browser.mjs --quick --duel",
-    "test:advanced:effects": "node tests/advanced-skill-effects-browser.mjs"
+    "test:advanced:effects": "node tests/advanced-skill-effects-browser.mjs",
+    "test:advanced:unlocks": "node tests/advanced-skill-card-unlocks-browser.mjs"
   },
   "devDependencies": {
     "esbuild": "^0.28.2",
