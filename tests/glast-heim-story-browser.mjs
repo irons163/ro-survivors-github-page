@@ -7,6 +7,7 @@ import { chromium } from "playwright";
 
 const repo = new URL("../", import.meta.url);
 const results = new URL("test-results/glast-story/", repo);
+const darkLordLine = "可惜。我還想看看，國王肯不肯拿普隆德拉的王冠，換他女兒平安回家。";
 await mkdir(results, { recursive: true });
 const server = spawn("python3", ["serve_local.py", "--no-browser", "--port", "0"], { cwd: fileURLToPath(repo) });
 let browser;
@@ -197,7 +198,10 @@ try {
   await page.screenshot({ path: fileURLToPath(new URL("opening-mobile.png", results)) });
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.evaluate(() => {
-    window.glastDrive = setInterval(() => window.glastTest.world()?.glastStory?.advance(), 140);
+    window.glastDrive = setInterval(() => {
+      const story = window.glastTest.world()?.glastStory;
+      if (story?.phase !== "confrontation") story?.advance();
+    }, 140);
   });
   await page.waitForFunction(() => window.glastTest.world()?.state === "playing" && window.glastTest.world().glastStory?.target);
   const introduction = await page.evaluate(() => window.glastTest.spoken);
@@ -307,6 +311,10 @@ try {
     return { radius, princessDistance: distanceFromGate(princess), playerDistance: distanceFromGate(game.player) };
   });
   assert.ok(approach.princessDistance > approach.radius && approach.playerDistance > approach.radius);
+  await page.waitForFunction(line =>
+    document.getElementById("story-text").textContent === line, darkLordLine, { timeout: 20000 });
+  await page.screenshot({ path: fileURLToPath(new URL("dark-lord-dialogue.png", results)) });
+  await page.keyboard.press("Space");
   await page.waitForFunction(() => {
     const game = window.glastTest.world();
     return game?.glastStory?.phase === "duel" && game.state === "playing";
@@ -315,23 +323,23 @@ try {
   assert.ok(finish.princessDistance <= approach.radius && finish.playerDistance > approach.radius,
     "only the princess has to enter the marked area");
   assert.equal(finish.disposed, true);
-  const duel = await page.evaluate(() => {
+  const duel = await page.evaluate(afterIntroduction => {
     const game = window.glastTest.world(), story = game.glastStory;
     const boss = game.bosses.find(enemy => enemy.def.id === "dark_lord");
     return {
       time: game.time, boss: boss?.def.id, hp: boss?.maxHp, damage: boss?.damage,
       companyGone: [story.haru.p.view, story.lain.p.view, story.selene.p.view, story.princess.view].every(view => view.alpha === 0),
-      lastSpeakers: window.glastTest.spoken.slice(-5).map(entry => entry.speaker),
+      beforeDuel: window.glastTest.spoken.slice(afterIntroduction),
     };
-  });
+  }, introduction.length);
   assert.equal(duel.boss, "dark_lord");
   assert.ok(Math.abs(duel.hp - 760000) <= 1);
   assert.equal(duel.damage, 49);
   assert.equal(duel.companyGone, true);
   assert.ok(duel.time < escort.deadline);
-  assert.deepEqual(duel.lastSpeakers, ["haru", "princess", "lain", "darkLord", "darkLord"]);
-  assert.ok(await page.evaluate(() => window.glastTest.spoken.some(({ speaker, line }) =>
-    speaker === "darkLord" && /普隆德拉會由我統治|Prontera will be mine/.test(line))));
+  assert.deepEqual(duel.beforeDuel.map(entry => entry.speaker), ["haru", "princess", "lain", "darkLord"]);
+  assert.equal(duel.beforeDuel.at(-1).line, darkLordLine);
+  assert.ok(duel.beforeDuel.every(({ line }) => !/押送令|transfer order/i.test(line)));
   await page.evaluate(() => {
     const game = window.glastTest.world();
     const boss = game.bosses.find(enemy => enemy.def.id === "dark_lord");
@@ -441,9 +449,9 @@ try {
   const ending = await page.evaluate(() => window.glastTest.spoken);
   assert.ok(ending.some(({ speaker, line }) => speaker === "haru" && /公主平安到南門|The princess is here/.test(line)));
   assert.ok(ending.some(({ speaker, line, sprite }) => speaker === "princess" && sprite === "npc_princess_traveler" &&
-    /押送令的正本|original transfer order/.test(line)));
+    /你也跟我們一起走吧|Come with us/.test(line)));
   assert.ok(ending.some(({ speaker, line, sprite }) => speaker === "princess" && sprite === "npc_princess" &&
-    /謝謝你救我回來|Thank you for bringing me home/.test(line)));
+    /押送令正本|original transfer order/.test(line)));
   const checkpoint = await page.evaluate(() => window.glastTest.world().snapshot());
   assert.equal(checkpoint.stage, "glast_heim");
   assert.ok(checkpoint.mvpsKilled.includes("dark_lord"));

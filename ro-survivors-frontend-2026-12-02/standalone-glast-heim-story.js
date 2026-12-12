@@ -325,12 +325,8 @@ export function createGlastHeimStory(Base, { text, cell, actor, flag, sound, ent
       this.cut(this.view({ x: boss.x, y: boss.y }));
       sound("bell_toll");
       await this.say("darkLord", text(
-        "I had the orcs bring the princess here. At Prontera's gate, she'll order the guard to lay down their arms. If the king refuses to yield, my soldiers will march in borrowed bodies and take his throne.",
-        "是我叫獸人把公主押到這裡的。到了普隆德拉城門前，我要她親口命令守衛放下武器。國王若不肯交出王座，我的亡兵就借活人的身體打進城。",
-      ));
-      await this.say("darkLord", text(
-        "Prontera will be mine. And you won't get back to warn them.",
-        "普隆德拉會由我統治。你休想活著回去報信。",
+        "A pity. I wanted to see if the king would give up the crown of Prontera to bring his daughter home safely.",
+        "可惜。我還想看看，國王肯不肯拿普隆德拉的王冠，換他女兒平安回家。",
       ));
       this.hush();
       this.target = null;
@@ -395,8 +391,8 @@ export function createGlastHeimStory(Base, { text, cell, actor, flag, sound, ent
         "公主平安到南門了。Selene，麻煩妳帶她離開。",
       ));
       await this.say("princess", text(
-        "The guard dropped the original transfer order. I have it here. Come with us.",
-        "守衛掉了押送令的正本，我把它帶出來了。你也跟我們走吧。",
+        "We're almost out. Come with us.",
+        "就快出去了。你也跟我們一起走吧。",
       ));
       sound("bell_toll");
       await this.say("lain", text(
@@ -494,8 +490,8 @@ export function createGlastHeimStory(Base, { text, cell, actor, flag, sound, ent
         "公主、Lain、Selene……你也回來了。人都到齊了，這是最後一次點名。",
       ));
       await this.say("princess", text(
-        "Thank you for bringing me home. That is the royal counterseal on the transfer order. It vanished the night of the wedding. I'll find out who used it to let the wagons through.",
-        "謝謝你救我回來。押送令上蓋的是王室副印。它在婚禮那晚失竊了，我會查清楚是誰用它替押送隊放行。",
+        "Thank you for bringing me home. One of the guards dropped the original transfer order. It bears the royal counterseal that went missing the night of the wedding. I'll find out who used it to let the wagons through.",
+        "謝謝你救我回來。我撿到了守衛掉下的押送令正本，上面蓋著婚禮那晚失竊的王室副印。我會查清楚是誰用它替押送隊放行。",
       ));
       const next = glastAdvancement(this.character);
       if (next && !hasGlastAdvancement(this.character)) {
