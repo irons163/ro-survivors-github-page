@@ -38,6 +38,7 @@ export function validatePartyProfile(value) {
     result.look.promotion = look.promotion;
   }
   if (look.peco === true) result.look.peco = true;
+  if (look.advancedOutfit === true) result.look.advancedOutfit = true;
   if (look.pet !== undefined) {
     if (typeof look.pet !== "string" || !/^[a-z0-9_]{1,64}$/.test(look.pet)) return null;
     result.look.pet = look.pet;

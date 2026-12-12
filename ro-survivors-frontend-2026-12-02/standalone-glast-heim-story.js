@@ -504,7 +504,8 @@ export function createGlastHeimStory(Base, { text, cell, actor, flag, sound, ent
         this.advanceTo = await pick(this.character, next);
         if (this.disposed) return;
         document.getElementById("story").classList.remove("hidden");
-        glow(this.g);
+        await glow(this.g, this.character, this.advanceTo);
+        if (this.disposed) return;
         await this.wait(0.9);
         await this.say("selene", text(`Rise, ${next.en}.`, `起身吧，${next.zh}。`));
       } else {

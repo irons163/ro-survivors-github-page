@@ -470,6 +470,8 @@ try {
   });
   assert.deepEqual({ ...outcome, jobName: "" }, { rescued: true, advanced: "lord_knight", job: "knight", max: 70, clear: true, level: 48, jobName: "" });
   assert.match(outcome.jobName, /騎士領主|Lord Knight/);
+  assert.equal(await page.evaluate(() => window.glastTest.world().look.look.advancedOutfit), true,
+    "the new outfit appears during awakening");
 
   const nextChapter = page.locator("#npc-dialog:not(.hidden) #npc-options button.primary");
   if (await nextChapter.isVisible()) await nextChapter.click();
@@ -534,8 +536,8 @@ try {
   await page.waitForFunction(() => window.glastTest.world()?.stageId === "glast_heim");
   assert.deepEqual(await page.evaluate(() => {
     const game = window.glastTest.world();
-    return { story: !!game.glastStory, cap: game.charExp.jobCap };
-  }), { story: false, cap: 70 });
+    return { story: !!game.glastStory, cap: game.charExp.jobCap, outfit: game.look.look.advancedOutfit };
+  }), { story: false, cap: 70, outfit: true });
   await page.evaluate(() => {
     const game = window.glastTest.world();
     game.autoPick = false;
