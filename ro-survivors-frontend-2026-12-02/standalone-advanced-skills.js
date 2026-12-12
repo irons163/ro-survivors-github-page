@@ -557,8 +557,8 @@ const additionalSkills = [
     type: "buff", tags: ["buff", "neutral"], self: true, range: 260, duration: 3, cooldown: 15,
     color: 0xa9bdc5, sound: "cloaking",
     cast({ game, duration, buff, visualOnly }) {
-      buff({ speed: 0.2 });
       if (!visualOnly) game.hidePlayer(duration);
+      buff({ speed: 0.2, advancedChase: 1 });
     },
   },
   {
@@ -810,7 +810,18 @@ export function registerAdvancedSkills(registry, Weapon, { text, ring, decal, so
         const copied = game.weapons.find(weapon => weapon.id !== game.basicAttack &&
           !isAdvancedSkill(weapon.id) && weapon.type !== "buff" && weapon.cfg?.dmg);
         if (!copied) return false;
-        copied.fireBoosted(game, { kind: "enemy", e: enemy, all: [enemy, ...extraTargets] }, 0.65);
+        const copiedAim = copied.aim(game);
+        if (!copiedAim) return false;
+        // Transfer Preserve's mastery/upgrades while retaining the copied skill's own attack power.
+        const power = this.power(game);
+        const strength = power > 0 && skill.damage > 0 ? damage / (skill.damage * power) : 0;
+        const boost = 0.65 * strength, previousPoisonScale = copied.poisonPowerScale;
+        copied.poisonPowerScale = boost;
+        try { copied.fireBoosted(game, copiedAim, boost); }
+        finally {
+          if (previousPoisonScale === undefined) delete copied.poisonPowerScale;
+          else copied.poisonPowerScale = previousPoisonScale;
+        }
         return true;
       };
       const hit = (target, ratio, status, from = origin) => {
@@ -818,7 +829,17 @@ export function registerAdvancedSkills(registry, Weapon, { text, ring, decal, so
         const targets = target === enemy ? [target, ...extraTargets] : [target];
         for (const recipient of targets) {
           if (canHit(game, from, recipient)) {
-            game.damageEnemy(recipient, damage * ratio, { ...mod.hit, ...status, fromX: from.x, fromY: from.y });
+            let impactFrom = from;
+            if (status?.knock && Math.hypot(recipient.x - from.x, recipient.y - from.y) < 1e-6) {
+              impactFrom = origin;
+              if (Math.hypot(recipient.x - origin.x, recipient.y - origin.y) < 1e-6) {
+                const dx = game.player.facingX || 0, dy = game.player.facingY || 0;
+                impactFrom = { x: recipient.x - (dx || dy ? dx : 1), y: recipient.y - dy };
+              }
+            }
+            game.damageEnemy(recipient, damage * ratio, {
+              ...mod.hit, ...status, fromX: impactFrom.x, fromY: impactFrom.y,
+            });
           }
         }
       };
