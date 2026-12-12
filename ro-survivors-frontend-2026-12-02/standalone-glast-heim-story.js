@@ -23,6 +23,10 @@ export function hasGlastAdvancement(character) {
   return !!character.advancedJob && character.advancedJob === glastAdvancement(character)?.id;
 }
 
+export function glastStoryCleared(character) {
+  return !!character.glastRescued && (!glastAdvancement(character) || hasGlastAdvancement(character));
+}
+
 export const GLAST_STORY_SPRITES = ["orc_lady", "npc_maid", "npc_princess", "khalitzburg"];
 export const GLAST_EPILOGUE_MAP = "prt_throne";
 

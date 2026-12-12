@@ -36,17 +36,30 @@ try {
   });
   const main = await readFile(new URL("ro-survivors-frontend-2026-12-02/build/main-B5fPZH1M.js", repo), "utf8");
   const hook = `
+    const fixtureGearscore = hl;
+    hl = character => character.id.startsWith("glast-browser") ? 460 : fixtureGearscore(character);
     window.glastTest = {
+      make(id, job, unlocked, slot = 0) {
+        const character = {
+          ...OI(job), id, name: "古城試玩" + slot, slot, job,
+          promotion: job, look: {gender:"m",hair:1,hairColor:0,cloth:0},
+          record: II(), createdAt: Date.now(), level: 60, jobLevel: 48, jobExp: 7,
+          mvpsDefeated: unlocked ? ["baphomet"] : [],
+        };
+        io(character);
+        return character;
+      },
+      open(id = "glast-browser") {
+        cl();
+        Gt.hide();
+        OV(id);
+        return We.findIndex(stage => stage.id === "glast_heim");
+      },
+      saved: id => st(id),
+
       world: () => W, character: () => st("glast-browser"), max: Wi, jobName: Ju,
       async launch(stage, saved) {
-        const old = st("glast-browser");
-        const hero = old ?? {
-          ...OI("knight"), id: "glast-browser", name: "古城試玩", slot: 0, job: "knight",
-          promotion: "knight", look: {gender:"m",hair:1,hairColor:0,cloth:0},
-          record: II(), createdAt: Date.now(), level: 60, jobLevel: 48, jobExp: 7,
-          mvpsDefeated: ["baphomet"],
-        };
-        if (!old) io(hero);
+        const hero = st("glast-browser");
         cl();
         Gt.hide();
         await Zi(st(hero.id), saved, An, stage);
@@ -59,11 +72,33 @@ try {
   await page.route("**/build/main-B5fPZH1M.js", route => route.fulfill({ contentType: "text/javascript", body: main + hook }));
   await page.goto(url, { waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => window.glastTest && !document.querySelector("#sp-play").disabled, null, { timeout: 90000 });
-  await page.evaluate(() => window.glastTest.launch("glast_heim"));
+  const storyButton = page.locator("#stg-story");
+  const skipButton = page.locator("#stg-skip");
+  const departButton = page.locator("#stg-go");
+  const openGlast = async id => {
+    const index = await page.evaluate(id => window.glastTest.open(id), id);
+    await page.locator(`#stg-list .stg-card[data-i="${index}"]`).click();
+  };
+  await page.evaluate(() => window.glastTest.make("glast-browser", "knight", false));
+  await openGlast();
+  assert.equal(await storyButton.isDisabled(), true, "Baphomet still gates the story");
+  assert.equal(await skipButton.isVisible(), false);
+  await page.evaluate(() => window.glastTest.make("glast-browser", "knight", true));
+  await openGlast();
+  assert.equal(await storyButton.isVisible(), true);
+  assert.equal(await storyButton.isEnabled(), true);
+  assert.equal(await skipButton.isVisible(), false, "the first character cannot skip");
+  assert.equal(await departButton.isDisabled(), true);
+  await page.screenshot({ path: fileURLToPath(new URL("stage-story.png", results)) });
+  await storyButton.click();
   const waitForSpeech = async () => {
     await page.waitForFunction(() => window.glastTest.world()?.glastStory?.sayDone, null, { timeout: 15000 });
   };
   await waitForSpeech();
+  await page.evaluate(() => {
+    const game = window.glastTest.world();
+    game.god = game.autoPick = game.autoChest = true;
+  });
   const opening = await page.evaluate(() => {
     const { world, character } = window.glastTest;
     const game = world();
@@ -132,16 +167,53 @@ try {
   assert.deepEqual({ ...outcome, jobName: "" }, { rescued: true, advanced: "lord_knight", job: "knight", max: 70, clear: true, level: 48, jobName: "" });
   assert.match(outcome.jobName, /騎士領主|Lord Knight/);
 
-  await page.evaluate(() => window.glastTest.launch("glast_heim"));
+  const nextChapter = page.locator("#npc-dialog:not(.hidden) #npc-options button.primary");
+  if (await nextChapter.isVisible()) await nextChapter.click();
+  await page.locator("#btn-restart").click();
+  await page.locator("#loading").waitFor({ state: "hidden" });
+  await openGlast();
+  assert.equal(await storyButton.isDisabled(), true);
+  assert.equal(await skipButton.isVisible(), false);
+  assert.equal(await departButton.isEnabled(), true);
+  await departButton.click();
+  await page.locator("#npc-text .diff").waitFor();
+  await page.locator("#npc-options button.primary").click();
+  await page.waitForFunction(() => window.glastTest.world()?.stageId === "glast_heim");
   assert.deepEqual(await page.evaluate(() => {
     const game = window.glastTest.world();
     return { story: !!game.glastStory, cap: game.charExp.jobCap };
   }), { story: false, cap: 70 });
   await page.evaluate(() => window.glastTest.launch("labyrinth"));
   assert.equal(await page.evaluate(() => !!window.glastTest.world().glastStory), false);
+  await page.evaluate(() => window.glastTest.make("glast-browser-skip", "wizard", true, 1));
+  await openGlast("glast-browser-skip");
+  assert.equal(await skipButton.isVisible(), true);
+  assert.match((await skipButton.textContent()) ?? "", /跳過劇情|Skip story/);
+  await skipButton.click();
+  await page.locator("#npc-options button").first().click();
+  assert.equal(await page.evaluate(() => !!window.glastTest.saved("glast-browser-skip").glastRescued), false);
+  await openGlast("glast-browser-skip");
+  await skipButton.click();
+  await page.locator("#npc-options button.primary").click();
+  await promotion.waitFor({ state: "visible" });
+  await page.keyboard.press("1");
+  await page.waitForFunction(() => window.glastTest.saved("glast-browser-skip")?.glastRescued);
+  assert.deepEqual(await page.evaluate(() => {
+    const hero = window.glastTest.saved("glast-browser-skip");
+    return { advanced: hero.advancedJob, jobLevel: hero.jobLevel, jobExp: hero.jobExp, exp: hero.exp, clear: hero.stagesCleared.includes("glast_heim") };
+  }), { advanced: "high_wizard", jobLevel: 48, jobExp: 7, exp: 0, clear: true });
   assert.deepEqual(errors, []);
-  console.log("Glast Heim: opening, cage rescue, Dark Lord, resumed ending, advanced job settlement and replay passed");
+  console.log("Glast Heim: story button, opening, rescue, advancement, normal departure and account skip passed");
+} catch (error) {
+  console.error(error);
+  process.exitCode = 1;
 } finally {
-  await browser?.close();
+  let timer;
+  await Promise.race([
+    browser?.close(),
+    new Promise(resolve => { timer = setTimeout(resolve, 10000); }),
+  ]);
+  clearTimeout(timer);
   server.kill();
 }
+process.exit(process.exitCode ?? 0);
