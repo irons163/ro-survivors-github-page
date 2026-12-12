@@ -1733,9 +1733,13 @@ rollT3GearQuality(minimum){
     const base=[[30,25,20,15,10],[30,28,24,18],[38,35,27]][enemy],x=Math.pow(1+discovery,2)*(1+.075*checks);
     w=[0,0,0,0,0,0];base.forEach((weight,k)=>{w[floor+k]=weight*Math.pow(x,k);});
   }
+  // Glast Heim gear starts at Rare in both modes. Removing lower weights before
+  // normalization preserves the remaining quality ratios and the single RNG draw.
+  const dropFloor=this.stageId==="glast_heim"?Math.max(2,floor):floor;
+  for(let tier=0;tier<dropFloor;tier++)w[tier]=0;
   let pick=ge()*w.reduce((a,b)=>a+b,0);
   for(let tier=0;tier<6;tier++){pick-=w[tier];if(pick<0)return tier;}
-  return floor;
+  return dropFloor;
 }
 dropJewel(enemy,rollIndex,seed){
   const enemyId=enemy.def.id;
