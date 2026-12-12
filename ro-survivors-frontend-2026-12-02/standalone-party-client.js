@@ -1,4 +1,5 @@
 import {PARTY_VERSION, PARTY_DEFAULT_TRIP, partyText, validRoomCode, validatePartyProfile} from "./standalone-party-protocol.js";
+import {PVP_COMBAT_CAPABILITY} from "./standalone-pvp-protocol.js";
 
 const messages = {
   full:"房間已滿。", team_full:"這一隊已有兩人，請選擇另一隊。", started:"這個隊伍已經出發，請加入新的房間。", missing:"找不到房間，請確認房號。",
@@ -70,14 +71,15 @@ export async function openParty({serverUrl,profile,code=null,trip=PARTY_DEFAULT_
     const cancelRequest=()=>{cancellation=fetchImpl(new URL("pvp/quick/cancel",base),{method:"POST",credentials:"omit",keepalive:true,headers:{"content-type":"application/json"},body:JSON.stringify({v:PARTY_VERSION,profile:own,requestId}),signal:AbortSignal.timeout(5000)}).then(r=>r.arrayBuffer()).catch(()=>{});};
     if(quick)requestSignal?.addEventListener("abort",cancelRequest,{once:true});
     try{
-    if(normalized===null&&mode==="pvp"&&(pvpRules==="character"||quick)){
+    if(normalized===null&&mode==="pvp"){
       const health=await fetchImpl(new URL("health",base),{credentials:"omit",signal:requestSignal??AbortSignal.timeout(10000)});
       const available=health.ok?await health.json():{};
       if(quick&&available.quickPvp!==true)throw Error("quick_unsupported");
       if(pvpRules==="character"&&!available.pvpRules?.includes("character"))throw Error("pvp_unsupported");
+      if(available.pvpCombatClock!==true)throw Error("pvp_unsupported");
     }
     const response=await fetchImpl(new URL(normalized?`rooms/${normalized}/join`:quick?"pvp/quick":"rooms",base),{
-      method:"POST",credentials:"omit",headers:{"content-type":"application/json"},body:JSON.stringify({v:PARTY_VERSION,capabilities:["pvp","pvp-build-v1","pvp-preparation-v1","pvp-1v1-v1","pvp-character-v1","pvp-quick-v1"],profile:own,...normalized?{}:{trip,mode,...mode==="pvp"?{teamSize,pvpRules,...quick?{requestId}:{}}:{}}}),signal:requestSignal??AbortSignal.timeout(15000),
+      method:"POST",credentials:"omit",headers:{"content-type":"application/json"},body:JSON.stringify({v:PARTY_VERSION,capabilities:["pvp","pvp-build-v1","pvp-preparation-v1","pvp-1v1-v1","pvp-character-v1","pvp-quick-v1",PVP_COMBAT_CAPABILITY],profile:own,...normalized?{}:{trip,mode,...mode==="pvp"?{teamSize,pvpRules,...quick?{requestId}:{}}:{}}}),signal:requestSignal??AbortSignal.timeout(15000),
     });
     credentials=await response.json();
     if(!response.ok)throw Error(credentials.error ?? "bad_request");
@@ -180,7 +182,7 @@ export async function openParty({serverUrl,profile,code=null,trip=PARTY_DEFAULT_
     clearTimeout(timer);welcomed=false;runJoined=false;pingSentAt=0;status("connecting");
     const ws=new WebSocketImpl(socketURL.href);socket=ws;
     timeout=setTimeout(()=>{if(!welcomed&&socket===ws)ws.close();},10000);
-    ws.addEventListener("open",()=>{if(socket===ws)raw({t:"hello",v:PARTY_VERSION,code:credentials.code,mid:credentials.mid,token:credentials.token,capabilities:["pvp-character-v1","pvp-quick-v1"]});});
+    ws.addEventListener("open",()=>{if(socket===ws)raw({t:"hello",v:PARTY_VERSION,code:credentials.code,mid:credentials.mid,token:credentials.token,capabilities:["pvp-character-v1","pvp-quick-v1",PVP_COMBAT_CAPABILITY]});});
     ws.addEventListener("message",event=>{if(socket!==ws)return;let value;try{value=JSON.parse(event.data);}catch{return;}receive(value);});
     ws.addEventListener("error",()=>{});
     ws.addEventListener("close",event=>{

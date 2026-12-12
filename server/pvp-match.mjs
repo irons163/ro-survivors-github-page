@@ -1,9 +1,10 @@
-import {PVP_SECONDS,PVP_DELAY_MS,PVP_ELIMINATION_DELAY_MS,validPvpMonster,doubledPvpMonster,pvpWinner} from "../ro-survivors-frontend-2026-12-02/standalone-pvp-protocol.js";
+import {PVP_SECONDS,PVP_DELAY_MS,PVP_ELIMINATION_DELAY_MS,PVP_COMBAT_TIMEOUT_MS,validPvpMonster,doubledPvpMonster,pvpWinner} from "../ro-survivors-frontend-2026-12-02/standalone-pvp-protocol.js";
 
 // Captains own combat. This service owns the clock, delivery journal and final score.
-export function createPvpMatch(room,{now,send,broadcast,live}) {
+export function createPvpMatch(room,{now,send,broadcast,live,onInactive=()=>{}}) {
   const teams=[0,1].map(team=>({team,kills:0,lastNid:0,seen:new Set(),players:new Map(),reported:false,waves:[],nextWave:1}));
   const members=[...room.members.values()];
+  const progress=new Map(members.map(m=>[m.mid,{at:null,ticks:-1,transport:null}]));
   for(const m of members)teams[m.team].players.set(m.mid,{mid:m.mid,hp:0,mhp:1,down:false});
   let loadingAt=now();
   let startAt=null,result=null,cancelled=null,lastBroadcast=-Infinity,eliminationAt=null;
@@ -28,6 +29,24 @@ export function createPvpMatch(room,{now,send,broadcast,live}) {
       room.phase="finished";publish();return;
     }
     if(startAt===null&&members.every(m=>m.running&&live(m)&&!m.preparing)){startAt=now()+PVP_DELAY_MS;publish();}
+    if(locked()){
+      let expired=false;
+      for(const t of teams)for(const p of t.players.values()){
+        // Pongs, visibility changes and a teammate's HP snapshots do not
+        // prove that this player's combat is still running.
+        if(!p.inactive&&(!p.down||room.hosts[t.team]===p.mid)&&now()-(progress.get(p.mid).at??startAt)>=PVP_COMBAT_TIMEOUT_MS){
+          p.hp=0;p.down=true;p.inactive=true;t.reported=true;expired=true;
+        }
+      }
+      if(expired){
+        for(const t of teams)if(t.players.get(room.hosts[t.team])?.inactive){
+          const candidates=members.filter(m=>m.team===t.team&&m.running&&live(m)&&!t.players.get(m.mid)?.inactive&&now()-(progress.get(m.mid).at??startAt)<PVP_COMBAT_TIMEOUT_MS);
+          const next=candidates.find(m=>!m.away)??candidates[0];
+          if(next)onInactive(next);
+        }
+        publish();
+      }
+    }
     if(startAt!==null&&now()>=startAt+PVP_SECONDS*1000){settle();return;}
     if(locked()&&teams.every(t=>t.reported)&&teams.some(t=>[...t.players.values()].every(p=>p.down))){
       // Allow both captains' last HP/kill reports to arrive in the same window.
@@ -46,6 +65,14 @@ export function createPvpMatch(room,{now,send,broadcast,live}) {
     tick();
     if(result||cancelled)return;
     const t=teams[member.team];
+    if(packet.t==="pvpProgress"){
+      if(!locked()||!member.running||!live(member)||!Number.isSafeInteger(packet.ticks)||packet.ticks<0||t.players.get(member.mid)?.inactive)return;
+      const old=progress.get(member.mid);
+      if(old.transport&&old.transport!==member.ws){old.transport=member.ws;old.ticks=packet.ticks;return;}
+      old.transport=member.ws;
+      if(packet.ticks>old.ticks){old.ticks=packet.ticks;old.at=now();}
+      return;
+    }
     if(member.mid!==room.hosts[member.team]||!member.running)return send(member,{t:"error",error:"host_only"});
     if(packet.t==="pvpAck"){
       t.waves=t.waves.filter(w=>w.id!==packet.id);return;
@@ -58,7 +85,7 @@ export function createPvpMatch(room,{now,send,broadcast,live}) {
         if(!p||ids.has(p.mid)||!t.players.has(p.mid)||![p.hp,p.mhp].every(n=>typeof n==="number"&&Number.isFinite(n)&&n>=0&&n<=1e12)||p.mhp<1||typeof p.down!=="boolean")return;
         ids.add(p.mid);
       }
-      for(const p of packet.players){const prev=t.players.get(p.mid);t.players.set(p.mid,{mid:p.mid,hp:prev.down||p.down?0:Math.min(p.hp,p.mhp),mhp:p.mhp,down:prev.down||p.down});}
+      for(const p of packet.players){const prev=t.players.get(p.mid);t.players.set(p.mid,{...prev,hp:prev.down||p.down?0:Math.min(p.hp,p.mhp),mhp:p.mhp,down:prev.down||p.down});}
       t.reported=true;tick();
     }else if(packet.t==="pvpKills"){
       if(!Array.isArray(packet.kills)||packet.kills.length>256)return;

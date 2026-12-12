@@ -1,7 +1,7 @@
 import {randomUUID} from 'node:crypto';
-import {PVP_TEAM_SIZES} from '../ro-survivors-frontend-2026-12-02/standalone-pvp-protocol.js';
+import {PVP_TEAM_SIZES,PVP_COMBAT_CAPABILITY} from '../ro-survivors-frontend-2026-12-02/standalone-pvp-protocol.js';
 
-const supports = member => Array.isArray(member.capabilities)&&member.capabilities.includes('pvp-character-v1')&&member.capabilities.includes('pvp-quick-v1');
+const supports = member => Array.isArray(member.capabilities)&&member.capabilities.includes('pvp-character-v1')&&member.capabilities.includes('pvp-quick-v1')&&member.capabilities.includes(PVP_COMBAT_CAPABILITY);
 // Each waiting party keeps its own room. Whole parties move only after both
 // teams are complete, so cancelling a search never breaks up a premade duo.
 export function createPvpQueue({rooms,now,live,announce,createMatch}) {

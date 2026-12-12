@@ -30,7 +30,7 @@ test('two solo quick players automatically enter a 1v1 character battle with fre
 });
 
 test('cancelling an HTTP search wins both before and after the create request reaches the server',async t=>{
- const f=await setup(t),capabilities=['pvp','pvp-build-v1','pvp-preparation-v1','pvp-1v1-v1','pvp-character-v1','pvp-quick-v1'];
+ const f=await setup(t),capabilities=['pvp','pvp-build-v1','pvp-preparation-v1','pvp-clock-v1','pvp-1v1-v1','pvp-character-v1','pvp-quick-v1'];
  const post=async(path,body)=>{const r=await fetch(f.base+path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({v:2,profile:profile('取消請求'),...body})});return {status:r.status,...await r.json()};};
  const first=crypto.randomUUID(),second=crypto.randomUUID();assert.equal((await post('/pvp/quick/cancel',{requestId:first})).status,200);
  assert.equal((await post('/pvp/quick',{mode:'pvp',pvpRules:'character',teamSize:1,capabilities,requestId:first})).error,'quick_cancelled');assert.equal(f.app.rooms.size,0);

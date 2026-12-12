@@ -13,6 +13,8 @@ export const pvpFormat = room => `${pvpTeamSize(room)} vs ${pvpTeamSize(room)}`;
 export const PVP_SECONDS = 600;
 export const PVP_DELAY_MS = 3000;
 export const PVP_ELIMINATION_DELAY_MS = 300;
+export const PVP_COMBAT_TIMEOUT_MS = 30000;
+export const PVP_COMBAT_CAPABILITY = "pvp-clock-v1";
 export const PVP_TRIP = Object.freeze({stage:"prontera",diff:Object.freeze({count:1,damage:1,hp:1,speed:1,events:1,pace:1})});
 export const PVP_STATS = Object.freeze(["hp","damage","speed","def","mdef"]);
 const stat = n => typeof n === "number" && Number.isFinite(n) && n >= 0 && n <= 1e12;
