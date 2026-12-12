@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import test from "node:test";
-import { advancedOutfit, advancedOutfitPalette, paintAdvancedOutfit } from "../ro-survivors-frontend-2026-12-02/standalone-advanced-outfits.js";
+import { advancedAppearance, advancedOutfit } from "../ro-survivors-frontend-2026-12-02/standalone-advanced-outfits.js";
 import { glastAdvancement } from "../ro-survivors-frontend-2026-12-02/standalone-glast-heim-story.js";
 import { validateLook } from "../ro-survivors-frontend-2026-12-02/standalone-town-protocol.js";
 import { validatePartyProfile } from "../ro-survivors-frontend-2026-12-02/standalone-party-protocol.js";
@@ -27,33 +29,64 @@ test("all advancement routes resolve to their own outfit across both bodies and 
   assert.equal(advancedOutfit("bard", "unknown"), undefined);
 });
 
-test("outfit colors only tint the intended cloth ramp and preserve more of a selected dye", () => {
-  const palette = new Uint8ClampedArray(256 * 4).fill(210);
-  const outfit = { id: "lord_knight", gender: "m" };
-  const normal = advancedOutfitPalette(palette, outfit, false);
-  const dyed = advancedOutfitPalette(palette, outfit, true);
-  assert.deepEqual(normal.slice(0, 24 * 4), palette.slice(0, 24 * 4));
-  assert.deepEqual(normal.slice(32 * 4), palette.slice(32 * 4));
-  assert.ok(normal[25 * 4] < dyed[25 * 4] && dyed[25 * 4] < palette[25 * 4]);
-  assert.equal(normal[25 * 4 + 3], palette[25 * 4 + 3]);
+test("the shipped original body atlases take priority for both character variants", () => {
+  const { characters: { bodies } } = JSON.parse(readFileSync(new URL(
+    "../ro-survivors-frontend-2026-12-02/assets/manifest.json", import.meta.url,
+  )));
+  const originalJobs = { crusader: "paladin", sage: "professor", hunter: "sniper", priest: "high_priest" };
+  for (const [job, bodyJob] of Object.entries(originalJobs)) {
+    for (const gender of ["m", "f"]) {
+      assert.deepEqual(advancedAppearance(job, gender, bodies), { bodyJob });
+    }
+  }
 });
 
-test("an outfit uses each body frame once and compensates for the native rear head anchor", () => {
-  const translations = [], operations = [];
-  const context = new Proxy({}, {
-    get: (_target, key) => (...args) => {
-      if (key === "translate") translations.push(args);
-      if (key === "save" || key === "restore") operations.push(key);
-    },
-  });
-  const poses = [[[0,0,-60]], [], [], [], [[1,11,-78]], [], [], []];
-  const sheet = {
-    frames: [[0,0,40,72,20,64], [42,0,40,72,20,64]],
-    actions: { idle: { dirs: poses }, walk: { dirs: poses } },
-  };
-  paintAdvancedOutfit(context, sheet, advancedOutfit("knight", "m"), false);
-  assert.deepEqual(translations, [[20,4], [62,3]]);
-  assert.deepEqual(operations, ["save","restore","save","restore"]);
+test("missing variants resolve without selecting another body or an unmounted sprite", () => {
+  const bodies = { paladin: { m: { json: "paladin_m.json" } } };
+  assert.deepEqual(advancedAppearance("crusader_peco", "m", bodies), {});
+  assert.deepEqual(advancedAppearance("crusader", "f", bodies), {});
+  assert.deepEqual(advancedAppearance("bard", "f", { clown: { m: { json: "clown_m.json" } } }), {});
+});
+
+test("all original advanced job bodies and both Peco variants are available", () => {
+  const { characters: { bodies } } = JSON.parse(readFileSync(new URL(
+    "../ro-survivors-frontend-2026-12-02/assets/manifest.json", import.meta.url,
+  )));
+  for (const job of [...jobs, "knight_peco", "crusader_peco"]) {
+    for (const gender of ["m","f"]) {
+      const id = advancedOutfit(job,gender) + (job.endsWith("_peco") ? "_peco" : "");
+      assert.deepEqual(advancedAppearance(job,gender,bodies), { bodyJob: id });
+      const part = JSON.parse(readFileSync(new URL(
+        "../ro-survivors-frontend-2026-12-02/assets/" + bodies[id][gender].json, import.meta.url,
+      )));
+      assert.equal(Object.keys(part.actions).length,13);
+      for (const action of Object.values(part.actions)) {
+        assert.equal(action.dirs.length,8);
+        for (const direction of action.dirs) {
+          assert.ok(direction.length > 0);
+          for (const [frame,x,y] of direction) {
+            assert.ok(part.frames[frame]);
+            assert.ok(Number.isFinite(x) && Number.isFinite(y));
+          }
+        }
+      }
+    }
+  }
+});
+
+test("the twenty imported bodies are covered by source and output checksums", () => {
+  const assets = new URL("../ro-survivors-frontend-2026-12-02/assets/", import.meta.url);
+  const provenance = JSON.parse(readFileSync(new URL("parts/advanced-jobs-provenance.json", assets)));
+  assert.equal(provenance.bodies.length, 20);
+  assert.equal(provenance.outputs.length, 60);
+  for (const body of provenance.bodies) {
+    assert.ok(provenance.sources[body.source + ".spr"]);
+    assert.ok(provenance.sources[body.source + ".act"]);
+    assert.ok(body.atlasSize.every(dimension => dimension <= 2048));
+  }
+  for (const { file, sha256 } of provenance.outputs) {
+    assert.equal(createHash("sha256").update(readFileSync(new URL(file, assets))).digest("hex"), sha256, file);
+  }
 });
 
 test("town and party appearance validation preserve only the approved outfit flag format", () => {

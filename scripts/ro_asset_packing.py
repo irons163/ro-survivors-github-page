@@ -34,13 +34,13 @@ def save_png(image, path, metadata=None):
     path.write_bytes(encoded)
 
 
-def pack_sprite_atlas(rendered):
+def pack_sprite_atlas(rendered, share_mirrors=True):
     """Keep logical frames/anchors, sharing identical and mirrored pixels."""
     images, lookup, references = [], {}, []
     for image, anchor in rendered:
         key = (*image.size, hashlib.sha256(image.tobytes()).digest())
         index, mirrored = lookup.get(key), False
-        if index is None:
+        if index is None and share_mirrors:
             mirror = ImageOps.mirror(image)
             mirror_key = (*image.size, hashlib.sha256(mirror.tobytes()).digest())
             index = lookup.get(mirror_key)
