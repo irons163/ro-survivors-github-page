@@ -52,7 +52,7 @@ try {
           const expectedHp = Math.round((advancedBase + flatHp) * (1 + starting.maxHpPct));
           close(after.maxHp, expectedHp, "HP bonus "+job);
           for(const key of ["powerMelee","powerRanged","powerMagic","powerHybrid",
-            "jumpMelee","jumpRanged","jumpMagic","jumpHybrid"])close(after[key],before[key]*1.25,key);
+            "jumpMelee","jumpRanged","jumpMagic","jumpHybrid"])close(after[key],before[key],key+" after advancement");
           if(K5({...ordinary,advancedJob:"invalid"}).maxHp!==before.maxHp)throw Error("Invalid advancement got bonus");
           const experience = new Iw(oldSave);
           let gain = 0;
@@ -107,7 +107,7 @@ try {
   const report = await page.evaluate(() => window.verifyAdvancedProgression());
   assert.equal(new Set(report).size, 13);
   assert.deepEqual(errors, []);
-  console.log("All 13 advancements gain HP/damage, reach Job Lv 100 and persist the thirty additional talent points.");
+  console.log("All 13 advancements gain HP, preserve their base attack scaling, reach Job Lv 100 and persist their talent points.");
 } finally {
   await browser?.close();
   server.kill();

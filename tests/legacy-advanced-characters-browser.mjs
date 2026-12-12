@@ -22,6 +22,13 @@ try {
     assert.equal(sha(body), sha(expected), "Published game must match the checked version");
     report.sourceSha256 = sha(body);
     await route.fulfill({ response, contentType: "text/javascript", body: body.toString() + `
+      function expectedAdvancedHp(hero) {
+        const stats = Ia(Oc(hero));
+        yg(hero).applyStats(stats);
+        Q0(stats);
+        const base = Math.floor(stats.baseMaxHp * (1 + .02 * stats.vit) * 1.25);
+        return Math.round((base + stats.maxHp - stats.baseMaxHp) * (1 + stats.maxHpPct));
+      }
       window.legacyAdvancedTest = {
         seed() {
           const characters = [], inventory = [];
@@ -100,9 +107,9 @@ try {
               throw Error("Original job or equipment layers incorrect for "+saved.id);
             }
             const before=K5({...loaded,advancedJob:undefined}),after=K5(loaded);
-            if (Math.abs(after.maxHp-before.maxHp*1.25)>1) throw Error("Automatic HP bonus missing");
+            close(after.maxHp,expectedAdvancedHp(loaded),"Automatic HP bonus");
             for (const key of ["powerMelee","powerRanged","powerMagic","powerHybrid"]) {
-              close(after[key],before[key]*1.25,key);
+              close(after[key],before[key],key);
             }
             rows.push({id:saved.id,job:nativeJob,gender:saved.look.gender,jobLevel:loaded.jobLevel,
               maximum:Wi(loaded),hpBefore:before.maxHp,hpAfter:after.maxHp,powerRatio:after.powerMelee/before.powerMelee});
@@ -130,12 +137,12 @@ try {
           await Zi(hero,snapshot,An,"glast_heim");
           await W.world3d.whenReady();
           Es.ticker.stop();
-          const before=K5({...hero,advancedJob:undefined}),start=W.startStats();
+          const start=W.startStats();
           if(W.time!==42||W.hp!==150||W.charExp.job!==123) throw Error("Suspended run progress changed");
           if(W.charExp.jobCap!==100||W.charExp.jobMax!==100||hero.jobLevel!==70) throw Error("Resumed run cap incorrect");
           const native=await Ta("lord_knight",hero.look,Qs(hero));
           if(W.player.sprite.sheets.body!==native.body) throw Error("Resumed run did not load the original body");
-          if(Math.abs(start.maxHp-before.maxHp*1.25)>1) throw Error("Resumed HP bonus missing");
+          if(start.maxHp!==expectedAdvancedHp(hero)) throw Error("Resumed HP bonus missing");
           return {time:W.time,hp:W.hp,jobExp:W.charExp.job,maximum:W.charExp.jobMax,appearance:"lord_knight"};
         },
       };

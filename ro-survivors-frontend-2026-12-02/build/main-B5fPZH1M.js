@@ -1435,8 +1435,8 @@ function advancedJobWiki(job) {
   return rows.length ? Le(glastText("Advanced second job skills", "進階二轉技能"),
     Oe(glastText("Complete the Glast Heim story and confirm the promotion to unlock the skill in run level-ups and its upgrade node in the talent tree.",
       "每職六招進階技能，三條專精各兩招，放在第一、二層的紫色節點。完成古城劇情並確認轉職後，選定專精便可從戰鬥升級卡選擇對應技能，也可在天賦樹花 Job 點數強化。")) +
-    Oe(glastText(`Job Lv cap ${Oa[3]}, base HP after VIT +25% and physical/magic job damage scaling +25%.`,
-      `Job Lv 上限 ${Oa[3]}，基礎 HP 計入 VIT 後 +25%，物理與魔法的職階傷害倍率 +25%。`)) + Ng(rows)) : "";
+    Oe(glastText(`Job Lv cap ${Oa[3]}, base HP after VIT +25%.`,
+      `Job Lv 上限 ${Oa[3]}，基礎 HP 計入 VIT 後 +25%。`)) + Ng(rows)) : "";
 }
 registerAdvancedTalents(It, za, glastText);
 registerAdvancedSkills(we, ActiveWeapon, {
@@ -1507,7 +1507,7 @@ function pickGlastAdvancement(character, next) {
       sub: La(_e(character.job), character.look.gender),
       lines: [
         glastText(`Reach Job Lv ${maximum} and choose up to two specializations that share your talent points.`, `開放 Job Lv ${maximum}，可選兩條專精並共用原職業的天賦點數。`),
-        glastText("Base HP after VIT +25% and physical/magic job damage scaling +25%.", "基礎 HP 計入 VIT 後 +25%，物理與魔法的職階傷害倍率 +25%。"),
+        glastText("Base HP after VIT +25%.", "基礎 HP 計入 VIT 後 +25%。"),
         glastText(
           `Six skills, two per specialization, with matching early talent nodes: ${skillNames.join(", ")}.`,
           `每條專精各兩招，共六招，附第一、二層天賦：${skillNames.join("、")}。`,
