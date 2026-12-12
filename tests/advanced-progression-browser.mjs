@@ -25,6 +25,7 @@ try {
   await page.route("**/build/main-B5fPZH1M.js", route => route.fulfill({
     contentType: "text/javascript", body: main + `
     window.verifyAdvancedProgression = async () => {
+      const { applyMaxHpMultiplier } = await import("../standalone-advanced-progression.js");
       const close = (actual,expected,label) => {
         if(Math.abs(actual-expected)>1e-8)throw Error(label+": "+actual+" versus "+expected);
       };
@@ -43,7 +44,13 @@ try {
           if(oldSave.jobLevel!==70||oldSave.jobExp!==7)throw Error("Legacy progression changed");
           const ordinary = {...oldSave,advancedJob:undefined};
           const before = K5(ordinary), after = K5(oldSave);
-          if(Math.abs(after.maxHp-before.maxHp*1.25)>1)throw Error("HP bonus "+job);
+          const starting = Ia(Oc(ordinary));
+          yg(ordinary).applyStats(starting);
+          Q0(starting);
+          const advancedBase = Math.floor(starting.baseMaxHp * (1 + .02 * starting.vit) * 1.25);
+          const flatHp = starting.maxHp - starting.baseMaxHp;
+          const expectedHp = Math.round((advancedBase + flatHp) * (1 + starting.maxHpPct));
+          close(after.maxHp, expectedHp, "HP bonus "+job);
           for(const key of ["powerMelee","powerRanged","powerMagic","powerHybrid",
             "jumpMelee","jumpRanged","jumpMagic","jumpHybrid"])close(after[key],before[key]*1.25,key);
           if(K5({...ordinary,advancedJob:"invalid"}).maxHp!==before.maxHp)throw Error("Invalid advancement got bonus");
@@ -64,6 +71,20 @@ try {
         }
       }
       const hero=st("advanced-progression");
+      const job = Oc(hero);
+      const withBonuses = (advanced) => {
+        const stats = Ia(job);
+        stats.ext.advancedJob = advanced;
+        stats.vit = 25;
+        stats.maxHp += 100;
+        stats.maxHpPct = .2;
+        applyMaxHpMultiplier(stats, 1.1);
+        Nm(stats, job.rank, job.id);
+        return stats.maxHp;
+      };
+      close(withBonuses(true), (Math.floor(job.hp * 1.5 * 1.25) + 100) * 1.2 * 1.1,
+        "Advanced HP applies the bonus to base HP after VIT, then flat and percentage bonuses");
+      close(withBonuses(false), (job.hp + 100) * 1.1 * 1.7, "Ordinary HP calculation");
       Gt.hide();
       document.getElementById("splash").classList.add("hidden");
       await Zi(hero,undefined,An,"glast_heim");

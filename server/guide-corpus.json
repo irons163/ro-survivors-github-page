@@ -1,7 +1,7 @@
 {
   "version": 1,
   "source": "librarian",
-  "fingerprint": "af4c66f3180c6d3d435ff6d465729395445cc14236227f2284915a91fb8866dc",
+  "fingerprint": "79d45a640663047ddaee9fa6a31f5a627763f328ea176ccf4665e2c4d3d50889",
   "sections": [
     "start",
     "stats",
@@ -1140,7 +1140,7 @@
       "title": "騎士",
       "subtitle": "24 種職業：一轉與二轉",
       "rank": null,
-      "text": "騎士 🛠️ 開發中\n騎乘大嘴鳥的騎士：長距離的長矛與雙手劍。\nHP 360\n速度 150\n護甲 1\n成長依據 近戰 · STR 初始技能 狂擊 轉職自 劍士 坐騎 大嘴鳥\n狂擊 怒爆 劍舞 盾牌衝擊 挑釁 降低士氣的吶喊 霸體 快速恢復 騎乘攻擊 衝鋒攻擊 連刺攻擊 投擲長矛攻擊 反擊 怪物互擊\n進階二轉技能\n每職六招進階技能，三條專精各兩招，放在第一、二層的紫色節點。完成古城劇情並確認轉職後，選定專精便可從戰鬥升級卡選擇對應技能，也可在天賦樹花 Job 點數強化。\nJob Lv 上限 100，最大 HP +25%，物理與魔法的職階傷害倍率 +25%。\n騎士領主 · 集中攻擊 集中攻擊敵人，7 秒內冷卻加速 +20、暴擊率增加 5 個百分點。 騎士領主 · 極速回復 生命低於 60% 時觸發，恢復最大 HP 的 15%，再於 6 秒內每秒恢復最大 HP 的 0.5%。 騎士領主 · 螺旋擊刺 對目標連續刺擊五次，每次間隔 0.12 秒，第一擊會暈眩一般敵人 0.7 秒。 騎士領主 · 靈氣劍 8 秒內傷害 +20%。 騎士領主 · 雙劍挌擋 5 秒內有 25% 機率格擋攻擊。 騎士領主 · 狂怒之槍 生命低於 60% 時觸發，6 秒內傷害 +35%、冷卻加速 +20。",
+      "text": "騎士 🛠️ 開發中\n騎乘大嘴鳥的騎士：長距離的長矛與雙手劍。\nHP 360\n速度 150\n護甲 1\n成長依據 近戰 · STR 初始技能 狂擊 轉職自 劍士 坐騎 大嘴鳥\n狂擊 怒爆 劍舞 盾牌衝擊 挑釁 降低士氣的吶喊 霸體 快速恢復 騎乘攻擊 衝鋒攻擊 連刺攻擊 投擲長矛攻擊 反擊 怪物互擊\n進階二轉技能\n每職六招進階技能，三條專精各兩招，放在第一、二層的紫色節點。完成古城劇情並確認轉職後，選定專精便可從戰鬥升級卡選擇對應技能，也可在天賦樹花 Job 點數強化。\nJob Lv 上限 100，基礎 HP 計入 VIT 後 +25%，物理與魔法的職階傷害倍率 +25%。\n騎士領主 · 集中攻擊 集中攻擊敵人，7 秒內冷卻加速 +20、暴擊率增加 5 個百分點。 騎士領主 · 極速回復 生命低於 60% 時觸發，恢復最大 HP 的 15%，再於 6 秒內每秒恢復最大 HP 的 0.5%。 騎士領主 · 螺旋擊刺 對目標連續刺擊五次，每次間隔 0.12 秒，第一擊會暈眩一般敵人 0.7 秒。 騎士領主 · 靈氣劍 8 秒內傷害 +20%。 騎士領主 · 雙劍挌擋 5 秒內有 25% 機率格擋攻擊。 騎士領主 · 狂怒之槍 生命低於 60% 時觸發，6 秒內傷害 +35%、冷卻加速 +20。",
       "locale": "zh-TW"
     },
     {
@@ -1149,7 +1149,7 @@
       "title": "十字軍",
       "subtitle": "24 種職業：一轉與二轉",
       "rank": null,
-      "text": "十字軍 🛠️ 開發中\n騎著大嘴鳥的神聖戰士：盾牌、信仰與光之打擊。\nHP 380\n速度 150\n護甲 1\n成長依據 近戰 · STR 初始技能 狂擊 轉職自 劍士 坐騎 大嘴鳥\n狂擊 怒爆 劍舞 盾牌衝擊 挑釁 降低士氣的吶喊 霸體 快速恢復 長矛加速術 盾擊 聖十字攻擊 聖錘 十字星 迴旋盾擊 自動防禦\n進階二轉技能\n每職六招進階技能，三條專精各兩招，放在第一、二層的紫色節點。完成古城劇情並確認轉職後，選定專精便可從戰鬥升級卡選擇對應技能，也可在天賦樹花 Job 點數強化。\nJob Lv 上限 100，最大 HP +25%，物理與魔法的職階傷害倍率 +25%。\n聖殿十字軍 · 捨命攻擊 生命高於 35% 時，消耗最大 HP 的 5% 轟擊目標及周圍敵人，每消耗 1 HP 追加 1 點傷害。周圍敵人受到主目標傷害的 70%。 聖殿十字軍 · 光之盾 架起防禦屏障，6 秒內增加 20 個百分點的減傷。 聖殿十字軍 · 神之威壓 以聖光柱攻擊敵群，對首領的傷害提高 25%。 聖殿十字軍 · 聖音 恢復最大 HP 的 10%，並獲得持續 6 秒的 12% 減傷。 聖殿十字軍 · 連續盾擊 以盾牌連擊同一名敵人五次。 聖殿十字軍 · 反射盾 5 秒內受擊時，反射攻擊者基礎攻擊的 30%。",
+      "text": "十字軍 🛠️ 開發中\n騎著大嘴鳥的神聖戰士：盾牌、信仰與光之打擊。\nHP 380\n速度 150\n護甲 1\n成長依據 近戰 · STR 初始技能 狂擊 轉職自 劍士 坐騎 大嘴鳥\n狂擊 怒爆 劍舞 盾牌衝擊 挑釁 降低士氣的吶喊 霸體 快速恢復 長矛加速術 盾擊 聖十字攻擊 聖錘 十字星 迴旋盾擊 自動防禦\n進階二轉技能\n每職六招進階技能，三條專精各兩招，放在第一、二層的紫色節點。完成古城劇情並確認轉職後，選定專精便可從戰鬥升級卡選擇對應技能，也可在天賦樹花 Job 點數強化。\nJob Lv 上限 100，基礎 HP 計入 VIT 後 +25%，物理與魔法的職階傷害倍率 +25%。\n聖殿十字軍 · 捨命攻擊 生命高於 35% 時，消耗最大 HP 的 5% 轟擊目標及周圍敵人，每消耗 1 HP 追加 1 點傷害。周圍敵人受到主目標傷害的 70%。 聖殿十字軍 · 光之盾 架起防禦屏障，6 秒內增加 20 個百分點的減傷。 聖殿十字軍 · 神之威壓 以聖光柱攻擊敵群，對首領的傷害提高 25%。 聖殿十字軍 · 聖音 恢復最大 HP 的 10%，並獲得持續 6 秒的 12% 減傷。 聖殿十字軍 · 連續盾擊 以盾牌連擊同一名敵人五次。 聖殿十字軍 · 反射盾 5 秒內受擊時，反射攻擊者基礎攻擊的 30%。",
       "locale": "zh-TW"
     },
     {
@@ -1158,7 +1158,7 @@
       "title": "巫師",
       "subtitle": "24 種職業：一轉與二轉",
       "rank": null,
-      "text": "巫師 🛠️ 開發中\n大規模毀滅魔法：隕石、暴風雪與風暴。\nHP 205\n速度 145\n護甲 0\n成長依據 魔法 · INT 初始技能 火箭術 轉職自 魔法師\n火箭術 冰箭術 雷擊術 聖靈召喚 心靈爆破 火焰之壁 冰凍術 火狩 雷爆術 隕石術 火柱攻擊 霜凍之術 暴風雪 雷鳴術 怒雷強擊\n進階二轉技能\n每職六招進階技能，三條專精各兩招，放在第一、二層的紫色節點。完成古城劇情並確認轉職後，選定專精便可從戰鬥升級卡選擇對應技能，也可在天賦樹花 Job 點數強化。\nJob Lv 上限 100，最大 HP +25%，物理與魔法的職階傷害倍率 +25%。\n超魔導師 · 魔力增幅 7 秒內傷害 +25%。 超魔導師 · 咖般塔音 擾亂敵群的防護，4 秒內使其受到的傷害增加 12%、造成的傷害降低 10%。 超魔導師 · 重力原野 在目標位置留下固定重力場，每 0.55 秒造成一次傷害，共四次。每次命中會使敵人移速降低 50%，持續 0.8 秒。 超魔導師 · 念力連擊 對目標周圍連續造成五次念力爆炸。 超魔導師 · 魔擊術 以物理與魔法混合威力打擊目標，並對周圍敵人造成 50% 傷害。 超魔導師 · 吸魂術 攻擊敵群，每以此招擊倒一名敵人就恢復最大 HP 的 3%。",
+      "text": "巫師 🛠️ 開發中\n大規模毀滅魔法：隕石、暴風雪與風暴。\nHP 205\n速度 145\n護甲 0\n成長依據 魔法 · INT 初始技能 火箭術 轉職自 魔法師\n火箭術 冰箭術 雷擊術 聖靈召喚 心靈爆破 火焰之壁 冰凍術 火狩 雷爆術 隕石術 火柱攻擊 霜凍之術 暴風雪 雷鳴術 怒雷強擊\n進階二轉技能\n每職六招進階技能，三條專精各兩招，放在第一、二層的紫色節點。完成古城劇情並確認轉職後，選定專精便可從戰鬥升級卡選擇對應技能，也可在天賦樹花 Job 點數強化。\nJob Lv 上限 100，基礎 HP 計入 VIT 後 +25%，物理與魔法的職階傷害倍率 +25%。\n超魔導師 · 魔力增幅 7 秒內傷害 +25%。 超魔導師 · 咖般塔音 擾亂敵群的防護，4 秒內使其受到的傷害增加 12%、造成的傷害降低 10%。 超魔導師 · 重力原野 在目標位置留下固定重力場，每 0.55 秒造成一次傷害，共四次。每次命中會使敵人移速降低 50%，持續 0.8 秒。 超魔導師 · 念力連擊 對目標周圍連續造成五次念力爆炸。 超魔導師 · 魔擊術 以物理與魔法混合威力打擊目標，並對周圍敵人造成 50% 傷害。 超魔導師 · 吸魂術 攻擊敵群，每以此招擊倒一名敵人就恢復最大 HP 的 3%。",
       "locale": "zh-TW"
     },
     {
@@ -1167,7 +1167,7 @@
       "title": "賢者",
       "subtitle": "24 種職業：一轉與二轉",
       "rank": null,
-      "text": "賢者 🛠️ 開發中\n元素學者：魔法領域、大地與自動法術。\nHP 240\n速度 145\n護甲 0\n成長依據 魔法 · INT 初始技能 火箭術 轉職自 魔法師\n火箭術 冰箭術 雷擊術 聖靈召喚 心靈爆破 火焰之壁 冰凍術 火狩 雷爆術 火元素領域 水元素領域 地震術 崩裂術 自動念咒 隨機技能\n進階二轉技能\n每職六招進階技能，三條專精各兩招，放在第一、二層的紫色節點。完成古城劇情並確認轉職後，選定專精便可從戰鬥升級卡選擇對應技能，也可在天賦樹花 Job 點數強化。\nJob Lv 上限 100，最大 HP +25%，物理與魔法的職階傷害倍率 +25%。\n智者 · 薄霧牆 在腳下留下固定迷霧，每 0.65 秒造成一次傷害，共四次。每次命中使一般敵人失明 0.75 秒，並使敵人移速降低 50%，持續 0.95 秒。 智者 · 易燃之網 束縛範圍內的一般敵人 1 秒，並緩速 2 秒。 智者 · 精神耗弱術 攻擊敵群，並在 4 秒內降低其攻擊傷害 15%。 智者 · 精神撼動 攻擊並暴露敵群的破綻，4 秒內一般敵人受到的傷害增加 14%，首領增加 8%。 智者 · 雙倍投擲 10 秒內，接下來兩次攻擊技能施放會各追加一次施放。 智者 · 速讀術 加快施法，7 秒內詠唱加速 +30%、冷卻加速 +10。",
+      "text": "賢者 🛠️ 開發中\n元素學者：魔法領域、大地與自動法術。\nHP 240\n速度 145\n護甲 0\n成長依據 魔法 · INT 初始技能 火箭術 轉職自 魔法師\n火箭術 冰箭術 雷擊術 聖靈召喚 心靈爆破 火焰之壁 冰凍術 火狩 雷爆術 火元素領域 水元素領域 地震術 崩裂術 自動念咒 隨機技能\n進階二轉技能\n每職六招進階技能，三條專精各兩招，放在第一、二層的紫色節點。完成古城劇情並確認轉職後，選定專精便可從戰鬥升級卡選擇對應技能，也可在天賦樹花 Job 點數強化。\nJob Lv 上限 100，基礎 HP 計入 VIT 後 +25%，物理與魔法的職階傷害倍率 +25%。\n智者 · 薄霧牆 在腳下留下固定迷霧，每 0.65 秒造成一次傷害，共四次。每次命中使一般敵人失明 0.75 秒，並使敵人移速降低 50%，持續 0.95 秒。 智者 · 易燃之網 束縛範圍內的一般敵人 1 秒，並緩速 2 秒。 智者 · 精神耗弱術 攻擊敵群，並在 4 秒內降低其攻擊傷害 15%。 智者 · 精神撼動 攻擊並暴露敵群的破綻，4 秒內一般敵人受到的傷害增加 14%，首領增加 8%。 智者 · 雙倍投擲 10 秒內，接下來兩次攻擊技能施放會各追加一次施放。 智者 · 速讀術 加快施法，7 秒內詠唱加速 +30%、冷卻加速 +10。",
       "locale": "zh-TW"
     },
     {
@@ -1176,7 +1176,7 @@
       "title": "獵人",
       "subtitle": "24 種職業：一轉與二轉",
       "rank": null,
-      "text": "獵人 🛠️ 開發中\n帶著獵鷹與陷阱的獵人。\nHP 230\n速度 165\n護甲 0\n成長依據 遠程 · DEX 初始技能 二連矢 轉職自 弓箭手\n二連矢 箭雨 箭矢暴雨 衝鋒箭 撤退 奧術射擊 火焰箭 心神凝聚 閃電衝擊 獵鷹尋敵 爆散陷阱 睡魔陷阱 動物猛擊 幻影箭\n進階二轉技能\n每職六招進階技能，三條專精各兩招，放在第一、二層的紫色節點。完成古城劇情並確認轉職後，選定專精便可從戰鬥升級卡選擇對應技能，也可在天賦樹花 Job 點數強化。\nJob Lv 上限 100，最大 HP +25%，物理與魔法的職階傷害倍率 +25%。\n神射手 · 獵鷹突擊 獵鷹連續攻擊目標五次。 神射手 · 風之步 8 秒內移動速度 +15%、迴避率 +10%。 神射手 · 定位陷阱 在目標腳下設置陷阱，暈眩一般敵人 1 秒，並使敵人移速降低 50%，持續 1.8 秒。 神射手 · 霜凍陷阱 冰凍陷阱爆發兩次，凍結一般敵人 1 秒，並使敵人移速降低 50%，持續 1.2 秒。 神射手 · 銳利射擊 朝目標射出貫穿箭，傷害直線路徑上的所有敵人，並額外增加 15 個百分點的暴擊率。 神射手 · 狙殺瞄準 7 秒內暴擊率增加 10 個百分點、暴擊傷害加成 +15%。",
+      "text": "獵人 🛠️ 開發中\n帶著獵鷹與陷阱的獵人。\nHP 230\n速度 165\n護甲 0\n成長依據 遠程 · DEX 初始技能 二連矢 轉職自 弓箭手\n二連矢 箭雨 箭矢暴雨 衝鋒箭 撤退 奧術射擊 火焰箭 心神凝聚 閃電衝擊 獵鷹尋敵 爆散陷阱 睡魔陷阱 動物猛擊 幻影箭\n進階二轉技能\n每職六招進階技能，三條專精各兩招，放在第一、二層的紫色節點。完成古城劇情並確認轉職後，選定專精便可從戰鬥升級卡選擇對應技能，也可在天賦樹花 Job 點數強化。\nJob Lv 上限 100，基礎 HP 計入 VIT 後 +25%，物理與魔法的職階傷害倍率 +25%。\n神射手 · 獵鷹突擊 獵鷹連續攻擊目標五次。 神射手 · 風之步 8 秒內移動速度 +15%、迴避率 +10%。 神射手 · 定位陷阱 在目標腳下設置陷阱，暈眩一般敵人 1 秒，並使敵人移速降低 50%，持續 1.8 秒。 神射手 · 霜凍陷阱 冰凍陷阱爆發兩次，凍結一般敵人 1 秒，並使敵人移速降低 50%，持續 1.2 秒。 神射手 · 銳利射擊 朝目標射出貫穿箭，傷害直線路徑上的所有敵人，並額外增加 15 個百分點的暴擊率。 神射手 · 狙殺瞄準 7 秒內暴擊率增加 10 個百分點、暴擊傷害加成 +15%。",
       "locale": "zh-TW"
     },
     {
@@ -1185,7 +1185,7 @@
       "title": "吟遊詩人",
       "subtitle": "24 種職業：一轉與二轉",
       "rank": null,
-      "text": "吟遊詩人 🛠️ 開發中\n男性角色專用。以樂器演奏歌曲，強化你並迷惑怪物群。與舞孃共用技能與天賦樹。\nHP 220\n速度 165\n護甲 0\n成長依據 遠程 · DEX 初始技能 二連矢 轉職自 弓箭手\n二連矢 箭雨 箭矢暴雨 衝鋒箭 撤退 奧術射擊 火焰箭 心神凝聚 奧義箭亂舞 不諧和音 搖籃曲 洛奇的悲鳴 戰鼓震天 不死神齊格弗里德\n進階二轉技能\n每職六招進階技能，三條專精各兩招，放在第一、二層的紫色節點。完成古城劇情並確認轉職後，選定專精便可從戰鬥升級卡選擇對應技能，也可在天賦樹花 Job 點數強化。\nJob Lv 上限 100，最大 HP +25%，物理與魔法的職階傷害倍率 +25%。\n搞笑藝人 · 傀儡師的把戲 暈眩一般目標 1.1 秒，並在抓住它的位置震擊兩次，傷害周圍敵人，兩次間隔 0.65 秒。 搞笑藝人 · 冷笑話 以冷笑話攻擊附近敵人，並凍結一般敵人 1 秒。 搞笑藝人 · 落花伴著月光下的水車小屋 在腳下建立演奏領域，以三波音浪傷害並擊退一般敵人。 搞笑藝人 · 海羅默德的手杖 展開持續 5 秒、提供 20% 減傷的護幕。 搞笑藝人 · 命運的塔羅牌 等機率抽出三種牌之一，對敵群造成 135% 傷害、90% 傷害並緩速 50% 共 2 秒，或 90% 傷害並擊退一般敵人。 搞笑藝人 · 職人演奏家 以熟練演出強化自己，8 秒內傷害 +15%、冷卻加速 +10。 冷豔舞姬 · 傀儡師的把戲 暈眩一般目標 1.1 秒，並在抓住它的位置震擊兩次，傷害周圍敵人，兩次間隔 0.65 秒。 冷豔舞姬 · 驚聲尖叫 以尖叫聲攻擊附近敵人，並暈眩一般敵人 1 秒。 冷豔舞姬 · 落花伴著月光下的水車小屋 在腳下建立演奏領域，以三波音浪傷害並擊退一般敵人。 冷豔舞姬 · 海羅默德的手杖 展開持續 5 秒、提供 20% 減傷的護幕。 冷豔舞姬 · 命運的塔羅牌 等機率抽出三種牌之一，對敵群造成 135% 傷害、90% 傷害並緩速 50% 共 2 秒，或 90% 傷害並擊退一般敵人。 冷豔舞姬 · 職人演奏家 以熟練演出強化自己，8 秒內傷害 +15%、冷卻加速 +10。",
+      "text": "吟遊詩人 🛠️ 開發中\n男性角色專用。以樂器演奏歌曲，強化你並迷惑怪物群。與舞孃共用技能與天賦樹。\nHP 220\n速度 165\n護甲 0\n成長依據 遠程 · DEX 初始技能 二連矢 轉職自 弓箭手\n二連矢 箭雨 箭矢暴雨 衝鋒箭 撤退 奧術射擊 火焰箭 心神凝聚 奧義箭亂舞 不諧和音 搖籃曲 洛奇的悲鳴 戰鼓震天 不死神齊格弗里德\n進階二轉技能\n每職六招進階技能，三條專精各兩招，放在第一、二層的紫色節點。完成古城劇情並確認轉職後，選定專精便可從戰鬥升級卡選擇對應技能，也可在天賦樹花 Job 點數強化。\nJob Lv 上限 100，基礎 HP 計入 VIT 後 +25%，物理與魔法的職階傷害倍率 +25%。\n搞笑藝人 · 傀儡師的把戲 暈眩一般目標 1.1 秒，並在抓住它的位置震擊兩次，傷害周圍敵人，兩次間隔 0.65 秒。 搞笑藝人 · 冷笑話 以冷笑話攻擊附近敵人，並凍結一般敵人 1 秒。 搞笑藝人 · 落花伴著月光下的水車小屋 在腳下建立演奏領域，以三波音浪傷害並擊退一般敵人。 搞笑藝人 · 海羅默德的手杖 展開持續 5 秒、提供 20% 減傷的護幕。 搞笑藝人 · 命運的塔羅牌 等機率抽出三種牌之一，對敵群造成 135% 傷害、90% 傷害並緩速 50% 共 2 秒，或 90% 傷害並擊退一般敵人。 搞笑藝人 · 職人演奏家 以熟練演出強化自己，8 秒內傷害 +15%、冷卻加速 +10。 冷豔舞姬 · 傀儡師的把戲 暈眩一般目標 1.1 秒，並在抓住它的位置震擊兩次，傷害周圍敵人，兩次間隔 0.65 秒。 冷豔舞姬 · 驚聲尖叫 以尖叫聲攻擊附近敵人，並暈眩一般敵人 1 秒。 冷豔舞姬 · 落花伴著月光下的水車小屋 在腳下建立演奏領域，以三波音浪傷害並擊退一般敵人。 冷豔舞姬 · 海羅默德的手杖 展開持續 5 秒、提供 20% 減傷的護幕。 冷豔舞姬 · 命運的塔羅牌 等機率抽出三種牌之一，對敵群造成 135% 傷害、90% 傷害並緩速 50% 共 2 秒，或 90% 傷害並擊退一般敵人。 冷豔舞姬 · 職人演奏家 以熟練演出強化自己，8 秒內傷害 +15%、冷卻加速 +10。",
       "locale": "zh-TW"
     },
     {
@@ -1194,7 +1194,7 @@
       "title": "舞孃",
       "subtitle": "24 種職業：一轉與二轉",
       "rank": null,
-      "text": "舞孃 🛠️ 開發中\n女性角色專用。以鞭子跳舞，強化你並迷惑怪物群。與吟遊詩人共用技能與天賦樹。\nHP 220\n速度 165\n護甲 0\n成長依據 遠程 · DEX 初始技能 二連矢 轉職自 弓箭手\n二連矢 箭雨 箭矢暴雨 衝鋒箭 撤退 奧術射擊 火焰箭 心神凝聚 奧義箭亂舞 不諧和音 搖籃曲 洛奇的悲鳴 戰鼓震天 不死神齊格弗里德\n進階二轉技能\n每職六招進階技能，三條專精各兩招，放在第一、二層的紫色節點。完成古城劇情並確認轉職後，選定專精便可從戰鬥升級卡選擇對應技能，也可在天賦樹花 Job 點數強化。\nJob Lv 上限 100，最大 HP +25%，物理與魔法的職階傷害倍率 +25%。\n搞笑藝人 · 傀儡師的把戲 暈眩一般目標 1.1 秒，並在抓住它的位置震擊兩次，傷害周圍敵人，兩次間隔 0.65 秒。 搞笑藝人 · 冷笑話 以冷笑話攻擊附近敵人，並凍結一般敵人 1 秒。 搞笑藝人 · 落花伴著月光下的水車小屋 在腳下建立演奏領域，以三波音浪傷害並擊退一般敵人。 搞笑藝人 · 海羅默德的手杖 展開持續 5 秒、提供 20% 減傷的護幕。 搞笑藝人 · 命運的塔羅牌 等機率抽出三種牌之一，對敵群造成 135% 傷害、90% 傷害並緩速 50% 共 2 秒，或 90% 傷害並擊退一般敵人。 搞笑藝人 · 職人演奏家 以熟練演出強化自己，8 秒內傷害 +15%、冷卻加速 +10。 冷豔舞姬 · 傀儡師的把戲 暈眩一般目標 1.1 秒，並在抓住它的位置震擊兩次，傷害周圍敵人，兩次間隔 0.65 秒。 冷豔舞姬 · 驚聲尖叫 以尖叫聲攻擊附近敵人，並暈眩一般敵人 1 秒。 冷豔舞姬 · 落花伴著月光下的水車小屋 在腳下建立演奏領域，以三波音浪傷害並擊退一般敵人。 冷豔舞姬 · 海羅默德的手杖 展開持續 5 秒、提供 20% 減傷的護幕。 冷豔舞姬 · 命運的塔羅牌 等機率抽出三種牌之一，對敵群造成 135% 傷害、90% 傷害並緩速 50% 共 2 秒，或 90% 傷害並擊退一般敵人。 冷豔舞姬 · 職人演奏家 以熟練演出強化自己，8 秒內傷害 +15%、冷卻加速 +10。",
+      "text": "舞孃 🛠️ 開發中\n女性角色專用。以鞭子跳舞，強化你並迷惑怪物群。與吟遊詩人共用技能與天賦樹。\nHP 220\n速度 165\n護甲 0\n成長依據 遠程 · DEX 初始技能 二連矢 轉職自 弓箭手\n二連矢 箭雨 箭矢暴雨 衝鋒箭 撤退 奧術射擊 火焰箭 心神凝聚 奧義箭亂舞 不諧和音 搖籃曲 洛奇的悲鳴 戰鼓震天 不死神齊格弗里德\n進階二轉技能\n每職六招進階技能，三條專精各兩招，放在第一、二層的紫色節點。完成古城劇情並確認轉職後，選定專精便可從戰鬥升級卡選擇對應技能，也可在天賦樹花 Job 點數強化。\nJob Lv 上限 100，基礎 HP 計入 VIT 後 +25%，物理與魔法的職階傷害倍率 +25%。\n搞笑藝人 · 傀儡師的把戲 暈眩一般目標 1.1 秒，並在抓住它的位置震擊兩次，傷害周圍敵人，兩次間隔 0.65 秒。 搞笑藝人 · 冷笑話 以冷笑話攻擊附近敵人，並凍結一般敵人 1 秒。 搞笑藝人 · 落花伴著月光下的水車小屋 在腳下建立演奏領域，以三波音浪傷害並擊退一般敵人。 搞笑藝人 · 海羅默德的手杖 展開持續 5 秒、提供 20% 減傷的護幕。 搞笑藝人 · 命運的塔羅牌 等機率抽出三種牌之一，對敵群造成 135% 傷害、90% 傷害並緩速 50% 共 2 秒，或 90% 傷害並擊退一般敵人。 搞笑藝人 · 職人演奏家 以熟練演出強化自己，8 秒內傷害 +15%、冷卻加速 +10。 冷豔舞姬 · 傀儡師的把戲 暈眩一般目標 1.1 秒，並在抓住它的位置震擊兩次，傷害周圍敵人，兩次間隔 0.65 秒。 冷豔舞姬 · 驚聲尖叫 以尖叫聲攻擊附近敵人，並暈眩一般敵人 1 秒。 冷豔舞姬 · 落花伴著月光下的水車小屋 在腳下建立演奏領域，以三波音浪傷害並擊退一般敵人。 冷豔舞姬 · 海羅默德的手杖 展開持續 5 秒、提供 20% 減傷的護幕。 冷豔舞姬 · 命運的塔羅牌 等機率抽出三種牌之一，對敵群造成 135% 傷害、90% 傷害並緩速 50% 共 2 秒，或 90% 傷害並擊退一般敵人。 冷豔舞姬 · 職人演奏家 以熟練演出強化自己，8 秒內傷害 +15%、冷卻加速 +10。",
       "locale": "zh-TW"
     },
     {
@@ -1203,7 +1203,7 @@
       "title": "祭司",
       "subtitle": "24 種職業：一轉與二轉",
       "rank": null,
-      "text": "祭司 🛠️ 開發中\n治療、祝福與驅魔。\nHP 270\n速度 150\n護甲 1\n成長依據 魔法 · INT 初始技能 治癒術 轉職自 服事\n治癒術 神聖之光 光獵 緩速術 天使之光 天使之淚 天使之賜福 神聖重擊 光耀之堂 暗之障壁 聖母之祈福 十字驅魔攻擊 神威祈福 聖母之頌歌\n進階二轉技能\n每職六招進階技能，三條專精各兩招，放在第一、二層的紫色節點。完成古城劇情並確認轉職後，選定專精便可從戰鬥升級卡選擇對應技能，也可在天賦樹花 Job 點數強化。\nJob Lv 上限 100，最大 HP +25%，物理與魔法的職階傷害倍率 +25%。\n神官 · 聖母之祈福 敵人靠近時，對自己展開持續 5 秒的護幕，增加 30 個百分點的減傷，與既有減傷合併計算並受總上限限制。 神官 · 神聖殿堂 在腳下建立聖域，以三次脈衝傷害並緩速敵人。 神官 · 冥想 恢復最大 HP 的 10%，並在 6 秒內每秒恢復最大 HP 的 0.5%。 神官 · 天使之怒 標記敵群，4 秒內一般敵人受到的傷害增加 18%，首領增加 10%。 神官 · 魔力減免 7 秒內冷卻加速 +20。 神官 · 幸運之頌歌 7 秒內暴擊率增加 10 個百分點、暴擊傷害加成 +10%。",
+      "text": "祭司 🛠️ 開發中\n治療、祝福與驅魔。\nHP 270\n速度 150\n護甲 1\n成長依據 魔法 · INT 初始技能 治癒術 轉職自 服事\n治癒術 神聖之光 光獵 緩速術 天使之光 天使之淚 天使之賜福 神聖重擊 光耀之堂 暗之障壁 聖母之祈福 十字驅魔攻擊 神威祈福 聖母之頌歌\n進階二轉技能\n每職六招進階技能，三條專精各兩招，放在第一、二層的紫色節點。完成古城劇情並確認轉職後，選定專精便可從戰鬥升級卡選擇對應技能，也可在天賦樹花 Job 點數強化。\nJob Lv 上限 100，基礎 HP 計入 VIT 後 +25%，物理與魔法的職階傷害倍率 +25%。\n神官 · 聖母之祈福 敵人靠近時，對自己展開持續 5 秒的護幕，增加 30 個百分點的減傷，與既有減傷合併計算並受總上限限制。 神官 · 神聖殿堂 在腳下建立聖域，以三次脈衝傷害並緩速敵人。 神官 · 冥想 恢復最大 HP 的 10%，並在 6 秒內每秒恢復最大 HP 的 0.5%。 神官 · 天使之怒 標記敵群，4 秒內一般敵人受到的傷害增加 18%，首領增加 10%。 神官 · 魔力減免 7 秒內冷卻加速 +20。 神官 · 幸運之頌歌 7 秒內暴擊率增加 10 個百分點、暴擊傷害加成 +10%。",
       "locale": "zh-TW"
     },
     {
@@ -1212,7 +1212,7 @@
       "title": "武僧",
       "subtitle": "24 種職業：一轉與二轉",
       "rank": null,
-      "text": "武僧 🛠️ 開發中\n拳頭、氣彈與一路連到阿修羅霸凰拳的連擊。\nHP 300\n速度 150\n護甲 1\n成長依據 近戰 · STR 初始技能 治癒術 轉職自 服事\n治癒術 神聖之光 光獵 緩速術 天使之光 天使之淚 天使之賜福 神聖重擊 蓄氣 彈指神通 連環全身掌 猛龍誇強 爆氣 阿修羅霸凰拳\n進階二轉技能\n每職六招進階技能，三條專精各兩招，放在第一、二層的紫色節點。完成古城劇情並確認轉職後，選定專精便可從戰鬥升級卡選擇對應技能，也可在天賦樹花 Job 點數強化。\nJob Lv 上限 100，最大 HP +25%，物理與魔法的職階傷害倍率 +25%。\n武術宗師 · 狂蓄氣 蓄積力量，使 10 秒內的接下來三次可增加目標的攻擊各增加一個目標。 武術宗師 · 浸透勁 對單一敵人打出強力一擊，對首領的傷害提高 25%。 武術宗師 · 伏虎拳 重拳震擊近身目標，周圍敵人受到 65% 傷害。命中的一般敵人會暈眩 1.4 秒。 武術宗師 · 氣絕崩擊 連續攻擊五次後，再追加一次較強的終結打擊。 武術宗師 · 猛虎硬爬山 以重掌震擊目標周圍的敵人，並將其擊退。 武術宗師 · 金剛不壞 強化身軀，5 秒內減傷增加 25 個百分點、護甲 +6。",
+      "text": "武僧 🛠️ 開發中\n拳頭、氣彈與一路連到阿修羅霸凰拳的連擊。\nHP 300\n速度 150\n護甲 1\n成長依據 近戰 · STR 初始技能 治癒術 轉職自 服事\n治癒術 神聖之光 光獵 緩速術 天使之光 天使之淚 天使之賜福 神聖重擊 蓄氣 彈指神通 連環全身掌 猛龍誇強 爆氣 阿修羅霸凰拳\n進階二轉技能\n每職六招進階技能，三條專精各兩招，放在第一、二層的紫色節點。完成古城劇情並確認轉職後，選定專精便可從戰鬥升級卡選擇對應技能，也可在天賦樹花 Job 點數強化。\nJob Lv 上限 100，基礎 HP 計入 VIT 後 +25%，物理與魔法的職階傷害倍率 +25%。\n武術宗師 · 狂蓄氣 蓄積力量，使 10 秒內的接下來三次可增加目標的攻擊各增加一個目標。 武術宗師 · 浸透勁 對單一敵人打出強力一擊，對首領的傷害提高 25%。 武術宗師 · 伏虎拳 重拳震擊近身目標，周圍敵人受到 65% 傷害。命中的一般敵人會暈眩 1.4 秒。 武術宗師 · 氣絕崩擊 連續攻擊五次後，再追加一次較強的終結打擊。 武術宗師 · 猛虎硬爬山 以重掌震擊目標周圍的敵人，並將其擊退。 武術宗師 · 金剛不壞 強化身軀，5 秒內減傷增加 25 個百分點、護甲 +6。",
       "locale": "zh-TW"
     },
     {
@@ -1221,7 +1221,7 @@
       "title": "刺客",
       "subtitle": "24 種職業：一轉與二轉",
       "rank": null,
-      "text": "刺客 🛠️ 開發中\n拳刃、毒與來自暗影的打擊。\nHP 250\n速度 175\n護甲 0\n成長依據 近戰 · STR 初始技能 施毒 轉職自 盜賊\n施毒 噴砂 隱匿 投擲石頭 毒藥瓶 影步 飛刀扇 撒菱 音速投擲 無影之牙 塗毒 病毒散撥 偽裝 毒刃\n進階二轉技能\n每職六招進階技能，三條專精各兩招，放在第一、二層的紫色節點。完成古城劇情並確認轉職後，選定專精便可從戰鬥升級卡選擇對應技能，也可在天賦樹花 Job 點數強化。\nJob Lv 上限 100，最大 HP +25%，物理與魔法的職階傷害倍率 +25%。\n十字刺客 · 心靈震波 以物理與魔法混合威力攻擊目標，並在目標身上爆開，對周圍敵人造成 40% 傷害。 十字刺客 · 高階拳刃修練 8 秒內傷害 +12%、暴擊率增加 8 個百分點。 十字刺客 · 致命塗毒 6 秒內傷害 +30%。 十字刺客 · 毒液製作 在目標腳下調製劇毒區域，以三次脈衝傷害敵人並使其中毒。 十字刺客 · 黑暗瞬間 震擊周圍敵人，並暈眩一般敵人 0.8 秒。 十字刺客 · 毒性反彈 6 秒內受擊時，以毒屬性反射攻擊者基礎攻擊的 25%。",
+      "text": "刺客 🛠️ 開發中\n拳刃、毒與來自暗影的打擊。\nHP 250\n速度 175\n護甲 0\n成長依據 近戰 · STR 初始技能 施毒 轉職自 盜賊\n施毒 噴砂 隱匿 投擲石頭 毒藥瓶 影步 飛刀扇 撒菱 音速投擲 無影之牙 塗毒 病毒散撥 偽裝 毒刃\n進階二轉技能\n每職六招進階技能，三條專精各兩招，放在第一、二層的紫色節點。完成古城劇情並確認轉職後，選定專精便可從戰鬥升級卡選擇對應技能，也可在天賦樹花 Job 點數強化。\nJob Lv 上限 100，基礎 HP 計入 VIT 後 +25%，物理與魔法的職階傷害倍率 +25%。\n十字刺客 · 心靈震波 以物理與魔法混合威力攻擊目標，並在目標身上爆開，對周圍敵人造成 40% 傷害。 十字刺客 · 高階拳刃修練 8 秒內傷害 +12%、暴擊率增加 8 個百分點。 十字刺客 · 致命塗毒 6 秒內傷害 +30%。 十字刺客 · 毒液製作 在目標腳下調製劇毒區域，以三次脈衝傷害敵人並使其中毒。 十字刺客 · 黑暗瞬間 震擊周圍敵人，並暈眩一般敵人 0.8 秒。 十字刺客 · 毒性反彈 6 秒內受擊時，以毒屬性反射攻擊者基礎攻擊的 25%。",
       "locale": "zh-TW"
     },
     {
@@ -1230,7 +1230,7 @@
       "title": "流氓",
       "subtitle": "24 種職業：一轉與二轉",
       "rank": null,
-      "text": "流氓 🛠️ 開發中\n流氓：背刺、掠奪與骯髒手段。\nHP 205\n速度 175\n護甲 0\n成長依據 近戰 · STR 初始技能 施毒 轉職自 盜賊\n施毒 噴砂 隱匿 投擲石頭 毒藥瓶 影步 飛刀扇 撒菱 背刺 潛擊 卸除武器 脅持 偷錢 塗鴉\n進階二轉技能\n每職六招進階技能，三條專精各兩招，放在第一、二層的紫色節點。完成古城劇情並確認轉職後，選定專精便可從戰鬥升級卡選擇對應技能，也可在天賦樹花 Job 點數強化。\nJob Lv 上限 100，最大 HP +25%，物理與魔法的職階傷害倍率 +25%。\n神行太保 · 緊密的約束 束縛周圍一般敵人 1.2 秒，並使敵人移速降低 50%，持續 1.8 秒。 神行太保 · 霸王魂 5 秒內獲得 12% 減傷，受擊時反射攻擊者基礎攻擊的 35%。 神行太保 · 所有卸除 標記一群敵人，4 秒內受到的傷害增加 15%，首領增加 8%。 神行太保 · 自由保護 以 65% 威力追加施放一個已學攻擊技能。尚無其他攻擊技能時會直接打擊目標。 神行太保 · 暗影追蹤 隱身 3 秒，期間移動速度 +20%。 神行太保 · 卸除鎧甲 暴露敵群的鎧甲破綻，4 秒內一般敵人受到的傷害增加 10%，首領增加 6%。",
+      "text": "流氓 🛠️ 開發中\n流氓：背刺、掠奪與骯髒手段。\nHP 205\n速度 175\n護甲 0\n成長依據 近戰 · STR 初始技能 施毒 轉職自 盜賊\n施毒 噴砂 隱匿 投擲石頭 毒藥瓶 影步 飛刀扇 撒菱 背刺 潛擊 卸除武器 脅持 偷錢 塗鴉\n進階二轉技能\n每職六招進階技能，三條專精各兩招，放在第一、二層的紫色節點。完成古城劇情並確認轉職後，選定專精便可從戰鬥升級卡選擇對應技能，也可在天賦樹花 Job 點數強化。\nJob Lv 上限 100，基礎 HP 計入 VIT 後 +25%，物理與魔法的職階傷害倍率 +25%。\n神行太保 · 緊密的約束 束縛周圍一般敵人 1.2 秒，並使敵人移速降低 50%，持續 1.8 秒。 神行太保 · 霸王魂 5 秒內獲得 12% 減傷，受擊時反射攻擊者基礎攻擊的 35%。 神行太保 · 所有卸除 標記一群敵人，4 秒內受到的傷害增加 15%，首領增加 8%。 神行太保 · 自由保護 以 65% 威力追加施放一個已學攻擊技能。尚無其他攻擊技能時會直接打擊目標。 神行太保 · 暗影追蹤 隱身 3 秒，期間移動速度 +20%。 神行太保 · 卸除鎧甲 暴露敵群的鎧甲破綻，4 秒內一般敵人受到的傷害增加 10%，首領增加 6%。",
       "locale": "zh-TW"
     },
     {
@@ -1239,7 +1239,7 @@
       "title": "鐵匠",
       "subtitle": "24 種職業：一轉與二轉",
       "rank": null,
-      "text": "鐵匠 🛠️ 開發中\n鐵匠：致暈的錘擊與鍛造出的蠻力。\nHP 370\n速度 145\n護甲 1\n成長依據 近戰 · STR 初始技能 金錢攻擊 轉職自 商人\n金錢攻擊 手推車攻擊 金幣雨 手推車衝撞 露天商店 大聲吶喊 負重量上升 旋風斧 回力斧 無視體型攻擊 衝擊震地 貪婪 尋找礦石\n進階二轉技能\n每職六招進階技能，三條專精各兩招，放在第一、二層的紫色節點。完成古城劇情並確認轉職後，選定專精便可從戰鬥升級卡選擇對應技能，也可在天賦樹花 Job 點數強化。\nJob Lv 上限 100，最大 HP +25%，物理與魔法的職階傷害倍率 +25%。\n神工匠 · 手推車終結技 以手推車撞擊敵群，中心目標受到額外 50% 傷害。 神工匠 · 手推車加速 7 秒內移動速度 +20%、冷卻加速 +10。 神工匠 · 野蠻凶砍 橫掃周圍敵人，4 秒內降低它們 20% 的攻擊傷害。 神工匠 · 大地之擊 重擊周圍地面造成傷害，並暈眩一般敵人 1.3 秒。 神工匠 · 武器精練 在戰鬥中研磨武器，8 秒內暴擊率增加 8 個百分點、暴擊傷害加成 +20%。 神工匠 · 凶砍最大值 7 秒內傷害 +30%。",
+      "text": "鐵匠 🛠️ 開發中\n鐵匠：致暈的錘擊與鍛造出的蠻力。\nHP 370\n速度 145\n護甲 1\n成長依據 近戰 · STR 初始技能 金錢攻擊 轉職自 商人\n金錢攻擊 手推車攻擊 金幣雨 手推車衝撞 露天商店 大聲吶喊 負重量上升 旋風斧 回力斧 無視體型攻擊 衝擊震地 貪婪 尋找礦石\n進階二轉技能\n每職六招進階技能，三條專精各兩招，放在第一、二層的紫色節點。完成古城劇情並確認轉職後，選定專精便可從戰鬥升級卡選擇對應技能，也可在天賦樹花 Job 點數強化。\nJob Lv 上限 100，基礎 HP 計入 VIT 後 +25%，物理與魔法的職階傷害倍率 +25%。\n神工匠 · 手推車終結技 以手推車撞擊敵群，中心目標受到額外 50% 傷害。 神工匠 · 手推車加速 7 秒內移動速度 +20%、冷卻加速 +10。 神工匠 · 野蠻凶砍 橫掃周圍敵人，4 秒內降低它們 20% 的攻擊傷害。 神工匠 · 大地之擊 重擊周圍地面造成傷害，並暈眩一般敵人 1.3 秒。 神工匠 · 武器精練 在戰鬥中研磨武器，8 秒內暴擊率增加 8 個百分點、暴擊傷害加成 +20%。 神工匠 · 凶砍最大值 7 秒內傷害 +30%。",
       "locale": "zh-TW"
     },
     {
@@ -1248,7 +1248,7 @@
       "title": "鍊金術師",
       "subtitle": "24 種職業：一轉與二轉",
       "rank": null,
-      "text": "鍊金術師 🛠️ 開發中\n強酸、火焰瓶、植物與生命體。\nHP 370\n速度 145\n護甲 1\n成長依據 近戰 · STR 初始技能 金錢攻擊 轉職自 商人\n金錢攻擊 手推車攻擊 金幣雨 手推車衝撞 露天商店 大聲吶喊 負重量上升 強酸攻擊 火煙瓶投擲 生命體召喚 生物調撥 藥水投擲 化學保護\n進階二轉技能\n每職六招進階技能，三條專精各兩招，放在第一、二層的紫色節點。完成古城劇情並確認轉職後，選定專精便可從戰鬥升級卡選擇對應技能，也可在天賦樹花 Job 點數強化。\nJob Lv 上限 100，最大 HP +25%，物理與魔法的職階傷害倍率 +25%。\n創造者 · 強酸火煙瓶投擲 投出炸瓶，最初的爆炸對菁英及首領造成 150% 傷害。之後留下酸池，每 0.6 秒造成一次 32% 傷害，共三次。 創造者 · 氣泡蟲召喚 在目標腳下培養生物炸彈，0.7 秒後爆炸，傷害並擊退一般敵人。 創造者 · 植物栽培 種下孢子植物，以四次脈衝傷害敵人並使其中毒。 創造者 · 菠色克投擲 投擲戰鬥藥水強化自己，7 秒內冷卻加速 +20、傷害 +10%。 創造者 · 纖細藥水投擲 治療自己及附近隊友，基礎治療量為最大 HP 的 12%，受治療威力強化至多提高一倍。 創造者 · 所有化學武器保護 6 秒內減傷 +18%、護甲 +3。",
+      "text": "鍊金術師 🛠️ 開發中\n強酸、火焰瓶、植物與生命體。\nHP 370\n速度 145\n護甲 1\n成長依據 近戰 · STR 初始技能 金錢攻擊 轉職自 商人\n金錢攻擊 手推車攻擊 金幣雨 手推車衝撞 露天商店 大聲吶喊 負重量上升 強酸攻擊 火煙瓶投擲 生命體召喚 生物調撥 藥水投擲 化學保護\n進階二轉技能\n每職六招進階技能，三條專精各兩招，放在第一、二層的紫色節點。完成古城劇情並確認轉職後，選定專精便可從戰鬥升級卡選擇對應技能，也可在天賦樹花 Job 點數強化。\nJob Lv 上限 100，基礎 HP 計入 VIT 後 +25%，物理與魔法的職階傷害倍率 +25%。\n創造者 · 強酸火煙瓶投擲 投出炸瓶，最初的爆炸對菁英及首領造成 150% 傷害。之後留下酸池，每 0.6 秒造成一次 32% 傷害，共三次。 創造者 · 氣泡蟲召喚 在目標腳下培養生物炸彈，0.7 秒後爆炸，傷害並擊退一般敵人。 創造者 · 植物栽培 種下孢子植物，以四次脈衝傷害敵人並使其中毒。 創造者 · 菠色克投擲 投擲戰鬥藥水強化自己，7 秒內冷卻加速 +20、傷害 +10%。 創造者 · 纖細藥水投擲 治療自己及附近隊友，基礎治療量為最大 HP 的 12%，受治療威力強化至多提高一倍。 創造者 · 所有化學武器保護 6 秒內減傷 +18%、護甲 +3。",
       "locale": "zh-TW"
     },
     {
@@ -3759,7 +3759,7 @@
       "title": "Knight",
       "subtitle": "24 jobs: 1st and 2nd",
       "rank": null,
-      "text": "Knight 🛠️ In development\nA knight mounted on a Peco Peco: spears and two-handed swords with long reach.\nHP 360\nSpeed 150\nArmor 1\nScales with Melee · STR Starting skill Bash Comes from Swordsman Mount Peco Peco\nBash Magnum Break Sword Dance Shield Bash Provoke Demoralizing Shout Endure Increase HP Recovery Brandish Spear Charge Attack Pierce Spear Boomerang Counter Attack Bowling Bash\nAdvanced second job skills\nComplete the Glast Heim story and confirm the promotion to unlock the skill in run level-ups and its upgrade node in the talent tree.\nJob Lv cap 100, max HP +25% and physical/magic job damage scaling +25%.",
+      "text": "Knight 🛠️ In development\nA knight mounted on a Peco Peco: spears and two-handed swords with long reach.\nHP 360\nSpeed 150\nArmor 1\nScales with Melee · STR Starting skill Bash Comes from Swordsman Mount Peco Peco\nBash Magnum Break Sword Dance Shield Bash Provoke Demoralizing Shout Endure Increase HP Recovery Brandish Spear Charge Attack Pierce Spear Boomerang Counter Attack Bowling Bash\nAdvanced second job skills\nComplete the Glast Heim story and confirm the promotion to unlock the skill in run level-ups and its upgrade node in the talent tree.\nJob Lv cap 100, base HP after VIT +25% and physical/magic job damage scaling +25%.",
       "locale": "en"
     },
     {
@@ -3777,7 +3777,7 @@
       "title": "Crusader",
       "subtitle": "24 jobs: 1st and 2nd",
       "rank": null,
-      "text": "Crusader 🛠️ In development\nA holy warrior on his Peco: shield, faith and blows of light.\nHP 380\nSpeed 150\nArmor 1\nScales with Melee · STR Starting skill Bash Comes from Swordsman Mount Peco Peco\nBash Magnum Break Sword Dance Shield Bash Provoke Demoralizing Shout Endure Increase HP Recovery Spear Quicken Shield Charge Holy Cross Grand Cross Shield Boomerang Auto Guard\nAdvanced second job skills\nComplete the Glast Heim story and confirm the promotion to unlock the skill in run level-ups and its upgrade node in the talent tree.\nJob Lv cap 100, max HP +25% and physical/magic job damage scaling +25%.",
+      "text": "Crusader 🛠️ In development\nA holy warrior on his Peco: shield, faith and blows of light.\nHP 380\nSpeed 150\nArmor 1\nScales with Melee · STR Starting skill Bash Comes from Swordsman Mount Peco Peco\nBash Magnum Break Sword Dance Shield Bash Provoke Demoralizing Shout Endure Increase HP Recovery Spear Quicken Shield Charge Holy Cross Grand Cross Shield Boomerang Auto Guard\nAdvanced second job skills\nComplete the Glast Heim story and confirm the promotion to unlock the skill in run level-ups and its upgrade node in the talent tree.\nJob Lv cap 100, base HP after VIT +25% and physical/magic job damage scaling +25%.",
       "locale": "en"
     },
     {
@@ -3795,7 +3795,7 @@
       "title": "Wizard",
       "subtitle": "24 jobs: 1st and 2nd",
       "rank": null,
-      "text": "Wizard 🛠️ In development\nMagic of mass destruction: meteors, blizzards and storms.\nHP 205\nSpeed 145\nArmor 0\nScales with Magic · INT Starting skill Fire Bolt Comes from Mage\nFire Bolt Cold Bolt Lightning Bolt Soul Strike Napalm Beat Fire Wall Frost Diver Sight Thunderstorm Meteor Storm Fire Pillar Frost Nova Storm Gust Jupitel Thunder Lord of Vermilion\nAdvanced second job skills\nComplete the Glast Heim story and confirm the promotion to unlock the skill in run level-ups and its upgrade node in the talent tree.\nJob Lv cap 100, max HP +25% and physical/magic job damage scaling +25%.",
+      "text": "Wizard 🛠️ In development\nMagic of mass destruction: meteors, blizzards and storms.\nHP 205\nSpeed 145\nArmor 0\nScales with Magic · INT Starting skill Fire Bolt Comes from Mage\nFire Bolt Cold Bolt Lightning Bolt Soul Strike Napalm Beat Fire Wall Frost Diver Sight Thunderstorm Meteor Storm Fire Pillar Frost Nova Storm Gust Jupitel Thunder Lord of Vermilion\nAdvanced second job skills\nComplete the Glast Heim story and confirm the promotion to unlock the skill in run level-ups and its upgrade node in the talent tree.\nJob Lv cap 100, base HP after VIT +25% and physical/magic job damage scaling +25%.",
       "locale": "en"
     },
     {
@@ -3813,7 +3813,7 @@
       "title": "Sage",
       "subtitle": "24 jobs: 1st and 2nd",
       "rank": null,
-      "text": "Sage 🛠️ In development\nScholar of the elements: magic fields, earth and automatic spells.\nHP 240\nSpeed 145\nArmor 0\nScales with Magic · INT Starting skill Fire Bolt Comes from Mage\nFire Bolt Cold Bolt Lightning Bolt Soul Strike Napalm Beat Fire Wall Frost Diver Sight Thunderstorm Volcano Deluge Earth Spike Heaven's Drive Hindsight Abracadabra\nAdvanced second job skills\nComplete the Glast Heim story and confirm the promotion to unlock the skill in run level-ups and its upgrade node in the talent tree.\nJob Lv cap 100, max HP +25% and physical/magic job damage scaling +25%.",
+      "text": "Sage 🛠️ In development\nScholar of the elements: magic fields, earth and automatic spells.\nHP 240\nSpeed 145\nArmor 0\nScales with Magic · INT Starting skill Fire Bolt Comes from Mage\nFire Bolt Cold Bolt Lightning Bolt Soul Strike Napalm Beat Fire Wall Frost Diver Sight Thunderstorm Volcano Deluge Earth Spike Heaven's Drive Hindsight Abracadabra\nAdvanced second job skills\nComplete the Glast Heim story and confirm the promotion to unlock the skill in run level-ups and its upgrade node in the talent tree.\nJob Lv cap 100, base HP after VIT +25% and physical/magic job damage scaling +25%.",
       "locale": "en"
     },
     {
@@ -3831,7 +3831,7 @@
       "title": "Hunter",
       "subtitle": "24 jobs: 1st and 2nd",
       "rank": null,
-      "text": "Hunter 🛠️ In development\nA hunter with a falcon and traps.\nHP 230\nSpeed 165\nArmor 0\nScales with Ranged · DEX Starting skill Double Strafe Comes from Archer\nDouble Strafe Arrow Shower Arrow Rain Arrow Repel Retreat Arcane Shot Fire Arrow Improve Concentration Blitz Beat Detecting Claymore Trap Sandman Beast Strafing Phantasmic Arrow\nAdvanced second job skills\nComplete the Glast Heim story and confirm the promotion to unlock the skill in run level-ups and its upgrade node in the talent tree.\nJob Lv cap 100, max HP +25% and physical/magic job damage scaling +25%.",
+      "text": "Hunter 🛠️ In development\nA hunter with a falcon and traps.\nHP 230\nSpeed 165\nArmor 0\nScales with Ranged · DEX Starting skill Double Strafe Comes from Archer\nDouble Strafe Arrow Shower Arrow Rain Arrow Repel Retreat Arcane Shot Fire Arrow Improve Concentration Blitz Beat Detecting Claymore Trap Sandman Beast Strafing Phantasmic Arrow\nAdvanced second job skills\nComplete the Glast Heim story and confirm the promotion to unlock the skill in run level-ups and its upgrade node in the talent tree.\nJob Lv cap 100, base HP after VIT +25% and physical/magic job damage scaling +25%.",
       "locale": "en"
     },
     {
@@ -3849,7 +3849,7 @@
       "title": "Bard",
       "subtitle": "24 jobs: 1st and 2nd",
       "rank": null,
-      "text": "Bard 🛠️ In development\nFor male characters. Songs played on an instrument that empower you and confuse the horde. Shares skills and trees with the Dancer.\nHP 220\nSpeed 165\nArmor 0\nScales with Ranged · DEX Starting skill Double Strafe Comes from Archer\nDouble Strafe Arrow Shower Arrow Rain Arrow Repel Retreat Arcane Shot Fire Arrow Improve Concentration Arrow Vulcan Dissonance Lullaby Loki's Veil A Drum on the Battlefield Invulnerable Siegfried\nAdvanced second job skills\nComplete the Glast Heim story and confirm the promotion to unlock the skill in run level-ups and its upgrade node in the talent tree.\nJob Lv cap 100, max HP +25% and physical/magic job damage scaling +25%.",
+      "text": "Bard 🛠️ In development\nFor male characters. Songs played on an instrument that empower you and confuse the horde. Shares skills and trees with the Dancer.\nHP 220\nSpeed 165\nArmor 0\nScales with Ranged · DEX Starting skill Double Strafe Comes from Archer\nDouble Strafe Arrow Shower Arrow Rain Arrow Repel Retreat Arcane Shot Fire Arrow Improve Concentration Arrow Vulcan Dissonance Lullaby Loki's Veil A Drum on the Battlefield Invulnerable Siegfried\nAdvanced second job skills\nComplete the Glast Heim story and confirm the promotion to unlock the skill in run level-ups and its upgrade node in the talent tree.\nJob Lv cap 100, base HP after VIT +25% and physical/magic job damage scaling +25%.",
       "locale": "en"
     },
     {
@@ -3876,7 +3876,7 @@
       "title": "Dancer",
       "subtitle": "24 jobs: 1st and 2nd",
       "rank": null,
-      "text": "Dancer 🛠️ In development\nFor female characters. Whip dances that empower you and confuse the horde. Shares skills and trees with the Bard.\nHP 220\nSpeed 165\nArmor 0\nScales with Ranged · DEX Starting skill Double Strafe Comes from Archer\nDouble Strafe Arrow Shower Arrow Rain Arrow Repel Retreat Arcane Shot Fire Arrow Improve Concentration Arrow Vulcan Dissonance Lullaby Loki's Veil A Drum on the Battlefield Invulnerable Siegfried\nAdvanced second job skills\nComplete the Glast Heim story and confirm the promotion to unlock the skill in run level-ups and its upgrade node in the talent tree.\nJob Lv cap 100, max HP +25% and physical/magic job damage scaling +25%.",
+      "text": "Dancer 🛠️ In development\nFor female characters. Whip dances that empower you and confuse the horde. Shares skills and trees with the Bard.\nHP 220\nSpeed 165\nArmor 0\nScales with Ranged · DEX Starting skill Double Strafe Comes from Archer\nDouble Strafe Arrow Shower Arrow Rain Arrow Repel Retreat Arcane Shot Fire Arrow Improve Concentration Arrow Vulcan Dissonance Lullaby Loki's Veil A Drum on the Battlefield Invulnerable Siegfried\nAdvanced second job skills\nComplete the Glast Heim story and confirm the promotion to unlock the skill in run level-ups and its upgrade node in the talent tree.\nJob Lv cap 100, base HP after VIT +25% and physical/magic job damage scaling +25%.",
       "locale": "en"
     },
     {
@@ -3903,7 +3903,7 @@
       "title": "Priest",
       "subtitle": "24 jobs: 1st and 2nd",
       "rank": null,
-      "text": "Priest 🛠️ In development\nHealing, blessings and exorcism.\nHP 270\nSpeed 150\nArmor 1\nScales with Magic · INT Starting skill Heal Comes from Acolyte\nHeal Holy Light Ruwach Decrease AGI Signum Crucis Aqua Benedicta Blessing Holy Smite Sanctuary Safety Wall Benedictio Magnus Exorcismus Impositio Manus Magnificat\nAdvanced second job skills\nComplete the Glast Heim story and confirm the promotion to unlock the skill in run level-ups and its upgrade node in the talent tree.\nJob Lv cap 100, max HP +25% and physical/magic job damage scaling +25%.",
+      "text": "Priest 🛠️ In development\nHealing, blessings and exorcism.\nHP 270\nSpeed 150\nArmor 1\nScales with Magic · INT Starting skill Heal Comes from Acolyte\nHeal Holy Light Ruwach Decrease AGI Signum Crucis Aqua Benedicta Blessing Holy Smite Sanctuary Safety Wall Benedictio Magnus Exorcismus Impositio Manus Magnificat\nAdvanced second job skills\nComplete the Glast Heim story and confirm the promotion to unlock the skill in run level-ups and its upgrade node in the talent tree.\nJob Lv cap 100, base HP after VIT +25% and physical/magic job damage scaling +25%.",
       "locale": "en"
     },
     {
@@ -3921,7 +3921,7 @@
       "title": "Monk",
       "subtitle": "24 jobs: 1st and 2nd",
       "rank": null,
-      "text": "Monk 🛠️ In development\nFists, spirit spheres and combos all the way to Asura Strike.\nHP 300\nSpeed 150\nArmor 1\nScales with Melee · STR Starting skill Heal Comes from Acolyte\nHeal Holy Light Ruwach Decrease AGI Signum Crucis Aqua Benedicta Blessing Holy Smite Call Spirits Finger Offensive Chain Combo Combo Finish Fury Asura Strike\nAdvanced second job skills\nComplete the Glast Heim story and confirm the promotion to unlock the skill in run level-ups and its upgrade node in the talent tree.\nJob Lv cap 100, max HP +25% and physical/magic job damage scaling +25%.",
+      "text": "Monk 🛠️ In development\nFists, spirit spheres and combos all the way to Asura Strike.\nHP 300\nSpeed 150\nArmor 1\nScales with Melee · STR Starting skill Heal Comes from Acolyte\nHeal Holy Light Ruwach Decrease AGI Signum Crucis Aqua Benedicta Blessing Holy Smite Call Spirits Finger Offensive Chain Combo Combo Finish Fury Asura Strike\nAdvanced second job skills\nComplete the Glast Heim story and confirm the promotion to unlock the skill in run level-ups and its upgrade node in the talent tree.\nJob Lv cap 100, base HP after VIT +25% and physical/magic job damage scaling +25%.",
       "locale": "en"
     },
     {
@@ -3939,7 +3939,7 @@
       "title": "Assassin",
       "subtitle": "24 jobs: 1st and 2nd",
       "rank": null,
-      "text": "Assassin 🛠️ In development\nKatars, poisons and strikes from the shadows.\nHP 250\nSpeed 175\nArmor 0\nScales with Melee · STR Starting skill Envenom Comes from Thief\nEnvenom Sand Attack Hiding Throw Stone Poison Bomb Shadowstep Fan of Knives Caltrops Sonic Blow Grimtooth Enchant Poison Venom Dust Cloaking Venom Knife\nAdvanced second job skills\nComplete the Glast Heim story and confirm the promotion to unlock the skill in run level-ups and its upgrade node in the talent tree.\nJob Lv cap 100, max HP +25% and physical/magic job damage scaling +25%.",
+      "text": "Assassin 🛠️ In development\nKatars, poisons and strikes from the shadows.\nHP 250\nSpeed 175\nArmor 0\nScales with Melee · STR Starting skill Envenom Comes from Thief\nEnvenom Sand Attack Hiding Throw Stone Poison Bomb Shadowstep Fan of Knives Caltrops Sonic Blow Grimtooth Enchant Poison Venom Dust Cloaking Venom Knife\nAdvanced second job skills\nComplete the Glast Heim story and confirm the promotion to unlock the skill in run level-ups and its upgrade node in the talent tree.\nJob Lv cap 100, base HP after VIT +25% and physical/magic job damage scaling +25%.",
       "locale": "en"
     },
     {
@@ -3957,7 +3957,7 @@
       "title": "Rogue",
       "subtitle": "24 jobs: 1st and 2nd",
       "rank": null,
-      "text": "Rogue 🛠️ In development\nA rogue: stabs in the back, plunder and dirty tricks.\nHP 205\nSpeed 175\nArmor 0\nScales with Melee · STR Starting skill Envenom Comes from Thief\nEnvenom Sand Attack Hiding Throw Stone Poison Bomb Shadowstep Fan of Knives Caltrops Back Stab Raid Divest Weapon Intimidate Steal Coin Graffiti\nAdvanced second job skills\nComplete the Glast Heim story and confirm the promotion to unlock the skill in run level-ups and its upgrade node in the talent tree.\nJob Lv cap 100, max HP +25% and physical/magic job damage scaling +25%.",
+      "text": "Rogue 🛠️ In development\nA rogue: stabs in the back, plunder and dirty tricks.\nHP 205\nSpeed 175\nArmor 0\nScales with Melee · STR Starting skill Envenom Comes from Thief\nEnvenom Sand Attack Hiding Throw Stone Poison Bomb Shadowstep Fan of Knives Caltrops Back Stab Raid Divest Weapon Intimidate Steal Coin Graffiti\nAdvanced second job skills\nComplete the Glast Heim story and confirm the promotion to unlock the skill in run level-ups and its upgrade node in the talent tree.\nJob Lv cap 100, base HP after VIT +25% and physical/magic job damage scaling +25%.",
       "locale": "en"
     },
     {
@@ -3975,7 +3975,7 @@
       "title": "Blacksmith",
       "subtitle": "24 jobs: 1st and 2nd",
       "rank": null,
-      "text": "Blacksmith 🛠️ In development\nA smith: stunning hammer blows and forged brute force.\nHP 370\nSpeed 145\nArmor 1\nScales with Melee · STR Starting skill Mammonite Comes from Merchant\nMammonite Cart Revolution Zeny Rain Cart Rush Vending Crazy Uproar Enlarge Weight Limit Axe Tornado Axe Boomerang Weapon Perfection Rush Quake Greed Ore Discovery\nAdvanced second job skills\nComplete the Glast Heim story and confirm the promotion to unlock the skill in run level-ups and its upgrade node in the talent tree.\nJob Lv cap 100, max HP +25% and physical/magic job damage scaling +25%.",
+      "text": "Blacksmith 🛠️ In development\nA smith: stunning hammer blows and forged brute force.\nHP 370\nSpeed 145\nArmor 1\nScales with Melee · STR Starting skill Mammonite Comes from Merchant\nMammonite Cart Revolution Zeny Rain Cart Rush Vending Crazy Uproar Enlarge Weight Limit Axe Tornado Axe Boomerang Weapon Perfection Rush Quake Greed Ore Discovery\nAdvanced second job skills\nComplete the Glast Heim story and confirm the promotion to unlock the skill in run level-ups and its upgrade node in the talent tree.\nJob Lv cap 100, base HP after VIT +25% and physical/magic job damage scaling +25%.",
       "locale": "en"
     },
     {
@@ -3993,7 +3993,7 @@
       "title": "Alchemist",
       "subtitle": "24 jobs: 1st and 2nd",
       "rank": null,
-      "text": "Alchemist 🛠️ In development\nAcids, fire bottles, plants and a homunculus.\nHP 370\nSpeed 145\nArmor 1\nScales with Melee · STR Starting skill Mammonite Comes from Merchant\nMammonite Cart Revolution Zeny Rain Cart Rush Vending Crazy Uproar Enlarge Weight Limit Acid Terror Demonstration Call Homunculus Summon Flora Potion Pitcher Chemical Protection\nAdvanced second job skills\nComplete the Glast Heim story and confirm the promotion to unlock the skill in run level-ups and its upgrade node in the talent tree.\nJob Lv cap 100, max HP +25% and physical/magic job damage scaling +25%.",
+      "text": "Alchemist 🛠️ In development\nAcids, fire bottles, plants and a homunculus.\nHP 370\nSpeed 145\nArmor 1\nScales with Melee · STR Starting skill Mammonite Comes from Merchant\nMammonite Cart Revolution Zeny Rain Cart Rush Vending Crazy Uproar Enlarge Weight Limit Acid Terror Demonstration Call Homunculus Summon Flora Potion Pitcher Chemical Protection\nAdvanced second job skills\nComplete the Glast Heim story and confirm the promotion to unlock the skill in run level-ups and its upgrade node in the talent tree.\nJob Lv cap 100, base HP after VIT +25% and physical/magic job damage scaling +25%.",
       "locale": "en"
     },
     {
