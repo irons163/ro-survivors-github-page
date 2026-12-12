@@ -607,7 +607,7 @@ try {
     if(gate(460).unlocked)throw Error('Glast Heim opened before Baphomet was beaten');
     gated.mvpsDefeated=['baphomet'];
     if(gate(459).unlocked||!gate(460).unlocked)throw Error('Glast Heim does not unlock at GS 460 after Baphomet');
-    const c=t.make('knight');await t.start(c,undefined,{...t.An,bank:1},'glast_heim');
+    const c=t.make('knight');c.glastRescued=true;c.advancedJob='lord_knight';await t.start(c,undefined,{...t.An,bank:1},'glast_heim');
     const w=t.getWorld();await w.world3d.whenReady();w.god=true;
     if(w.map.name!=='gl_chyard'||!w.walk)throw Error('Glast Heim map did not load');
     if(w.script.bgm!=='glast_heim')throw Error('Glast Heim is not using its native BGM');
@@ -657,7 +657,8 @@ try {
     const t=window.__roTest,outcomes=[];
     for(const [stage,id,skill] of [['pyramid','osiris','Anillos de la tumba'],['orc_village','orc_hero','Furia orca'],['labyrinth','baphomet','Rayos del abismo'],['glast_heim','dark_lord','Juicio oscuro']]){
       t.close();
-      const c=t.make('knight');await t.start(c,undefined,{...t.An,bank:1,bossUp:1},stage);
+      const c=t.make('knight');if(stage==='glast_heim')Object.assign(c,{glastRescued:true,advancedJob:'lord_knight'});
+      await t.start(c,undefined,{...t.An,bank:1,bossUp:1},stage);
       const w=t.getWorld();await w.world3d.whenReady();
       if(!w.t3Boss)throw Error('Stronger bosses were not enabled on '+stage);
       // Standalone runs make the player invulnerable; switch that off so the hit can be measured.
