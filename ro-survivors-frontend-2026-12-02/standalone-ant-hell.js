@@ -1,8 +1,8 @@
 // Ant Hell: Maya's floor (anthell02), the first world boss. Phase one of the
 // world boss is "Ant Nest Practice" (巢穴練習), a local run from the special
 // dungeon NPC: same map, same queen and her three phases, driven by her own HP
-// instead of a server-wide pool. It is not part of the expedition list and gives
-// normal EXP only: no gear, cards or world boss rewards.
+// instead of a server-wide pool. Practice awards normal EXP and a chance at
+// Maya's pet egg, with no gear, cards or world boss rewards.
 // Design: docs/world-boss-design.md.
 
 export const ANT_NEST_STAGE = "ant_nest";
@@ -10,6 +10,35 @@ export const ANT_NEST_STAGE = "ant_nest";
 // The enraged queen of the last phase uses the client's darker Illusion Maya
 // (ill_maya). Naming it in Maya's definition also makes the stage preload it.
 export const MAYA_ENRAGED_SPRITE = "maya_enraged";
+
+// The local pet egg is a pickup, separate from the destructible ant_egg mobs.
+// World hunts use the same map and monster, even after the shared HP hits zero.
+export const MAYA_PET = Object.freeze({
+  // Maya's 165 px frames at 60% match the 99 px Evil Snake Lord companion.
+  scale: .60,
+  extraGap: 32, // Keep her abdomen clear of the player while standing beside them.
+  canDrop(game, queen) {
+    return game.localStageLoot && game.stageId === ANT_NEST_STAGE && !game.coop
+      && !queen.wbInit && game.difficulty?.world !== 1 && queen.def.boss === "mvp";
+  },
+  hint(text) {
+    return text(
+      "Derrota a Maya en la Práctica del nido para obtener su huevo (1 % de probabilidad base).",
+      "Defeat Maya in Ant Nest Practice for a 1% base chance to find her pet egg.",
+      "在「巢穴練習」擊敗蟻后，有 1% 基礎機率掉落蟻后寵物蛋。",
+      "Derrote Maya no Treino do Ninho para ter 1% de chance base de obter o ovo dela.",
+      "「巣の練習」でマヤーを倒すと、基本確率1%でマヤーの卵をドロップします。"
+    );
+  },
+  lines(text) {
+    return {
+      start: [text("¡Sígueme y no pises los huevos!", "Follow me. Mind the eggs!", "跟緊本后，別踩到蛋！", "Siga-me. Cuidado com os ovos!", "ついておいで。卵を踏まぬように！")],
+      hurt: [text("¡Detrás de mí, rápido!", "Quick, behind me!", "快躲到本后身後！", "Depressa, fique atrás de mim!", "早くわらわの後ろへ！")],
+      streak: [text("¡Te nombro capitán de mi guardia!", "I name you captain of my guard!", "本后封你為兵蟻隊長！", "Você vai comandar minha guarda!", "そなたを兵隊アリの隊長に任ずる！")],
+      death: [text("Volvamos al nido. Mañana lucharemos.", "Back to the nest. We fight tomorrow.", "回巢吧，明天再戰。", "De volta ao ninho. Amanhã lutaremos.", "巣に戻ろう。明日また戦うのじゃ。")],
+    };
+  },
+});
 
 // Ant Hell residents, a Lv 44–50 band between Orc Village and Labyrinth Forest.
 // Monster strength still comes from the stage's own scaling.

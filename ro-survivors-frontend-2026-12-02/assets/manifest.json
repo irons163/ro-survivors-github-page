@@ -226,6 +226,7 @@
     "wanderer": "sprites/wanderer.json",
     "npc_lantern_girl": "sprites/npc_lantern_girl.json",
     "dark_snake_lord_pet": "sprites/dark_snake_lord_pet.json",
+    "maya_pet": "sprites/maya_pet.json",
     "kobold_2": "sprites/kobold_2.json",
     "kobold_3": "sprites/kobold_3.json",
     "kobold_archer": "sprites/kobold_archer.json",
@@ -11050,6 +11051,15 @@
         "Increases Magical Damage with Shadow element by 7%.",
         "Increases Movement Speed.",
         "_______________________",
+        "Type: Monster Egg"
+      ]
+    },
+    "9149": {
+      "name": "Maya Egg",
+      "slots": 0,
+      "icon": "items/9009.png",
+      "description": [
+        "Defeat Maya in Ant Nest Practice. Collect the egg to hatch Maya at the end of the run.",
         "Type: Monster Egg"
       ]
     },

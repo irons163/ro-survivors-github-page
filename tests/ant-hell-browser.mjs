@@ -3,6 +3,7 @@
 // eggs that hatch and enrages into the client's ill_maya sprite.
 // node tests/ant-hell-browser.mjs  (set RO_ANT_HELL_BANNER=1 to also capture the banner art)
 import { spawn } from "node:child_process";
+import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
@@ -27,7 +28,13 @@ const url = await new Promise((resolve, reject) => {
 
 // Test-only handles, appended to the served bundle in this isolated browser.
 const hook = `
-window.__antTest={st,io,OI,II,_e,An,Xe,
+window.__antTest={st,io,OI,II,_e,An,Xe,Bc,kt,settle:Pc,
+ mayaBonuses(intimacy){
+  const stats={armor:0,maxHpPct:0,regen:0};
+  for(const bonus of F5("maya",{pets:{maya:{intimacy}}}))bonus.apply(stats,1);
+  return stats;
+ },
+ showPets(){cl();ve("gameover");LG("ant-test",{onBack(){}});},
  make(job,id='ant-test'){const c={...OI(job),id,name:'測試角色',slot:0,job,look:{gender:'m',hair:1,hairColor:0,cloth:0},
   record:II(),createdAt:Date.now(),level:50,jobLevel:50};if((_e(job).rank??1)===2)c.promotion=job;io(c);return st(id);},
  app:Es,scene:()=>re,getWorld:()=>W,close:cl,start:Zi,stage:id=>pt[id],We,translate:d,
@@ -41,10 +48,17 @@ try {
   browser = await chromium.launch({ ...(existsSync(chrome) ? { executablePath: chrome } : {}), headless: true, args: ["--enable-unsafe-swiftshader"] });
   const context = await browser.newContext({ viewport: banner ? { width: 1376, height: 768 } : { width: 1280, height: 900 }, serviceWorkers: "block" });
   const page = await context.newPage();
+  await page.addInitScript(() => localStorage.setItem("ro-survivors:settings", JSON.stringify({ lang: "zh-TW", muted: true })));
+  await page.route("https://**", route => route.abort());
   const errors = [];
   page.on("pageerror", error => { errors.push(error.message); console.error("Page error:", error.message); });
   const main = await readFile(new URL("../ro-survivors-frontend-2026-12-02/build/main-B5fPZH1M.js", import.meta.url), "utf8");
-  await page.route("**/build/main-B5fPZH1M.js", route => route.fulfill({ contentType: "text/javascript", body: main + hook }));
+  // Force only the egg roll in this test response, leaving all other RNG alone.
+  const eggRoll = "ge()<un(!!e.def.boss)*c";
+  assert.equal(main.split(eggRoll).length, 2);
+  await page.route("**/build/main-B5fPZH1M.js", route => route.fulfill({
+    contentType: "text/javascript", body: main.replace(eggRoll, "0<un(!!e.def.boss)*c") + hook,
+  }));
   await page.goto(url, { waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => window.__antTest && !document.querySelector("#sp-play").disabled, undefined, { timeout: 120000 });
   await page.evaluate(() => { window.__antTest.app.ticker.stop(); window.__antTest.hideSplash(); });
@@ -70,6 +84,7 @@ try {
     const cards = [...document.querySelectorAll("#sd-list .stg-card")].map(b => b.dataset.stage);
     document.querySelector('#sd-list .stg-card[data-stage="ant_nest"]').click();
     const title = document.querySelector("#sd-detail .stg-banner-text b").textContent;
+    if (!document.querySelector("#sd-detail").textContent.includes("蟻后寵物蛋")) throw Error("Missing pet egg hint");
     const mobs = [...document.querySelectorAll("#sd-detail [data-mob]")].map(b => b.dataset.mob);
     document.querySelector("#sd-go").click();
     await new Promise(resolve => setTimeout(resolve, 50));
@@ -137,6 +152,58 @@ try {
     await page.screenshot({ path: fileURLToPath(new URL("ant_hell_banner.png", results)) });
   }
   await page.screenshot({ path: fileURLToPath(new URL("ant_hell.png", results)) });
+  if (!banner) {
+    const pet = await page.evaluate(() => {
+      const t = window.__antTest, w = t.getWorld(), queen = w.bosses.find(b => b.def.id === "maya");
+      if (w.pickups.some(p => p.kind === "egg")) throw Error("An ant mob dropped a pet egg");
+      queen.hp = 0;
+      w.killEnemy(queen);
+      const egg = w.pickups.find(p => !p.dead && p.kind === "egg");
+      if (!egg || t.kt(egg.ref) !== "蟻后寵物蛋") throw Error("Missing or mislabelled Maya egg");
+      w.collect(egg, undefined, true);
+      egg.dead = true;
+      if (t.Bc().pets.maya || !w.runEggs.includes(egg.ref)) throw Error("Wrong hatch timing");
+      t.settle(true);
+      t.showPets();
+      return t.Bc().pets.maya;
+    });
+    assert.equal(pet.intimacy, 250);
+    assert.deepEqual(await page.evaluate(() => [250, 750, 910].map(window.__antTest.mayaBonuses)), [
+      { armor: 1.5, maxHpPct: .04, regen: 4 },
+      { armor: 2.25, maxHpPct: .06, regen: 6 },
+      { armor: 3, maxHpPct: .08, regen: 8 },
+    ]);
+    await page.locator('#charpanel [data-tab="pets"]').click();
+    await page.locator('#cp-pets [data-pet="maya"]').click();
+    const detail = page.locator("#cp-pet-detail");
+    assert.match(await detail.innerText(), /巢穴練習.*1%/);
+    assert.match(await detail.innerText(), /忠誠時.*\+3 護甲.*最大 HP \+8%.*\+8 HP\/秒/s);
+    await detail.locator("[data-pet-use]").click();
+    await page.waitForFunction(() => document.querySelector("#cp-pet-detail .pet-portrait img")?.naturalWidth > 1);
+    await detail.screenshot({ path: fileURLToPath(new URL("maya-pet.png", results)) });
+    await page.locator("#cp-back").click();
+    const follower = await page.evaluate(async () => {
+      const t = window.__antTest, c = t.st("ant-test");
+      if (c.pet !== "maya") throw Error("Maya was not equipped");
+      await t.start(c, undefined, { ...t.An, bank: 1 }, "prontera");
+      const w = t.getWorld();
+      await w.world3d.whenReady();
+      for (let tick = 0; tick < 32; tick++) { w.state = "playing"; w.tick(.05); }
+      const p = w.pet, sheet = t.scene().sheetInfo("maya_pet");
+      if (!sheet?.loaded || p.sprite.sheet !== sheet || !p.sprite.visible) throw Error("Maya pet sprite failed to load");
+      const start = p.x, gap = w.player.x - p.x;
+      if (gap < 55 || p.moving) throw Error("Maya crowds the player at spawn");
+      p.update(.05, start + 100, p.y);
+      if (!p.moving || p.x <= start) throw Error("Maya did not follow");
+      for (let i = 0; i < 20; i++) p.update(.05, start + 100, p.y);
+      if (p.moving || start + 100 - p.x < 50) throw Error("Maya did not stop clear of the player");
+      p.update(.05, start + 800, p.y);
+      if (Math.abs(start + 800 - p.x - gap) > .01) throw Error("Maya lost her spacing after a warp");
+      return { greeting: w.petTalk.text.text, scale: p.sprite.scale.x, owned: w.noEgg.has("maya") };
+    });
+    assert.deepEqual(follower, { greeting: "跟緊本后，別踩到蛋！", scale: .60, owned: true });
+    console.log("Maya pet:", JSON.stringify(follower));
+  }
   if (errors.length) throw Error("Page errors: " + errors.join(" | "));
   console.log("Ant Nest Practice: OK");
 } finally {

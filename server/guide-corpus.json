@@ -1,7 +1,7 @@
 {
   "version": 1,
   "source": "librarian",
-  "fingerprint": "a402ced9017601458761790034ff8a84b4ef020cae27b0abfb6da647d9aa8c40",
+  "fingerprint": "65c813650ccce71ca451426c3cc8a0583986e690465c5d5848932285f4b777b4",
   "sections": [
     "start",
     "stats",
@@ -1516,9 +1516,18 @@
       "id": "zh-TW:pets:0",
       "section": "pets",
       "title": "寵物",
-      "subtitle": "26 隻有加成的夥伴",
+      "subtitle": "27 隻有加成的夥伴",
       "rank": null,
       "text": "夥伴\n寵物 在遊戲中跟著你並提供加成\n取得方式\n牠們的蛋和卡片一樣由對應的怪物掉落：一般怪物 0.10%，首領與小首領 1.0%。已經擁有的寵物不會再掉落。進化後的寵物不是從蛋孵化：要讓前一隻寵物進化才能取得。\n親密度 | 來源 | 加成 |\nNeutral | 0 | 50% |\nCordial | 750 | 75% |\n忠誠 | 910 | 100% |\n和寵物一起遊玩就會提升親密度（大約 3 場長時間的遊戲達到忠誠）。達到親密時，寵物飼育員會以 200 卡普拉點數販賣牠的配件：加成變為 ×1.5。進化需要寵物達到忠誠，並擊敗其首領 5 次（帳號中任何角色都可以）。\n單人遊玩時，寵物會對關卡發表意見：開始時跟你打招呼、生命值低時擔心你、連續擊殺時替你加油、倒下時會難過（最多每半分鐘一句）。組隊時不會說話。\n所有寵物（忠誠加成、無配件）\n波利 蛋 +3 LUK · +1% 爆擊\n瘋兔 蛋 +2% 爆擊 · +2% 傷害\n土波利 蛋 +4% 傷害\n小雞 蛋 +2 STR · +2% 傷害\n小野豬 蛋 +2 VIT · +40 最大 HP\n沙漠幼狼 蛋 +2 INT · +2 冷卻縮減\n搖滾蝗蟲 蛋 +0.5 HP/秒 · +25 最大 HP\n吸血蝙蝠 蛋 +3 INT\n波利之王 ✨ 由Poring進化 +4 LUK · +2% 爆擊 · +2% 迴避\n白幽靈 蛋 +5% 迴避\n魔菇 蛋 +3 DEX\n毒魔菇 蛋 +2 STR · +2 INT\n波波利 蛋 +2 LUK · -3% 受到傷害\n狸貓 蛋 +2 AGI · +2% 迴避\n土人 蛋 +2 INT · +3 詠唱速度\n九尾狐 蛋 +2% 爆擊 · +2 DEX\n樹精 蛋 +3 INT\n天使波利 ✨ 由Mastering進化 最大 HP +5% · +15% 肉的治療量\n殭屍 蛋 +2 護甲 · +2 INT\n妖道 蛋 +3 VIT · +20 最大 HP\n鬼女 蛋 +2 STR · +2 DEX\n妖君 ✨ 由Bongun進化 +4 VIT · -4% 受到傷害\n狂暴月夜貓 ✨ 由Nine Tail進化 +4% 爆擊 · +0.6 HP/秒\n月夜貓 蛋 +4% 爆擊 · 移動時 +0.6 HP/秒 · +3% 移動速度\n小龍 蛋 +2 AGI · +2 冷卻縮減\n哥布靈首領 蛋 +5% 傷害",
+      "locale": "zh-TW"
+    },
+    {
+      "id": "zh-TW:pets:1",
+      "section": "pets",
+      "title": "寵物",
+      "subtitle": "27 隻有加成的夥伴",
+      "rank": null,
+      "text": "夥伴\n寵物 在遊戲中跟著你並提供加成\n取得方式\n蟻后 巢穴練習 +3 護甲 · 最大 HP +8% · +8 HP/秒",
       "locale": "zh-TW"
     },
     {
@@ -4504,7 +4513,7 @@
       "id": "en:pets:0",
       "section": "pets",
       "title": "Pets",
-      "subtitle": "26 companions with bonuses",
+      "subtitle": "27 companions with bonuses",
       "rank": null,
       "text": "Companions\nPets They follow you in runs and grant their bonus\nHow to get them\nTheir egg drops from their monster, like cards: 0.10% from normal monsters and 1.0% from bosses and mini-bosses. A pet you already own won’t drop again. Evolved pets don’t hatch from eggs: you get them by evolving the previous pet.\nIntimacy | From | Bonus |\nNeutral | 0 | 50% |\nCordial | 750 | 75% |\nLoyal | 910 | 100% |\nIntimacy rises by playing runs with the pet (about 3 long runs to Loyal). At Cordial, the Pet Keeper sells its accessory for 200 Kafra Points: the bonus goes ×1.5. Evolving needs the pet at Loyal and its boss beaten 5 times (by any character on the account).\nWhen you play solo, your pet comments on the run: it greets you at the start, worries when your HP is low, cheers you on during streaks and is sad if you fall (at most one line every half minute). In a party it stays quiet.\nEvery pet (Loyal bonus, no accessory)\nPoring Egg +3 LUK · +1% critical\nLunatic Egg +2% critical · +2% damage",
       "locale": "en"
@@ -4513,9 +4522,9 @@
       "id": "en:pets:1",
       "section": "pets",
       "title": "Pets",
-      "subtitle": "26 companions with bonuses",
+      "subtitle": "27 companions with bonuses",
       "rank": null,
-      "text": "Companions\nPets They follow you in runs and grant their bonus\nHow to get them\nDrops Egg +4% damage\nPicky Egg +2 STR · +2% damage\nSavage Babe Egg +2 VIT · +40 max HP\nBaby Desert Wolf Egg +2 INT · +2 Haste\nRocker Egg +0.5 HP/s · +25 max HP\nFamiliar Egg +3 INT\nMastering ✨ Evolves from Poring +4 LUK · +2% critical · +2% Flee\nWhisper Egg +5% Flee\nSpore Egg +3 DEX\nPoison Spore Egg +2 STR · +2 INT\nPoporing Egg +2 LUK · -3% damage taken\nSmokie Egg +2 AGI · +2% Flee\nDokebi Egg +2 INT · +3 cast speed\nNine Tail Egg +2% critical · +2 DEX\nWillow Egg +3 INT\nAngeling ✨ Evolves from Mastering +5% max HP · +15% meat heal\nMunak Egg +2 armor · +2 INT\nBongun Egg +3 VIT · +20 max HP\nSohee Egg +2 STR · +2 DEX\nHyegun ✨ Evolves from Bongun +4 VIT · -4% damage taken\nCat O' Nine Tails ✨ Evolves from Nine Tail +4% critical · +0.6 HP/s\nMoonlight Flower Egg +4% critical · +0.6 HP/s while moving · +3% movement speed\nPetite Egg +2 AGI · +2 Haste\nGoblin Leader Egg +5% damage",
+      "text": "Companions\nPets They follow you in runs and grant their bonus\nHow to get them\nDrops Egg +4% damage\nPicky Egg +2 STR · +2% damage\nSavage Babe Egg +2 VIT · +40 max HP\nBaby Desert Wolf Egg +2 INT · +2 Haste\nRocker Egg +0.5 HP/s · +25 max HP\nFamiliar Egg +3 INT\nMastering ✨ Evolves from Poring +4 LUK · +2% critical · +2% Flee\nWhisper Egg +5% Flee\nSpore Egg +3 DEX\nPoison Spore Egg +2 STR · +2 INT\nPoporing Egg +2 LUK · -3% damage taken\nSmokie Egg +2 AGI · +2% Flee\nDokebi Egg +2 INT · +3 cast speed\nNine Tail Egg +2% critical · +2 DEX\nWillow Egg +3 INT\nAngeling ✨ Evolves from Mastering +5% max HP · +15% meat heal\nMunak Egg +2 armor · +2 INT\nBongun Egg +3 VIT · +20 max HP\nSohee Egg +2 STR · +2 DEX\nHyegun ✨ Evolves from Bongun +4 VIT · -4% damage taken\nCat O' Nine Tails ✨ Evolves from Nine Tail +4% critical · +0.6 HP/s\nMoonlight Flower Egg +4% critical · +0.6 HP/s while moving · +3% movement speed\nPetite Egg +2 AGI · +2 Haste\nGoblin Leader Egg +5% damage\nMaya Ant Nest Practice +3 armor · +8% max HP · +8 HP/s",
       "locale": "en"
     },
     {

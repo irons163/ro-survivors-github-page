@@ -93,6 +93,16 @@ test("Maya and the ants use their own client sprites, preloaded with the stage",
   for (const wave of ANT_HELL_WAVES) for (const id of wave.pool) assert.ok(ANT_HELL_MONSTERS.some(m => m.id === id), id);
 });
 
+test("Maya's companion keeps the queen's native idle and walk cycles in its own small sheet", () => {
+  const pet = json(manifest.sprites.maya_pet), queen = json(manifest.sprites.maya);
+  assert.deepEqual(pet.actions, { idle: queen.actions.idle, walk: queen.actions.walk });
+  assert.deepEqual(pet.frames.map(frame => frame.slice(2)), queen.frames.slice(0, 48).map(frame => frame.slice(2)));
+  assert.equal(pet.image, "maya_pet.png");
+  assert.ok(read("sprites/" + pet.image).length < read("sprites/ant_hell/maya.png").length);
+  assert.equal(manifest.items[9149].name, "Maya Egg");
+  assert.ok(read(manifest.items[9149].icon).length);
+});
+
 test("Maya's phases follow her HP: eggs from 66%, fury from 33%", () => {
   assert.deepEqual({ ...MAYA_PHASES }, { eggs: .66, enraged: .33 });
   assert.equal(mayaPhase(100, 100), 1);
