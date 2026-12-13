@@ -53,7 +53,8 @@ try{
   await page.locator('#sp-play').click();await page.locator('#charselect:not(.hidden)').waitFor();await page.evaluate(()=>window.__servicesTest.make('南門服務測試'));await page.locator('#btn-town').click();
   await page.locator('#south-gate-town[data-connection="online"]').waitFor({timeout:60000});await page.locator('#loading').waitFor({state:'hidden'});
   await page.locator('[data-town-service]').first().waitFor();
-  await page.locator('[data-town-service="presets"] .npc-alert .emote-loop > span').waitFor();
+  const kafraAlert=page.locator('[data-town-service="presets"] .npc-alert');
+  await kafraAlert.locator('.emote-loop > span').waitFor();
   // What players see from the corners of the arrival spread: no talk prompt,
   // every name on screen and clear of the top-centre buttons.
   for(const [name,fx,fy]of [['north-west',-0.5,-0.5],['south-east',0.5,0.5]]){
@@ -76,6 +77,7 @@ try{
     await page.evaluate(id=>window.__servicesTest.near(id),id);await page.waitForTimeout(150);
     await page.locator(`[data-town-service="${id}"]`).click();
     await page.locator(`${panel}:not(.hidden)`).waitFor({timeout:20000});
+    if(id==='presets')assert.equal(await kafraAlert.count(),0,'talking clears the alert before saving or loading');
     if(id==='armory')assert.ok((await page.locator('#npc-dialog .ro-title').textContent()).length>0);
     await page.screenshot({path:fileURLToPath(new URL(`panel-${id}.png`,results)),animations:'disabled'});
     await page.locator(close).click();await page.locator(panel).waitFor({state:'hidden'});
@@ -96,6 +98,7 @@ try{
     await page.locator('#btn-restart').click();
     await page.locator('#south-gate-town[data-connection="online"]').waitFor({timeout:60000});await page.locator('#loading').waitFor({state:'hidden'});
     await page.locator(`[data-town-service="${id}"]`).waitFor();report[`${id}Return`]=true;
+    assert.equal(await kafraAlert.count(),0,'returning from battle keeps the notice dismissed');
   }
   // Keyboard: focus a name and press Enter to walk over and talk.
   await page.evaluate(()=>window.__servicesTest.near('librarian'));await page.waitForTimeout(150);
@@ -107,9 +110,26 @@ try{
   await page.setViewportSize({width:1280,height:900});
   await page.locator('#btn-play').click();
   await page.waitForFunction(()=>window.__servicesTest.lobby()?.map.name==='prontera_plaza');
+  const plazaAlert=()=>page.evaluate(()=>window.__servicesTest.lobby().npcs.find(npc=>npc.id==='presets').label.querySelectorAll('.npc-alert').length);
+  assert.equal(await plazaAlert(),0,'the fountain plaza shares the south gate dismissal');
+
+  // Simulate a first visit through the fountain plaza, keeping the saved slots.
+  const seenKey='ro-survivors.preset-kafra-seen.v1';
+  assert.equal(await page.evaluate(key=>localStorage.getItem(key),seenKey),'1');
+  await page.evaluate(key=>localStorage.removeItem(key),seenKey);
+  await page.reload();
+  await page.locator('#sp-play').click({timeout:120000});
+  await page.locator('#btn-play').click();
+  await page.waitForFunction(()=>window.__servicesTest.lobby()?.map.name==='prontera_plaza');
   await page.evaluate(()=>window.__servicesTest.near('presets'));
   await page.waitForFunction(()=>window.__servicesTest.lobby().npcs.find(npc=>npc.id==='presets').label.querySelector('.npc-alert .emote-loop > span:not([hidden])'));
   await page.screenshot({path:fileURLToPath(new URL('plaza-presets.png',results)),animations:'disabled'});
+  await page.waitForFunction(()=>window.__servicesTest.lobby().near?.id==='presets');
+  await page.locator('#lobby-prompt').click();
+  await page.locator('#presets:not(.hidden)').waitFor();
+  assert.equal(await plazaAlert(),0,'talking in the fountain plaza clears its alert');
+  await page.locator('#ps-close').click();
+  assert.equal(await plazaAlert(),0,'closing the panel keeps the notice dismissed');
   assert.deepEqual(report.errors,[]);report.ok=true;
 }catch(error){report.ok=false;report.error=error.stack;console.error(error);for(const [index,context]of (browser?.contexts()??[]).entries())for(const page of context.pages())await page.screenshot({path:fileURLToPath(new URL(`failure-${index}.png`,results))}).catch(()=>{});process.exitCode=1;}
 finally{
