@@ -6893,6 +6893,7 @@ async function enterStandaloneSouthGate(characterId, onBack, options = {}) {
   const leave = () => { Ws(); ve("loading"); onBack(); };
   try {
     H.unlock();
+    void H.loadBuffer("bell_ding");
     if (W) cl();
     Ws();
     document.querySelector("#loading .loading-text").textContent = "正在前往普隆德拉南門…";
@@ -6961,6 +6962,7 @@ async function enterStandaloneSouthGate(characterId, onBack, options = {}) {
         showDialog: qe, hideDialog: () => ve("npc-dialog"),
         dialogRoot: () => document.getElementById("npc-text"), optionsRoot: () => document.getElementById("npc-options"),
         canStart: (trip,mode,rules) => canStartStandaloneParty(characterId,trip,mode,rules),
+        onAllReady: () => H.ui("bell_ding", 0.6),
         describeTrip: trip => standalonePartyTripSummary(characterId,trip),
         pendingRun: () => standalonePartyPendingRun(characterId),
         abandonRun: () => abandonStandalonePartyPendingRun(characterId),

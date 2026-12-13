@@ -41,7 +41,13 @@ const townFixture=`export async function createTownNetwork(options){
 const hook=`
 // Bound the rendering budget of each real client on shared CI workers.
 Be.fpsCap=true;Be.fpsLimit=15;
+const partyUIAudio=H.ui.bind(H);
+H.ui=(name,...args)=>{
+ if(name==="bell_ding")window.__partyTest.bells.push(H.buffers.has(name));
+ return partyUIAudio(name,...args);
+};
 window.__partyTest={
+ bells:[],
  stageId:index=>We[index].id,
  frameLimit:()=>Es.ticker.maxFPS,
  lobby:()=>ce,world:()=>W,launch:()=>standalonePartyLaunch,jobs:()=>[...Wt,...za].map(job=>job.id),mvpDuration:()=>tb,lootCatalog:()=>({card:Number(Object.keys(Zt)[0]),egg:Number(Object.keys(B5)[0])}),
@@ -196,6 +202,10 @@ try{
     if(person!==c)await person.page.locator('[data-party-action="ready"]').click();
   }
   report.partySpeedShownToMembers=true;
+  const depart=a.page.locator('#town-party-window [data-party-window="start"]');
+  const bells=person=>person.page.evaluate(()=>window.__partyTest.bells);
+  assert.equal(await depart.isVisible(),false);
+  assert.deepEqual(await bells(a),[]);
   // The third player readies from the party window's own chip, without the menu.
   {
     if(await c.page.locator('[data-party-action="close"]').isVisible())await c.page.locator('[data-party-action="close"]').click();
@@ -205,9 +215,14 @@ try{
     assert.equal(await chip.getAttribute('aria-pressed'),'false');assert.equal((await chip.textContent()).trim(),'準備');
     await chip.click();
     await c.page.waitForFunction(()=>document.querySelector('#town-party-window .pw-member.is-me [data-party-window="ready"]')?.getAttribute('aria-pressed')==='true');
+    await depart.waitFor();
+    assert.equal(await depart.textContent(),"出發");
+    assert.deepEqual(await bells(a),[true],"the leader rings once with the bell already loaded");
     await c.page.screenshot({path:fileURLToPath(new URL("party-window-ready-chip.png",results)),animations:"disabled"});
     await chip.click();
     await c.page.waitForFunction(()=>document.querySelector('#town-party-window .pw-member.is-me [data-party-window="ready"]')?.getAttribute('aria-pressed')==='false');
+    await depart.waitFor({state:'hidden'});
+    assert.deepEqual(await bells(a),[true]);
     await chip.click();
     await c.page.waitForFunction(()=>document.querySelector('#town-party-window .pw-member.is-me [data-party-window="ready"]')?.getAttribute('aria-pressed')==='true');
     report.partyWindowReady=true;
@@ -217,6 +232,8 @@ try{
   for(const person of people){
     const panel=person.page.locator('#town-party-window');await panel.waitFor();
     await person.page.waitForFunction(()=>document.querySelectorAll('#town-party-window .pw-state[data-state="ready"]').length===3);
+    assert.equal(await panel.locator('[data-party-window="start"]').isVisible(),person===a);
+    assert.deepEqual(await bells(person),person===a?[true,true]:[],"only the leader hears each all-ready transition");
     assert.equal(await panel.locator('.pw-heading').textContent(),'組隊 3/3');
     assert.deepEqual(await panel.locator('.pw-name').evaluateAll(nodes=>nodes.map(node=>node.firstChild.textContent)),people.map(p=>p.name));
     assert.equal(await panel.locator('.pw-member').first().locator('.pw-leader').getAttribute('aria-label'),'隊長');
@@ -246,6 +263,12 @@ try{
   assert.equal(await a.page.locator('#town-party-window .pw-heading').textContent(),'組隊 3/3・準備 3/3');
   assert.deepEqual(await a.page.evaluate(()=>JSON.parse(localStorage.getItem('ro-survivors.party-window.v1'))),{collapsed:true});
   await a.page.screenshot({path:fileURLToPath(new URL("party-window-collapsed.png",results)),animations:"disabled"});
+  await a.page.setViewportSize({width:390,height:844});
+  await a.page.locator('#town-party-window.compact .pw-start').waitFor();
+  await depart.click({trial:true});
+  assert.ok(await a.page.locator('#town-party-window .pw-heading').evaluate(node=>node.scrollWidth<=node.clientWidth),"collapsed readiness still fits beside the start button");
+  await a.page.screenshot({path:fileURLToPath(new URL("party-window-leader-phone.png",results)),animations:"disabled"});
+  await a.page.setViewportSize({width:1280,height:900});
   await a.page.waitForTimeout(300);
   const townPoseAfter=await a.page.evaluate(()=>({x:window.__partyTest.lobby().player.x,y:window.__partyTest.lobby().player.y}));
   assert.deepEqual(townPoseAfter,townPose,"clicking the window does not walk the character");
@@ -284,6 +307,10 @@ try{
     await openPartyUI(observer);await o.locator('[data-party-action="create"]').click();await o.locator('.party-members').waitFor();
     await o.locator('[data-party-action="close"]').click();
     const leave=o.locator('#town-party-window [data-party-window="leave"]');await leave.waitFor();
+    await o.locator('[data-party-window="ready"]').click();
+    await o.locator('[data-party-window="ready"][aria-pressed="true"]').waitFor();
+    assert.equal(await o.locator('[data-party-window="start"]').isVisible(),false);
+    assert.deepEqual(await bells(observer),[],"a lone leader cannot depart");
     assert.equal((await leave.textContent()).trim(),'退出');
     await leave.click();assert.equal((await leave.textContent()).trim(),'確定退出？');
     assert.equal(await o.locator('#town-party-window').isVisible(),true,"first tap does not leave");
@@ -295,7 +322,9 @@ try{
     report.partyWindowLeave=true;
   }
   report.partyWindow=true;
-  await a.page.locator('[data-party-action="start"]').click();
+  await a.page.locator('[data-party-action="close"]').click();
+  assert.deepEqual(await bells(a),[true,true],"toggling and resizing the window do not repeat the bell");
+  await depart.click();
   for(const person of people){await person.page.waitForFunction(()=>window.__partyTest.world()?.coop,null,{timeout:60000});await person.page.evaluate(()=>window.__partyTest.auto());}
   for(const person of people)await person.page.waitForFunction(()=>{const w=window.__partyTest.world();return w?.coop?.started&&w.coop.mates.size===2&&[...w.coop.mates.values()].every(m=>m.avatar.player);},null,{timeout:60000});
   report.threePlayersInCombat=true;console.log("Three real game clients entered the shared battle");
@@ -553,6 +582,7 @@ try{
   // the leader still leads and can take everyone out again.
   for(const person of people){
     await person.page.waitForFunction(()=>document.querySelector('#town-party-window .pw-heading')?.textContent==='組隊 3/3'&&document.querySelectorAll('#town-party-window .pw-state[data-state="ready"]').length===0,null,{timeout:15000});
+    assert.equal(await person.page.locator('[data-party-window="start"]').isVisible(),false);
     assert.deepEqual(await person.page.locator('#town-party-window .pw-name').evaluateAll(nodes=>nodes.map(node=>node.firstChild.textContent)),people.map(p=>p.name));
     await person.page.locator('#chat-log .chat-line').filter({hasText:'隊伍仍保留'}).first().waitFor({state:'attached'});
   }

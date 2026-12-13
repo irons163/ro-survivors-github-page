@@ -130,12 +130,23 @@ export async function mountSouthGateTown({ lobby, area, camera, tileSize, name, 
     const actions=ui.root.querySelector(".town-actions");
     actions.insertBefore(configure,actions.querySelector("#town-exit"));
   }
-  const partyWindow = party ? mountPartyWindow({root:ui.root,jobName:party.jobName,stageName:party.stageName,onOpen:()=>partyUI?.open(),onReady:()=>partyUI?.toggleReady(),onLeave:()=>partyUI?.quit(),guard:()=>{lobby.keys.clear();lobby.movePath=null;}}) : null;
+  const partyWindow = party ? mountPartyWindow({
+    root:ui.root,jobName:party.jobName,stageName:party.stageName,
+    onOpen:()=>partyUI?.open(),onReady:()=>partyUI?.toggleReady(),onLeave:()=>partyUI?.quit(),
+    onStart:()=>!interactionBlocked()&&partyUI?.start(),onAllReady:party.onAllReady,
+    guard:()=>{lobby.keys.clear();lobby.movePath=null;},
+  }) : null;
   // A quick-party match lasts one battle: back in the south gate it breaks up
   // instead of staying together like a party the players built themselves.
   const quickEnded = !!party?.resume && isQuickPartyClient(party.resume);
   if (quickEnded) party.resume.close();
-  const partyReady = party ? mountStandaloneParty({...party,resume:quickEnded?null:party.resume,beforeQuickPvp:()=>quickParty?.cancel(false),interactionBlocked,actions:ui.root.querySelector(".town-actions"),onChange:state=>{if(state.room?.quickQueue||state.room?.mode==="pvp")quickParty?.cancel(false);partyWindow?.update(state);syncQuickEntry();},
+  const partyReady = party ? mountStandaloneParty({...party,resume:quickEnded?null:party.resume,beforeQuickPvp:()=>quickParty?.cancel(false),interactionBlocked,actions:ui.root.querySelector(".town-actions"),
+    onChange:state=>{
+      if(state.room?.quickQueue||state.room?.mode==="pvp")quickParty?.cancel(false);
+      // Quick parties depart automatically, without prompting their leader.
+      partyWindow?.update({...state,canDepart:state.canDepart&&!quickParty?.seeking});
+      syncQuickEntry();
+    },
     onStart:(client,room)=>{if(quickParty?.owns(room))markQuickPartyClient(client);party.onStart(client,room);}}).then(controller => {
     if (disposed) controller?.destroy(); else partyUI = controller;
     if (!disposed && quickEnded) chatUI.system("快速組隊的戰鬥結束，隊伍已解散。想再出發可以再次快速組隊。");

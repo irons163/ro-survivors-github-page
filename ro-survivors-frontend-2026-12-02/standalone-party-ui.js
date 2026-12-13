@@ -82,7 +82,17 @@ export async function mountStandaloneParty({actions,profile,showDialog,hideDialo
     if(!client||!room||room.phase!=="lobby"||connection!=="online"||busy||starting||destroyed)return true;
     try{return !!canStart(queueTrip(),queueMode(),queueRules());}catch{return true;}
   };
-  const changed=()=>{try{onChange({room:destroyed||starting?null:room,me:client?.me??null,connection,canReady:!readyBlocked()});}catch{}};
+  const partyReady=()=>room?.phase==="lobby"&&!room.quickQueue&&room.leader===client?.me
+    &&room.members.length>=(room.mode==="pvp"?pvpRoomLimit(room):2)
+    &&room.members.every(member=>member.online&&member.ready);
+  const changed=()=>{
+    const canReady=!readyBlocked();
+    try{onChange({room:destroyed||starting?null:room,me:client?.me??null,connection,canReady,canDepart:canReady&&partyReady()});}catch{}
+  };
+  function start(){
+    if(!partyReady()||readyBlocked())return false;
+    return client.start()!==false;
+  }
   // Shared by the dialog's 準備 button and the south-gate party window.
   function toggleReady(){
     if(readyBlocked()||interactionBlocked())return false;
@@ -235,7 +245,7 @@ export async function mountStandaloneParty({actions,profile,showDialog,hideDialo
     }else{
       const me=room.members.find(member=>member.mid===client?.me),leader=room.leader===client?.me;
       const pvp=room.mode==="pvp",character=pvpCharacterBattle(room),limit=pvp?pvpRoomLimit(room):PARTY_LIMIT;
-      const blocked=canStart(room.trip,room.mode,pvpRules(room)),ready=room.members.length>=(pvp?limit:2)&&room.members.every(member=>member.online&&member.ready);
+      const blocked=canStart(room.trip,room.mode,pvpRules(room));
       const rows=Array.from({length:limit},(_,index)=>{
         const member=room.members[index];
         return member?`<li><strong>${pvp?`[${member.team===0?"A":"B"} 隊] `:""}${escape(member.name)}${member.mid===(pvp?room.members.find(m=>m.team===member.team)?.mid:room.leader)?' <small>隊長</small>':""}</strong><span>${!member.online?"重新連線中":member.ready?"已準備":"尚未準備"}</span></li>`:'<li class="party-empty"><span>等待隊員加入</span></li>';
@@ -248,7 +258,7 @@ export async function mountStandaloneParty({actions,profile,showDialog,hideDialo
         ...!pvp&&leader&&chooseTrip?[{label:"選擇地圖",key:"trip",row:"sub",disabled:connection!=="online",run:pickTrip}]:[],
         ...PVP_FAIR_UI_ENABLED&&pvp&&!character&&pvpBuild?[{label:"PVP 屬性／技能配點",key:"build",row:"build",disabled:connection!=="online",run:editPvpBuild}]:[],
         ...pvp?[{label:`換到 ${me?.team===0?"B":"A"} 隊`,key:"team",row:"sub",disabled:connection!=="online",run:()=>client.setTeam(me?.team===0?1:0)}]:[],
-        ...leader?[{label:pvp?"開始 PVP":"出發",primary:true,key:"start",row:"main",disabled:!ready||connection!=="online",run:()=>client.start()}]:[],
+        ...leader?[{label:pvp?"開始 PVP":"出發",primary:true,key:"start",row:"main",disabled:!partyReady()||connection!=="online"||!!blocked,run:start}]:[],
         {label:"離開隊伍",key:"leave",row:"quiet",run:leaveParty},{label:"返回南門",key:"close",row:"quiet",run:closeDialog}];
     }
     if(!quickPending&&!room?.quickQueue)buttons.push({label:"快速對戰",key:"quick-pvp",row:"quick",disabled:!!room&&(room.phase!=="lobby"||room.leader!==client?.me||room.members.length>2),run:chooseQuickPvp});
@@ -309,10 +319,7 @@ export async function mountStandaloneParty({actions,profile,showDialog,hideDialo
       if(!!me?.ready===!!value)return true;
       client.setProfile(profile(queueMode(),queueRules()));return client.ready(!!value)!==false;
     },
-    start(){
-      if(!client||!room||room.quickQueue||room.phase!=="lobby"||room.leader!==client.me||connection!=="online"||busy||starting||destroyed)return false;
-      return client.start()!==false;
-    },
+    start,
     editingCharacter(){if(client&&room?.phase==="lobby")client.ready(false);},
     // Another NPC (the special dungeon's world boss) sets the party's trip for the
     // leader. Readiness resets, as with the map picker; the party window opens.

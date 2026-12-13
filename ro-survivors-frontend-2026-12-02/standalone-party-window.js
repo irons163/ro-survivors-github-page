@@ -13,7 +13,7 @@ function saveCollapsed(collapsed) {
 
 // Classic party window for the south gate: members, leader and readiness at a
 // glance, collapsible to its title bar. Battle keeps its own teammate frame.
-export function mountPartyWindow({root, jobName = () => "", stageName = () => "", onOpen = () => {}, onReady = null, onLeave = null, guard = () => {}, chat = () => document.getElementById("lobby-chat")}) {
+export function mountPartyWindow({root, jobName = () => "", stageName = () => "", onOpen = () => {}, onReady = null, onStart, onAllReady, onLeave = null, guard = () => {}, chat = () => document.getElementById("lobby-chat")}) {
   const narrow = typeof window.matchMedia === "function" ? window.matchMedia("(max-width: 600px)") : null;
   let collapsed = readCollapsed(), state = {room:null, me:null, connection:"online", canReady:false};
   const panel = document.createElement("aside");
@@ -21,9 +21,13 @@ export function mountPartyWindow({root, jobName = () => "", stageName = () => ""
   panel.setAttribute("aria-label", "隊伍成員");
   const title = document.createElement("div"); title.className = "ro-title";
   const heading = document.createElement("span"); heading.className = "pw-heading";
+  // Keep the leader's action reachable even with the roster collapsed.
+  const start = document.createElement("button");
+  start.type = "button"; start.className = "ro-btn small pw-start"; start.dataset.partyWindow = "start";
+  start.onclick = () => { if (state.canDepart) onStart(); };
   const toggle = document.createElement("button");
   toggle.type = "button"; toggle.className = "pw-toggle"; toggle.setAttribute("aria-controls", "town-party-window-body");
-  title.append(heading, toggle);
+  title.append(heading, start, toggle);
   const body = document.createElement("div"); body.id = "town-party-window-body"; body.className = "pw-body";
   const list = document.createElement("ul"); list.className = "pw-members";
   const footer = document.createElement("div"); footer.className = "pw-footer";
@@ -41,8 +45,7 @@ export function mountPartyWindow({root, jobName = () => "", stageName = () => ""
   panel.addEventListener("pointerdown", event => { guard(); event.stopPropagation(); });
   panel.addEventListener("keydown", event => event.stopPropagation());
   toggle.onclick = () => { collapsed = !collapsed; saveCollapsed(collapsed); render(); };
-  // The whole title bar is the toggle's hit area, so the phone chip opens with one tap anywhere.
-  title.addEventListener("click", event => { if (!toggle.contains(event.target)) toggle.click(); });
+  title.addEventListener("click", event => { if (!event.target.closest("button")) toggle.click(); });
   open.onclick = () => onOpen();
   // Leaving takes two taps: the first arms it for a few seconds.
   let armed = 0;
@@ -94,6 +97,8 @@ export function mountPartyWindow({root, jobName = () => "", stageName = () => ""
     toggle.setAttribute("aria-expanded", String(!collapsed));
     toggle.setAttribute("aria-label", collapsed ? "展開組隊視窗" : "縮小組隊視窗");
     toggle.title = collapsed ? "展開" : "縮小";
+    start.hidden = !state.canDepart || !onStart;
+    start.textContent = room?.mode === "pvp" ? "開始 PVP" : "出發";
     if (!room) { disarm(); return; }
     const members = room.members ?? [],limit=room.mode==="pvp"?pvpRoomLimit(room):PARTY_LIMIT,label=room.mode==="pvp"?"PVP":"組隊";
     const ready = members.filter(member => member.online && member.ready).length;
@@ -153,7 +158,12 @@ export function mountPartyWindow({root, jobName = () => "", stageName = () => ""
   narrow?.addEventListener?.("change", render);
   window.visualViewport?.addEventListener("resize", schedule);
   return Object.freeze({
-    update(next) { state = {...state, ...next}; render(); },
+    update(next) {
+      const wasReady = state.canDepart;
+      state = {...state, ...next};
+      render();
+      if (state.canDepart && !wasReady) onAllReady?.();
+    },
     get collapsed() { return collapsed; },
     destroy() {
       cancelAnimationFrame(frame); clearTimeout(armed); observer?.disconnect(); classes.disconnect();
