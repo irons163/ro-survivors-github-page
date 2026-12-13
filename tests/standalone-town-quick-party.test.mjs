@@ -157,6 +157,22 @@ test("different trips never share a party", async () => {
   assert.ok(a.quick.presence() && b.quick.presence());
 });
 
+test("quick party matches Glast Heim and Geffen Dungeon in separate rooms", async () => {
+  const world = town();
+  const stages = ["glast_heim","geffen_dungeon"];
+  for (const suffix of ["a","b","c"]) for (const stage of stages) {
+    const player = world.add(stage+suffix, stage+suffix);
+    assert.equal(player.quick.start(quickPartyTrip(stage)), null);
+    world.advance(5);
+  }
+  await world.settle();
+  assert.equal(world.rooms.size, 2);
+  for (const room of world.rooms.values()) {
+    assert.equal(room.phase, "running");
+    assert.deepEqual(room.members.map(m=>m.name), ["a","b","c"].map(id=>room.trip.stage+id));
+  }
+});
+
 test("a lone seeker holds no party until someone else looks for the same trip", async () => {
   const world = town();
   const a = world.add("a","甲");
@@ -261,10 +277,14 @@ test("quick party always uses Normal mode, default details and 1x speed", async 
     assert.equal(quickPartyKey({stage:"prontera",diff}), null, JSON.stringify(diff));
     assert.equal(validQuickSeek({trip:{stage:"prontera",diff},at:5}), null);
   }
-  // Challenge checks exist only on tier-3 stages; quick party leaves them off.
-  assert.ok(quickPartyKey({stage:"geffen",diff:fixed.diff}));
-  for (const key of ["bossUp","revenge","totem","caster"])
-    assert.equal(quickPartyKey({stage:"geffen",diff:{...fixed.diff,[key]:1}}), null, key);
+  // Quick party leaves the tier 3+ challenge checks off.
+  for (const stage of ["geffen","glast_heim","geffen_dungeon"]) {
+    assert.ok(QUICK_PARTY_STAGES.includes(stage));
+    assert.deepEqual(quickPartyTrip(stage), {stage,diff:fixed.diff});
+    assert.ok(quickPartyKey({stage,diff:fixed.diff}));
+    for (const key of ["bossUp","revenge","totem","caster"])
+      assert.equal(quickPartyKey({stage,diff:{...fixed.diff,[key]:1}}), null, key);
+  }
   // Whatever settings a caller passes, only the map is kept: both players match.
   const world = town();
   const a = world.add("a","甲"), b = world.add("b","乙");

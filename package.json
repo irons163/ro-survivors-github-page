@@ -38,6 +38,7 @@
     "test:party:snake": "node tests/standalone-party-snake-browser.mjs",
     "test:party:castle": "node tests/standalone-party-castle-story-browser.mjs",
     "test:party:labyrinth": "node tests/standalone-party-labyrinth-browser.mjs",
+    "test:party:expeditions": "node tests/standalone-party-expeditions-browser.mjs",
     "test:town-services": "node --test tests/standalone-town-services.test.mjs && node tests/standalone-town-services-browser.mjs",
     "guide:server": "node server/guide-server.mjs",
     "guide:corpus": "node scripts/build-guide-corpus.mjs",

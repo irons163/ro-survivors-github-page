@@ -405,6 +405,8 @@ try {
   report.pyramidPartyFlow=await verifyPyramidPartyFlow(page);
   report.orcVillagePartyFlow=await verifyPyramidPartyFlow(page,"orc_village");
   report.labyrinthPartyFlow=await verifyPyramidPartyFlow(page,"labyrinth");
+  report.glastHeimPartyFlow=await verifyPyramidPartyFlow(page,"glast_heim");
+  report.geffenDungeonPartyFlow=await verifyPyramidPartyFlow(page,"geffen_dungeon");
   report.pyramidPlayerContinuity=await verifyPyramidPlayerContinuity(page);
   report.pyramidStatusPull=await verifyPyramidStatusPull(page);
   report.pyramidBoundaryResources=await verifyPyramidBoundaryResources(page);

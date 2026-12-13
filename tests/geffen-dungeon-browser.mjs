@@ -137,7 +137,7 @@ try {
       if (!t.qi[id]?.length || t.qi[id].some(entry => !t.Ae[entry.id])) throw Error("Missing gear for " + id);
     }
     return {gates, previous:previous.id, prereq:t.Ym(char,index,490).needMvp.id,
-      solo:!t.PARTY_STAGES.includes(stage.id), name:stage.name, detail, blocked:document.querySelector("#stg-go").disabled,
+      party:t.PARTY_STAGES.includes(stage.id), name:stage.name, detail, blocked:document.querySelector("#stg-go").disabled,
       record:t.We[t.YG({mvpsDefeated:["baphomet","dark_lord","doppelganger"]})-1]?.id};
   });
   assert.deepEqual(setup.gates, [false, false, false, true]);
@@ -145,7 +145,7 @@ try {
   assert.equal(setup.prereq, "glast_heim");
   assert.equal(setup.record, "geffen_dungeon");
   assert.equal(setup.name, "吉芬地下密穴 2 樓");
-  assert.ok(setup.solo && setup.blocked);
+  assert.ok(setup.party && setup.blocked);
   assert.match(setup.detail,/T4 · Lv 56–60/);
   assert.match(setup.detail,/黑暗之王/);
   assert.match(setup.detail,/半血.*0\.6 秒.*無敵.*加倍/);

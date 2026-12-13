@@ -1,6 +1,24 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {capturePendingPartyDamage,takePendingPartyDamage,createSharedPartyLoot} from "../ro-survivors-frontend-2026-12-02/standalone-party-combat.js";
+import {capturePendingPartyDamage,takePendingPartyDamage,createSharedPartyLoot,partySpawnExtras,partyBossTimers} from "../ro-survivors-frontend-2026-12-02/standalone-party-combat.js";
+import {restoreBossFury,bossAttackRate} from "../ro-survivors-frontend-2026-12-02/standalone-boss-fury.js";
+import {validateBattleData} from "../ro-survivors-frontend-2026-12-02/standalone-party-protocol.js";
+
+test("a reconnect preserves Geffen boss HP, phase and remaining timers on the local clock",()=>{
+  const host={time:600},guest={time:2,script:{},itemTier:()=>4};
+  const def={id:"doppelganger",boss:"mvp",bossMelee:{interval:1.4}};
+  for(const [hp,burst,rate] of [[700,null,2],[500,.25,4],[300,0,4]]){
+    const source={def,tierFury:burst!==null,furyUntil:600+burst,frenzyUntil:603,frenzyReadyAt:608,attackCd:.75};
+    const row=[1,def.id,0,1000,10,20,hp,...partySpawnExtras(host,source)];
+    assert.ok(validateBattleData({k:"mobs",n:[row],u:[],d:[],g:[]}));
+    const copy={def,hp,maxHp:1000,damage:70,speedMult:1};
+    assert.equal(restoreBossFury(guest,copy,partyBossTimers(row)),burst??0);
+    assert.deepEqual([copy.hp,bossAttackRate(copy),copy.damage],[hp,rate,burst===null?70:140]);
+    assert.deepEqual([copy.frenzyUntil,copy.frenzyReadyAt,copy.attackCd],[5,10,.75]);
+  }
+  assert.deepEqual(partySpawnExtras(host,{def:{id:"baphomet_jr"},summonPower:3}),[3]);
+  assert.deepEqual(partySpawnExtras(host,{def:{id:"dark_lord",boss:"mvp"}}),[]);
+});
 
 test("each participant receives one full copy and reconnect receipts cannot duplicate it",()=>{
   const players=Array.from({length:3},()=>{

@@ -172,11 +172,13 @@ try{
   legacyProbe=await createLegacyChatProbe(legacyClient,town.room,legacyPose);
   await c.page.screenshot({path:fileURLToPath(new URL("party-room-mobile.png",results)),animations:"disabled"});
   await openPartyUI(a);await a.page.screenshot({path:fileURLToPath(new URL("party-room-desktop.png",results)),animations:"disabled"});
-  // The leader reuses the native stage picker, limited to original co-op stages, Pyramid, Orc Village and Labyrinth Forest.
+  // The leader reuses the native stage picker, limited to party expeditions.
   assert.equal(await b.page.locator('[data-party-action="trip"]').count(),0);
   await a.page.locator('[data-party-action="trip"]').click();await a.page.locator('#stages:not(.hidden)').waitFor();
   const availableStages=await a.page.locator('#stg-list .stg-card').evaluateAll(cards=>cards.map(card=>window.__partyTest.stageId(card.dataset.i)));
   assert.deepEqual(availableStages.sort(),[...PARTY_STAGES].sort());
+  const lockedStages=await a.page.locator('#stg-list .stg-card.locked').evaluateAll(cards=>cards.map(card=>window.__partyTest.stageId(card.dataset.i)));
+  for(const stage of ["glast_heim","geffen_dungeon"])assert.ok(lockedStages.includes(stage),stage+" needs progress on a new character");
   assert.doesNotMatch(await a.page.locator('#stg-list .stg-card[data-i="11"]').getAttribute('class'),/\bsoon\b/,'Orc Village is no longer coming soon');
   assert.doesNotMatch(await a.page.locator('#stg-list .stg-card[data-i="12"]').getAttribute('class'),/\bsoon\b/,'Labyrinth Forest is no longer coming soon');
   await a.page.screenshot({path:fileURLToPath(new URL("party-stage-picker.png",results)),animations:"disabled"});

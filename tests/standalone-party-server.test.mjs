@@ -72,6 +72,20 @@ test("a room keeps its monitoring identity through membership changes and disapp
   const empty=await health();assert.equal(empty.rooms,0);assert.deepEqual(empty.roomDetails,[]);
 });
 
+test("a party can form at Glast Heim and change to Geffen Dungeon with challenges",async t=>{
+  const app=createPartyServer(),base=await app.listen();t.after(()=>app.close());
+  const diff={count:1,damage:1,hp:1,speed:1,events:1,pace:1};
+  const trip={stage:"glast_heim",diff};
+  const owner=await request(base,"/rooms",{profile:profile("甲"),trip});
+  assert.equal(owner.status,201);
+  assert.deepEqual(owner.room.trip,trip);
+  const leader=await connect(base,{code:owner.code,mid:owner.mid,token:owner.token});
+  const changed=leader.next(m=>m.t==="room"&&m.room.trip.stage==="geffen_dungeon");
+  const next={stage:"geffen_dungeon",diff:{...diff,pace:3,bossUp:1}};
+  leader.send({t:"trip",trip:next});
+  assert.deepEqual((await changed).room.trip,next);
+});
+
 test("three-player room enforces admission, ready state, host authority and live host handoff",async t=>{
   const app=createPartyServer(),base=await app.listen();t.after(()=>app.close());
   const owner=await request(base,"/rooms",{profile:profile("甲")});assert.equal(owner.status,201);
