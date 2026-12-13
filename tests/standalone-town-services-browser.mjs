@@ -53,6 +53,7 @@ try{
   await page.locator('#sp-play').click();await page.locator('#charselect:not(.hidden)').waitFor();await page.evaluate(()=>window.__servicesTest.make('南門服務測試'));await page.locator('#btn-town').click();
   await page.locator('#south-gate-town[data-connection="online"]').waitFor({timeout:60000});await page.locator('#loading').waitFor({state:'hidden'});
   await page.locator('[data-town-service]').first().waitFor();
+  await page.locator('[data-town-service="presets"] .npc-alert .emote-loop > span').waitFor();
   // What players see from the corners of the arrival spread: no talk prompt,
   // every name on screen and clear of the top-centre buttons.
   for(const [name,fx,fy]of [['north-west',-0.5,-0.5],['south-east',0.5,0.5]]){
@@ -103,6 +104,12 @@ try{
   await page.setViewportSize({width:390,height:844});await page.waitForTimeout(300);
   await page.screenshot({path:fileURLToPath(new URL('south-gate-services-mobile.png',results)),animations:'disabled'});
   await page.locator('#town-exit').click();await page.waitForFunction(()=>!document.querySelector('#south-gate-town'));
+  await page.setViewportSize({width:1280,height:900});
+  await page.locator('#btn-play').click();
+  await page.waitForFunction(()=>window.__servicesTest.lobby()?.map.name==='prontera_plaza');
+  await page.evaluate(()=>window.__servicesTest.near('presets'));
+  await page.waitForFunction(()=>window.__servicesTest.lobby().npcs.find(npc=>npc.id==='presets').label.querySelector('.npc-alert .emote-loop > span:not([hidden])'));
+  await page.screenshot({path:fileURLToPath(new URL('plaza-presets.png',results)),animations:'disabled'});
   assert.deepEqual(report.errors,[]);report.ok=true;
 }catch(error){report.ok=false;report.error=error.stack;console.error(error);for(const [index,context]of (browser?.contexts()??[]).entries())for(const page of context.pages())await page.screenshot({path:fileURLToPath(new URL(`failure-${index}.png`,results))}).catch(()=>{});process.exitCode=1;}
 finally{
