@@ -261,7 +261,21 @@ try {
     if(w.clockCast || p.sprite.timeStopped)throw Error("Should escape stationary warning");
     Object.assign(p,home);
     const boss=w.bosses[0],brain=w.bossBrains.get(boss);
-    brain.cast(w,1,{pos:()=>p});
+    t.castStop(w,boss);
+    // Keep one follow-up in range. Let the normal boss AI choose and
+    // resolve it, without calling the skill or damaging the player directly.
+    boss.x=p.x-160;
+    brain.ready[0]=0;
+    t.watchCombo=(world,enemy)=>{
+      const hurt=world.hurtPlayer;
+      const hits=[];
+      world.hurtPlayer=function(amount,source,pure){
+        if(source===enemy && this.player.sprite.timeStopped) hits.push(this.time-(this.timeStopUntil-3));
+        return hurt.call(this,amount,source,pure);
+      };
+      return hits;
+    };
+    t.normalHits=t.watchCombo(w,boss);
     t.step(w,143);
     if(p.sprite.timeStopped)throw Error("Early hit");
     const announce=w.events.onAnnounce, messages=[];
@@ -270,11 +284,9 @@ try {
     if(!messages.includes("暫停"))throw Error("Missing Time Stop hit announcement");
     if(!p.sprite.timeStopped || !w.fx.some(f=>f.data===t.re.str("str_stonecurse")))throw Error("Missing stone effect");
     const {x,y}=p, frame=p.sprite.time;
-    const hp=w.hp;
+    t.startHp=w.hp;
+    w.stats.flee=0;
     w.god=false;
-    w.hurtPlayer(10,boss,true);
-    if(!(w.hp<hp))throw Error("Petrification granted invincibility");
-    w.god=true;
     w.keys.add("d");
     const prev=boss.hp;
     w.damageEnemy(boss,100,{src:"bash",final:true});
@@ -290,6 +302,10 @@ try {
     t.step(game,38);
     const save=JSON.parse(JSON.stringify(game.snapshot()));
     if(Math.abs(save.timeStop.left-2)>.0001)throw Error("Wrong remaining stop time");
+    t.step(game,78);
+    if(t.normalHits.length!==2 || game.hp>=t.startHp || !game.player.sprite.timeStopped) {
+      throw Error("Both pendulum hits should land during Time Stop: "+JSON.stringify(t.normalHits));
+    }
     t.cl();
     const w=await t.enter(save,0), p=w.player, boss=w.bosses[0], brain=w.bossBrains.get(boss);
     const home={x:p.x,y:p.y};
@@ -298,7 +314,7 @@ try {
     if(!p.sprite.timeStopped || p.x!==home.x || p.y!==home.y)throw Error("Early escape after resume");
     t.step(w,1);
     if(p.sprite.timeStopped || w.weapons.some(weapon=>!w.canUseRunWeapon(weapon)) ||
-      Math.abs(boss.castLockUntil-w.time-.5)>.001)throw Error("Recovery window");
+      boss.castLockUntil>w.time)throw Error("Unexpected lock after resume");
     t.step(w,5);
     if(p.x===home.x && p.y===home.y)throw Error("Still rooted");
     w.keys.clear();
@@ -308,6 +324,9 @@ try {
     if(!boss.tierFury)throw Error("Missing fury");
     w.pickShieldUntil=0;
     t.castStop(w,boss);
+    boss.x=p.x-160;
+    brain.ready[2]=0;
+    const furyHits=t.watchCombo(w,boss);
     t.step(w,71);
     if(p.sprite.timeStopped)throw Error("Early fury hit");
     t.step(w,1);
@@ -315,12 +334,13 @@ try {
     if(!p.sprite.timeStopped || Math.abs(duration-3)>.001)throw Error("Fury did not use three seconds");
     t.step(w,180);
     if(p.sprite.timeStopped)throw Error("Still petrified");
+    if(furyHits.length!==1)throw Error("Chime should land during Fury Time Stop");
     if(Math.abs(brain.ready[1]-1.6)>.001)throw Error("Fury Time Stop cooldown");
     t.step(w,47);
     if(w.clockCast)throw Error("Early Time Stop recast");
     t.step(w,2);
     if(!w.clockCast)throw Error("Expected Time Stop after five seconds");
-    return {normalRemaining:save.timeStop.left, furyDuration:duration};
+    return {normalRemaining:save.timeStop.left, furyDuration:duration, pendulum:t.normalHits, chime:furyHits};
   });
   assert.deepEqual(errors, []);
   console.log(JSON.stringify({start,combat,ending,stop}, null, 2));

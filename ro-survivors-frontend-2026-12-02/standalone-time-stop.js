@@ -1,8 +1,7 @@
-// All durations use combat time. Fury speeds up the dial and recharge,
-// but never shortens petrification or the player's escape window afterwards.
+// Fury speeds up the dial and recharge. Only the player is stopped on hit.
 export const TIME_STOP = Object.freeze({
   name: "Detener el tiempo", cooldown: 10, range: 680, radius: 128,
-  warning: 2.4, duration: 3, recovery: .5,
+  warning: 2.4, duration: 3,
 });
 
 function showDial(game, boss, x, y, duration, remaining) {
@@ -50,7 +49,6 @@ export function updateClockCast(game, hit) {
   if (cancelled || game.buffValue("immune") > 0 || game.pickShieldUntil > game.time) return;
   if (Math.hypot(game.player.x - dial.x, game.player.y - dial.y) > TIME_STOP.radius) return;
   petrify(game, TIME_STOP.duration);
-  boss.castLockUntil = Math.max(boss.castLockUntil, game.timeStopUntil + TIME_STOP.recovery);
   hit(game);
 }
 
@@ -75,7 +73,6 @@ export function captureTimeStop(game) {
     const brain = game.bossBrains.get(boss);
     const cd = brain.ready[skillIndex(brain)];
     if (cd > 0) saved.cooldown = cd;
-    if (boss.castLockUntil > game.time) saved.lock = boss.castLockUntil - game.time;
     const cast = game.clockCast;
     if (cast?.boss === boss && cast.fury === boss.tierFury && cast.until > game.time) {
       saved.dial = {x:cast.dial.x, y:cast.dial.y, left:cast.until - game.time};
@@ -94,8 +91,6 @@ export function restoreTimeStop(game, saved, attackRate) {
   const brain = game.bossBrains.get(boss), index = skillIndex(brain);
   const cd = bounded(saved.cooldown, TIME_STOP.cooldown);
   if (index >= 0 && cd) brain.ready[index] = cd;
-  const lock = bounded(saved.lock, TIME_STOP.duration + TIME_STOP.recovery);
-  boss.castLockUntil = game.time + (left ? left + TIME_STOP.recovery : lock);
   const duration = TIME_STOP.warning / attackRate(boss);
   const dial = saved.dial, remaining = bounded(dial?.left, duration);
   if (!left && remaining && Number.isFinite(dial.x) && Number.isFinite(dial.y)) {

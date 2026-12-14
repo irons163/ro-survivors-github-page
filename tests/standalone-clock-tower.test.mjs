@@ -49,7 +49,7 @@ test("Time Stop cancels before impact on Fury or boss death and respects immunit
   }
 });
 
-test("the dial resumes on its original spot and interrupts all casts for three seconds", () => {
+test("the dial resumes on its original spot and only interrupts the player for three seconds", () => {
   for (const fury of [false,true]) {
     const g=castFixture(fury), duration=fury?1.2:2.4;
     g.time+=duration/2;
@@ -72,7 +72,16 @@ test("the dial resumes on its original spot and interrupts all casts for three s
     assert.equal(hits,1);
     assert.equal(cancelled,2);
     assert.ok(g.weapons.every(w=>!w.echo));
-    assert.equal(g.bosses[0].castLockUntil,g.time+3.5);
+    assert.equal(g.bosses[0].castLockUntil,0);
+    const active=captureTimeStop(g).timeStop;
+    assert.equal(active.left,3);
+    assert.ok(!Object.hasOwn(active,"lock"));
+    // Older saves included a separate boss lock for the stop and a 0.5 s grace period.
+    const resumed=castFixture(fury);
+    resumed.clockCast=null;
+    restoreTimeStop(resumed,{...active,lock:3.5},bossAttackRate);
+    assert.ok(resumed.player.sprite.timeStopped);
+    assert.equal(resumed.bosses[0].castLockUntil,0);
     g.time+=2.999;
     assert.equal(releaseTimeStop(g),false);
     g.time+=.001;
