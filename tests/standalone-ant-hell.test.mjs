@@ -1,3 +1,4 @@
+import { extensions } from "../ro-survivors-frontend-2026-12-02/extensions/index.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
@@ -94,7 +95,10 @@ test("Maya and the ants use their own client sprites, preloaded with the stage",
   assert.equal(maya.boss, "mvp");
   assert.equal(maya.phaseSprite, "maya_enraged");
   assert.deepEqual([...maya.summons], ["ant_egg", "soldier_andre"]);
-  assert.match(data, /for\(const definition of ANT_HELL_MONSTERS\)Q\(definition\);/);
+  const registered = {};
+  extensions.installMonsters(registered);
+  for (const mob of ANT_HELL_MONSTERS) assert.deepEqual(registered[mob.id], mob);
+  assert.match(data, /extensions\.installMonsters\(_l\)/);
   for (const monster of ANT_HELL_MONSTERS) assert.ok(ANT_HELL_TRAITS[monster.id], monster.id);
   for (const wave of ANT_HELL_WAVES) for (const id of wave.pool) assert.ok(ANT_HELL_MONSTERS.some(m => m.id === id), id);
 });
@@ -168,7 +172,10 @@ test("Ant Hell text exists in every game language", () => {
     for (const lang of ["zh-TW", "en", "pt-BR", "ja"]) assert.ok(antHellText(lang, key), `${lang}: ${key}`);
   assert.ok(keys.includes("Maya"));
   assert.equal(antHellText("es", "Maya"), undefined);
-  assert.match(data, /o=antHellText\(sa\.lang,t\)\?\?\(sa\.lang==="zh-TW"&&Object\.hasOwn\(PYRAMID_NAMES_ZH,t\)/);
+  for (const [lang, table] of Object.entries(ANT_HELL_TEXT)) {
+    for (const [key, value] of Object.entries(table)) assert.equal(extensions.translate(lang, key), value);
+  }
+  assert.match(data, /extensions\.translate\(sa\.lang,t\)/);
 });
 
 test("a burrow drops her world loot by chance, picked by weight", () => {

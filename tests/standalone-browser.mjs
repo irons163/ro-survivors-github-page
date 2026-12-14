@@ -755,9 +755,14 @@ try {
     const names=(await caches.keys()).filter(n=>n.startsWith('ro-shell-'));
     const cache=await caches.open(names[0]);
     const cachedModule = async file => !!await cache.match(new URL(file,location.href));
-    return {names,content:await cachedModule('standalone-content.js'),jeweler:await cachedModule('standalone-jeweler.js'),
+    const assets = await caches.open((await caches.keys()).find(name => name.startsWith("ro-assets-")));
+    const index = await (await assets.match("assets/startup-packs.json")).json();
+    const startup = await Promise.all(index.startup.packs.map(pack => assets.match("assets/" + pack.file)));
+    return {names, startup: startup.every(Boolean), registry: await cachedModule('extensions/registry.js'),
+      content:await cachedModule('standalone-content.js'),jeweler:await cachedModule('standalone-jeweler.js'),
       geffen:await cachedModule('standalone-geffen-dungeon.js'),fury:await cachedModule('standalone-boss-fury.js')};
   });
+  assert.ok(report.cache.startup && report.cache.registry);
   assert.ok(report.cache.content&&report.cache.jeweler&&report.cache.geffen&&report.cache.fury);
   // Registration can become ready before clients.claim() controls this first tab.
   await offline.waitForFunction(()=>!!navigator.serviceWorker.controller);

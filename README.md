@@ -26,6 +26,14 @@ RO Survivors 是一款受《Ragnarok Online》啟發的生存動作遊戲。選�
 <img width="255" height="114" alt="截圖 2026-12-07 晚上8 01 35" src="https://github.com/user-attachments/assets/152c29d4-9e0c-4f1f-89d8-9cedfa9b5d68" />
 
 
+## MOD 與插件開發
+
+[擴充開發指南](docs/extensions.md) 說明如何註冊怪物、單人波次、裝備掉落、翻譯與場景掛鉤。內附預設停用的範例 MOD。執行 `npm run test:startup` 可驗證範例並量測首頁讀取量。
+
+## 怪物碰撞與效能
+
+瀏覽器首次進入戰鬥時才會請求 WASM。模組就緒後，從下一個邏輯步開始，所有怪物的空間索引與碰撞推擠都使用 Rust，不設數量下限。載入中或無法執行時會使用 JavaScript 備援。建置、停用方式及重測指令見 [Rust 碰撞核心](docs/rust-collision.md)。
+
 ## 遊玩方式
 
 1. 開啟網頁後等素材載入，按「開始遊戲」，選擇職業並建立角色。

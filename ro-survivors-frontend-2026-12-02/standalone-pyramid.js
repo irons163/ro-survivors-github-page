@@ -1,3 +1,5 @@
+import { addGearDrops } from "./extensions/gear.js";
+
 // Native Pyramid monsters use the preceding wave roles' combat budget. Stage
 // level scaling remains local to Pyramid and never alters shared definitions.
 export const PYRAMID_MONSTERS = Object.freeze([
@@ -21,11 +23,7 @@ export const PYRAMID_GEAR_SOURCES = Object.freeze({
 });
 
 export function registerPyramidGearDrops(table) {
-  for (const [id, source] of Object.entries(PYRAMID_GEAR_SOURCES)) {
-    if (Object.hasOwn(table, id)) continue;
-    if (!Array.isArray(table[source])) throw new TypeError(`Missing Pyramid gear source: ${source}`);
-    table[id] = table[source].map(entry => ({ ...entry }));
-  }
+  addGearDrops(table, PYRAMID_GEAR_SOURCES);
 }
 
 export function canPyramidMeleeHit(game, enemy, target) {

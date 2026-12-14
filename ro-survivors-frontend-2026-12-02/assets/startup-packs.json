@@ -1,0 +1,50 @@
+{
+  "version": 2,
+  "manifestHash": "65c737c8ecf481d4459074ed063d7cc6ce828ab844dd863852c1a9fc7fdd9508",
+  "startup": {
+    "entries": 336,
+    "packs": [
+      {
+        "file": "packs/startup-7f56333bb6fa69dd.bin",
+        "sha256": "7f56333bb6fa69dd0e85d647474bcd3b6325fb1428651a6cf16155323044a46f"
+      },
+      {
+        "file": "packs/startup-1ff53bd77a972d1a.bin",
+        "sha256": "1ff53bd77a972d1a20684a8ae044572d0c10c8cd5de66f91b07a1e5a6ca9fa65"
+      },
+      {
+        "file": "packs/startup-b6ffc0c0bbfa246d.bin",
+        "sha256": "b6ffc0c0bbfa246d7510cd446f9a438be57a1ebfa106aee6e0d678da084da156"
+      }
+    ]
+  },
+  "battle": {
+    "entries": 604,
+    "packs": [
+      {
+        "file": "packs/startup-45404611aa3fc9b1.bin",
+        "sha256": "45404611aa3fc9b1afe9ec72509e7c1122c3c2ea3e1e5bb7d1cc5876f5ae5284"
+      },
+      {
+        "file": "packs/startup-9a4ef594692c8b08.bin",
+        "sha256": "9a4ef594692c8b08cffb2b6de97a65a747a087c9c92fbdbfefce2f0944b3ba0e"
+      },
+      {
+        "file": "packs/startup-6040ff1efaad22d3.bin",
+        "sha256": "6040ff1efaad22d3341dbafb69a8dbbfb19d3de2e9c58bcd1f087a9cf749fc96"
+      },
+      {
+        "file": "packs/startup-31fbb8f53dcb0b2f.bin",
+        "sha256": "31fbb8f53dcb0b2fc58b795669455702761e069f08c21732b77d8da45dbedf8e"
+      },
+      {
+        "file": "packs/startup-d3e4d7b1741e19f5.bin",
+        "sha256": "d3e4d7b1741e19f5a7ef827345e03fa25b2b4c867ec48d6a249214fff679bbde"
+      },
+      {
+        "file": "packs/startup-86b1962750631b9d.bin",
+        "sha256": "86b1962750631b9dd5dc9ab8391518b12e73a0b7e2339633009b5b67de9e4983"
+      }
+    ]
+  }
+}

@@ -189,6 +189,10 @@ try {
     };
   `;
   await page.route("**/build/main-B5fPZH1M.js", route => route.fulfill({ contentType: "text/javascript", body: instrumented + hook }));
+  await page.route("**/extensions/local.js", route => route.fulfill({ contentType: "text/javascript", body: `
+    import { fieldStudy } from "./examples/field-study.js";
+    export const localExtensions = [{ ...fieldStudy, soloWaves: [{ stage: "glast_heim", wave: 0, monster: "study_blob" }] }];
+  ` }));
   await page.goto(url, { waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => window.glastTest && !document.querySelector("#sp-play").disabled, null, { timeout: 90000 });
   const storyButton = page.locator("#stg-story");
@@ -240,6 +244,8 @@ try {
     await page.waitForFunction(() => window.glastTest.world()?.glastStory?.sayDone, null, { timeout: 120000 });
   };
   await waitForSpeech();
+  assert.equal(await page.evaluate(() => window.glastTest.world().script.waves[0].pool.includes("study_blob")),
+    false, "story escort waves must ignore solo mods");
   await page.evaluate(() => {
     const game = window.glastTest.world();
     game.god = game.autoPick = game.autoChest = true;
@@ -675,6 +681,8 @@ try {
   await page.locator("#npc-text .diff").waitFor();
   await page.locator("#npc-options button.primary").click();
   await page.waitForFunction(() => window.glastTest.world()?.stageId === "glast_heim");
+  assert.equal(await page.evaluate(() => window.glastTest.world().script.waves[0].pool.includes("study_blob")),
+    true, "regular expeditions should still include solo mods after the story");
   assert.deepEqual(await page.evaluate(() => {
     const game = window.glastTest.world();
     return { story: !!game.glastStory, cap: game.charExp.jobCap, outfit: game.look.look.advancedOutfit };
