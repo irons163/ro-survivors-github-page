@@ -67,7 +67,7 @@ const names = {
   "Alarma general": ["Sound the Alarm", "召喚鐘怪", "Alarme Geral", "アラーム召喚"],
   "Engranajes": ["Grinding Gears", "齒輪碾壓", "Engrenagens", "歯車の圧砕"],
   "Detener el tiempo": ["Time Stop", "時間暫停", "Parar o Tempo", "時間停止"],
-  "Petrificación (3 s)": ["Petrified (3s)", "石化 3 秒", "Petrificação (3 s)", "石化（3秒）"],
+  "Petrificación (3 s)": ["Petrified (3s)", "暫停", "Petrificação (3 s)", "石化（3秒）"],
   "Doble péndulo": ["Double Pendulum", "鐘擺連擊", "Pêndulo Duplo", "振り子連撃"],
   "Medianoche": ["Midnight", "午夜十二刻", "Meia-noite", "真夜中の十二針"],
 };

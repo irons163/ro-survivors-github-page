@@ -250,7 +250,10 @@ try {
     brain.cast(w,1,{pos:()=>p});
     t.step(w,143);
     if(p.sprite.timeStopped)throw Error("Early hit");
-    t.step(w,1);
+    const announce=w.events.onAnnounce, messages=[];
+    w.events.onAnnounce=message=>{messages.push(message);announce.call(w.events,message)};
+    try { t.step(w,1); } finally { w.events.onAnnounce=announce; }
+    if(!messages.includes("暫停"))throw Error("Missing Time Stop hit announcement");
     if(!p.sprite.timeStopped || !w.fx.some(f=>f.data===t.re.str("str_stonecurse")))throw Error("Missing stone effect");
     const {x,y}=p, frame=p.sprite.time;
     const hp=w.hp;
