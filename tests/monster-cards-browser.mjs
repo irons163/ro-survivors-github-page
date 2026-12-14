@@ -395,7 +395,7 @@ export async function verifyMonsterCards(page, stage) {
     assert.deepEqual(result.curseMovement, [normal, boss, boss]);
     for (const rate of result.exp.flat()) assert.ok(Math.abs(rate - 1.1) < .00001);
     assert.ok(result.originalTiming[0] > 0);
-    assert.ok(Math.abs(result.originalTiming[0] / result.timing[0] - 1.15) < .00001);
+    assert.ok(Math.abs(result.originalTiming[0] / result.timing[0] - 1.20) < .00001);
     assert.ok(result.timing[1] < result.originalTiming[1]);
     for (const [interval, frames] of [result.timing, result.originalTiming])
       assert.ok(Math.abs(frames - interval * 60) <= 1);

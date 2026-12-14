@@ -5130,11 +5130,14 @@ de(4204, "mighty_deviruchi", "shoes", 4, [
 ]);
 de(4142, "doppelganger", "weapon", 4, [
   lm("basicAttackSpeed", amount => eX(
-    `+${uo(amount)} de velocidad de ataque básico`, `+${uo(amount)} basic attack speed`,
-    `普通攻擊速度 +${uo(amount)}`, `+${uo(amount)} de velocidade de ataque básico`,
-    `通常攻撃速度 +${uo(amount)}`
-  ))(.15),
+    `+${uo(amount)} de velocidad de ataque básico. Solo se aplica una carta por personaje.`,
+    `+${uo(amount)} basic attack speed. Only one copy per character takes effect.`,
+    `普攻速度 +${uo(amount)}（不疊加）`,
+    `+${uo(amount)} de velocidade de ataque básico. Apenas uma carta por personagem faz efeito.`,
+    `通常攻撃速度 +${uo(amount)}。キャラクターごとに1枚のみ有効。`
+  ))(.20),
 ]);
+Df[4142].uniquePerCharacter = true;
 
 // Orc Archer adds an extra EXP gem chance for Demi-Humans.
 de(4256, "orc_archer", "accessory", 3, [

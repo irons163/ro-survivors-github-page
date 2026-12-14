@@ -1,7 +1,7 @@
 {
   "version": 1,
   "source": "librarian",
-  "fingerprint": "7a5e9bd0147823adf5ede6b21fbdfc660932e6e3a6aaa0a78bde0a771467d2b8",
+  "fingerprint": "c92c6f3a249fa6f629f2a0a81b3a2672b30c18b7d17f030a6365a2c07826b7dc",
   "sections": [
     "start",
     "stats",
@@ -1437,7 +1437,7 @@
       "title": "各部位卡片",
       "subtitle": "加成與掉落怪物",
       "rank": null,
-      "text": "戰利品\n各部位卡片 關卡中掉落的所有卡片\n運作方式\n克雷斯特漢姆古城 T3: 邪骸戰士\n獸人女戰士卡片 對獸人傷害 +30%，獸人英雄與獸人酋長除外 普隆德拉城 T2: 獸人女戰士\n獸人村 T3: 獸人女戰士\n弓箭犬妖卡片 +2% 爆擊 · +10% 爆擊傷害 吉芬原野 T3: 弓箭犬妖\n哥布靈王座 T3: 弓箭犬妖\n犬妖卡片 +5% 爆擊 吉芬原野 T3: 大斧犬妖, 👑 大斧犬妖頭目\n哥布靈王座 T3: 大斧犬妖\n犬妖首領卡片 +8% 傷害 · +3% 爆擊 吉芬原野 T3: 👑 犬妖首領\n地小龍卡片 +5% 傷害 吉芬原野 T3: 小龍\n哥布靈王座 T3: 小龍\n食人花卡片 +5% 傷害 吉芬原野 T3: 食人花\n哥布靈王座 T3: 食人花\n哥布靈弓箭手卡片 +2% 爆擊 · +10% 爆擊傷害 哥布靈營地 T3: 哥布靈弓箭手\n哥布靈王座 T3: 哥布靈弓箭手\n哥布靈卡片 I +4% 爆擊 · +8% 爆擊傷害 哥布靈營地 T3: 刺刀哥布靈\n哥布靈王座 T3: 刺刀哥布靈\n哥布靈首領卡片 +8% 傷害 · +3% 爆擊 哥布靈營地 T3: 👑 哥布靈首領\n獸人村 T3: 👑 哥布靈首領\n蒸汽哥布靈卡片 +2% 爆擊 · +10% 爆擊傷害 哥布靈營地 T3: 蒸汽哥布靈\n哥布靈王座 T3: 蒸汽哥布靈\n邪骸獸人卡片 +12% 對頭目與不死族傷害 獸人村 T3: 邪骸獸人\n巴風特卡片 +20% 範圍 · +10% 傷害 迷宮森林 T3: 👑 巴風特\n赤蒼蠅卡片 命中時有 2% 機率吸取傷害的 10% 回復 HP，與吸血共用上限。 迷宮森林 T3: 赤蒼蠅\n吉芬地下密穴 2 樓 T4: 赤蒼蠅\n黑蛇卡片 +3% 雙重詠唱 迷宮森林 T3: 黑蛇\n深淵騎士卡片 對首領的物理傷害 +25% 克雷斯特漢姆古城 T3: 👑 深淵騎士\n紙妖卡片 +20% 爆擊傷害 燈籠節 T2: 紙妖\n鐵蠍卡片 +8% 經驗值 燈籠節 T2: 鐵蠍\n死靈卡片 普通攻擊速度 +15% 吉芬地下密穴 2 樓 T4: 👑 死靈\n盾牌 10\n黃金蟲卡片 -15% 受到傷害 普隆德拉地下水道 T1: 👑 黃金蟲\n梅納海葵卡片 -6% 受到傷害 失事輪 T1: 👑 梅納海葵\n大腳熊卡片 -3% 受到傷害 斐揚森林 T2: 大腳熊\n殭屍卡片 +2 護甲 斐揚洞穴 T2: 殭屍",
+      "text": "戰利品\n各部位卡片 關卡中掉落的所有卡片\n運作方式\n克雷斯特漢姆古城 T3: 邪骸戰士\n獸人女戰士卡片 對獸人傷害 +30%，獸人英雄與獸人酋長除外 普隆德拉城 T2: 獸人女戰士\n獸人村 T3: 獸人女戰士\n弓箭犬妖卡片 +2% 爆擊 · +10% 爆擊傷害 吉芬原野 T3: 弓箭犬妖\n哥布靈王座 T3: 弓箭犬妖\n犬妖卡片 +5% 爆擊 吉芬原野 T3: 大斧犬妖, 👑 大斧犬妖頭目\n哥布靈王座 T3: 大斧犬妖\n犬妖首領卡片 +8% 傷害 · +3% 爆擊 吉芬原野 T3: 👑 犬妖首領\n地小龍卡片 +5% 傷害 吉芬原野 T3: 小龍\n哥布靈王座 T3: 小龍\n食人花卡片 +5% 傷害 吉芬原野 T3: 食人花\n哥布靈王座 T3: 食人花\n哥布靈弓箭手卡片 +2% 爆擊 · +10% 爆擊傷害 哥布靈營地 T3: 哥布靈弓箭手\n哥布靈王座 T3: 哥布靈弓箭手\n哥布靈卡片 I +4% 爆擊 · +8% 爆擊傷害 哥布靈營地 T3: 刺刀哥布靈\n哥布靈王座 T3: 刺刀哥布靈\n哥布靈首領卡片 +8% 傷害 · +3% 爆擊 哥布靈營地 T3: 👑 哥布靈首領\n獸人村 T3: 👑 哥布靈首領\n蒸汽哥布靈卡片 +2% 爆擊 · +10% 爆擊傷害 哥布靈營地 T3: 蒸汽哥布靈\n哥布靈王座 T3: 蒸汽哥布靈\n邪骸獸人卡片 +12% 對頭目與不死族傷害 獸人村 T3: 邪骸獸人\n巴風特卡片 +20% 範圍 · +10% 傷害 迷宮森林 T3: 👑 巴風特\n赤蒼蠅卡片 命中時有 2% 機率吸取傷害的 10% 回復 HP，與吸血共用上限。 迷宮森林 T3: 赤蒼蠅\n吉芬地下密穴 2 樓 T4: 赤蒼蠅\n黑蛇卡片 +3% 雙重詠唱 迷宮森林 T3: 黑蛇\n深淵騎士卡片 對首領的物理傷害 +25% 克雷斯特漢姆古城 T3: 👑 深淵騎士\n紙妖卡片 +20% 爆擊傷害 燈籠節 T2: 紙妖\n鐵蠍卡片 +8% 經驗值 燈籠節 T2: 鐵蠍\n死靈卡片 普攻速度 +20%（不疊加） 吉芬地下密穴 2 樓 T4: 👑 死靈\n盾牌 10\n黃金蟲卡片 -15% 受到傷害 普隆德拉地下水道 T1: 👑 黃金蟲\n梅納海葵卡片 -6% 受到傷害 失事輪 T1: 👑 梅納海葵\n大腳熊卡片 -3% 受到傷害 斐揚森林 T2: 大腳熊\n殭屍卡片 +2 護甲 斐揚洞穴 T2: 殭屍",
       "locale": "zh-TW"
     },
     {
@@ -4371,7 +4371,7 @@
       "title": "Cards by slot",
       "subtitle": "Their bonuses and who drops them",
       "rank": null,
-      "text": "Loot\nCards by slot Every card that drops in the stages\nHow they work\nGoblin Leader Card +8% damage · +3% critical Goblin Camp T3: 👑 Goblin Leader\nOrc Village T3: 👑 Goblin Leader\nGoblin Steamrider Card +2% critical · +10% critical damage Goblin Camp T3: Goblin Steamrider\nGoblin Throne T3: Goblin Steamrider\nOrc Skeleton Card +12% damage to bosses and undead Orc Village T3: Orc Skeleton\nBaphomet Card +20% area · +10% damage Labyrinth Forest T3: 👑 Baphomet\nHunter Fly Card 2% chance on hit to absorb 10% of damage as HP. Shares the lifesteal cap. Labyrinth Forest T3: Hunter Fly\nGeffen Dungeon 2F T4: Dungeon Hunter Fly\nSide Winder Card +3% double cast Labyrinth Forest T3: Side Winder\nAbysmal Knight Card +25% physical damage to bosses Glast Heim Castle T3: 👑 Abysmal Knight\nIron Fist Card +8% EXP Lantern Festival T2: Iron Fist\nThe Paper Card +20% critical damage Lantern Festival T2: The Paper\nDoppelganger Card +15% basic attack speed Geffen Dungeon 2F T4: 👑 Doppelganger\nShield 10",
+      "text": "Loot\nCards by slot Every card that drops in the stages\nHow they work\nGoblin Leader Card +8% damage · +3% critical Goblin Camp T3: 👑 Goblin Leader\nOrc Village T3: 👑 Goblin Leader\nGoblin Steamrider Card +2% critical · +10% critical damage Goblin Camp T3: Goblin Steamrider\nGoblin Throne T3: Goblin Steamrider\nOrc Skeleton Card +12% damage to bosses and undead Orc Village T3: Orc Skeleton\nBaphomet Card +20% area · +10% damage Labyrinth Forest T3: 👑 Baphomet\nHunter Fly Card 2% chance on hit to absorb 10% of damage as HP. Shares the lifesteal cap. Labyrinth Forest T3: Hunter Fly\nGeffen Dungeon 2F T4: Dungeon Hunter Fly\nSide Winder Card +3% double cast Labyrinth Forest T3: Side Winder\nAbysmal Knight Card +25% physical damage to bosses Glast Heim Castle T3: 👑 Abysmal Knight\nIron Fist Card +8% EXP Lantern Festival T2: Iron Fist\nThe Paper Card +20% critical damage Lantern Festival T2: The Paper\nDoppelganger Card +20% basic attack speed. Only one copy per character takes effect. Geffen Dungeon 2F T4: 👑 Doppelganger\nShield 10",
       "locale": "en"
     },
     {
