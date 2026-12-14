@@ -61,6 +61,35 @@ export async function buildQaPages({ gameRoot, output, repository, testHook = ""
     const body = JSON.stringify(entries), name = `asset-pack-${folder}-${hash(body)}.json`;
     packs[folder] = name; packFiles.push({ name, body });
   }
+  // Cold QA entry otherwise puts hundreds of separate texture requests
+  // through the worker's rate limiter before the first battle can start.
+  const images = {};
+  const mapRoot = path.join(gameRoot, "assets", "maps");
+  for (const map of ["prontera_plaza", "prt_fild08"]) {
+    const folder = path.join(mapRoot, map);
+    const files = (await readdir(folder, { recursive: true, withFileTypes: true }))
+      .filter(file => file.isFile() && /\.(?:png|jpg|webp)$/.test(file.name))
+      .map(file => path.join(file.parentPath, file.name)).sort();
+    let batch = {}, bytes = 0;
+    function flush() {
+      if (!bytes) return;
+      const body = JSON.stringify(batch), name = `map-${map}-${hash(body)}.json`;
+      for (const key of Object.keys(batch)) images[key] = name;
+      packFiles.push({ name, body });
+      batch = {};
+      bytes = 0;
+    }
+    for (const file of files) {
+      const image = await readFile(file);
+      if (image.length > 128 * 1024) continue; // Large atlases stay independent.
+      if (bytes + image.length > 384 * 1024) flush();
+      const key = path.relative(mapRoot, file).split(path.sep).join("/");
+      batch[key] = { type: types[path.extname(file)], body: image.toString("base64") };
+      bytes += image.length;
+    }
+    flush();
+  }
+  packs.maps = images;
   // sw.js in git keeps placeholders; QA reuses the cache versions the published copy gets.
   normalWorker ??= renderWorker(gameRoot);
   const assets = normalWorker.match(/const ASSETS = '(ro-assets-[a-f0-9]+)'/)?.[1];

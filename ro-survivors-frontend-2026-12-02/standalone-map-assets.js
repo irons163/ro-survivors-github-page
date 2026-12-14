@@ -15,7 +15,8 @@ export function createMapReader(fetcher = fetch) {
   async function read(url, decode) {
     try {
       const response = await fetcher(url, {
-        signal: AbortSignal.timeout(30000), cache: failed.has(url) ? "reload" : "default",
+        // Include queue time on rate-limited hosts as well as the map download.
+        signal: AbortSignal.timeout(90000), cache: failed.has(url) ? "reload" : "default",
       });
       if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`);
       const data = await decode(response);

@@ -121,8 +121,19 @@ async function verifyBattleRecovery(browser, url, index) {
       } finally { await audio.close(); }
     });
     assert.ok(samples > 0, "real native fetch and AudioContext must decode the file");
-    await page.evaluate(() => launchTest.create());
     const dialog = page.locator("#npc-dialog:not(.hidden)");
+    await page.route("**/assets/maps/prontera_plaza/map.json", route => route.abort("timedout"), {times:2});
+    await page.evaluate(() => { void launchTest.create(); });
+    await dialog.waitFor();
+    assert.match(await dialog.innerText(), /廣場素材/);
+    await dialog.getByRole("button", {name:"返回選角"}).click();
+    await page.locator("#charselect:not(.hidden)").waitFor();
+    await page.locator("#btn-play").click();
+    await dialog.waitFor();
+    assert.match(await dialog.innerText(), /廣場素材/);
+    await dialog.locator("button.primary").click();
+    await page.waitForFunction(() => launchTest.returned());
+    await page.locator("#loading").waitFor({state:"hidden"});
     for (const retry of [false, true]) {
       await page.evaluate(() => launchTest.start());
       await dialog.waitFor();

@@ -97,6 +97,16 @@ try{
     assert.equal(requests.get(prefix+"assets/__qa_probe__cached"),1,"duplicate misses must share one network request");
     await page.evaluate(target=>fetch(target),probe);
     assert.equal(requests.get(prefix+"assets/__qa_probe__cached"),1,"cached assets must not hit the server again");
+    const plazaImages = ["t0.png","t1.png","t100.png"].map(file=>"assets/maps/prontera_plaza/models/"+file);
+    const lengths = await page.evaluate(async list => Promise.all(list.map(async file => {
+      const response = await fetch(new URL(file, document.baseURI));
+      return (await response.arrayBuffer()).byteLength;
+    })), plazaImages);
+    for (const [i,file] of plazaImages.entries()) {
+      assert.equal(lengths[i], (await stat(path.join(gameRoot,file))).size);
+      assert.equal(requests.get(prefix+file) ?? 0, 0, "QA reads small textures from the shared pack");
+    }
+    assert.ok([...requests.keys()].some(name=>name.startsWith(prefix+"qa/map-prontera_plaza-")));
     const beforeReload=assets();
     await page.reload({waitUntil:"domcontentloaded"});
     await page.waitForFunction(()=>window.__RO_QA__?.attached&&!document.querySelector("#sp-play").disabled,undefined,{timeout:120000});

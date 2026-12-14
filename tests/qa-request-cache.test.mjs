@@ -132,6 +132,22 @@ test("many icon URLs share one versioned pack request and preserve each asset bo
   assert.deepEqual(results,Array.from({length:30},(_,i)=>`icon-${i}`));assert.equal(calls,1);
 });
 
+test("QA map images share their assigned pack and missing packs fall back to original files", async()=>{
+  const files = { "a/t1.png":"one.json", "a/t2.png":"one.json", "b/t1.png":"two.json" };
+  const calls = [];
+  const w = worker(async request => {
+    const name = new URL(request.url).pathname.split("/").at(-1);
+    calls.push(name);
+    if(name === "one.json")return Response.json(Object.fromEntries(["a/t1.png","a/t2.png"].map(file=>
+      [file,{type:"image/png",body:Buffer.from(file).toString("base64")}])));
+    if(name === "two.json")return new Response("missing",{status:404});
+    return new Response("original");
+  },{ maps:files });
+  const results = await Promise.all(Object.keys(files).map(file=>w.request(asset("maps/"+file)).then(r=>r.text())));
+  assert.deepEqual(results,["a/t1.png","a/t2.png","original"]);
+  assert.deepEqual(calls,["one.json","two.json","t1.png"]);
+});
+
 test("a limited document request can use the cached QA entry instead of a rate-limit error page",async()=>{
   const w=worker(async()=>new Response("limited",{status:429}));
   const request=new Request(scope);

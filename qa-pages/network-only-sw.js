@@ -58,21 +58,25 @@ async function validCollision(response) {
 async function packedAsset(relative) {
   const slash = relative.indexOf("/"), group = relative.slice(0, slash), file = relative.slice(slash + 1);
   if (slash < 0 || !Object.hasOwn(PACKS, group)) return undefined;
-  let pending = packLoads.get(group);
+  const packName = group === "maps" ? PACKS.maps[file] : PACKS[group];
+  if (typeof packName !== "string") return undefined;
+  let pending = packLoads.get(packName);
   if (!pending) {
     pending = (async () => {
-      const request = new Request(new URL(PACKS[group], scope));
+      const request = new Request(new URL(packName, scope));
       const cached = await read(assetsName, request);
       const response = cached ?? await network(request);
-      if (response.status !== 200) { packLoads.delete(group); return { error: response }; }
+      if (response.status !== 200) { packLoads.delete(packName); return { error: response }; }
       const data = await response.clone().json();
       if (!cached) try { await (await caches.open(assetsName)).put(request, response.clone()); } catch { /* quota: keep the in-memory pack */ }
       return { data };
-    })().catch(error => { packLoads.delete(group); throw error; });
-    packLoads.set(group, pending);
+    })().catch(error => { packLoads.delete(packName); throw error; });
+    packLoads.set(packName, pending);
   }
-  const pack = await pending;
-  if (pack.error) return pack.error.clone();
+  let pack;
+  try { pack = await pending; }
+  catch (error) { if (group === "maps") return undefined; throw error; }
+  if (pack.error) return group === "maps" && pack.error.status !== 429 ? undefined : pack.error.clone();
   if (!Object.hasOwn(pack.data, file)) return undefined;
   const entry = pack.data[file], bytes = Uint8Array.from(atob(entry.body), char => char.charCodeAt(0));
   return new Response(bytes, { headers: { "Content-Type": entry.type } });
