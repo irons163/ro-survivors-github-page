@@ -1,3 +1,5 @@
+import { assetDeadline } from "./standalone-asset-timeout.js";
+
 // Optional, content-addressed media. Originals still work on older clients,
 // stale deployments and hosts without native gzip decompression.
 export function createEntryMedia(index, base, fetcher) {
@@ -13,7 +15,7 @@ export function createEntryMedia(index, base, fetcher) {
   async function load(pack) {
     try {
       const response = await fetcher(url(pack), {
-        signal: AbortSignal.timeout(90000), cache: failed.has(pack) ? "reload" : "default",
+        signal: assetDeadline(90000), cache: failed.has(pack) ? "reload" : "default",
       });
       if (!response.ok) throw Error("Entry media unavailable");
       const bytes = await response.arrayBuffer();
@@ -48,10 +50,24 @@ export function createEntryMedia(index, base, fetcher) {
       const parts = new Map(), pending = new Map();
       for (const pack of groups(id)) for (const key of pack.keys) parts.set(key, pack);
       if (!parts.size) return null;
+      // The renderer may ask for every model at once. Leave capacity for
+      // geometry and character data and start each timeout inside its slot.
+      let active = 0;
+      const waiting = [];
+      async function download(pack) {
+        if (active >= 3) await new Promise(resolve => waiting.push(resolve));
+        else active++;
+        try { return await load(pack); }
+        finally {
+          const resume = waiting.shift();
+          if (resume) resume();
+          else active--;
+        }
+      }
       return async file => {
         const pack = parts.get(file);
         if (!pack) return null;
-        if (!pending.has(pack)) pending.set(pack, load(pack));
+        if (!pending.has(pack)) pending.set(pack, download(pack));
         const item = (await pending.get(pack))?.[file];
         if (typeof item !== "string" || !/^(webp|png|jpeg):/.test(item)) return null;
         // A parked map and the next map can contain identical pixels.

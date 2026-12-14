@@ -1,3 +1,5 @@
+import { assetDeadline } from "./standalone-asset-timeout.js";
+
 // Grid lengths describe decoded bytes. Some maps have no walls, and shared
 // scenery files can contain vertices beyond the last mesh used on this map.
 function gridSize(width, height) {
@@ -15,8 +17,7 @@ export function createMapReader(fetcher = fetch) {
   async function read(url, decode) {
     try {
       const response = await fetcher(url, {
-        // Include queue time on rate-limited hosts as well as the map download.
-        signal: AbortSignal.timeout(90000), cache: failed.has(url) ? "reload" : "default",
+        signal: assetDeadline(90000), cache: failed.has(url) ? "reload" : "default",
       });
       if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`);
       const data = await decode(response);
@@ -121,7 +122,7 @@ export async function requireSheets(scene, ids, fetcher = fetch) {
   for (const id of unique) {
     const sheet = scene.sheetInfo(id);
     if (!sheet?.url || sheet.loaded || !failedSheets.has(sheet)) continue;
-    const response = await fetcher(sheet.url, { cache: "reload", signal: AbortSignal.timeout(30000) });
+    const response = await fetcher(sheet.url, { cache: "reload", signal: assetDeadline(30000) });
     if (!response.ok) throw Error(`${sheet.url}: HTTP ${response.status}`);
     await response.arrayBuffer();
   }

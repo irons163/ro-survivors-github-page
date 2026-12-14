@@ -8,7 +8,7 @@ const source=(await readFile(new URL("../qa-pages/network-only-sw.js",import.met
   .replaceAll("__QA_COLLISION_HASH__", createHash("sha256").update("valid").digest("hex"))
   .replaceAll("__QA_NORMAL_ASSETS__","ro-assets-test").replaceAll("__QA_NORMAL_SHELL__","ro-shell-test");
 const scope="https://qa.test/game/qa/",asset=name=>new Request(`https://qa.test/game/assets/${name}`);
-function worker(fetcher,packs={}){
+function worker(fetcher,packs={},signals=AbortSignal){
   const handlers={},stores=new Map(),messages=[];let offset=0;
   const caches={
     async open(name){if(!stores.has(name))stores.set(name,new Map());return {
@@ -23,7 +23,7 @@ function worker(fetcher,packs={}){
     {url:scope,postMessage:message=>messages.push(message)},
     {url:"https://qa.test/game/",postMessage:()=>assert.fail("normal page received QA message")},
   ]},addEventListener:(type,handler)=>{handlers[type]=handler;}};
-  vm.runInNewContext(source.replaceAll("__QA_ASSET_PACKS__",JSON.stringify(packs)),{self,caches,fetch:fetcher,URL,Request,Response,Date:Clock,setTimeout,clearTimeout,Map,Promise,atob,Uint8Array,crypto});
+  vm.runInNewContext(source.replaceAll("__QA_ASSET_PACKS__",JSON.stringify(packs)),{self,caches,fetch:fetcher,URL,Request,Response,AbortSignal:signals,Date:Clock,setTimeout,clearTimeout,Map,Promise,atob,Uint8Array,crypto});
   return {stores,caches,messages,advance:ms=>{offset+=ms;},
     request(req){let result;handlers.fetch({request:req,respondWith:promise=>{result=promise;}});return result;},
     activate(){let result;handlers.activate({waitUntil:promise=>{result=promise;}});return result;},
@@ -194,4 +194,26 @@ test("the first QA icons do not download the entire catalogue", async()=>{
   },{icons:{"sm_bash.png":"entry.json",default:"all.json"}});
   assert.equal(await (await w.request(asset("icons/sm_bash.png"))).text(),"a");
   assert.deepEqual(requests,[scope+"entry.json"]);
+});
+
+test("geometry takes the next dispatch slot, with no download timeout spent in the QA queue", async () => {
+  const order=[], deadlines=[];
+  const w = worker(async (request, opts)=>{
+    order.push(new URL(request.url).pathname);
+    assert.equal(opts.signal,deadlines.at(-1));
+    return new Response("ok");
+  }, {}, { timeout(ms) {
+    assert.equal(ms,90000);
+    const signal = new AbortController().signal;
+    deadlines.push(signal);
+    return signal;
+  }});
+  await w.request(asset("cards/1.png"));
+  const slow = w.request(asset("packs/entry-prontera_plaza-test.bin"));
+  await new Promise(resolve=>setImmediate(resolve));
+  const model = w.request(asset("maps/prontera_plaza/models.bin"));
+  assert.equal(deadlines.length,1);
+  await Promise.all([slow, model]);
+  assert.equal(deadlines.length,3);
+  assert.equal(order[1],"/game/assets/maps/prontera_plaza/models.bin");
 });

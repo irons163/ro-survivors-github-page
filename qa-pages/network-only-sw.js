@@ -27,7 +27,14 @@ function drain() {
   const { request, resolve, reject } = queue.shift();
   if (coolingUntil > Date.now()) { resolve(limitedResponse()); drain(); return; }
   active++; nextStart = Date.now() + 125; // At most 8 starts/second, 4 concurrent.
-  fetch(request).then(async response => {
+  const stream = request.destination === "audio" || request.headers.has("range");
+  const path = new URL(request.url).pathname;
+  const timed = !stream && (path === collisionPath || path.startsWith(root.pathname + "assets/") ||
+    path.startsWith(scope.pathname + "asset-pack-") || path.startsWith(scope.pathname + "map-"));
+  const deadline = timed ? AbortSignal.timeout?.(90000) : undefined;
+  const signal = deadline && AbortSignal.any && request.signal
+    ? AbortSignal.any([request.signal, deadline]) : deadline;
+  fetch(request, signal ? { signal } : undefined).then(async response => {
     if (response.status === 429) {
       const value = response.headers.get("Retry-After");
       const seconds = value && /^\d+$/.test(value) ? Number(value) * 1000 : Date.parse(value ?? "") - Date.now();
@@ -35,7 +42,7 @@ function drain() {
       for (const client of await self.clients.matchAll({ type: "window" }).catch(() => [])) {
         if (client.url.startsWith(scope.href)) client.postMessage({ type: "qa-rate-limited", retryAt: coolingUntil });
       }
-    } else if (response.body && request.destination !== "audio" && !request.headers.has("range")) {
+    } else if (response.body && !stream) {
       await response.clone().arrayBuffer(); // Keep a slot until the body arrives.
     }
     return response;
@@ -47,7 +54,7 @@ function network(request) {
   // Queue limits and 429 cooldown apply to every request. Don't let cosmetic
   // requests in a stage picker time out the map, its index, or the WASM.
   const priority = path === collisionPath || /\/game-[0-9a-f]{16}\.js$/.test(path) ? 0 :
-    /\/(?:map|models|manifest|startup-packs)\.json$|\/packs\/startup-/.test(path) ? 1 : 2;
+    /\/(?:map|models|manifest|startup-packs)\.json$|\/maps\/[^/]+\/[^/]+\.bin$|\/packs\/startup-/.test(path) ? 1 : 2;
   return new Promise((resolve, reject) => {
     const task = { request, resolve, reject, priority };
     const i = queue.findIndex(next => next.priority > priority);

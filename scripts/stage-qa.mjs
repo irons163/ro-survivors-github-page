@@ -27,7 +27,7 @@ export async function buildQaPages({ gameRoot, output, repository, testHook = ""
   const compiled = await build({
     entryPoints: [bundle],
     bundle: true, write: false, format: "esm", target: "es2022", minify: true, charset: "utf8", treeShaking: false,
-    define: { "navigator.serviceWorker": "globalThis.__RO_QA_WORKER__" },
+    define: { "navigator.serviceWorker": "globalThis.__RO_QA_WORKER__", "import.meta.queuedAssetDownloads": "true" },
     plugins: [{ name: "qa-contained-module-graph", setup(builder) {
       builder.onLoad({ filter: /\.[cm]?js$/ }, async args => {
         const relative = path.relative(gameRoot, args.path).split(path.sep).join("/");

@@ -114,3 +114,22 @@ test("a portrait decode failure falls back to the original frame and scale", asy
   assert.deepEqual(result,{rect:frame,scale:2});
   assert.deepEqual(requests,["bad","sprite.png"]);
 });
+
+test("only three scene chunks can run at once, and each gets a fresh download deadline", async () => {
+  let active = 0, peak = 0;
+  const signals = new Set();
+  const media = createEntryMedia(index.media,base,async (url, options) => {
+    active++;
+    peak = Math.max(active,peak);
+    signals.add(options.signal);
+    await new Promise(resolve=>setTimeout(resolve,5));
+    active--;
+    return new Response("not available",{status:503});
+  });
+  const texture = media.textures("prontera_plaza");
+  const packs = index.media.maps.prontera_plaza;
+  const values = await Promise.all(packs.map(pack=>texture(pack.keys[0])));
+  assert.equal(peak,3);
+  assert.equal(signals.size,packs.length);
+  assert.ok(values.every(value=>value===null));
+});
