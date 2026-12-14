@@ -43,6 +43,7 @@ export class GameAudio {
   channels = new Map();
   voices = new Map();
   bgmEl = null;
+  pendingTrack = null;
   hiddenMute = false;
   urlMute = false;
   hush = false;
@@ -75,6 +76,9 @@ export class GameAudio {
       const level = this.silent() ? 0 : Math.min(1, volume.music * settings.music * settings.master);
       this.bgmEl.volume = level;
       this.bgmEl.muted = level <= 0;
+    }
+    if (this.pendingTrack && this.ctx && !this.silent() && settings.master > 0 && settings.music > 0) {
+      this.music(this.pendingTrack);
     }
   }
 
@@ -182,12 +186,24 @@ export class GameAudio {
   music(id) {
     const url = this.assets.bgm.get(id);
     if (!url) return;
+    this.pendingTrack = null;
     if (this.bgmEl?.dataset.id === id) {
-      if (this.bgmEl.paused) this.bgmEl.play().catch(() => {});
+      if (this.bgmEl.paused && !this.silent()) this.bgmEl.play().catch(() => {});
       return;
     }
-    this.bgmEl?.pause();
-    const audio = new Audio(url);
+    if (this.bgmEl) {
+      this.bgmEl.pause();
+      this.bgmEl.removeAttribute("src");
+      this.bgmEl.load(); // Abort the previous track's remaining network transfer.
+      this.bgmEl = null;
+    }
+    if (!this.ctx || this.silent() || this.settings.music <= 0 || this.settings.master <= 0) {
+      this.pendingTrack = id;
+      return;
+    }
+    const audio = new Audio();
+    audio.preload = "none";
+    audio.src = url;
     audio.dataset.id = id;
     audio.loop = true;
     this.bgmEl = audio;

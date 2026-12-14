@@ -35,7 +35,7 @@ function drain() {
       for (const client of await self.clients.matchAll({ type: "window" }).catch(() => [])) {
         if (client.url.startsWith(scope.href)) client.postMessage({ type: "qa-rate-limited", retryAt: coolingUntil });
       }
-    } else if (response.body) {
+    } else if (response.body && request.destination !== "audio" && !request.headers.has("range")) {
       await response.clone().arrayBuffer(); // Keep a slot until the body arrives.
     }
     return response;
@@ -43,7 +43,18 @@ function drain() {
   drain();
 }
 function network(request) {
-  return new Promise((resolve, reject) => { queue.push({ request, resolve, reject }); drain(); });
+  const path = new URL(request.url).pathname;
+  // Queue limits and 429 cooldown apply to every request. Don't let cosmetic
+  // requests in a stage picker time out the map, its index, or the WASM.
+  const priority = path === collisionPath || /\/game-[0-9a-f]{16}\.js$/.test(path) ? 0 :
+    /\/(?:map|models|manifest|startup-packs)\.json$|\/packs\/startup-/.test(path) ? 1 : 2;
+  return new Promise((resolve, reject) => {
+    const task = { request, resolve, reject, priority };
+    const i = queue.findIndex(next => next.priority > priority);
+    if (i === -1) queue.push(task);
+    else queue.splice(i, 0, task);
+    drain();
+  });
 }
 async function read(cacheName, request) {
   try { return await caches.match(request, { cacheName, ignoreVary: true }); } catch { return undefined; }
@@ -58,7 +69,8 @@ async function validCollision(response) {
 async function packedAsset(relative) {
   const slash = relative.indexOf("/"), group = relative.slice(0, slash), file = relative.slice(slash + 1);
   if (slash < 0 || !Object.hasOwn(PACKS, group)) return undefined;
-  const packName = group === "maps" ? PACKS.maps[file] : PACKS[group];
+  const catalog = PACKS[group];
+  const packName = typeof catalog === "string" ? catalog : catalog[file] ?? catalog.default;
   if (typeof packName !== "string") return undefined;
   let pending = packLoads.get(packName);
   if (!pending) {
@@ -75,8 +87,8 @@ async function packedAsset(relative) {
   }
   let pack;
   try { pack = await pending; }
-  catch (error) { if (group === "maps") return undefined; throw error; }
-  if (pack.error) return group === "maps" && pack.error.status !== 429 ? undefined : pack.error.clone();
+  catch (error) { if (group === "maps" || group === "sprites" || group === "parts") return undefined; throw error; }
+  if (pack.error) return pack.error.status === 429 ? pack.error.clone() : undefined;
   if (!Object.hasOwn(pack.data, file)) return undefined;
   const entry = pack.data[file], bytes = Uint8Array.from(atob(entry.body), char => char.charCodeAt(0));
   return new Response(bytes, { headers: { "Content-Type": entry.type } });
@@ -129,6 +141,11 @@ self.addEventListener("activate", event => event.waitUntil((async () => {
 self.addEventListener("message", event => {
   if (event.data?.type !== "qa-warm-entry" || !event.source?.url?.startsWith(scope.href)) return;
   if (coolingUntil > Date.now()) event.source.postMessage({ type: "qa-rate-limited", retryAt: coolingUntil });
+  // Start title assets with the QA bundle, after the isolated worker owns
+  // this tab. A game request arriving mid-transfer shares the same promise.
+  const warm = ["manifest.json", "startup-packs.json", ...(PACKS.title ?? [])];
+  event.waitUntil(Promise.allSettled(warm.map(path => shared(new Request(new URL("assets/" + path, root),
+    { cache: path.endsWith(".json") ? "no-cache" : "default" })))));
   event.waitUntil((async () => {
     const request = new Request(scope.href, { cache: "no-cache" });
     if (await read(shellName, request)) return;
@@ -136,13 +153,23 @@ self.addEventListener("message", event => {
     if (response.status === 200) await (await caches.open(shellName)).put(request, response);
   })().catch(() => {}));
 });
-self.addEventListener("fetch", event => {
-  const request = event.request;
+function shared(request) {
   const key = `${request.method}:${request.cache}:${request.url}:${request.headers.get("range") ?? ""}`;
   let pending = inflight.get(key);
   if (!pending) {
     pending = load(request).finally(() => inflight.delete(key));
     inflight.set(key, pending);
   }
-  event.respondWith(pending.then(response => response.clone()));
+  return pending;
+}
+self.addEventListener("fetch", event => {
+  const request = event.request;
+  // Streaming media must reach the player at headers, so a scene switch can
+  // cancel the previous track. Don't buffer or clone range responses.
+  if (request.method === "GET" && (request.destination === "audio" || request.headers.has("range"))
+      && new URL(request.url).origin === scope.origin) {
+    event.respondWith(network(request));
+    return;
+  }
+  event.respondWith(shared(request).then(response => response.clone()));
 });

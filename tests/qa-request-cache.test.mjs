@@ -156,3 +156,42 @@ test("a limited document request can use the cached QA entry instead of a rate-l
   assert.equal(response.status,200);assert.equal(await response.text(),"QA entry");
   assert.equal(w.messages.length,1);
 });
+
+test("QA lets audio stream immediately without copying a whole range response into memory", async () => {
+  let finish;
+  const stream = new ReadableStream({start(controller) { finish = () => controller.close(); }});
+  const w = worker(async () => new Response(stream, {status:206}));
+  const request = new Request(asset("bgm/field.mp3"), {headers:{Range:"bytes=0-"}});
+  let timer;
+  try {
+    const response = await Promise.race([w.request(request),new Promise((_,reject)=>{
+      timer = setTimeout(()=>reject(Error("audio waited for the entire file")),800);
+    })]);
+    assert.equal(response.status,206);
+    assert.equal(response.body,stream);
+    assert.equal(w.stores.size,0);
+  } finally { clearTimeout(timer); finish(); }
+});
+
+test("QA dispatches queued WASM and battle packs before pending cosmetic requests", async()=>{
+  const order = [];
+  const w=worker(async r=>{order.push(new URL(r.url).pathname);return new Response("valid")});
+  // Start one transfer to enter the 125 ms gap between network starts.
+  await w.request(asset("cards/1.png"));
+  const pending=[w.request(asset("cards/2.png")),w.request(asset("cards/3.png"))];
+  await new Promise(resolve=>setImmediate(resolve));
+  pending.push(w.request(asset("packs/startup-abcd.bin")),w.request(new Request("https://qa.test/game/build/collision.wasm")));
+  await Promise.all(pending);
+  assert.deepEqual(order.slice(1,3),["/game/build/collision.wasm","/game/assets/packs/startup-abcd.bin"]);
+  assert.equal(order.length,5);
+});
+
+test("the first QA icons do not download the entire catalogue", async()=>{
+  const requests=[];
+  const w=worker(async request=>{
+    requests.push(request.url);
+    return Response.json({"sm_bash.png":{type:"image/png",body:"YQ=="}});
+  },{icons:{"sm_bash.png":"entry.json",default:"all.json"}});
+  assert.equal(await (await w.request(asset("icons/sm_bash.png"))).text(),"a");
+  assert.deepEqual(requests,[scope+"entry.json"]);
+});

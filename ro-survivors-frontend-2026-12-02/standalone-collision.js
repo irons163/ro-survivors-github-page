@@ -9,7 +9,9 @@ export function createCollisionLoader(fetcher = (...args) => fetch(...args)) {
   async function load() {
     if (typeof WebAssembly === "undefined") return null;
     try {
-      const response = await fetcher(wasmUrl, { signal: AbortSignal.timeout(10000) });
+      // May queue behind assets on a cold connection. Combat already runs
+      // on JS, so allow the module to arrive during a long first load.
+      const response = await fetcher(wasmUrl, { signal: AbortSignal.timeout(90000) });
       if (!response.ok) return null;
       // Works on static hosts which serve .wasm as application/octet-stream.
       compiled = await WebAssembly.compile(await response.arrayBuffer());

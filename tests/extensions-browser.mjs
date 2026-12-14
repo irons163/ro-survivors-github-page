@@ -31,6 +31,25 @@ export async function verifyExtensions(browser, url, index) {
   const main = await readFile(new URL("build/main-B5fPZH1M.js", game), "utf8");
   await page.route("**/build/main-B5fPZH1M.js", route => route.fulfill({ contentType: "text/javascript", body: main + `
     window.extensionTest = {
+      async portrait(id) {
+        const img = new Image();
+        img.src = Tt(id);
+        document.body.append(img);
+        await new Promise((resolve, reject) => {
+          const timeout = setTimeout(() => reject(Error("portrait unavailable")), 10000);
+          const ready = () => {
+            if (!img.src.startsWith("data:image/png")) return;
+            clearTimeout(timeout);
+            resolve();
+          };
+          img.onload = ready;
+          ready();
+        });
+        await img.decode();
+        img.remove();
+        const sheet = re.sheetInfo(id), frame = sheet.action("idle").dirs[0][0].frame;
+        return [img.naturalWidth, img.naturalHeight, frame.width, frame.height];
+      },
       create() {
         Es.ticker.stop(); Gt.hide();
         const hero = { ...OI("swordsman"), name: "Mod", id: "mod-test", slot: 0, job: "swordsman",
@@ -58,6 +77,11 @@ export async function verifyExtensions(browser, url, index) {
     await page.waitForFunction(() => window.extensionTest && document.getElementById("sp-play")?.disabled === false);
     await page.evaluate(() => window.extensionTest.create());
     await page.waitForFunction(() => historyOfScenes.some(name => name.startsWith("town:")));
+    const [width,height,frameWidth,frameHeight] = await page.evaluate(() => extensionTest.portrait("eddga"));
+    assert.deepEqual([width,height],[frameWidth,frameHeight]);
+    assert.ok(!requests.some(path=>path.endsWith("/sprites/eddga.png")), "a picker portrait must not load the animation sheet");
+    assert.equal(requests.filter(path=>path.endsWith(index.media.portraits.file)).length, 1);
+    assert.ok(!requests.some(path=>path.includes("/maps/prontera_plaza/models/")), "bundled textures should decode without original requests");
     const battleRequests = () => requests.filter(path => index.battle.packs.some(pack => path.endsWith(pack.file)));
     assert.deepEqual(battleRequests(), []);
     for (let run = 0; run < 2; run++) {

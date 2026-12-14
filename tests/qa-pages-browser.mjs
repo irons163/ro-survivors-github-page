@@ -37,6 +37,7 @@ try{
   const productionGame=await readFile(path.join(output,"qa",produced.find(name=>name.startsWith("game-"))),"utf8");
   assert.match(productionGame,/__RO_QA__/);
   assert.doesNotMatch(productionGame,/__qaPagesVerify/);
+  assert.doesNotMatch(productionGame,/\.\/browserAll-[\w-]+\.js/, "QA must not preload bundled renderers separately");
   const prefix="/ro-survivors-github-page/";
   server=createServer(async(req,res)=>{
     try{
@@ -107,6 +108,14 @@ try{
       assert.equal(requests.get(prefix+file) ?? 0, 0, "QA reads small textures from the shared pack");
     }
     assert.ok([...requests.keys()].some(name=>name.startsWith(prefix+"qa/map-prontera_plaza-")));
+    const parts = ["body_swordsman_m.json","body_swordsman_m.png","body_swordsman_m.pal.png"];
+    const partLengths = await page.evaluate(async files=>Promise.all(files.map(async file=>
+      (await (await fetch("assets/parts/"+file)).arrayBuffer()).byteLength)), parts);
+    for(const [i,file] of parts.entries()) {
+      assert.equal(partLengths[i],(await stat(path.join(gameRoot,"assets/parts",file))).size);
+      assert.equal(requests.get(prefix+"assets/parts/"+file) ?? 0,0);
+    }
+    assert.equal([...requests.keys()].filter(name=>name.startsWith(prefix+"qa/asset-pack-parts-")).length,1);
     const beforeReload=assets();
     await page.reload({waitUntil:"domcontentloaded"});
     await page.waitForFunction(()=>window.__RO_QA__?.attached&&!document.querySelector("#sp-play").disabled,undefined,{timeout:120000});
@@ -208,7 +217,10 @@ try{
   assert.equal(await qa.evaluate(()=>window.__qaPagesVerify.character("normal-qa-boundary-character")),undefined);
   const prefetch = await qa.evaluate(()=>window.__qaPagesVerify.mapFiles("prt_fild08"));
   assert.ok(prefetch.length > 0);
-  assert.ok(prefetch.every(file=>file.startsWith(url+"assets/maps/prt_fild08/")));
+  assert.ok(prefetch.every(file=>file.startsWith(url+"assets/maps/prt_fild08/") ||
+    file.startsWith(url+"assets/packs/entry-prt_fild08-")));
+  assert.ok(prefetch.some(file=>file.includes("/packs/entry-prt_fild08-")));
+  assert.ok(!prefetch.some(file=>file.endsWith("/models/t0.png")));
   assert.equal(requests.get(prefix+"qa/assets/maps/prt_fild08/map.json") ?? 0, 0);
   const history = (page, content) => page.evaluate(async value => {
     const {saveHistory} = await import(new URL("save-history.js", document.baseURI).href);

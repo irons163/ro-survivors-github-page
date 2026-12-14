@@ -60,12 +60,21 @@ export function createMapReader(fetcher = fetch) {
     return { ...info, textures, waterTextures, themeWater: info.themeWater && Object.fromEntries(themes), data: new Float32Array(data) };
   }
 
-  return async function readMap(name, path, loadTexture, loadAmbient = true) {
+  return async function readMap(name, path, loadTexture, loadAmbient = true, media = null) {
     const map = await json(path);
     const folder = path.slice(0, path.lastIndexOf("/") + 1);
     const urls = [];
-    const texture = file => {
+    const packed = media?.textures(name);
+    const texture = async file => {
       const url = folder + file;
+      const compact = packed && await packed(file);
+      if (compact) {
+        try {
+          const result = await loadTexture(compact);
+          urls.push(compact);
+          return result;
+        } catch { /* Unsupported codecs fall back independently. */ }
+      }
       urls.push(url);
       return loadTexture(url);
     };

@@ -21,6 +21,358 @@
     "gef_fild08",
     "gef_fild09_sur"
   ],
+  "media": {
+    "portraits": {
+      "file": "packs/entry-faces-d5701bbfa69e5c2b.bin",
+      "sha256": "d5701bbfa69e5c2bfdb0a511f3de185da92ced7e274ca0586ce65ffb038b08b5",
+      "keys": [
+        "mastering",
+        "golden_thief_bug",
+        "drake",
+        "kraken",
+        "eddga",
+        "moonlight",
+        "high_orc",
+        "kobold_leader",
+        "goblin_king",
+        "osiris",
+        "orc_hero",
+        "baphomet",
+        "dark_lord",
+        "doppelganger",
+        "timeholder",
+        "eclipse",
+        "toad",
+        "dragon_fly",
+        "vocal",
+        "lunatic",
+        "fabre",
+        "drops",
+        "picky",
+        "roda_frog",
+        "condor",
+        "savage_babe",
+        "creamy",
+        "hornet",
+        "mandragora",
+        "baby_desert_wolf",
+        "rocker",
+        "poring"
+      ]
+    },
+    "maps": {
+      "prontera_plaza": [
+        {
+          "file": "packs/entry-prontera_plaza-2dc248a3d09875e9.bin",
+          "sha256": "2dc248a3d09875e9db57d98af967fceb4525af71c493a677c94815773ec23a58",
+          "keys": [
+            "atlas.png"
+          ]
+        },
+        {
+          "file": "packs/entry-prontera_plaza-5f7d08b35bd1758f.bin",
+          "sha256": "5f7d08b35bd1758fd538a731ea7ddbbcf1ebf947d4ca7398adb37bc04da17e8f",
+          "keys": [
+            "light.png",
+            "shadow.png",
+            "models/t0.png",
+            "models/t1.png",
+            "models/t2.png",
+            "models/t3.png",
+            "models/t4.png",
+            "models/t5.png",
+            "models/t6.png",
+            "models/t7.png",
+            "models/t8.png",
+            "models/t9.png",
+            "models/t10.png",
+            "models/t11.png",
+            "models/t12.png",
+            "models/t13.png",
+            "models/t14.png"
+          ]
+        },
+        {
+          "file": "packs/entry-prontera_plaza-2dc5de7c482d91a5.bin",
+          "sha256": "2dc5de7c482d91a5bedc84dacd310f3b720cce7165c7ce2436585caa911011f9",
+          "keys": [
+            "models/t15.png",
+            "models/t16.png",
+            "models/t17.png",
+            "models/t18.png",
+            "models/t19.png",
+            "models/t20.png",
+            "models/t21.png",
+            "models/t22.png",
+            "models/t23.png",
+            "models/t24.png",
+            "models/t25.png",
+            "models/t26.png"
+          ]
+        },
+        {
+          "file": "packs/entry-prontera_plaza-13b5e74724f8caf4.bin",
+          "sha256": "13b5e74724f8caf4681e17ded964b9ee97988167eb8e4ccb3feda335d38245e5",
+          "keys": [
+            "models/t27.png",
+            "models/t28.png",
+            "models/t29.png",
+            "models/t30.png",
+            "models/t31.png",
+            "models/t32.png",
+            "models/t33.png",
+            "models/t34.png",
+            "models/t35.png",
+            "models/t36.png",
+            "models/t37.png",
+            "models/t38.png",
+            "models/t39.png"
+          ]
+        },
+        {
+          "file": "packs/entry-prontera_plaza-446243f630d173f0.bin",
+          "sha256": "446243f630d173f05df6f4f3067ba1e23e2eefb6e4250c50fa7fec5e39c7d930",
+          "keys": [
+            "models/t40.png",
+            "models/t41.png",
+            "models/t42.png",
+            "models/t43.png",
+            "models/t44.png",
+            "models/t45.png",
+            "models/t46.png",
+            "models/t47.png",
+            "models/t48.png",
+            "models/t49.png",
+            "models/t50.png"
+          ]
+        },
+        {
+          "file": "packs/entry-prontera_plaza-f5506347afe14aa2.bin",
+          "sha256": "f5506347afe14aa2a9f2306b07d11d7bf7847c0640465432e875822a7bb15d07",
+          "keys": [
+            "models/t51.png",
+            "models/t52.png",
+            "models/t53.png",
+            "models/t54.png",
+            "models/t55.png",
+            "models/t56.png",
+            "models/t57.png",
+            "models/t58.png",
+            "models/t59.png"
+          ]
+        },
+        {
+          "file": "packs/entry-prontera_plaza-466ebd7a29de5fcb.bin",
+          "sha256": "466ebd7a29de5fcb6a82564ce25c8adc9212b24d60b7d8388734a58f43e77be8",
+          "keys": [
+            "models/t60.png",
+            "models/t61.png",
+            "models/t62.png",
+            "models/t63.png",
+            "models/t64.png",
+            "models/t65.png",
+            "models/t66.png",
+            "models/t67.png",
+            "models/t68.png",
+            "models/t69.png",
+            "models/t70.png",
+            "models/t71.png",
+            "models/t72.png",
+            "models/t73.png",
+            "models/t74.png",
+            "models/t75.png",
+            "models/t76.png",
+            "models/t77.png",
+            "models/t78.png",
+            "models/t79.png",
+            "models/t80.png",
+            "models/t81.png",
+            "models/t82.png",
+            "models/t83.png",
+            "models/t84.png",
+            "models/t85.png"
+          ]
+        },
+        {
+          "file": "packs/entry-prontera_plaza-99c48a2fcbc126d0.bin",
+          "sha256": "99c48a2fcbc126d0cf140076a6d55b39fbe505ae5b68c7cee7d0d93638d3bd47",
+          "keys": [
+            "models/t86.png",
+            "models/t87.png",
+            "models/t88.png",
+            "models/t89.png",
+            "models/t90.png",
+            "models/t91.png",
+            "models/t92.png",
+            "models/t93.png",
+            "models/t94.png",
+            "models/t95.png",
+            "models/t96.png",
+            "models/t97.png",
+            "models/t98.png",
+            "models/t99.png",
+            "models/t100.png",
+            "models/t101.png",
+            "models/t102.png",
+            "water/w0.jpg",
+            "water/w1.jpg",
+            "water/w2.jpg",
+            "water/w3.jpg",
+            "water/w4.jpg",
+            "water/w5.jpg"
+          ]
+        },
+        {
+          "file": "packs/entry-prontera_plaza-9b9ed5bf407510e8.bin",
+          "sha256": "9b9ed5bf407510e8aa79b5e22ed2e472453af839694e315c656bf1eb5611b07a",
+          "keys": [
+            "water/w6.jpg",
+            "water/w7.jpg",
+            "water/w8.jpg",
+            "water/w9.jpg",
+            "water/w10.jpg",
+            "water/w11.jpg",
+            "water/w12.jpg",
+            "water/w13.jpg",
+            "water/w14.jpg",
+            "water/w15.jpg",
+            "water/w16.jpg",
+            "water/w17.jpg",
+            "water/w18.jpg",
+            "water/w19.jpg",
+            "water/w20.jpg",
+            "water/w21.jpg",
+            "water/w22.jpg"
+          ]
+        },
+        {
+          "file": "packs/entry-prontera_plaza-e01d9000599028df.bin",
+          "sha256": "e01d9000599028df71d031ea57e14ebc03e6125ad36080cf59af7e086cc32b9a",
+          "keys": [
+            "water/w23.jpg",
+            "water/w24.jpg",
+            "water/w25.jpg",
+            "water/w26.jpg",
+            "water/w27.jpg",
+            "water/w28.jpg",
+            "water/w29.jpg",
+            "water/w30.jpg",
+            "water/w31.jpg"
+          ]
+        }
+      ],
+      "prt_fild08": [
+        {
+          "file": "packs/entry-prt_fild08-e080fb1f35c27642.bin",
+          "sha256": "e080fb1f35c27642d83b42c58bae7bd61e90a5ad8e5fef76349f3ae4c588a02a",
+          "keys": [
+            "light.png",
+            "shadow.png",
+            "models/t0.png",
+            "models/t1.png",
+            "models/t2.png",
+            "models/t3.png",
+            "models/t4.png",
+            "models/t5.png",
+            "models/t6.png",
+            "models/t7.png",
+            "models/t8.png",
+            "models/t9.png",
+            "models/t10.png",
+            "models/t11.png",
+            "models/t12.png",
+            "models/t13.png",
+            "models/t14.png",
+            "models/t15.png",
+            "models/t16.png"
+          ]
+        },
+        {
+          "file": "packs/entry-prt_fild08-dd300c2f1a13b732.bin",
+          "sha256": "dd300c2f1a13b7326a11ae1df8f67f8b49be6ebde1583a1402acbf4ce661fa29",
+          "keys": [
+            "models/t17.png",
+            "models/t18.png",
+            "models/t19.png",
+            "models/t20.png",
+            "models/t21.png",
+            "models/t22.png",
+            "models/t23.png",
+            "models/t24.png",
+            "models/t25.png",
+            "models/t26.png",
+            "models/t27.png",
+            "models/t28.png",
+            "models/t29.png",
+            "models/t30.png",
+            "models/t31.png",
+            "models/t32.png",
+            "models/t33.png",
+            "models/t34.png",
+            "models/t35.png",
+            "models/t36.png",
+            "models/t37.png",
+            "models/t38.png",
+            "models/t39.png"
+          ]
+        },
+        {
+          "file": "packs/entry-prt_fild08-99395e36301524d2.bin",
+          "sha256": "99395e36301524d2dde983d36167aeb90fdaeb55241b3e09f3ea370530b88e6b",
+          "keys": [
+            "models/t40.png",
+            "models/t41.png",
+            "models/t42.png",
+            "models/t43.png",
+            "water/w0.jpg",
+            "water/w1.jpg",
+            "water/w2.jpg",
+            "water/w3.jpg",
+            "water/w4.jpg",
+            "water/w5.jpg",
+            "water/w6.jpg",
+            "water/w7.jpg",
+            "water/w8.jpg"
+          ]
+        },
+        {
+          "file": "packs/entry-prt_fild08-2d083a0e30c7542d.bin",
+          "sha256": "2d083a0e30c7542d19bc74f0cc91e8f94dfe006b1b15af734b077ed1aa35b434",
+          "keys": [
+            "water/w9.jpg",
+            "water/w10.jpg",
+            "water/w11.jpg",
+            "water/w12.jpg",
+            "water/w13.jpg",
+            "water/w14.jpg",
+            "water/w15.jpg",
+            "water/w16.jpg",
+            "water/w17.jpg",
+            "water/w18.jpg",
+            "water/w19.jpg",
+            "water/w20.jpg",
+            "water/w21.jpg"
+          ]
+        },
+        {
+          "file": "packs/entry-prt_fild08-a1518d0471d2eda8.bin",
+          "sha256": "a1518d0471d2eda8caca611246bb7836029107925940f8ebe00c55fcb3c155f9",
+          "keys": [
+            "water/w22.jpg",
+            "water/w23.jpg",
+            "water/w24.jpg",
+            "water/w25.jpg",
+            "water/w26.jpg",
+            "water/w27.jpg",
+            "water/w28.jpg",
+            "water/w29.jpg",
+            "water/w30.jpg",
+            "water/w31.jpg"
+          ]
+        }
+      ]
+    }
+  },
   "startup": {
     "entries": 336,
     "packs": [

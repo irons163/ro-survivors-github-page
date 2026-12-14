@@ -73,13 +73,16 @@ test('real scene loads all sheets first and shares a single retriable battle loa
   assert.equal(scene.itemTextures.size + scene.iconTextures.size + scene.strs.size + scene.fxTextures.size, 0);
 
   fail = true;
+  const warm = scene.warmBattle();
+  assert.equal(scene.warmBattle(), warm);
   await assert.rejects(load(), /decode failure/);
   fail = false;
   const retry = load();
   assert.equal(load(), retry);
   await retry;
   await load();
-  assert.equal(requests.length, 2 + index.startup.packs.length + 2 * index.battle.packs.length);
+  await scene.warmBattle();
+  assert.equal(requests.length, 2 + index.startup.packs.length + index.battle.packs.length);
   assert.deepEqual([...scene.iconTextures.keys()].sort(), [...battleIcons].sort());
   assert.equal(scene.itemTextures.size, Object.keys(scene.manifest.items).length);
   assert.equal(scene.strs.size, Object.keys(scene.manifest.str).length);

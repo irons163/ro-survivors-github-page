@@ -59,3 +59,33 @@ test("unlock downloads nothing, first hit plays once, mute and voice limits appl
   assert.equal(sources.length, 2);
   assert.deepEqual(calls, ["hit.wav", "other.wav"]);
 });
+
+test("music waits for unlock and volume, and switching songs cancels the old transfer", t => {
+  const events = [];
+  class Track {
+    dataset = {};
+    play() { events.push("play " + this.src); this.paused = false; return Promise.resolve(); }
+    pause() { events.push("pause " + this.src); this.paused = true; }
+    removeAttribute(name) { assert.equal(name, "src"); delete this.src; }
+    load() { assert.equal(this.src, undefined); events.push("cancel"); }
+  }
+  for (const [key, value] of Object.entries({ Audio: Track, window: new EventTarget(), document: new EventTarget() })) {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, key);
+    Object.defineProperty(globalThis, key, { configurable: true, value });
+    t.after(() => previous ? Object.defineProperty(globalThis, key, previous) : delete globalThis[key]);
+  }
+  const settings = { music: 1, master: 1, muted: false };
+  const audio = new GameAudio({bgm:new Map([["title","title.mp3"],["town","town.mp3"]])},settings,()=>{},()=>{});
+  audio.music("title");
+  assert.deepEqual(events, []);
+  audio.ctx = {};
+  settings.muted = true;
+  audio.applyVolumes();
+  assert.deepEqual(events, []);
+  settings.muted = false;
+  audio.applyVolumes();
+  audio.music("title");
+  audio.music("town");
+  assert.equal(audio.bgmEl.preload, "none");
+  assert.deepEqual(events, ["play title.mp3","pause title.mp3","cancel","play town.mp3"]);
+});

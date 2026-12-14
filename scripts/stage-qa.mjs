@@ -26,7 +26,7 @@ export async function buildQaPages({ gameRoot, output, repository, testHook = ""
   const patched = instrumentQaBundle(await readFile(bundle, "utf8")) + testHook;
   const compiled = await build({
     entryPoints: [bundle],
-    bundle: true, write: false, format: "esm", target: "es2022", minify: false, treeShaking: false,
+    bundle: true, write: false, format: "esm", target: "es2022", minify: true, charset: "utf8", treeShaking: false,
     define: { "navigator.serviceWorker": "globalThis.__RO_QA_WORKER__" },
     plugins: [{ name: "qa-contained-module-graph", setup(builder) {
       builder.onLoad({ filter: /\.[cm]?js$/ }, async args => {
@@ -35,7 +35,9 @@ export async function buildQaPages({ gameRoot, output, repository, testHook = ""
         let contents = args.path === bundle ? patched : await readFile(args.path, "utf8");
         // Renderers import back into main. Bundle the complete graph so a QA
         // renderer can never initialize the normal main as a second game.
-        if (args.path === bundle) contents = contents.replace(/^const __vite__mapDeps=.*$/m, "const __vite__mapDeps=()=>[];");
+        // Both engine chunks include preload lists. Every listed renderer
+        // is already inside this bundle, so fetching its source is redundant.
+        contents = contents.replace(/^const __vite__mapDeps=.*$/m, "const __vite__mapDeps=()=>[];");
         if (contents.includes("import.meta.url")) {
           const result = await transform(contents, { loader: "js", define: { "import.meta.url": "__qaModuleUrl" } });
           contents = `const __qaModuleUrl=new URL(${JSON.stringify(relative)},document.baseURI).href;\n` + result.code;
@@ -46,8 +48,14 @@ export async function buildQaPages({ gameRoot, output, repository, testHook = ""
   });
   const game = compiled.outputFiles[0].text;
   const gameName = `game-${hash(game)}.js`;
-  // These two tiny-image catalogs account for over two thousand startup URLs.
-  // Serve each catalog as one versioned QA pack, retaining original asset URLs.
+  // The character picker and first stage need a small subset of these two
+  // catalogs. Avoid downloading every item and skill just to draw that UI.
+  const early = {
+    icons: new Set(["sm_bash","mg_firebolt","ac_double","al_heal","tf_poison","mc_mammonite",
+      "tk_stormkick","nj_syuriken","gs_tripleaction","sm_magnum","kn_brandishspear","sm_shieldbash",
+      "sm_provoke","dc_scream","sm_endure","sm_recovery","zeny"].map(id => id + ".png")),
+    items: new Set([1101,501,2220,2116,5035,2257,2355,2250,2244,2424,2607,2245,2420,2247].map(id => id + ".png")),
+  };
   const packs = {}, packFiles = [];
   const types = { ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".svg": "image/svg+xml", ".json": "application/json" };
   for (const folder of ["icons", "items"]) {
@@ -58,8 +66,19 @@ export async function buildQaPages({ gameRoot, output, repository, testHook = ""
     for (const file of files) entries[path.relative(directory, file).split(path.sep).join("/")] = {
       type: types[path.extname(file)] ?? "application/octet-stream", body: (await readFile(file)).toString("base64"),
     };
-    const body = JSON.stringify(entries), name = `asset-pack-${folder}-${hash(body)}.json`;
-    packs[folder] = name; packFiles.push({ name, body });
+    const first = {};
+    for (const file of early[folder]) {
+      if (!Object.hasOwn(entries, file)) continue;
+      first[file] = entries[file];
+      delete entries[file];
+    }
+    const emit = group => {
+      const body = JSON.stringify(group), name = `asset-pack-${folder}-${hash(body)}.json`;
+      packFiles.push({name, body});
+      return name;
+    };
+    const initial = emit(first);
+    packs[folder] = { default: emit(entries), ...Object.fromEntries(Object.keys(first).map(file => [file, initial])) };
   }
   // Cold QA entry otherwise puts hundreds of separate texture requests
   // through the worker's rate limiter before the first battle can start.
@@ -90,6 +109,49 @@ export async function buildQaPages({ gameRoot, output, repository, testHook = ""
     flush();
   }
   packs.maps = images;
+  // A character part is always decoded from a descriptor, an image and a
+  // palette. Fetch the trio together without loading other classes or dyes.
+  const assetRoot = path.join(gameRoot, "assets");
+  const manifest = JSON.parse(await readFile(path.join(assetRoot, "manifest.json"), "utf8"));
+  async function packTogether(group, files) {
+    const entries = {};
+    for (const file of files) {
+      const bytes = await readFile(path.join(assetRoot, group, file));
+      entries[file] = { type: types[path.extname(file)], body: bytes.toString("base64") };
+    }
+    const body = JSON.stringify(entries), name = `asset-pack-${group}-${hash(body)}.json`;
+    packFiles.push({name,body});
+    const lookup = packs[group] ??= {};
+    for (const file of files) lookup[file] = name;
+  }
+  const parts = path.join(assetRoot, "parts");
+  const firstJobs = new Set(["swordsman","mage","archer","acolyte","thief","merchant","taekwon","ninja","gunslinger","priest"]);
+  for (const file of (await readdir(parts, {recursive:true})).sort()) {
+    if (!file.endsWith(".json")) continue;
+    const key = file.split(path.sep).join("/");
+    const job = /^(?:body_|equip\/(?:wpn|sh)_)([a-z]+)_[mf](?:_|\.)/.exec(key)?.[1];
+    if (!firstJobs.has(job) && !/^head_(?:1|4)_[mf]\.json$/.test(key)) continue;
+    const info = JSON.parse(await readFile(path.join(parts, file), "utf8"));
+    const members = [info.image,info.palette].filter(Boolean).map(name=>path.posix.join(path.posix.dirname(key),name));
+    if (members.length) await packTogether("parts", [key, ...members]);
+  }
+  // Group just the first expedition's combat atlases. Its menu portraits
+  // live in a separate, much smaller lossless pack.
+  for (const ids of [
+    ["fabre","drops","lunatic","picky","roda_frog","condor","savage_babe"],
+    ["creamy","hornet","mandragora","fx_mandragora_atk","baby_desert_wolf","rocker"],
+    ["eclipse","toad","dragon_fly","vocal","mastering"],
+    ["fx_angelwing","fx_angelfeather","fx_coin"],
+  ]) {
+    const files = await Promise.all(ids.map(async id=>{
+      const file = manifest.sprites[id];
+      const sheet = JSON.parse(await readFile(path.join(assetRoot,file),"utf8"));
+      return path.posix.relative("sprites", path.posix.join(path.posix.dirname(file),sheet.image));
+    }));
+    await packTogether("sprites", files);
+  }
+  const index = JSON.parse(await readFile(path.join(gameRoot, "assets/startup-packs.json"), "utf8"));
+  packs.title = index.startup.packs.map(pack => pack.file);
   // sw.js in git keeps placeholders; QA reuses the cache versions the published copy gets.
   normalWorker ??= renderWorker(gameRoot);
   const assets = normalWorker.match(/const ASSETS = '(ro-assets-[a-f0-9]+)'/)?.[1];
@@ -105,7 +167,7 @@ export async function buildQaPages({ gameRoot, output, repository, testHook = ""
   const runtimeName = `runtime-${hash(runtime)}.js`;
   const csp = "default-src 'self'; connect-src 'self' data:; script-src 'self' 'unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' data: blob:; worker-src 'self' blob:; form-action 'self'; object-src 'none'; base-uri 'self'";
   html = html.replace(modules[0][0], `<script type="module" src="./qa/${runtimeName}"></script>`)
-    .replace(/<link\b[^>]*(?:rel=["'](?:canonical|manifest|preconnect|modulepreload)["']|href=["']https?:)[^>]*>/g, "")
+    .replace(/<link\b[^>]*(?:rel=["'](?:canonical|manifest|preconnect|modulepreload|preload)["']|href=["']https?:)[^>]*>/g, "")
     .replace(/<meta\b[^>]*(?:property=["']og:|name=["'](?:description|twitter:))[^>]*>/g, "")
     .replace(/<title>[\s\S]*?<\/title>/, "<title>下游 QA · RO Survivors</title>")
     .replace("<head>", `<head>\n    <base href="../">\n    <meta http-equiv="Content-Security-Policy" content="${csp}">\n    <meta name="robots" content="noindex,nofollow">`);
