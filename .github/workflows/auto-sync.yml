@@ -1,8 +1,13 @@
 name: Auto Sync
 
+# Keep this file thin. GitHub refuses to let Auto Sync push workflow-file
+# changes into forks, so every edit here makes each fork owner press
+# Sync fork once. Put decisions in scripts/auto-sync.mjs instead.
+
 on:
   schedule:
-    - cron: '23 */6 * * *'
+    # Every 20 minutes, off the busy top of the hour.
+    - cron: '7,27,47 * * * *'
   workflow_dispatch:
 
 permissions: {}
@@ -13,44 +18,58 @@ concurrency:
 
 jobs:
   sync:
-    if: >-
-      github.event.repository.fork == true &&
-      (github.event_name == 'workflow_dispatch' ||
-       github.ref == format('refs/heads/{0}', github.event.repository.default_branch))
+    if: github.event.repository.fork == true
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: write
       actions: write
     env:
-      SYNC_BRANCH: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && 'published' || 'codex/published-validation' }}
+      GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Check out the fork
-        uses: actions/checkout@v6
-        with:
-          ref: ${{ github.sha }}
-          fetch-depth: 0
       - name: Set up Node.js
         uses: actions/setup-node@v6
         with:
           node-version: '24'
-      - name: Fast-forward from the published upstream release
+      # Only the scripts (well under 1 MB), not the ~190 MB game.
+      - name: Fetch the sync scripts
+        uses: actions/checkout@v6
+        with:
+          path: tools
+          persist-credentials: false
+          fetch-depth: 1
+          filter: blob:none
+          sparse-checkout: scripts
+      - name: Check for a new upstream release
+        id: plan
+        run: node tools/scripts/auto-sync.mjs plan
+      - name: Look for an earlier report of this blocked release
+        id: reported
+        if: steps.plan.outputs.lookup == 'true'
+        uses: actions/cache/restore@v6
+        with:
+          path: .auto-sync-blocked
+          key: ${{ steps.plan.outputs.marker }}
+          lookup-only: true
+      - name: Wait for the fork owner
+        if: steps.reported.outputs.cache-hit == 'true'
+        run: node tools/scripts/auto-sync.mjs waiting
+      - name: Check out the fork
+        if: steps.plan.outputs.download == 'true' && steps.reported.outputs.cache-hit != 'true'
+        uses: actions/checkout@v6
+        with:
+          path: fork
+          fetch-depth: 0
+      - name: Update from the upstream release
         id: sync
-        if: vars.RO_FORK_DEVELOPMENT != 'true'
-        run: node scripts/sync-published.mjs
-      - name: Fast-forward development fork main from upstream main
-        if: >-
-          vars.RO_FORK_DEVELOPMENT == 'true' &&
-          github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
-        env:
-          RO_FORK_DEVELOPMENT: ${{ vars.RO_FORK_DEVELOPMENT }}
-        run: node scripts/sync-fork-main.mjs
-      - name: Run the existing Pages deployment
-        if: >-
-          vars.RO_FORK_DEVELOPMENT != 'true' &&
-          (steps.sync.outputs.updated == 'true' ||
-           (github.event_name == 'workflow_dispatch' &&
-            github.ref == format('refs/heads/{0}', github.event.repository.default_branch)))
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref "$SYNC_BRANCH"
+        if: steps.plan.outputs.download == 'true' && steps.reported.outputs.cache-hit != 'true'
+        working-directory: fork
+        run: node ../tools/scripts/auto-sync.mjs sync
+      - name: Remember that the fork owner was told
+        if: failure() && steps.sync.outputs.save_marker == 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: .auto-sync-blocked
+          key: ${{ steps.plan.outputs.marker }}
+      - name: Run the Pages deployment when needed
+        run: node tools/scripts/auto-sync.mjs finish

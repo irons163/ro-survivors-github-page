@@ -44,7 +44,7 @@ try {
     contentType: "text/javascript", body: source.replace(cardRoll,"o&&(window.clockCardRoll??ge())<u&&") + `
       window.clockTest = { We, EG, Ff, PARTY_STAGES, d, OI, II, io, st, Zi, An, cl, hide:()=>Gt.hide(),
         world:()=>W, qi, Ae, YG, H, re, Ec, Zt, dg, wn, Rw, Pt, Lh, ig, yg, hl, K5,
-        cardName:jt, cardImage:Ca, socketCard:vb };
+        cardName:jt, cardImage:Ca, socketCard:vb, cardScore:Wl };
     `,
   }));
   await page.goto(url, { waitUntil: "domcontentloaded" });

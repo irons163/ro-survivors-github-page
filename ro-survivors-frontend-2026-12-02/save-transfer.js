@@ -1,4 +1,3 @@
-import {installCloudSave} from "./cloud-save.js";
 import {maxFileBytes} from "./save-code.js";
 import {showCopyCode, showPasteCode} from "./save-code-ui.js";
 import {saveHistory} from "./save-history.js";
@@ -296,40 +295,6 @@ export function installSaveTransfer({translate, dialog, describeCharacter, descr
     await update(false);
   }
 
-  function restoreCloudProgress(save, previous, offerBackup) {
-    if (backupUrl) URL.revokeObjectURL(backupUrl);
-    const file = prepareDownload(makeSave(previous), "backup");
-    backupUrl = file.url;
-    offerBackup(file.link);
-    download(file.link);
-    replaceProgress(localStorage, previous, save.data);
-  }
-
-  function summarize(save, {includeCharacters = true, overview} = {}) {
-    const characters = save.data[charactersKey];
-    const runs = characters.filter(character => save.data[runPrefix + character.id]).length;
-    const summary = document.createDocumentFragment();
-    const count = document.createElement("p");
-    const counts = [
-      [translate("Personajes", "Characters", "角色", "Personagens", "キャラクター"), characters.length],
-      [translate("Partidas en curso", "Suspended runs", "未完成的關卡", "Partidas em andamento", "中断中のプレイ"), runs],
-    ];
-    count.textContent = counts.map(([label, total]) => `${label} ${total}`).join(" · ");
-    summary.appendChild(count);
-    if (overview) summary.appendChild(overview);
-    if (includeCharacters && characters.length) {
-      const list = document.createElement("ul");
-      const sorted = [...characters].sort((left, right) => left.slot - right.slot);
-      for (const character of sorted) {
-        const row = document.createElement("li");
-        row.textContent = `${character.name} · ${describeCharacter(character)} · Lv ${character.level ?? 1}`;
-        list.appendChild(row);
-      }
-      summary.appendChild(list);
-    }
-    return summary;
-  }
-
   function showMessage(title, message, backup) {
     dialog(title, "", [{label: okay(), primary: true}]);
     const body = document.getElementById("npc-text");
@@ -396,6 +361,7 @@ export function installSaveTransfer({translate, dialog, describeCharacter, descr
 
   function preview(save, exporting, restoring = false) {
     const characters = save.data[charactersKey];
+    const runs = characters.filter(character => save.data[runPrefix + character.id]).length;
     const confirm = exporting ? {
       label: translate("Descargar JSON", "Download JSON", "下載 JSON", "Baixar JSON", "JSON をダウンロード"),
       primary: true,
@@ -427,6 +393,14 @@ export function installSaveTransfer({translate, dialog, describeCharacter, descr
     date.textContent = translate("Fecha del respaldo", "Save date", "存檔時間", "Data do save", "保存日時") +
       " · " + new Date(save.exportedAt).toLocaleString(document.documentElement.lang);
     body.appendChild(date);
+    const count = document.createElement("p");
+    const counts = [
+      [translate("Personajes", "Characters", "角色", "Personagens", "キャラクター"), characters.length],
+      [translate("Partidas en curso", "Suspended runs", "未完成的關卡", "Partidas em andamento", "中断中のプレイ"), runs],
+    ];
+    count.textContent = counts.map(([label, total]) => `${label} ${total}`).join(" · ");
+    body.appendChild(count);
+
     const sorted = [...characters].sort((left, right) => left.slot - right.slot);
     const account = save.data[accountKey];
     const inventory = account?.inventory ?? sorted.flatMap(character => character.inventory ?? []);
@@ -439,7 +413,7 @@ export function installSaveTransfer({translate, dialog, describeCharacter, descr
       [translate("Mascotas", "Pets", "寵物", "Pets", "ペット"), Object.keys(save.data[petsKey]?.pets ?? {}).length],
       [translate("Cosméticos", "Cosmetics", "外觀", "Cosméticos", "外見"), save.data[cosmeticsKey]?.owned?.length ?? 0],
     ].map(([label, total]) => `${label} ${total}`).join(" · ");
-    body.appendChild(summarize(save, {includeCharacters: !exporting, overview}));
+    body.appendChild(overview);
 
     if (exporting) {
       const entries = document.createElement("div");
@@ -466,6 +440,15 @@ export function installSaveTransfer({translate, dialog, describeCharacter, descr
       return;
     }
 
+    if (characters.length) {
+      const list = document.createElement("ul");
+      for (const character of sorted) {
+        const row = document.createElement("li");
+        row.textContent = `${character.name} · ${describeCharacter(character)} · Lv ${character.level ?? 1}`;
+        list.appendChild(row);
+      }
+      body.appendChild(list);
+    }
     const note = document.createElement("p");
     note.className = "save-warning";
     note.textContent = translate(
@@ -489,22 +472,6 @@ export function installSaveTransfer({translate, dialog, describeCharacter, descr
   updateLabels();
   window.addEventListener("ro-lang", updateLabels);
   actions.classList.remove("hidden");
-  void installCloudSave({
-    translate,
-    canManage: () => !writing && (isSelecting() || document.body.classList.contains("sp-on")
-      && !document.getElementById("splash").classList.contains("menu")),
-    readLocal: () => readProgress(localStorage),
-    snapshot: entries => {
-      const save = makeSave(entries);
-      return save.data[charactersKey].length || [...entries.keys()].some(key => key !== charactersKey) ? save : null;
-    },
-    validate: save => checkedSave(JSON.stringify(save)),
-    summarize,
-    restore: (save, previous, offerBackup) => {
-      restoreCloudProgress(save, previous, offerBackup);
-      refresh();
-    },
-  });
   const codeActions = document.getElementById("save-code-actions");
   codeActions.classList.remove("hidden");
   // The character selector also binds Enter to start the game.

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
@@ -5,7 +6,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import vm from "node:vm";
 import { prepareQaPages } from "../qa-pages/runtime.mjs";
-import { stagePages, buildQaPages } from "../scripts/stage-pages.mjs";
+import { stagePages, buildQaPages } from "../scripts/stage-qa.mjs";
 import { GAME_DIRECTORY, gameFingerprint, contentPlan } from "../scripts/game-content.mjs";
 
 const a="a".repeat(40),b="b".repeat(40);
@@ -21,7 +22,7 @@ test("QA runtime refuses upstream and normal entry paths before accessing storag
   }
 });
 test("only downstream QA publication fingerprints include the QA build inputs",()=>{
-  for(const file of ["qa-pages/runtime.mjs","qa-pages/network-only-sw.js","scripts/stage-pages.mjs","tests/qa/inject.mjs","package-lock.json"]){
+  for(const file of ["qa-pages/runtime.mjs","qa-pages/network-only-sw.js","scripts/stage-pages.mjs","scripts/stage-qa.mjs","scripts/qa-target.mjs","tests/qa/inject.mjs","package-lock.json"]){
     assert.equal(gameFingerprint([...normal,blob(file)]),gameFingerprint(normal));
     assert.notEqual(gameFingerprint([...normal,blob(file)],{includeQa:true}),gameFingerprint(normal,{includeQa:true}));
   }
@@ -69,7 +70,7 @@ test("ordinary publication copies only the normal game and never generates QA",a
     const worker=await readFile(path.join(output,"sw.js"),"utf8");
     assert.match(worker,/const SHELL = 'ro-shell-[0-9a-f]{12}';/);
     assert.match(worker,/const ASSETS = 'ro-assets-[0-9a-f]{12}';/);
-    assert.deepEqual(JSON.parse(Buffer.from(worker.match(/atob\('([^']+)'\)/)[1],"base64")),[["index.html",11]]);
+    assert.deepEqual(JSON.parse(Buffer.from(worker.match(/atob\('([^']+)'\)/)[1],"base64")),[["index.html",11,createHash("sha256").update("normal game").digest("hex")]]);
     assert.equal(await readFile(path.join(temp,GAME_DIRECTORY,"sw.js"),"utf8"),template);
   }finally{await rm(temp,{recursive:true,force:true});}
 });

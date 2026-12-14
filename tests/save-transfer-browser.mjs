@@ -22,7 +22,7 @@ try {
     server.once("error", reject);
   });
   browser = await chromium.launch({headless: true, args: ["--enable-unsafe-swiftshader"]});
-  const context = await browser.newContext({locale: "zh-TW", viewport: {width: 1200, height: 850}, serviceWorkers: "block"});
+  const context = await browser.newContext({locale: "zh-TW", viewport: {width: 1200, height: 850}, serviceWorkers: "block", reducedMotion: "reduce"});
   await context.addInitScript(() => {
     localStorage.setItem("ro-survivors:settings", JSON.stringify({lang:"zh-TW", muted:true}));
     // Keep all clipboard writes inside this isolated page.
@@ -31,8 +31,9 @@ try {
   page = await context.newPage();
   const errors = [];
   page.on("pageerror", e => errors.push(e.message));
-  page.setDefaultTimeout(10000);
   await page.route("**/*", route => route.request().url().startsWith(url) ? route.continue() : route.abort());
+  // The normal title only loads startup assets. Keep its real asset loader
+  // so save verification exercises the same paths as a new player.
   const main = await readFile(new URL("ro-survivors-frontend-2026-12-02/build/main-B5fPZH1M.js", root), "utf8");
   await page.route("**/build/main-B5fPZH1M.js", route => route.fulfill({contentType: "text/javascript", body: main + `
     window.makeSaveFixture = () => {

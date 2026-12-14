@@ -17,7 +17,7 @@ const native=vm.createContext({
 });
 vm.runInContext(`class FestivalWorld {
   ${extract("netKill(e){","netZenyDrop(")}
-  ${extract("monsterCardExp(enemy) {","reflectHighOrcHit(")}
+  ${extract("monsterCardExp() {","reflectHighOrcHit(")}
   ${extract("payKill(e){","replicaDeath(")}
   ${extract("replicaDeath(e){","damageMultiplier(")}
   ${extract("seasonBall(enemy){","\ndropPickup(e,t")}

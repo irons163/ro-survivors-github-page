@@ -2,14 +2,16 @@
 
 import argparse
 import errno
+import gzip
+import re
 import importlib.util
 import json
-from functools import partial
+from functools import lru_cache, partial
+from io import BytesIO
 from hashlib import sha256
 from http.client import HTTPConnection, HTTPException
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-import re
 import socket
 import sys
 from threading import Lock, Thread
@@ -45,23 +47,6 @@ def load_precache():
     return module
 
 
-def cloud_save_origin(root):
-    try:
-        config = json.loads((root / "cloud-save-config.json").read_text())
-        if not isinstance(config, dict) or not config.get("publishableKey"):
-            return None
-        url = urlsplit(config["supabaseUrl"])
-        if not re.fullmatch(r"(?:[a-zA-Z0-9.-]+|\[[0-9a-fA-F:]+\])(?::\d+)?", url.netloc):
-            return None
-        if url.query or url.fragment or url.port == 0:
-            return None
-        if url.scheme == "https" or url.scheme == "http" and url.hostname in ("localhost", "127.0.0.1", "::1"):
-            return f"{url.scheme}://{url.netloc}"
-    except (OSError, ValueError, KeyError, AttributeError, TypeError):
-        return None
-    return None
-
-
 class ServiceWorker:
     """sw.js with its cache versions filled in, regenerated only when a file it reads has changed."""
 
@@ -90,6 +75,13 @@ class OfflineServer(ThreadingHTTPServer):
             super().handle_error(request, client_address)
 
 
+@lru_cache(maxsize=32)
+def compressed_body(path, mtime_ns, size):
+    # mtime and length invalidate the cached representation after edits.
+    body = gzip.compress(path.read_bytes(), compresslevel=4, mtime=0)
+    return body, '"' + sha256(body).hexdigest() + '"'
+
+
 class OfflineHandler(SimpleHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
@@ -110,35 +102,46 @@ class OfflineHandler(SimpleHTTPRequestHandler):
         rooms_origin = getattr(self.server, "rooms_origin", None)
         if rooms_origin:
             policy = policy.replace("connect-src 'self'", f"connect-src 'self' {rooms_origin}", 1)
-        cloud_origin = getattr(self.server, "cloud_origin", None)
-        if cloud_origin:
-            policy = policy.replace("connect-src 'self'", f"connect-src 'self' {cloud_origin}", 1)
         party_url = getattr(self.server, "party_server_url", None)
         if party_url:
             parsed = urlsplit(party_url)
             origin = f"{parsed.scheme}://{parsed.netloc}"
             websocket = origin.replace("https://", "wss://", 1).replace("http://", "ws://", 1)
             policy = policy.replace("connect-src 'self'", f"connect-src 'self' {origin} {websocket}", 1)
-        guide_url = getattr(self.server, "guide_server_url", None)
-        if guide_url:
-            parsed = urlsplit(guide_url)
-            origin = f"{parsed.scheme}://{parsed.netloc}"
-            policy = policy.replace("connect-src 'self'", f"connect-src 'self' {origin}", 1)
         self.send_header("Content-Security-Policy", policy)
+        self.send_header("Vary", "Accept-Encoding")
         self.send_header("X-DNS-Prefetch-Control", "off")
         self.send_header("Referrer-Policy", "no-referrer")
         super().end_headers()
 
+    def send_head(self):
+        # Compress static text only. Binary packs are already compressed and
+        # dynamic endpoints have their own response headers in do_GET.
+        path = Path(self.translate_path(self.path))
+        if path.is_dir() and urlsplit(self.path).path.endswith("/"):
+            path /= "index.html"
+        if path.suffix in {".js", ".css", ".html", ".json"} and path.is_file():
+            info = path.stat()
+            accepts = self.headers.get("Accept-Encoding", "")
+            if (1024 <= info.st_size <= 4 * 1024 * 1024 and
+                    re.search(r"(?:^|,)\s*gzip\s*(?:,|$)", accepts, re.I)):
+                body, etag = compressed_body(path, info.st_mtime_ns, info.st_size)
+                if self.headers.get("If-None-Match") == etag:
+                    self.send_response(304)
+                    self.send_header("ETag", etag)
+                    self.end_headers()
+                    return None
+                self.send_response(200)
+                self.send_header("ETag", etag)
+                self.send_header("Content-Type", self.guess_type(str(path)))
+                self.send_header("Content-Encoding", "gzip")
+                self.send_header("Content-Length", str(len(body)))
+                self.send_header("Last-Modified", self.date_time_string(info.st_mtime))
+                self.end_headers()
+                return BytesIO(body)
+        return super().send_head()
+
     def do_GET(self):
-        if self.path.split("?", 1)[0] == "/standalone-guide-config.json" and getattr(self.server, "guide_server_url", None):
-            payload = json.dumps({"enabled": True, "serverUrl": self.server.guide_server_url}).encode("utf-8")
-            self.send_response(200)
-            self.send_header("Content-Type", "application/json")
-            self.send_header("Content-Length", str(len(payload)))
-            self.send_header("Cache-Control", "no-store")
-            self.end_headers()
-            self.wfile.write(payload)
-            return
         if self.path.split("?", 1)[0] == "/sw.js":
             try:
                 payload = self.server.service_worker.get()
@@ -201,7 +204,6 @@ def main():
     parser.add_argument("--no-browser", action="store_true", help="只啟動伺服器")
     parser.add_argument("--rooms-url", help="允許指定的 loopback 聊天室服務供本機開發")
     parser.add_argument("--party-server", help="本機測試用的獨立組隊服務網址")
-    parser.add_argument("--guide-server", help="遊戲 Wiki 問答服務網址")
     args = parser.parse_args()
     if not 0 <= args.port <= 65535:
         parser.error("連接埠必須介於 0 和 65535 之間")
@@ -224,16 +226,6 @@ def main():
                 or any(char in args.party_server for char in "'\"; \r\n\t") or not valid_port
                 or not (parsed.scheme == "https" or parsed.scheme == "http" and parsed.hostname in ("127.0.0.1", "localhost"))):
             parser.error("組隊服務需使用 HTTPS，或本機迴圈位址的 HTTP 網址")
-    if args.guide_server:
-        parsed = urlsplit(args.guide_server)
-        try:
-            valid_port = parsed.port is None or 1 <= parsed.port <= 65535
-        except ValueError:
-            valid_port = False
-        if (not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment
-                or any(char in args.guide_server for char in "'\"; \r\n\t") or not valid_port
-                or not (parsed.scheme == "https" or parsed.scheme == "http" and parsed.hostname in ("127.0.0.1", "localhost"))):
-            parser.error("問答服務需使用 HTTPS，或本機迴圈位址的 HTTP 網址")
     required = ("index.html", "sw.js", "assets/manifest.json", "status.json")
     if any(not (GAME_ROOT / path).is_file() for path in required) or not PRECACHE_SCRIPT.is_file():
         parser.exit(1, "遊戲檔案不完整，請確認此 Git 專案已完整下載。\n")
@@ -244,8 +236,6 @@ def main():
         server = OfflineServer((HOST, args.port), handler)
         server.rooms_origin = rooms_origin
         server.party_server_url = args.party_server
-        server.guide_server_url = args.guide_server
-        server.cloud_origin = cloud_save_origin(GAME_ROOT)
         server.service_worker = service_worker
     except OSError as error:
         url = f"http://{HOST}:{args.port}/"

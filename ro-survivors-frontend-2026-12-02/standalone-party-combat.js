@@ -1,3 +1,32 @@
+import {captureBossFury} from "./standalone-boss-fury.js";
+import {summonPowerRow} from "./standalone-boss-summons.js";
+
+// Spawn rows are also used to rebuild the battlefield after reconnecting.
+// Keep summon power at index 7. A negative burst time means phase one,
+// zero means the boss is enraged and the invulnerable part has ended.
+export function partySpawnExtras(game, enemy) {
+  if (!enemy.tierFury && !enemy.def.bossMelee) return summonPowerRow(enemy);
+  const timers = captureBossFury(game, enemy);
+  return [enemy.summonPower ?? 1, timers.furyLeft ?? -1, timers.frenzyCooldownLeft ?? 0,
+    timers.frenzyLeft ?? 0, timers.meleeCooldown ?? 0];
+}
+
+export function partyBossTimers(row) {
+  const [furyLeft, frenzyCooldownLeft, frenzyLeft, meleeCooldown] = row.slice(8);
+  return {tierFury:furyLeft >= 0, furyLeft, frenzyCooldownLeft, frenzyLeft, meleeCooldown};
+}
+
+// A 2x client can land a large hit before the host has seen it. An older
+// HP snapshot must not undo that hit and look like a burrow. A real refill
+// raises the host's own bar or arrives while Maya is hidden underground.
+export function mayaReplicaHp(enemy, hp, hidden) {
+  const previous = enemy.wbHostHp ?? enemy.maxHp;
+  enemy.wbHostHp = hp;
+  if (hp > enemy.hp + enemy.maxHp * .1 && (hidden || hp > previous))
+    return hp;
+  return Math.min(enemy.hp, hp);
+}
+
 // Preserve locally dealt damage when a host snapshot arrives before sendHits.
 // The original netHp baseline is otherwise overwritten by netUpdate.
 export function capturePendingPartyDamage(enemy) {

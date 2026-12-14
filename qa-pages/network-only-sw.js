@@ -5,6 +5,8 @@ const NORMAL_SHELL = "__QA_NORMAL_SHELL__";
 const PACKS = __QA_ASSET_PACKS__;
 const scope = new URL(self.registration.scope);
 const root = new URL("../", scope);
+const collisionPath = new URL("build/collision.wasm", root).pathname;
+const collisionHash = "__QA_COLLISION_HASH__";
 const prefix = `qa-pages:${scope.href}:`;
 const assetsName = prefix + NORMAL_ASSETS;
 const shellName = prefix + NORMAL_SHELL;
@@ -46,6 +48,13 @@ function network(request) {
 async function read(cacheName, request) {
   try { return await caches.match(request, { cacheName, ignoreVary: true }); } catch { return undefined; }
 }
+async function validCollision(response) {
+  if (response.status !== 200) return false;
+  try {
+    const digest = await crypto.subtle.digest("SHA-256", await response.clone().arrayBuffer());
+    return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("") === collisionHash;
+  } catch { return false; }
+}
 async function packedAsset(relative) {
   const slash = relative.indexOf("/"), group = relative.slice(0, slash), file = relative.slice(slash + 1);
   if (slash < 0 || !Object.hasOwn(PACKS, group)) return undefined;
@@ -76,16 +85,32 @@ async function load(request) {
   const normalName = asset ? NORMAL_ASSETS : NORMAL_SHELL;
   const fresh = request.mode === "navigate" || url.pathname.endsWith("/") || /\/(?:index\.html|status\.json)$/.test(url.pathname);
   const cacheable = request.method === "GET" && !request.headers.has("range");
-  const cached = cacheable && (await read(cacheName, request) || await read(normalName, request));
+  // A map or sprite decoder rejected the previous HTTP 200. Neither cache
+  // can repair that response, so bypass them for this request only.
+  const reload = asset && request.cache === "reload";
+  const collision = url.pathname === collisionPath;
+  let cached;
+  if (cacheable && !reload) {
+    for (const name of [cacheName, normalName]) {
+      const hit = await read(name, request);
+      if (!hit) continue;
+      if (!collision || await validCollision(hit)) { cached = hit; break; }
+      // A damaged QA entry must not mask a valid offline copy in the normal cache.
+      if (name === cacheName) {
+        try { await (await caches.open(name)).delete(request, { ignoreVary: true }); } catch {}
+      }
+    }
+  }
   if (cached && !fresh) return cached;
-  if (asset && cacheable) {
+  if (asset && cacheable && !reload) {
     const packed = await packedAsset(decodeURIComponent(url.pathname.slice(new URL("assets/", root).pathname.length)));
     if (packed) return packed;
   }
   try {
-    const response = await network(new Request(request, { cache: fresh ? "no-cache" : "default" }));
+    const response = await network(new Request(request, { cache: collision ? "no-store" : reload ? "reload" : fresh ? "no-cache" : "default" }));
     if (response.status === 429 && cached) return cached;
     if (cacheable && response.status === 200) {
+      if (collision && !await validCollision(response)) return Response.error();
       try { await (await caches.open(cacheName)).put(request, response.clone()); } catch { /* quota: keep normal saves and keep playing */ }
     }
     return response;
@@ -109,7 +134,7 @@ self.addEventListener("message", event => {
 });
 self.addEventListener("fetch", event => {
   const request = event.request;
-  const key = `${request.method}:${request.url}:${request.headers.get("range") ?? ""}`;
+  const key = `${request.method}:${request.cache}:${request.url}:${request.headers.get("range") ?? ""}`;
   let pending = inflight.get(key);
   if (!pending) {
     pending = load(request).finally(() => inflight.delete(key));

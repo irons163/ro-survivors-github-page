@@ -1,14 +1,12 @@
+import {QA_REPOSITORY} from "./qa-target.mjs";
 import {createHash} from "node:crypto";
 import {execFileSync} from "node:child_process";
-import {appendFileSync} from "node:fs";
-import {fileURLToPath} from "node:url";
-import {resolve} from "node:path";
 
 export const GAME_DIRECTORY="ro-survivors-frontend-2026-12-02";
 // Staging fills in sw.js from this script, so changing it changes the published site.
 export const PUBLISHED_BUILD_INPUTS=["scripts/precache.py"];
 
-// Match the files staged by pages.yml, including removals and renamed assets.
+// Match the files staged by stage-pages.mjs, including removals and renamed assets.
 export function gameFingerprint(entries,{includeQa=false}={}){
   if(!Array.isArray(entries))throw new Error("Missing game tree");
   const files=[];
@@ -17,8 +15,8 @@ export function gameFingerprint(entries,{includeQa=false}={}){
   for(const entry of entries){
     if(typeof entry.path!=="string")throw new Error("Invalid tree path");
     const game=entry.path.startsWith(`${GAME_DIRECTORY}/`) && !entry.path.startsWith(`${GAME_DIRECTORY}/backup-info/`);
-    const qa=includeQa===true && (entry.path.startsWith("qa-pages/") ||
-      ["scripts/stage-pages.mjs","tests/qa/inject.mjs","package-lock.json"].includes(entry.path));
+    const qa=includeQa && (entry.path.startsWith("qa-pages/") ||
+      ["scripts/stage-pages.mjs","scripts/stage-qa.mjs","scripts/qa-target.mjs","tests/qa/inject.mjs","package-lock.json"].includes(entry.path));
     if((!game && !qa && !PUBLISHED_BUILD_INPUTS.includes(entry.path)) || entry.type==="tree")continue;
     if(entry.type!=="blob" || !["100644","100755","120000"].includes(entry.mode) || !/^[a-f0-9]{40}$/.test(entry.sha))throw new Error("Unsupported published game entry");
     if(seen.has(entry.path))throw new Error("Duplicate game path");
@@ -63,7 +61,7 @@ export async function lastSuccessfulDeployment(get,repository,branch){
 
 export async function contentPlan({get,repository,branch="main",entries,includeQa=false}){
   if(!/^[\w.-]+\/[\w.-]+$/.test(repository))throw new Error("Invalid repository");
-  if(includeQa && repository!=="irons163/ro-survivors-github-page")throw new Error("QA publication is downstream-only");
+  if(includeQa && repository!==QA_REPOSITORY)throw new Error("QA publication is downstream-only");
   const fingerprint=gameFingerprint(entries,{includeQa});
   const previous=await lastSuccessfulDeployment(get,repository,branch);
   if(!previous)return {changed:true,previousSha:null,fingerprint,reason:"first publication"};
@@ -85,18 +83,4 @@ export async function githubGet(path){
     throw error;
   }
   return response.json();
-}
-
-if(process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url)){
-  try{
-    const branch=process.env.RO_CI_ALL_PAGE_REFS==="true"?null:process.env.RO_CI_DEFAULT_BRANCH??"main";
-    const plan=await contentPlan({get:githubGet,repository:process.env.GITHUB_REPOSITORY??"",branch,entries:localGameTree(),
-      includeQa:process.env.RO_CI_INCLUDE_QA_PAGES==="true"});
-    if(process.argv.includes("--require-live") && plan.changed)throw new Error("正式版維護更新不能包含尚未上線的遊戲內容。 ");
-    console.log(`Game publication: ${plan.reason}; deploy=${plan.changed}. Baseline: ${plan.previousSha??"none"}.`);
-    if(process.env.GITHUB_OUTPUT)appendFileSync(process.env.GITHUB_OUTPUT,`changed=${plan.changed}\n`);
-  }catch(error){
-    console.error(`Game content comparison failed; deployment blocked: ${error.message}`);
-    process.exitCode=1;
-  }
 }

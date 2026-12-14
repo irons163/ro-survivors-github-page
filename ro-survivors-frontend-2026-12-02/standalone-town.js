@@ -1,3 +1,6 @@
+import {DUEL_UI_ENABLED} from "./standalone-duel-protocol.js";
+import {createTownPvpChallenges} from "./standalone-town-pvp.js";
+import {mountTownPvpChallengeView} from "./standalone-town-pvp-ui.js";
 import {PVP_FAIR_UI_ENABLED} from "./standalone-pvp-protocol.js";
 import {
   TOWN_MAP, TOWN_VERSION, MAX_PATH_POINTS,
@@ -16,9 +19,8 @@ import { mountTownCaptain } from "./standalone-town-captain.js";
 import { mountTownServices, requestSoloLaunch } from "./standalone-town-services.js";
 export { townArrivalPoint } from "./standalone-town-services.js";
 import { createQuickParty, markQuickPartyClient, isQuickPartyClient } from "./standalone-town-quick-party.js";
-import { mountGameGuide } from "./standalone-guide.js";
-import { mountWorldBossTicker } from "./standalone-world-boss.js";
 import { createTownInspect } from "./standalone-town-inspect.js";
+import { mountWorldBossTicker } from "./standalone-world-boss.js";
 
 export function prepareSouthGateMap(source, cellSize, tileSize) {
   const area = createTownArea(source.walk, cellSize);
@@ -39,16 +41,14 @@ function createUI(lobby, area, onExit, onCharacter, onRetry, chatUI) {
   root.id = "south-gate-town";
   root.lang = "zh-Hant";
   root.innerHTML = `
-    <div class="town-tools">
-      <div class="town-heading ro-window">
-        <div class="ro-title" role="heading" aria-level="1">普隆德拉南門</div>
-        <div class="town-place-body"><strong>南門入口廣場</strong><span id="town-connection" role="status">正在連線…</span><button class="ro-btn small" id="town-retry" type="button" hidden>重新連線</button><div class="town-heading-tools"></div></div>
-      </div>
-      <div class="town-quick-actions"><button class="ro-btn" id="town-quick" type="button" hidden>快速組隊</button></div>
+    <div class="town-heading ro-window">
+      <div class="ro-title" role="heading" aria-level="1">普隆德拉南門</div>
+      <div class="town-place-body"><strong>南門入口廣場</strong><span id="town-connection" role="status">正在連線…</span><button class="ro-btn small" id="town-retry" type="button" hidden>重新連線</button><div class="town-heading-tools"></div></div>
     </div>
+    <div class="town-quick-actions"><button class="ro-btn" id="town-quick" type="button" hidden>快速組隊</button></div>
     <div class="town-actions"><button class="ro-btn" id="town-character" type="button" aria-keyshortcuts="C">人物 <kbd class="desktop-only">C</kbd></button><button class="ro-btn" id="town-exit" type="button">離開<span class="town-long">廣場</span></button></div>
     <aside class="town-minimap ro-window" aria-label="南門活動範圍小地圖">
-      <div class="ro-title">活動範圍 <span id="town-count">0 人</span></div>
+      <div class="ro-title" id="town-count" title="在線包含南門與組隊出團的連線玩家"><span>在線 <span id="town-online">—</span></span><span class="town-divider"> / </span><span>南門 <span id="town-local">—</span> 人</span></div>
       <div class="town-minimap-image"><img src="assets/maps/prt_fild08/minimap.png" alt="普隆德拉南門地圖" draggable="false"><span class="town-map-bounds"></span><i class="town-map-self"></i></div>
       <span id="town-coordinates" class="town-coordinates"></span>
     </aside>`;
@@ -69,6 +69,12 @@ function createUI(lobby, area, onExit, onCharacter, onRetry, chatUI) {
     else { $(".town-minimap").before(actions); actions.append(exit); }
   };
   layout(); compact.addEventListener("change", layout);
+  let local = 0, battles = null;
+  const renderCounts = () => {
+    const connected = root.dataset.connection === "online" && local > 0;
+    $("#town-local").textContent = connected ? local : "—";
+    $("#town-online").textContent = connected && battles !== null ? local + battles : "—";
+  };
   Object.assign($(".town-map-bounds").style, {
     left: `${area.bounds.x0 / area.w * 100}%`, top: `${area.bounds.y0 / area.h * 100}%`,
     width: `${(area.bounds.x1 - area.bounds.x0) / area.w * 100}%`, height: `${(area.bounds.y1 - area.bounds.y0) / area.h * 100}%`,
@@ -77,11 +83,13 @@ function createUI(lobby, area, onExit, onCharacter, onRetry, chatUI) {
     root,
     status(value) {
       root.dataset.connection = value;
+      renderCounts();
       $("#town-connection").textContent = ({ online: "已連線", connecting: "正在連線…", reconnecting: "連線中斷，正在重連…", error: "暫時無法連線" })[value] ?? "已離線";
       $("#town-retry").hidden = !["error", "reconnecting"].includes(value);
       chatUI.status(value === "online");
     },
-    count(number) { $("#town-count").textContent = `${number} 人`; root.dataset.players = String(number); },
+    count(number) { local = number; root.dataset.players = String(number); renderCounts(); },
+    battleCount(number) { battles = number; renderCounts(); },
     frame() {
       const x = lobby.player.x, y = lobby.player.y;
       const point = $(".town-map-self");
@@ -94,12 +102,13 @@ function createUI(lobby, area, onExit, onCharacter, onRetry, chatUI) {
   };
 }
 
-export async function mountSouthGateTown({ lobby, area, camera, tileSize, name, look, jobs, equipment, encodeFacing, applyPeerPose, createChat, formatEmote, onCharacter, onExit, configLoader, party, captain, services = null, quick = null, guide = null, inspect = null }) {
+export async function mountSouthGateTown({ lobby, area, camera, tileSize, name, look, jobs, equipment, encodeFacing, applyPeerPose, createChat, formatEmote, onCharacter, onExit, configLoader, party, captain, services = null, quick = null, inspect = null }) {
   const whisperIdentity = await createWhisperIdentity();
   const id = whisperIdentity.id, remote = new Map();
   const restoreCamera = installTownCameraGuard(lobby, area, camera, tileSize);
   let disposed = false, network = null, bootGeneration = 0, rooms = null;
-  let partyUI = null;
+  let partyUI = null,pvpChallenges=null,partyPresence="";
+  function refreshPartyPresence(){const next=JSON.stringify([pvpChallenges?.presence(),pvpChallenges?.busy]);if(next!==partyPresence){partyPresence=next;void network?.refresh?.();}}
   let captainUI = null;
   let servicesUI = null;
   let quickParty = null;
@@ -116,12 +125,14 @@ export async function mountSouthGateTown({ lobby, area, camera, tileSize, name, 
     roomCommand: text => rooms?.command(text) ?? false });
   lobby.chat = chatUI.chat;
   const ui = createUI(lobby, area, onExit, () => { partyUI?.editingCharacter(); onCharacter(); }, () => void boot(), chatUI);
-  const gameGuide = mountGameGuide({root:ui.root,readProgress:guide?.readProgress,guard:()=>{lobby.keys.clear();lobby.movePath=null;}});
   rooms = createTownRooms({lobby,root:ui.root,identity:whisperIdentity,name,
     stop:()=>{lobby.keys.clear();lobby.movePath=null;},notify:text=>chatUI.system(text)});
   const inspector = inspect ? createTownInspect({getNetwork:()=>network,readProfile:inspect.profile,system:chatUI.system,
     show:(peerName,peerLook,profile)=>{lobby.keys.clear();lobby.movePath=null;inspect.show(peerName,peerLook,profile);}}) : null;
-  const partyInvites = party ? mountTownPartyInvites({lobby,getNetwork:()=>network,getParty:()=>partyUI,system:chatUI.system,whisperTo:chatUI.whisperTo,getQuick:()=>quickParty,
+  const challengeView=party?mountTownPvpChallengeView({root:document.getElementById("lobby-ui"),lobby,onAccept:()=>void pvpChallenges?.accept(),onDecline:()=>pvpChallenges?.decline(),onCancel:()=>pvpChallenges?.cancel()}):null;
+  if(party)pvpChallenges=createTownPvpChallenges({id,name,getNetwork:()=>network,getParty:()=>partyUI,notify:chatUI.system,onChange:value=>{challengeView.render(value);refreshPartyPresence();}});
+  const challengeTimer=pvpChallenges?setInterval(()=>pvpChallenges.tick(),500):null;
+  const partyInvites = party ? mountTownPartyInvites({lobby,getNetwork:()=>network,getParty:()=>partyUI,system:chatUI.system,whisperTo:chatUI.whisperTo,getQuick:()=>quickParty,getChallenge:()=>partyUI?pvpChallenges:null,
     inspect:inspector?peerId=>inspector.request(peerId):null}) : null;
   const interactionBlocked=()=>[...document.querySelectorAll('.overlay:not(.hidden)')].some(node=>node.id!=='loading'&&!(node.id==='npc-dialog'&&node.querySelector('.standalone-party')));
   if(PVP_FAIR_UI_ENABLED&&party?.pvpBuild){
@@ -135,7 +146,7 @@ export async function mountSouthGateTown({ lobby, area, camera, tileSize, name, 
   // instead of staying together like a party the players built themselves.
   const quickEnded = !!party?.resume && isQuickPartyClient(party.resume);
   if (quickEnded) party.resume.close();
-  const partyReady = party ? mountStandaloneParty({...party,resume:quickEnded?null:party.resume,beforeQuickPvp:()=>quickParty?.cancel(false),interactionBlocked,actions:ui.root.querySelector(".town-actions"),onChange:state=>{if(state.room?.quickQueue||state.room?.mode==="pvp")quickParty?.cancel(false);partyWindow?.update(state);syncQuickEntry();},
+  const partyReady = party ? mountStandaloneParty({...party,onBattleCount:ui.battleCount,resume:quickEnded?null:party.resume,beforeQuickPvp:()=>quickParty?.cancel(false),interactionBlocked,actions:ui.root.querySelector(".town-actions"),onChange:state=>{if(state.challenging||state.room?.quickQueue||state.room?.mode==="pvp")quickParty?.cancel(false);partyWindow?.update(state);syncQuickEntry();refreshPartyPresence();},
     onStart:(client,room)=>{if(quickParty?.owns(room))markQuickPartyClient(client);party.onStart(client,room);}}).then(controller => {
     if (disposed) controller?.destroy(); else partyUI = controller;
     if (!disposed && quickEnded) chatUI.system("快速組隊的戰鬥結束，隊伍已解散。想再出發可以再次快速組隊。");
@@ -156,7 +167,7 @@ export async function mountSouthGateTown({ lobby, area, camera, tileSize, name, 
   };
   const metadata = () => {
     const seeking = quickParty?.presence();
-    return { v: TOWN_VERSION, map: TOWN_MAP, id, name, look: currentLook, lookSeq, motion: makeMotion(), ...(seeking ? { quick: seeking } : {}) };
+    return { v: TOWN_VERSION, map: TOWN_MAP, id, name, look: currentLook, lookSeq, motion: makeMotion(), ...(pvpChallenges&&partyUI?{pvpChallenges:1,...DUEL_UI_ENABLED?{pvpDuels:1}:{},pvpBusy:pvpChallenges.busy?1:0,pvpParty:pvpChallenges.presence()}:{}), ...(seeking ? { quick: seeking } : {}) };
   };
   const nativeSetAvatar = lobby.setAvatar;
   lobby.setAvatar = (parts, nextLook, profile) => {
@@ -225,7 +236,7 @@ export async function mountSouthGateTown({ lobby, area, camera, tileSize, name, 
       if (!config.supabaseUrl?.startsWith("https://") || !config.publishableKey?.startsWith("sb_publishable_") || !/^[a-z0-9-]{1,80}$/.test(config.room)) throw new Error("Invalid town configuration");
       rooms.connect(config);
       chatUI.source(config.room);
-      const next = await createTownNetwork({ config, id, metadata, area, jobs, equipment, whisperIdentity, partyInvites: !!partyUI, onParty: message => partyInvites?.receive(message), onInspect: message => inspector?.receive(message), onRelayStatus:chatUI.relayStatus, onPeer: addPeer, onMotion: setMotion, onLeave: leave,
+      const next = await createTownNetwork({ config, id, metadata, area, jobs, equipment, whisperIdentity, partyInvites: !!partyUI, onParty: message => {if(message.data?.type?.startsWith("pvp-"))void pvpChallenges?.receive(message);else partyInvites?.receive(message);}, onInspect: message => inspector?.receive(message), onRelayStatus:chatUI.relayStatus, onPeer: addPeer, onMotion: setMotion, onLeave: leave,
         onLook: (peerId, nextLook) => { if (!disposed) lobby.others.get(peerId)?.setLook(nextLook); },
         onStatus: value => { if (!disposed && generation === bootGeneration) ui.status(value); },
         onCount: number => { if (!disposed && generation === bootGeneration) ui.count(number); },
@@ -264,7 +275,7 @@ export async function mountSouthGateTown({ lobby, area, camera, tileSize, name, 
   const stop = () => { lobby.keys.clear(); lobby.movePath = null; velocity = { x: 0, y: 0 }; motionGate.reset(); };
   const visibility = () => { if (document.hidden) { stop(); lobby.sendPosition(0.016); } else network?.resync(); };
   const escape = event => {
-    if (event.key !== "Escape" || event.target?.closest?.("#lobby-chat, .town-guide") || document.querySelector(".overlay:not(.hidden)")) return;
+    if (event.key !== "Escape" || event.target?.closest?.("#lobby-chat") || document.querySelector(".overlay:not(.hidden)")) return;
     event.preventDefault(); event.stopImmediatePropagation();
     chatUI.input.blur(); stop();
   };
@@ -290,7 +301,6 @@ export async function mountSouthGateTown({ lobby, area, camera, tileSize, name, 
   lobby.destroy = () => {
     if (!disposed) {
       disposed = true; bootGeneration++;
-      gameGuide.destroy();
       worldBossTicker?.destroy();
       rooms.dispose();
       lobby.setAvatar = nativeSetAvatar;
@@ -300,7 +310,7 @@ export async function mountSouthGateTown({ lobby, area, camera, tileSize, name, 
       window.removeEventListener("offline", offline); window.removeEventListener("online", online);
       void network?.close(); network = null;
       remote.clear(); chatUI.destroy(); lobby.chat = null; ui.destroy(); document.body.classList.remove("in-south-gate-town");
-      inspector?.destroy();inspect?.close?.();quickParty?.destroy();servicesUI?.destroy();captainUI?.destroy();partyInvites?.destroy();partyUI?.destroy();partyWindow?.destroy();
+      clearInterval(challengeTimer);pvpChallenges?.destroy();challengeView?.destroy();inspector?.destroy();inspect?.close?.();quickParty?.destroy();servicesUI?.destroy();captainUI?.destroy();partyInvites?.destroy();partyUI?.destroy();partyWindow?.destroy();
     }
     originalDestroy();
   };

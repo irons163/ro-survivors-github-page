@@ -1,35 +1,97 @@
-import { readFile, writeFile, mkdir, readdir, rm } from 'node:fs/promises';
-import { createHash } from 'node:crypto';
-import { fileURLToPath } from 'node:url';
-import path from 'node:path';
+import { readFile, writeFile, mkdir, readdir, rm } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { fileURLToPath } from "node:url";
+import path from "node:path";
+import { gzipSync } from "node:zlib";
+import { battleIcons, eagerSheet } from "../ro-survivors-frontend-2026-12-02/standalone-startup-assets.js";
 
-export const digest=body=>createHash('sha256').update(body).digest('hex');
-const game=new URL('../ro-survivors-frontend-2026-12-02/',import.meta.url);
-export async function startupEntries(root=fileURLToPath(game)){
- const assets=path.join(root,'assets'),manifest=JSON.parse(await readFile(path.join(assets,'manifest.json'),'utf8'));
- const images=new Set([...Object.values(manifest.icons),...Object.values(manifest.items??{}).map(item=>item.icon),...Object.values(manifest.fxTextures??{})]);
- const jsons=new Set([...Object.values(manifest.sprites),...Object.values(manifest.str??{})]);
- for(const [id,file]of Object.entries(manifest.sprites))if(/^(ui|npc|chest)_/.test(id)){
-   const sprite=JSON.parse(await readFile(path.join(assets,file),'utf8'));images.add(path.posix.join(path.posix.dirname(file),sprite.image));
- }
- const entries=[];
- for(const file of [...new Set([...images,...jsons])].sort()){
-   if(path.isAbsolute(file)||file.split('/').includes('..'))throw Error('Unsafe startup asset path');
-   const body=await readFile(path.join(assets,file));
-   entries.push([file,jsons.has(file)?{json:JSON.parse(body)}:{type:'image/png',base64:body.toString('base64')}]);
- }
- return {manifest,entries};
+export const digest = body => createHash("sha256").update(body).digest("hex");
+const game = fileURLToPath(new URL("../ro-survivors-frontend-2026-12-02/", import.meta.url));
+
+export async function startupEntries(root = game) {
+  const assets = path.join(root, "assets");
+  const manifest = JSON.parse(await readFile(path.join(assets, "manifest.json"), "utf8"));
+  const read = file => {
+    if (path.isAbsolute(file) || file.split("/").includes("..")) throw Error("Unsafe startup asset path");
+    return readFile(path.join(assets, file));
+  };
+  const startup = new Set(Object.values(manifest.sprites));
+  for (const [id, file] of Object.entries(manifest.sprites)) {
+    if (!eagerSheet(id)) continue;
+    const sprite = JSON.parse(await read(file));
+    startup.add(path.posix.join(path.posix.dirname(file), sprite.image));
+  }
+  const battle = new Set([
+    ...battleIcons.map(id => manifest.icons[id]),
+    ...Object.values(manifest.items ?? {}).map(item => item.icon),
+    ...Object.values(manifest.fxTextures ?? {}),
+    ...Object.values(manifest.str ?? {}),
+  ]);
+  async function collect(files) {
+    const entries = [];
+    for (const file of [...files].sort()) {
+      const body = await read(file);
+      entries.push([file, file.endsWith(".json") ? { json: JSON.parse(body) }
+        : { type: "image/png", base64: body.toString("base64") }]);
+    }
+    return entries;
+  }
+  return { manifest, startup: await collect(startup), battle: await collect(battle) };
 }
-export async function buildStartupPacks(root=fileURLToPath(game)){
- const {manifest,entries}=await startupEntries(root),packs=[];let batch={},bytes=0;
- const flush=()=>{if(!Object.keys(batch).length)return;const body=JSON.stringify(batch),hash=digest(body),file=`packs/startup-${hash.slice(0,16)}.json`;packs.push({file,sha256:hash,body});batch={};bytes=0;};
- for(const [file,entry]of entries){const size=Buffer.byteLength(JSON.stringify([file,entry]));if(bytes+size>250000)flush();batch[file]=entry;bytes+=size;}flush();
- const assets=path.join(root,'assets'),directory=path.join(assets,'packs');await mkdir(directory,{recursive:true});
- for(const pack of packs)await writeFile(path.join(assets,pack.file),pack.body);
- const index={version:1,manifestHash:digest(JSON.stringify(manifest)),entries:entries.length,packs:packs.map(({file,sha256})=>({file,sha256}))};
- await writeFile(path.join(assets,'startup-packs.json'),JSON.stringify(index,null,2)+'\n');
- const keep=new Set(packs.map(pack=>path.basename(pack.file)));for(const file of await readdir(directory))if(/^startup-[a-f0-9]{16}\.json$/.test(file)&&!keep.has(file))await rm(path.join(directory,file));
- console.log(`Startup assets: ${entries.length} files in ${packs.length} versioned packs (${(packs.reduce((n,p)=>n+p.body.length,0)/1e6).toFixed(2)} MB)`);
- return index;
+
+function packFiles(entries) {
+  const packs = [];
+  function encode(batch) {
+    // Use .bin so a static host cannot silently decode the gzip before hashing.
+    const body = gzipSync(JSON.stringify(Object.fromEntries(batch)), { level: 9 });
+    if (body.length > 250000) {
+      if (batch.length === 1) throw Error(`Oversized pack entry ${batch[0][0]}`);
+      const half = Math.floor(batch.length / 2);
+      encode(batch.slice(0, half));
+      encode(batch.slice(half));
+      return;
+    }
+    const sha256 = digest(body);
+    packs.push({ file: `packs/startup-${sha256.slice(0, 16)}.bin`, sha256, body });
+  }
+  // The files range from tiny icons to long animation timelines. Estimate
+  // compressed cost per entry, then enforce the exact bound in encode().
+  let batch = [], bytes = 0;
+  for (const entry of entries) {
+    const estimate = gzipSync(JSON.stringify(entry)).length;
+    if (batch.length && bytes + estimate > 250000) {
+      encode(batch);
+      batch = [];
+      bytes = 0;
+    }
+    batch.push(entry);
+    bytes += estimate;
+  }
+  if (batch.length) encode(batch);
+  if (packs.length > 32) throw Error("Too many startup packs");
+  return packs;
 }
-if(process.argv[1]===fileURLToPath(import.meta.url))await buildStartupPacks();
+
+export async function buildStartupPacks(root = game) {
+  const { manifest, startup, battle } = await startupEntries(root);
+  const assets = path.join(root, "assets"), directory = path.join(assets, "packs");
+  await mkdir(directory, { recursive: true });
+  const keep = new Set();
+  const index = { version: 2, manifestHash: digest(JSON.stringify(manifest)) };
+  for (const [phase, entries] of Object.entries({ startup, battle })) {
+    const packs = packFiles(entries);
+    for (const pack of packs) {
+      await writeFile(path.join(assets, pack.file), pack.body);
+      keep.add(path.basename(pack.file));
+    }
+    index[phase] = { entries: entries.length, packs: packs.map(({ file, sha256 }) => ({ file, sha256 })) };
+    console.log(`${phase}: ${entries.length} files in ${packs.length} packs (${packs.reduce((n, p) => n + p.body.length, 0)} bytes)`);
+  }
+  await writeFile(path.join(assets, "startup-packs.json"), JSON.stringify(index, null, 2) + "\n");
+  for (const file of await readdir(directory)) {
+    if (/^startup-[a-f0-9]{16}\.(json|bin)$/.test(file) && !keep.has(file)) await rm(path.join(directory, file));
+  }
+  return index;
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) await buildStartupPacks();

@@ -1,45 +1,36 @@
 /* Player-created rooms retain the archived RO window chrome. */
 #town-room-open { min-height: 36px; margin: 6px 0 0; }
-/* Dock below the town controls. Only the visible window receives clicks. */
-.town-rooms-layer {
-  position: absolute; z-index: 4; pointer-events: none;
-  left: max(16px, env(safe-area-inset-left)); width: min(44vw, 432px);
-  top: calc(max(16px, env(safe-area-inset-top)) + 160px);
-  bottom: max(58px, calc(env(safe-area-inset-bottom) + 46px), calc(var(--kb, 0px) + 8px));
-}
-.town-rooms-layer > .ro-window { pointer-events: auto; width: 100%; max-height: 100%; margin: 0; overflow: auto; }
-.town-room-panel { display: flex; flex-direction: column; }
-.town-room-titlebar { display: flex; align-items: center; gap: 8px; padding: 4px 6px 4px 12px; }
+.town-rooms-layer { position: fixed; inset: 0 0 var(--kb, 0px); z-index: 6; pointer-events: none; display: flex; align-items: center; justify-content: center; padding: 12px; }
+#south-gate-town .town-room-panel { pointer-events: auto; display: flex; flex-direction: column; width: min(620px, 100%); max-height: 100%; overflow: hidden; margin: 0; }
+#south-gate-town .town-room-panel[hidden] { display: none; }
+.town-room-titlebar { display: flex; align-items: center; gap: 12px; }
 .town-room-titlebar h2, .town-room-form-window .ro-title h2 { margin: 0; font: inherit; flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.town-room-titlebar h2 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#south-gate-town #town-room-minimize { margin: 0; min-height: 30px; font-size: 12px; }
 #town-room-count { white-space: nowrap; font-variant-numeric: tabular-nums; }
-.town-room-content { display: grid; grid-template-columns: minmax(0, 1fr) 30%; min-height: 124px; background: #f4f7fc; }
+.town-room-content { display: grid; grid-template-columns: minmax(0, 1fr) 150px; min-height: 0; background: #f4f7fc; }
 .town-room-conversation { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
-#town-room-log { height: clamp(72px, 18vh, 156px); min-height: 44px; overflow: auto; padding: 10px; text-align: left; scrollbar-color: #8fa8d4 #edf2fb; }
+#town-room-log { height: 260px; min-height: 72px; overflow: auto; padding: 12px; text-align: left; scrollbar-color: #8fa8d4 #edf2fb; }
 #town-room-log p { margin: 0 0 6px; overflow-wrap: anywhere; white-space: pre-wrap; }
 #town-room-log b { color: #284d91; }
 #town-room-log .town-room-system { color: #4a5f79; font-size: 12px; }
 #town-room-log .self b { color: #285d48; }
-#town-room-chat { padding: 8px; margin: 0; border-top: 1px solid #bdcce8; }
+#town-room-chat { padding: 10px 12px; margin: 0; border-top: 1px solid #bdcce8; }
 .town-room-input-label { display: block; margin-bottom: 4px; font-size: 12px; font-weight: 700; }
 .town-room-compose { display: flex; gap: 6px; }
 #south-gate-town .town-room-compose input { flex: 1; min-width: 0; }
-#south-gate-town .town-room-compose button { margin: 0; padding-inline: 10px; }
 #town-room-chat-status { display: block; min-height: 18px; margin-top: 4px; color: #8c3d26; font-size: 12px; }
-#town-room-chat-status:empty, .town-room-error:empty { display: none; }
-/* The conversation sets the window height, even with all 20 members present. */
-.town-room-member-panel { contain: size; border-left: 1px solid #bdcce8; padding: 10px; min-height: 0; overflow: auto; background: #eaf0fa; scrollbar-color: #8fa8d4 #edf2fb; }
+.town-room-member-panel { border-left: 1px solid #bdcce8; padding: 10px; min-height: 0; overflow: auto; background: #eaf0fa; scrollbar-color: #8fa8d4 #edf2fb; }
 .town-room-member-panel h3 { margin: 0 0 8px; font-size: 13px; color: #284d91; }
 #town-room-members { margin: 0; padding: 0; list-style: none; }
 #town-room-members li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px; margin: 0 0 10px; overflow-wrap: anywhere; }
 .town-room-member-name { display: grid; gap: 2px; min-width: 0; }
 .town-room-member-name small { color: #4a5f79; font-size: 12px; }
 #town-room-members .ro-btn { padding: 3px 8px; min-height: 30px; margin: 0; font-size: 12px; }
-.town-room-footer { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 8px; border-top: 1px solid #bdcce8; background: #eaf0fa; }
+.town-room-footer { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 10px 12px; border-top: 1px solid #bdcce8; background: #eaf0fa; }
 #town-room-privacy { flex: 1; color: #3d5379; font-size: 12px; }
-#south-gate-town .town-room-footer .ro-btn { margin: 0; padding-inline: 10px; font-size: 13px; }
+#south-gate-town .town-room-footer .ro-btn { margin: 0; }
+#south-gate-town .town-room-form-overlay { position: fixed; inset: 0 0 var(--kb, 0px); z-index: 8; pointer-events: auto; display: flex; align-items: center; justify-content: center; padding: 12px; background: #18345e40; zoom: 1; }
 .town-room-form-window .ro-title { display: flex; align-items: center; gap: 8px; }
+.town-room-form-window { width: min(420px, 100%); max-height: 100%; overflow: auto; }
 .town-room-form { margin: 0; padding: 16px; background: #f4f7fc; }
 .town-room-fields { display: grid; gap: 12px; }
 .town-room-field { display: grid; gap: 5px; text-align: left; font-weight: 700; }
@@ -51,112 +42,33 @@
 .town-room-lock-toggle input { width: 18px; height: 18px; margin: 0; accent-color: #385da5; }
 .town-room-help { margin: 0; color: #4a5f79; font-size: 12px; text-align: left; }
 .town-room-error { min-height: 20px; margin: 10px 0; color: #8c3d26; text-align: left; }
-.town-room-form-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+.town-room-form-actions { display: flex; justify-content: flex-end; gap: 8px; }
 #south-gate-town .town-room-form-actions .ro-btn { min-height: 38px; margin: 0; }
 #south-gate-town .town-room-sign { position: absolute; z-index: 3; pointer-events: auto; display: flex; align-items: center; gap: 6px; max-width: 250px; margin: 0; padding: 5px 8px; min-height: 28px; font-size: 12px; border-radius: 5px; white-space: nowrap; }
 .town-room-sign-title { overflow: hidden; text-overflow: ellipsis; }
 .town-room-sign small { font-size: 11px; font-variant-numeric: tabular-nums; }
 .town-room-sign svg { display: block; flex-shrink: 0; }
-@media (max-width: 760px) {
-  .town-room-conversation { display: contents; }
-  #town-room-chat { grid-area: 2 / 1 / 3 / -1; }
-  .town-room-input-label { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
-  #south-gate-town .town-room-footer .ro-btn { padding-inline: 7px; min-height: 38px; }
+@media (max-width: 600px) {
+  #town-room-open { min-height: 40px; margin-top: 4px; }
+  .town-rooms-layer { padding: 8px; }
+  #south-gate-town .town-room-panel { max-height: 100%; }
+  .town-room-content { grid-template-columns: minmax(0, 1fr) 104px; }
+  #town-room-log { height: 240px; padding: 10px; }
+  .town-room-member-panel { padding: 8px; font-size: 12px; }
+  #town-room-members .ro-btn { min-height: 36px; }
+  #town-room-chat { padding: 8px; }
+  #south-gate-town #town-room-message { min-height: 42px; padding-inline: 8px; }
+  .town-room-compose { flex-wrap: wrap; }
+  #south-gate-town .town-room-compose input { flex: 1 0 100%; }
+  #town-room-chat button { flex: 1; min-height: 40px; }
+  .town-room-footer { gap: 6px; padding: 8px; }
+  #town-room-privacy { flex-basis: 100%; }
+  #south-gate-town .town-room-fields input:not([type="checkbox"]),
+  #south-gate-town .town-room-fields select { min-height: 44px; font-size: 16px; }
+  #south-gate-town #town-room-message { font-size: 16px; }
 }
 @media (max-height: 560px) {
-  #town-room-log { height: 72px; }
-  .town-room-form { padding: 10px 12px; }
-  .town-room-fields { gap: 6px; }
-  .town-room-field { grid-template-columns: 42% minmax(0, 1fr); align-items: center; font-size: 13px; }
-  .town-room-lock-toggle { min-height: 30px; }
-}
-#town-room-roster, .town-room-compose svg { display: none; }
-@media (max-width: 600px) {
-  .town-rooms-layer {
-    display: flex; align-items: flex-end; width: auto;
-    left: var(--town-left); right: var(--town-right);
-    top: calc(var(--town-edge) + 114px);
-    bottom: max(var(--room-clearance, 52px), calc(env(safe-area-inset-bottom) + 44px), calc(var(--kb, 0px) + 8px));
-  }
-  #lobby-chat:not(.collapsed) ~ #south-gate-town .town-rooms-layer { --room-clearance: 114px; }
-  .in-south-gate-town #lobby-chat.typing { z-index: 5; }
-  .town-rooms-layer > .ro-window { border-radius: 8px; box-shadow: var(--town-shadow); }
-  .town-room-titlebar, .town-room-form-window .ro-title {
-    background: var(--town-header); font-size: 13px; font-weight: 700;
-  }
-  .town-room-titlebar { padding: 0 0 0 11px; gap: 0; flex: none; }
-  .town-room-titlebar::before { width: 6px; height: 6px; margin-right: 8px; box-shadow: none; }
-  .town-room-occupancy { position: relative; display: flex; align-items: center; height: 36px; font-size: 12px; }
-  #town-room-roster {
-    position: absolute; inset: 0; display: flex; align-items: center; justify-content: space-between;
-    width: 100%; color: inherit; border: 0; background: transparent; padding: 0 9px;
-  }
-  #town-room-roster::after {
-    content: ""; width: 5px; height: 5px; border: solid currentColor;
-    border-width: 0 1.5px 1.5px 0; transform: translateY(-1px) rotate(45deg);
-  }
-  #town-room-count { position: relative; padding: 0 22px 0 29px; pointer-events: none; }
-  #town-room-roster[aria-expanded="true"] { background: #253f74; }
-  #town-room-roster[aria-expanded="true"]::after { transform: translateY(1px) rotate(225deg); }
-  #south-gate-town #town-room-minimize {
-    display: flex; align-items: center; justify-content: center; width: 40px; min-height: 36px; padding: 0;
-    background: transparent; color: #fff; border: none; border-radius: 0; box-shadow: none; font-size: 0;
-  }
-  #town-room-minimize::before { content: ""; width: 13px; height: 2px; background: currentColor; border-radius: 1px; }
-  #south-gate-town .town-room-titlebar button:focus-visible { outline-color: #fff; outline-offset: -3px; }
-  #south-gate-town .town-room-titlebar button:active { background: #284981; }
-
-  /* The member count opens the roster in place of the transcript. */
-  .town-room-content { grid-template-columns: minmax(0, 1fr); min-height: 0; background: #f9fbff; }
-  #town-room-log {
-    height: clamp(44px, 10dvh, 104px); padding: 6px 10px;
-    font-size: 13px; line-height: 1.5; font-weight: 500;
-  }
-  #lobby-chat.collapsed ~ #south-gate-town #town-room-log {
-    height: clamp(52px, calc(50dvh - 238px), 14dvh);
-  }
-  #town-room-log p { margin: 0 0 3px; }
-  #town-room-log p:last-child { margin-bottom: 0; }
-  #town-room-log .town-room-system:not(:only-child) { display: none; }
-  .town-room-member-panel { display: none; grid-row: 1; height: clamp(72px, calc(50dvh - 212px), 136px); padding: 0 10px; border: 0; background: inherit; }
-  .town-room-panel:has(#town-room-roster[aria-expanded="true"]) .town-room-member-panel { display: block; }
-  .town-room-panel:has(#town-room-roster[aria-expanded="true"]) #town-room-log { display: none; }
-  .town-room-member-panel h3 { font-size: 12px; margin: 6px 0 0; }
-  #town-room-members li { align-items: center; margin: 0; min-height: 36px; font-size: 13px; }
-  .town-room-member-name { display: flex; align-items: baseline; gap: 8px; }
-  #town-room-members .ro-btn { min-height: 32px; }
-
-  #town-room-chat { border: 0; padding: 0 8px 4px; }
-  .town-room-compose {
-    align-items: center; gap: 0; border: 1px solid #b3c4df; border-radius: 6px;
-    background: #fff; overflow: hidden;
-  }
-  .town-room-compose:focus-within { border-color: #436ab2; }
-  #south-gate-town #town-room-message {
-    padding: 4px 9px; font-size: 16px; min-height: 36px; border: none;
-    outline: none; caret-color: #234f9a; background: transparent;
-  }
-  #south-gate-town #town-room-message::placeholder { font-size: 13px; }
-  #south-gate-town .town-room-compose button {
-    display: flex; align-items: center; justify-content: center; min-width: 42px; height: 36px; padding: 0;
-    font-size: 0; color: #2a599f; border: 0; border-radius: 0;
-    background: transparent; box-shadow: none; outline-offset: -3px;
-  }
-  .town-room-compose svg { display: block; }
-  .town-room-footer { padding: 0 4px 0 10px; gap: 0; background: #eef3fc; border-color: #d4deef; }
-  #town-room-privacy { font-size: 11px; }
-  #south-gate-town .town-room-footer .ro-btn {
-    padding: 0 7px; margin: 0; min-height: 34px; font-size: 12px; font-weight: 600;
-    background: none; color: #285190; border: 0; border-radius: 0; box-shadow: none; outline-offset: -3px;
-  }
-  #south-gate-town .town-room-footer #town-room-leave { color: #93433d; }
-  #south-gate-town :is(.town-room-compose,.town-room-footer) button:active { background: #dbe7f8; }
-  #south-gate-town .town-room-fields input:not([type="checkbox"]),
-  #south-gate-town .town-room-fields select { min-height: 42px; font-size: 16px; }
-  #south-gate-town .town-room-form-actions .ro-btn { min-height: 36px; border-radius: 6px; font-size: 13px; }
-  #south-gate-town .town-room-sign { min-height: 25px; padding: 3px 8px; font-size: 11px; border-radius: 5px; box-shadow: var(--town-shadow); }
-}
-@media (max-width: 600px) and (max-height: 620px) {
-  /* Leave space for two complete member rows on a short phone. */
-  .town-room-member-panel h3 { display: none; }
+  #town-room-log { height: 130px; }
+  .town-room-form { padding: 12px; }
+  .town-room-fields { gap: 8px; }
 }

@@ -12,18 +12,15 @@ export const WORLD_BOSS_BURROW_BONUS = 200;
 // cut, not refused: no anti-cheat beyond plausibility.
 export const WORLD_BOSS_MAX_POINTS_PER_SEC = 120;
 export const WORLD_BOSS_RESERVE = 5 * 120 + 2 * 200;
-// Soft ceiling per player and event: up to this share of the pool counts in full;
-// beyond it a player's points still rank but take only this rate off the pool. One
-// very strong player cannot finish the queen alone; a small group still can.
-export const WORLD_BOSS_PLAYER_SHARE = .1;
-export const WORLD_BOSS_OVERFLOW_RATE = .25;
 // Who reports: an anonymous id per browser profile now; accounts later. The
 // service turns {kind, id} into its player key ("anon:…", "account:…").
 export const WORLD_BOSS_KINDS = Object.freeze(["anon", "account"]);
 export const WORLD_BOSS_REPORT_SECS = 2;
 // One world run lasts this long from the queen's arrival; then she burrows away
 // and the run is settled. Another run can start straight away.
-export const WORLD_BOSS_RUN_SECS = 300;
+export const WORLD_BOSS_RUN_SECS = 10 * 60;
+// Solo and party hunts use the same fixed battle speed. Reports use real time.
+export const WORLD_BOSS_PACE = 2;
 // The service keeps the latest happenings of an event (who made the queen burrow,
 // phase changes, the last hit) so every player sees that others are fighting too.
 export const WORLD_BOSS_FEED_KEEP = 30;
@@ -31,8 +28,19 @@ export const WORLD_BOSS_FEED_SHOWN = 12;
 // The south gate subscribes to announcements from the battle service: the coming
 // event this many minutes ahead, its start, and these feed entries (not every join
 // or burrow). The single-player fountain plaza does not subscribe.
-export const WORLD_BOSS_NOTICE_MINUTES = 10;
+export const WORLD_BOSS_NOTICE_MINUTES = 15;
+// After an event ends the south gate shows how it ended for this long.
+export const WORLD_BOSS_RESULT_MINUTES = 15;
 export const WORLD_BOSS_NOTICES = Object.freeze(["phase", "low", "defeated", "escaped"]);
+// One server-side draw for the winning report. The separate participation roll
+// has different weights and can never award the card.
+export const MAYA_CARD = 4146;
+export const MAYA_LAST_HIT_GEAR = Object.freeze([2234, 2235, 2615]);
+export function worldBossLastHitItem(random = Math.random) {
+  const roll = random();
+  if (roll < .10) return MAYA_CARD;
+  return MAYA_LAST_HIT_GEAR[roll < .40 ? 0 : roll < .70 ? 1 : 2];
+}
 // The stream's state is sent at most this often, and only when it changed.
 export const WORLD_BOSS_STREAM_SECS = 5;
 // The shared pool is announced once when it drops to this share.
@@ -42,10 +50,15 @@ export const WORLD_BOSS_LOW_SHARE = .1;
 export const WORLD_BOSS_MAX_BURROWS = 3;
 // Phases of the shared pool, the same thresholds as the practice queen's HP.
 export const WORLD_BOSS_PHASES = Object.freeze({ eggs: .66, enraged: .33 });
-export const WORLD_BOSS_FIRST_POOL = 100000;
-// Taiwan time; the service may be configured with other times.
-export const WORLD_BOSS_DEFAULT_TIMES = Object.freeze(["12:30", "21:00"]);
-export const WORLD_BOSS_DEFAULT_MINUTES = 60;
+export const WORLD_BOSS_FIRST_POOL = 90000;
+// The pool never drops below this. Raised 50 times (from 1000) after a pool at the
+// old floor lasted about 30 s against twenty players; a saved pool from before is
+// multiplied by WORLD_BOSS_POOL_SCALE once when the service loads it.
+export const WORLD_BOSS_MIN_POOL = 50000;
+export const WORLD_BOSS_POOL_SCALE = 50;
+// An hourly start and the length of the hunt are independent.
+export const WORLD_BOSS_DEFAULT_TIMES = "always";
+export const WORLD_BOSS_DEFAULT_MINUTES = 30;
 
 const ID = /^[A-Za-z0-9_-]{16,64}$/, RUN = /^[A-Za-z0-9_-]{8,40}$/;
 
@@ -66,13 +79,6 @@ export function cleanName(value, length = 16) {
   return typeof value === "string" ? value.replace(/[\u0000-\u001f\u007f<>]/g, "").trim().slice(0, length) : "";
 }
 
-// Points of one report taken off the pool: in full up to the player's ceiling,
-// at the overflow rate beyond it, and never more than is left.
-export function worldBossPoolTake(points, pooled, max, left) {
-  const full = Math.max(0, Math.min(points, max * WORLD_BOSS_PLAYER_SHARE - pooled));
-  return Math.max(0, Math.min(left, full + (points - full) * WORLD_BOSS_OVERFLOW_RATE));
-}
-
 // A status request says who asks ({kind, id}); a report adds a run, a sequence
 // number and the points earned since the last accepted report. Null if invalid.
 export function validWorldBossRequest(value) {
@@ -82,6 +88,10 @@ export function validWorldBossRequest(value) {
   if (!RUN.test(value.run) || !Number.isSafeInteger(value.seq) || value.seq < 1 || value.seq > 1e6) return null;
   if (typeof value.points !== "number" || !Number.isFinite(value.points) || value.points < 0 || value.points > 1e6) return null;
   if (!request.name) return null;
+  if (value.eventId !== undefined) {
+    if (typeof value.eventId !== "string" || !/^T?\d{12}$/.test(value.eventId)) return null;
+    request.eventId = value.eventId;
+  }
   const burrows = value.burrows ?? 0;
   if (!Number.isSafeInteger(burrows) || burrows < 0 || burrows > WORLD_BOSS_MAX_BURROWS) return null;
   return { ...request, run: value.run, seq: value.seq, points: value.points, burrows };
@@ -89,16 +99,30 @@ export function validWorldBossRequest(value) {
 
 // The next event's pool follows how the last one went: a quick kill makes the
 // queen tougher, a miss makes her weaker (at most 20% at a time).
-export function nextWorldBossPool(pool, { result, minutes, share }, length = WORLD_BOSS_DEFAULT_MINUTES) {
+// players: how many took part; an event nobody joined leaves the pool as it was,
+// so quiet hours do not wear it down to the floor.
+export function nextWorldBossPool(pool, { result, minutes, share, players = 1 }, length = WORLD_BOSS_DEFAULT_MINUTES) {
   let next = pool;
   if (result === "defeated" && minutes <= length / 2) next = pool * 1.25;
-  else if (result === "escaped") next = pool * Math.max(.8, 1 - share);
-  return Math.max(1000, Math.round(next / 100) * 100);
+  else if (result === "escaped" && players > 0) next = pool * Math.max(.8, 1 - share);
+  return Math.max(WORLD_BOSS_MIN_POOL, Math.round(next / 100) * 100);
 }
 
-// Event windows: times are "HH:MM" in the given UTC offset (minutes), each
-// lasting `minutes`. Returns the window containing `at`, or null, and the next start.
+// "always" starts a hunt on the hour. Explicit HH:MM lists use the given
+// UTC offset. An empty interval still reports the next scheduled start.
 export function worldBossWindow(at, { times = WORLD_BOSS_DEFAULT_TIMES, minutes = WORLD_BOSS_DEFAULT_MINUTES, offset = 480 } = {}) {
+  if (times === "always") {
+    const duration = minutes * 6e4;
+    // Longer custom hunts retain their old cadence rather than overlapping.
+    const interval = Math.max(36e5, duration);
+    const start = Math.floor(at / interval) * interval;
+    // Preserve the service's UTC IDs so a restart can resume an open event.
+    const window = startsAt => ({
+      id: "T" + new Date(startsAt).toISOString().slice(0, 16).replace(/[-:T]/g, ""),
+      startsAt, endsAt: startsAt + duration,
+    });
+    return { current: at < start + duration ? window(start) : null, next: window(start + interval) };
+  }
   const day = 864e5, local = at + offset * 6e4, midnight = Math.floor(local / day) * day - offset * 6e4;
   const starts = [];
   for (const dayStart of [midnight - day, midnight, midnight + day]) for (const time of times) {

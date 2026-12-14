@@ -35,11 +35,11 @@ window.__battleTest={
   io(c);await Zi(st(c.id),saved,{...An,pace:1},stage);
   await W.world3d.whenReady();yt.update();W.renderWorld();Es.render();
  },
- frame(){
-  const w=W,original=w.advance;let elapsed;
-  w.advance=value=>{elapsed=value};
-  try{Es.ticker.update(Es.ticker.lastTime+50)}finally{w.advance=original}
-  return elapsed;
+ frame(ms){
+  const before=W.time;
+  Es.ticker.maxFPS=0; // The stopped ticker may still have the lobby frame cap.
+  Es.ticker.update(Es.ticker.lastTime+ms);
+  return W.time-before;
  }
 };`;
 let browser, page;
@@ -75,11 +75,18 @@ try {
   assert.equal(await page.evaluate(() => window.__battleTest.speed()), 1);
 
   async function checkSpeed(expected) {
-    const frame = await page.evaluate(() => ({ speed: window.__battleTest.speed(),
-      difficulty: window.__battleTest.world().difficulty.pace, elapsed: window.__battleTest.frame() }));
+    // A 12 fps frame used to cap both accelerated modes at normal speed.
+    const rates = [60, 30, 15, 12];
+    const frame = await page.evaluate(rates => {
+      const t = window.__battleTest;
+      return { speed: t.speed(), difficulty: t.world().difficulty.pace,
+        elapsed: rates.map(fps => t.frame(1000 / fps)) };
+    }, rates);
     assert.equal(frame.speed, expected);
     assert.equal(frame.difficulty, expected);
-    assert.ok(Math.abs(frame.elapsed - 0.05 * expected) < 1e-8, JSON.stringify(frame));
+    for (const [index, fps] of rates.entries()) {
+      assert.ok(Math.abs(frame.elapsed[index] - expected / fps) < 1e-8, JSON.stringify({fps, ...frame}));
+    }
     assert.equal(await control("speed").locator(".battle-control-label").textContent(), `${expected}×`);
   }
   for (const expected of [2, 3, 1]) {

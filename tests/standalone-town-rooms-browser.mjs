@@ -5,11 +5,9 @@ import {spawn} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {chromium} from 'playwright';
 import {createTownRoomService} from '../services/town-rooms/server.mjs';
-import {townRealtimeFixture} from './fixtures/town-realtime.mjs';
 
 const repo=fileURLToPath(new URL('../',import.meta.url)),results=new URL('../test-results/player-rooms/',import.meta.url);
 await mkdir(results,{recursive:true});
-const bus=await townRealtimeFixture();
 const service=await createTownRoomService({passwordIterations:1000,messageInterval:0});
 const address=await service.listen();
 const http=spawn('python3',['serve_local.py','--no-browser','--port','0','--rooms-url',`ws://127.0.0.1:${address.port}/town-rooms/v1`],{cwd:repo});
@@ -20,12 +18,10 @@ const url=await new Promise((resolve,reject)=>{
 const config=JSON.parse(await readFile(new URL('../ro-survivors-frontend-2026-12-02/standalone-town-config.json',import.meta.url),'utf8'));
 config.room+='-rooms-test-'+Date.now().toString(36);config.roomsUrl=process.env.ROOMS_TEST_URL??`ws://127.0.0.1:${address.port}/town-rooms/v1`;
 const main=await readFile(new URL('../ro-survivors-frontend-2026-12-02/build/main-B5fPZH1M.js',import.meta.url),'utf8');
-const hook=`Be.fpsCap=true;Be.fpsLimit=15;
-window.__roomsTest={lobby:()=>ce,make(name,gender){const c={...OI('swordsman',true),id:crypto.randomUUID(),name,slot:0,job:'swordsman',look:{gender,hair:1,hairColor:0,cloth:0},record:II(),createdAt:Date.now()};io(c);dispatchEvent(new Event('ro-local-save-imported'));}};`;
+const hook=`window.__roomsTest={lobby:()=>ce,make(name,gender){const c={...OI('swordsman',true),id:crypto.randomUUID(),name,slot:0,job:'swordsman',look:{gender,hair:1,hairColor:0,cloth:0},record:II(),createdAt:Date.now()};io(c);dispatchEvent(new Event('ro-local-save-imported'));}};`;
 const report={errors:[]},participants=[];let browser;
 async function participant(name,mobile=false){
   const context=await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1280,height:900},isMobile:mobile,hasTouch:mobile,serviceWorkers:'block'});
-  await context.grantPermissions(['local-network-access']);
   await context.addInitScript(()=>{
     window.__roomFrames=[];const Native=WebSocket;
     window.WebSocket=class extends Native{constructor(url,...args){super(url,...args);if(String(url).includes('/town-rooms/v1'))this.addEventListener('message',event=>{try{window.__roomFrames.push(JSON.parse(event.data));}catch{}});}};
@@ -33,12 +29,6 @@ async function participant(name,mobile=false){
   const page=await context.newPage();page.on('pageerror',error=>report.errors.push(error.message));
   const person={context,page,name};participants.push(person);
   await page.route('**/build/main-B5fPZH1M.js',route=>route.fulfill({contentType:'text/javascript',body:main+hook}));
-  await page.route('**/vendor/supabase-client.js',route=>route.fulfill({contentType:'text/javascript',body:bus.vendorSource}));
-  await page.route(url,async route=>{
-    const response=await route.fetch(),headers={...response.headers()};
-    headers['content-security-policy']=headers['content-security-policy'].replace("connect-src 'self'",`connect-src 'self' ${bus.address}`);
-    await route.fulfill({response,headers});
-  });
   await page.route('**/standalone-town-config.json',route=>route.fulfill({json:config}));
   await page.goto(url,{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>window.__roomsTest&&!document.querySelector('#sp-play').disabled,null,{timeout:120000});
@@ -51,29 +41,18 @@ async function participant(name,mobile=false){
   return person;
 }
 const shot=async(page,name)=>page.screenshot({path:fileURLToPath(new URL(name+'.png',results)),animations:'disabled'});
-const form=page=>page.locator('.town-room-form-window');
+const form=page=>page.locator('.town-room-form-overlay');
 const panel=page=>page.locator('.town-room-panel');
 async function resize(page,width,height){await page.setViewportSize({width,height});await page.waitForTimeout(300);}
-async function checkCharacterPanel(page,mobile=false){
-  const activate=selector=>mobile?page.locator(selector).tap():page.locator(selector).click();
-  await activate('#town-character');
-  await page.locator('#charpanel:not(.hidden)').waitFor();
-  assert.equal(await page.evaluate(()=>window.__roomsTest.lobby().menuOpen()),true,'character editor still blocks movement');
-  await activate('#cp-back');
-  await page.locator('#charpanel').waitFor({state:'hidden'});
-  assert.equal(await page.evaluate(()=>window.__roomsTest.lobby().menuOpen()),false,'town controls resume on return');
-}
 try{
-  const chrome=process.env.CHROME_PATH??(existsSync(chromium.executablePath())?'':'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome');
-  browser=await chromium.launch({...(existsSync(chrome)?{executablePath:chrome}:{}),headless:true,args:['--enable-unsafe-swiftshader','--disable-background-timer-throttling','--disable-renderer-backgrounding']});
+  const chrome=process.env.CHROME_PATH??'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+  browser=await chromium.launch({...(existsSync(chrome)?{executablePath:chrome}:{}),headless:true,args:['--enable-unsafe-swiftshader']});
   const a=await participant('聊天房主'),b=await participant('測試訪客'),e=await participant('房外玩家',true);
   for(const p of participants)await p.page.locator('#south-gate-town[data-players="3"]').waitFor({timeout:30000});
   const original=await a.page.evaluate(()=>{const l=window.__roomsTest.lobby();return{id:l.myId,x:l.player.x,y:l.player.y};});
   await a.page.getByRole('button',{name:/^開?聊天室$/}).press('Enter');
   await form(a.page).getByLabel('聊天室名稱',{exact:true}).fill('南門同樂會');
   await form(a.page).getByLabel('人數上限（包含房主）',{exact:true}).selectOption('2');
-  await checkCharacterPanel(a.page);
-  assert.equal(await form(a.page).locator('[name=title]').inputValue(),'南門同樂會');
   for(const [label,w,h]of[['desktop',1280,900],['compact',800,540],['mobile',390,844],['narrow',320,700]]){
     await resize(a.page,w,h);await shot(a.page,'create-'+label);
     const box=await a.page.locator('.town-room-form-window').boundingBox();
@@ -88,19 +67,8 @@ try{
   await sign(b.page).click();await panel(b.page).waitFor({state:'visible'});
   await a.page.waitForFunction(()=>document.querySelector('#town-room-count').textContent==='2/2');
   assert.equal(await b.page.locator('#town-room-settings').isVisible(),false);
-  await a.page.keyboard.down('d');
-  try{
-    await a.page.waitForFunction(({x,y})=>{const p=window.__roomsTest.lobby().player;return Math.hypot(p.x-x,p.y-y)>2;},original,{timeout:10000});
-  }finally{await a.page.keyboard.up('d');}
-  await checkCharacterPanel(a.page);
-  await a.page.locator('#town-party').click();
-  await a.page.locator('[data-party-action="close"]').click();
-  assert.equal(await panel(a.page).isVisible(),true);
-  const roomInput=a.page.locator('#town-room-message');
-  await roomInput.click();await a.page.keyboard.type('wasdc');
-  assert.equal(await roomInput.inputValue(),'wasdc');
-  assert.equal(await a.page.locator('#charpanel').isVisible(),false);
-  assert.equal(await a.page.evaluate(()=>window.__roomsTest.lobby().keys.size),0);
+  const pause=await a.page.evaluate(()=>{const l=window.__roomsTest.lobby(),before={x:l.player.x,y:l.player.y};l.keys.add('d');l.tick(0.05);l.keys.clear();return{before,after:{x:l.player.x,y:l.player.y},id:l.myId};});
+  assert.deepEqual(pause.before,pause.after);assert.equal(pause.id,original.id);
   await sign(e.page).click();await form(e.page).getByRole('alert').filter({hasText:'已滿'}).waitFor();
   assert.equal(await panel(e.page).isVisible(),false);await form(e.page).getByRole('button',{name:'關閉',exact:true}).click();
   await a.page.locator('#town-room-message').fill('房內限定，先不要傳出去');
@@ -113,23 +81,10 @@ try{
   for(const p of participants)assert.equal(await p.page.locator('#chat-log').getByText('房內限定，先不要傳出去',{exact:false}).count(),0);
   assert.equal(await e.page.evaluate(()=>JSON.stringify(window.__roomFrames).includes('房內限定，先不要傳出去')),false);
   await shot(a.page,'public-desktop');
-  report.publicRoom={headSign:true,clickToJoin:true,serverCapacity:true,privateDelivery:true,compositionPreserved:true,movementAllowed:true,characterPanel:true};
+  report.publicRoom={headSign:true,clickToJoin:true,serverCapacity:true,privateDelivery:true,compositionPreserved:true,movementStopped:true};
 
-  await roomInput.fill('保留草稿');await roomInput.press('Escape');
-  await panel(a.page).waitFor({state:'hidden'});
-  await b.page.locator('#town-room-message').fill('收合後仍可收到');
-  await b.page.locator('#town-room-message').press('Enter');
-  await a.page.locator('#town-room-log').getByText('收合後仍可收到',{exact:false}).waitFor({state:'attached'});
-  await a.page.locator('#chat-input').fill('廣場草稿');
   await b.page.locator('#town-room-leave').click();await panel(b.page).waitFor({state:'hidden'});
   await a.page.waitForFunction(()=>document.querySelector('#town-room-count').textContent==='1/2');
-  assert.equal(await panel(a.page).isVisible(),false,'membership changes keep the room minimized');
-  assert.equal(await a.page.evaluate(()=>document.activeElement.id),'chat-input');
-  await a.page.locator('#town-room-open').click();
-  assert.equal(await roomInput.inputValue(),'保留草稿');
-  assert.equal(await a.page.locator('#chat-input').inputValue(),'廣場草稿');
-  assert.equal(await a.page.locator('#town-room-log').getByText('收合後仍可收到',{exact:false}).isVisible(),true);
-  report.minimize={keptDraft:true,keptMessages:true,noFocusTheft:true};
   await a.page.locator('#town-room-settings').click();
   await form(a.page).getByLabel('聊天室名稱',{exact:true}).fill('朋友密碼房');
   await form(a.page).getByLabel('人數上限（包含房主）',{exact:true}).selectOption('20');
@@ -154,36 +109,11 @@ try{
   assert.equal(await b.page.evaluate(()=>JSON.stringify(window.__roomFrames).includes('密碼房裡才看得到這句')),false);
   assert.equal(await b.page.locator('#chat-log').getByText('密碼房裡才看得到這句',{exact:false}).count(),0);
   await shot(e.page,'member-touch');
-  await resize(e.page,320,568);
-  await shot(e.page,'member-touch-short');
-  const avatarBottom=await e.page.evaluate(()=>window.__roomsTest.lobby().nameLabel.getBoundingClientRect().bottom);
-  assert.ok((await panel(e.page).boundingBox()).y>=avatarBottom,'short phone leaves the character and name visible');
-  const roster=e.page.locator('#town-room-roster'),members=e.page.locator('#town-room-members');
-  assert.equal(await members.isVisible(),false);
-  await roster.tap();await members.waitFor({state:'visible'});
-  assert.equal(await members.locator('li').count(),2);
-  await shot(e.page,'member-touch-roster');
-  await roster.tap();await e.page.locator('#town-room-log').waitFor({state:'visible'});
-  const quick=await e.page.locator('.town-quick-actions').boundingBox(),map=await e.page.locator('.town-minimap').boundingBox();
-  assert.ok(quick.height<=40&&quick.x+quick.width<=map.x,'phone shortcuts share one row clear of the minimap');
-  await checkCharacterPanel(e.page,true);
-  await e.page.locator('#chat-toggle').tap();await e.page.locator('#chat-input').tap();
-  assert.equal(await e.page.evaluate(()=>document.activeElement.id),'chat-input','plaza chat remains accessible on touch');
-  await e.page.locator('#chat-toggle').tap();
-  await e.page.locator('#town-room-minimize').tap();await panel(e.page).waitFor({state:'hidden'});
-  await shot(e.page,'member-touch-short-minimized');
-  await e.page.locator('#town-room-open').tap();await panel(e.page).waitFor({state:'visible'});
-  await resize(e.page,390,844);
   for(const [label,w,h]of[['desktop',1280,900],['compact',800,540],['mobile',390,844],['narrow',320,700]]){
     await resize(a.page,w,h);await shot(a.page,'room-'+label);
     const box=await panel(a.page).boundingBox();assert.ok(box.x>=0&&box.y>=0&&box.x+box.width<=w+1&&box.y+box.height<=h+1,'room fits the viewport');
     assert.ok(await a.page.locator('#town-room-message').isVisible());assert.ok(await a.page.locator('#town-room-leave').isVisible());
-    assert.ok(await a.page.evaluate(()=>!document.elementFromPoint(innerWidth/2,innerHeight/2).closest('.town-rooms-layer')),'room leaves the centre of the map accessible');
-    if(w<=600){
-      const field=await roomInput.boundingBox(),column=await a.page.locator('#town-room-log').boundingBox();
-      assert.ok(column.width>=box.width-2,'phone messages use the entire window width');
-      assert.ok(field.width>=column.width-62,'only the send button and input padding take space beside the message');
-    }else assert.equal(await a.page.locator('#town-room-members').isVisible(),true);
+    if(w<=600){const field=await a.page.locator('#town-room-message').boundingBox(),column=await a.page.locator('.town-room-compose').boundingBox();assert.ok(field.width>=column.width-2,'mobile room input uses the full conversation column');}
   }
   await resize(a.page,1280,900);
   await a.page.getByRole('button',{name:'移出 房外玩家',exact:true}).click();await panel(e.page).waitFor({state:'hidden'});
@@ -211,6 +141,6 @@ try{
   }
 }finally{
   let timer;await Promise.race([browser?.close(),new Promise(r=>{timer=setTimeout(r,10000);})]);clearTimeout(timer);
-  await bus.close();await service.close();http.kill('SIGKILL');await writeFile(new URL('report.json',results),JSON.stringify(report,null,2));
+  await service.close();http.kill('SIGKILL');await writeFile(new URL('report.json',results),JSON.stringify(report,null,2));
 }
 process.stdout.write(JSON.stringify(report,null,2)+'\n',()=>process.exit(process.exitCode??0));

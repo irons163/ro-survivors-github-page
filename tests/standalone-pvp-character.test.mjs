@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import WebSocket from 'ws';
 import {createPartyServer} from '../server/party-server.mjs';
 import {createPvpCharacterSnapshots,PVP_CHARACTER_SNAPSHOT_KEY} from '../ro-survivors-frontend-2026-12-02/standalone-pvp-character.js';
-import {PVP_ELIMINATION_DELAY_MS,pvpRules,pvpRulesName} from '../ro-survivors-frontend-2026-12-02/standalone-pvp-protocol.js';
-const caps=['pvp','pvp-build-v1','pvp-preparation-v1','pvp-1v1-v1','pvp-character-v1'];
+import {PVP_ELIMINATION_DELAY_MS,PVP_CAPABILITY,forwardedPvpMonster,pvpRules,pvpRulesName} from '../ro-survivors-frontend-2026-12-02/standalone-pvp-protocol.js';
+const caps=[PVP_CAPABILITY,'pvp','pvp-build-v1','pvp-preparation-v1','pvp-1v1-v1','pvp-character-v1'];
 const profile=name=>({name,look:{job:'mage',gender:'m',equip:{}}});
 const wait=async predicate=>{for(let i=0;i<200;i++){const result=predicate();if(result)return result;await new Promise(r=>setTimeout(r,10));}throw Error('Missing server event');};
 async function fixture(t,{teamSize=1,pvpRules='character'}={}){
@@ -40,7 +40,7 @@ test('character snapshots retain equipment, talents, pets and perks without muta
 
 for(const teamSize of [1,2])test(`character ${teamSize}v${teamSize} rooms validate capabilities and preserve their rule through the match`,async t=>{
  const f=await fixture(t,{teamSize});assert.equal(f.owner.room.pvpRules,'character');assert.equal(f.room.pvpRules,'character');
- const health=await(await fetch(f.base+'/health')).json();assert.deepEqual(health.pvpRules,['fair','character']);
+ const health=await(await fetch(f.base+'/health')).json();assert.deepEqual(health.pvpRules,['fair','character','duel']);
  const old=caps.filter(c=>c!=='pvp-character-v1');
  assert.equal((await f.request('/rooms',{mode:'pvp',pvpRules:'character',teamSize,capabilities:old,profile:profile('舊版建立')})).error,'upgrade_required');
  assert.equal((await f.request(`/rooms/${f.owner.code}/join`,{capabilities:old,profile:profile('舊版加入')})).error,'upgrade_required');
@@ -48,7 +48,7 @@ for(const teamSize of [1,2])test(`character ${teamSize}v${teamSize} rooms valida
  await f.start();assert.equal(f.room.pvpRules,'character');assert.deepEqual(f.peers.map(p=>p.messages.find(m=>m.t==='runWelcome').host),teamSize===1?[1,2]:[1,1,3,3]);
  f.peers[0].send({t:'pvpKills',kills:Array.from({length:10},(_,i)=>({nid:i+1,monster:{id:'wolf',hp:100,damage:20,speed:80,def:4,mdef:3}}))});await f.peers[0].wait(p=>p.t==='pvpKillsAck');
  f.advance(2999);await f.barrier(f.peers[teamSize]);assert.equal(f.peers[teamSize].messages.some(p=>p.t==='pvpWave'),false);
- f.advance(1);const wave=(await f.peers[teamSize].wait(p=>p.t==='pvpWave')).d;assert.equal(wave.monsters.length,10);assert.deepEqual(wave.monsters[0],{id:'wolf',hp:200,damage:40,speed:160,def:8,mdef:6});
+ f.advance(1);const wave=(await f.peers[teamSize].wait(p=>p.t==='pvpWave')).d;assert.equal(wave.monsters.length,10);assert.deepEqual(wave.monsters[0],forwardedPvpMonster({id:'wolf',hp:100,damage:20,speed:80,def:4,mdef:3}));
  const legacy=await f.request('/rooms',{mode:'pvp',capabilities:old,profile:profile('公平雙打')});assert.equal(legacy.room.pvpRules,'fair');assert.equal(pvpRules({}), 'fair');assert.equal(pvpRulesName(f.room),'角色裝備戰');
 });
 

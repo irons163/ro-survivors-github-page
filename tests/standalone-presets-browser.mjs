@@ -33,14 +33,23 @@ window.__presetTest={
   io(current);return v9(st(id));
  },
  change(id,str){const c=st(id);c.stats.str=str;c.talents={};c.equipped={};delete c.pet;io(c);},
- ready(){Es.ticker.stop();Gt.hide();}
+ ready(){Es.ticker.stop();Gt.hide();},
+ serverMode(){isStandaloneGame=()=>false;},
+ async serverRequests(){
+   const calls=[];
+   en=()=>true;
+   et=async(method,path,body)=>{calls.push([method,path,body]);return {presets:[],name:'Boss'};};
+   const id='hero one';
+   await NB(id);await OB(id,1,null);await FB(id,1,' Boss ');zB(id);
+   return calls;
+ }
 };`;
 const chrome = process.env.CHROME_PATH ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const report = { errors: [], presetRequests: [] };
 let browser, page;
 try {
   browser = await chromium.launch({ ...(existsSync(chrome) ? { executablePath: chrome } : {}), headless: true, args: ["--enable-unsafe-swiftshader"] });
-  const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, serviceWorkers: "block" });
+  const context = await browser.newContext({ locale: "zh-TW", viewport: { width: 1280, height: 900 }, serviceWorkers: "block" });
   page = await context.newPage();
   page.on("pageerror", error => report.errors.push(error.message));
   page.on("request", request => {
@@ -66,25 +75,28 @@ try {
   assert.ok(Object.keys(expected.e).length > 0, "the fixture has actual equipment to restore");
   assert.ok(Object.keys(expected.t).length > 0, "the fixture has talents to restore");
   await open("preset-alice");
-  assert.equal(await page.locator("#ps-list [data-save]").count(), 3);
-  assert.doesNotMatch(await page.locator("#ps-note").innerText(), /無法連線|需要帳號|necesitan cuenta/i);
+  assert.equal(await page.locator("#ps-list [data-save]").count(), 5);
+  assert.match(await page.locator("#ps-note").innerText(), /5 組預設組合/);
 
   await context.setOffline(true);
-  for (const slot of [0, 1, 2]) {
+  for (const slot of [0, 1, 2, 3, 4]) {
+    if (slot === 3) await page.evaluate(() => window.__presetTest.change("preset-alice", 14));
     await page.locator(`#ps-list [data-save='${slot}']`).click();
     await page.locator(`#ps-list [data-load='${slot}']:not([disabled])`).waitFor();
   }
-  await page.locator("#ps-list [data-name='0']").click();
+  await page.locator("#ps-list [data-load='0']").click();
+  assert.deepEqual(await page.evaluate(() => window.__presetTest.state("preset-alice")), expected);
+  await page.locator("#ps-list [data-name='4']").click();
   await page.locator("#ps-name-input").fill("打王配置");
   await confirm();
-  await page.waitForFunction(() => document.querySelector("#ps-list .ps-row b")?.textContent === "打王配置");
+  await page.waitForFunction(() => document.querySelector("#ps-list .ps-row:last-child b")?.textContent === "打王配置");
   // Overwriting a named slot keeps its name and still asks for confirmation.
-  await page.locator("#ps-list [data-save='0']").click();
+  await page.locator("#ps-list [data-save='4']").click();
   await confirm();
-  await page.locator("#ps-list [data-load='0']:not([disabled])").waitFor();
-  assert.equal(await page.locator("#ps-list .ps-row b").first().innerText(), "打王配置");
+  await page.locator("#ps-list [data-load='4']:not([disabled])").waitFor();
+  assert.equal(await page.locator("#ps-list .ps-row b").last().innerText(), "打王配置");
   await page.evaluate(() => window.__presetTest.change("preset-alice", 1));
-  await page.locator("#ps-list [data-load='0']").click();
+  await page.locator("#ps-list [data-load='4']").click();
   assert.deepEqual(await page.evaluate(() => window.__presetTest.state("preset-alice")), expected);
   report.offlineSaveRenameOverwriteAndLoad = true;
 
@@ -92,15 +104,23 @@ try {
   await page.reload({ waitUntil: "domcontentloaded" });
   await ready();
   await open("preset-alice");
-  assert.equal(await page.locator("#ps-list .ps-row b").first().innerText(), "打王配置");
-  assert.equal(await page.locator("#ps-list [data-load]").count(), 3);
+  assert.equal(await page.locator("#ps-list .ps-row b").last().innerText(), "打王配置");
+  assert.equal(await page.locator("#ps-list [data-load]").count(), 5);
   await page.evaluate(() => window.__presetTest.change("preset-alice", 1));
-  await page.locator("#ps-list [data-load='0']").click();
+  await page.locator("#ps-list [data-load='4']").click();
   assert.deepEqual(await page.evaluate(() => window.__presetTest.state("preset-alice")), expected);
   await page.screenshot({ path: fileURLToPath(new URL("saved-and-reloaded.png", results)), animations: "disabled" });
   report.persistedAcrossReload = true;
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.locator("#ps-list [data-load='3']").click();
+  assert.equal((await page.evaluate(() => window.__presetTest.state("preset-alice"))).s[0], 14);
+  await page.locator("#ps-list [data-load='4']").click();
+  assert.deepEqual(await page.evaluate(() => window.__presetTest.state("preset-alice")), expected);
+  await page.screenshot({ path: fileURLToPath(new URL("mobile-fifth-slot.png", results)), animations: "disabled" });
+  report.mobileLoad = true;
   await close();
 
+  await page.setViewportSize({ width: 1280, height: 900 });
   await page.evaluate(() => window.__presetTest.make("preset-bob", 1));
   await open("preset-bob");
   assert.equal(await page.locator("#ps-list [data-load]").count(), 0, "another character starts with empty slots");
@@ -112,7 +132,7 @@ try {
   await page.locator("#ps-list [data-clear='0']").click();
   await confirm();
   await page.waitForFunction(() => !document.querySelector("#ps-list [data-load='0']"));
-  assert.equal(await page.locator("#ps-list [data-load]").count(), 2);
+  assert.equal(await page.locator("#ps-list [data-load]").count(), 4);
   assert.deepEqual(await page.evaluate(() => window.__presetTest.state("preset-alice")), beforeClear, "clearing a slot leaves the equipped build alone");
   await close();
   await page.evaluate(() => window.__presetTest.remove("preset-alice"));
@@ -137,8 +157,33 @@ try {
   await close();
   await page.evaluate(() => window.__presetTest.reset());
   assert.equal(await page.evaluate(() => localStorage.getItem("ro-survivors.presets.v1")), null);
+  await page.evaluate(() => {
+    window.__presetTest.make("preset-online", 0);
+    localStorage.setItem("ro-survivors.presets.v1", "{broken");
+    window.__presetTest.open("preset-online");
+  });
+  await page.locator("#ps-note").getByText(/無法讀取此瀏覽器/).waitFor();
+  assert.equal(await page.locator("#ps-list [data-save]:disabled").count(), 5);
+  await close();
   report.storageFailureAndFullReset = true;
   assert.deepEqual(report.presetRequests, [], "standalone presets must not call a server");
+  // The account server still has three slots and requires a session.
+  await page.evaluate(() => {
+    const test = window.__presetTest;
+    test.serverMode();
+    test.open("preset-online");
+  });
+  await page.locator("#ps-note").getByText(/需要帳號/).waitFor();
+  assert.equal(await page.locator("#ps-list [data-save]:disabled").count(), 3);
+  assert.equal(await page.locator("#ps-list [data-save]").count(), 3);
+  assert.deepEqual(await page.evaluate(() => window.__presetTest.serverRequests()), [
+    ["GET", "presets?char=hero%20one", undefined],
+    ["POST", "presets/save", {char: "hero one", slot: 1, data: null}],
+    ["POST", "presets/rename", {char: "hero one", slot: 1, name: "Boss"}],
+    ["POST", "presets/forget", {char: "hero one"}],
+  ]);
+  assert.equal(await page.evaluate(() => localStorage.getItem("ro-survivors.presets.v1")), "{broken");
+  report.serverModeUnchanged = true;
   assert.deepEqual(report.errors, []);
   console.log("Standalone preset browser checks passed:", JSON.stringify(report));
 } catch (error) {

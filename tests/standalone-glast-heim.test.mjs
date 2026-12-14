@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import vm from "node:vm";
 import { readFileSync, readdirSync } from "node:fs";
 import { createHash } from "node:crypto";
-import { GLAST_HEIM_WAVES, GLAST_HEIM_MOB_LEVELS, GLAST_HEIM_BOSS_LEVELS } from "../ro-survivors-frontend-2026-12-02/standalone-glast-heim.js";
+import { GLAST_HEIM_WAVES, GLAST_HEIM_MOB_LEVELS, GLAST_HEIM_MINI_STATS } from "../ro-survivors-frontend-2026-12-02/standalone-glast-heim.js";
 
 const assets = new URL("../ro-survivors-frontend-2026-12-02/assets/", import.meta.url);
 const json = path => JSON.parse(readFileSync(new URL(path, assets)));
@@ -21,7 +21,7 @@ test("Glast Heim follows Labyrinth Forest and unlocks after Baphomet at GS 460",
   const ids = [...main.matchAll(/\{id:"([a-z_0-9]+)",name:"[^"]+",place:/g)].map(match => match[1]);
   assert.equal(ids[ids.indexOf("labyrinth") + 1], "glast_heim");
   assert.match(main, /\{id:"glast_heim",name:"Castillo de Glast Heim",place:"Al noroeste de Geffen",levels:"52–56",tier:3,gsMin:460,\.\.\.sn\("glast_heim"\)\}/);
-  assert.match(data, /bosses:\[\{t:180,id:"abysmal_knight"\},\{t:360,id:"skeleton_general"\},\{t:540,id:"dark_lord"\}\]/);
+  assert.match(data, /bosses:\[\{t:180,id:"skeleton_general"\},\{t:360,id:"abysmal_knight"\},\{t:540,id:"dark_lord"\}\]/);
 });
 
 test("every shipped Glast Heim output is covered by the client import provenance", () => {
@@ -59,13 +59,11 @@ test("Glast Heim plays on the native Churchyard with the client's Glast Heim BGM
   }
   // The recoloured Prontera castle stand-in is gone.
   assert.equal(manifest.maps.glast_01, undefined);
-  // The minimap title names the stage, not the raw map id.
-  assert.match(data, /gl_chyard:"Castillo de Glast Heim"\}/);
   assert.equal(provenance.bgm.track, "40.mp3");
   assert.equal(manifest.bgm.glast_heim, "bgm/glast_heim.mp3");
   const bgm = read(manifest.bgm.glast_heim);
   assert.ok(provenance.sources.some(source => source.file === "extracted/app/BGM/40.mp3" && source.sha256 === sha(bgm)));
-  assert.match(data, /glast_heim:\{map:"gl_chyard",bgm:"glast_heim",waves:glO,mobLevels:GLAST_HEIM_MOB_LEVELS,runLength:720,enemyLevels:GLAST_HEIM_BOSS_LEVELS,mobExp:1\.78,jobCap:50,jobExp:3\.8,bosses:/);
+  assert.match(data, /glast_heim:\{map:"gl_chyard",bgm:"glast_heim",waves:glO,mobLevels:GLAST_HEIM_MOB_LEVELS,runLength:720,bossStats:GLAST_HEIM_MINI_STATS,mobExp:1\.78,jobCap:50,jobExp:3\.8,bosses:/);
   assert.match(data, /glO=GLAST_HEIM_WAVES,/);
   assert.doesNotMatch(data, /mood:"ruin"/);
   assert.doesNotMatch(main, /ruinMood/);
@@ -111,11 +109,35 @@ test("every Glast Heim regular has a sprite and counts as a Lv 52–56 monster f
     const sprite = data.match(new RegExp(`Q\\(\\{id:"${id}",[^}]*?sprite:"([a-z_0-9]+)"`))?.[1] ?? id;
     assert.ok(manifest.sprites[sprite], `${id} uses missing sprite ${sprite}`);
   }
-  assert.deepEqual(GLAST_HEIM_BOSS_LEVELS, { abysmal_knight: 54, skeleton_general: 55 });
   assert.match(data, /Q\(\{id:"dark_lord",name:"Dark Lord",level:56,/);
   // Other stages keep the shared monster levels.
   assert.match(data, /Q\(\{id:"skeleton",name:"Skeleton",level:26,/);
   assert.match(data, /Q\(\{id:"skeleton_general",name:"Skeleton General",level:27,/);
+});
+
+test("Glast Heim scales HP and damage by encounter without changing the shared monsters", () => {
+  const Xe = {};
+  const context = vm.createContext({ Xe, Q: def => { Xe[def.id] = def; } });
+  for (const id of ["skeleton_general", "abysmal_knight"]) {
+    const from = data.indexOf(`Q({id:"${id}"`);
+    vm.runInContext(data.slice(from, data.indexOf(";", from) + 1), context);
+  }
+  vm.runInContext(main.slice(main.indexOf("const stageEnemyDefinitions="), main.indexOf("function restoreStageVictory(")), context);
+  const script = { bossStats: GLAST_HEIM_MINI_STATS };
+  for (const [id, level, hp, damage] of [
+    ["skeleton_general", 54, 1400000, 94], ["abysmal_knight", 55, 1700000, 97],
+  ]) {
+    const def = context.stageEnemyDefinition(script, id);
+    assert.deepEqual([def.level, def.hp, def.damage], [level, hp, damage]);
+    for (const scale of [.5, .7, 1.4, 1.75]) {
+      const scaled = Math.round(def.hp * scale);
+      assert.equal(context.expeditionHp(scaled, script, id), scaled);
+    }
+    assert.equal(context.stageEnemyDefinition({}, id), Xe[id]);
+  }
+  const payon = Xe.skeleton_general;
+  assert.deepEqual([payon.level, payon.hp, payon.damage], [27, 71250, 46]);
+  assert.equal(context.expeditionHp(Math.round(payon.hp * .7), {}, payon.id), 47381);
 });
 
 test("Glast Heim's gear drops carry a ★ effect", () => {

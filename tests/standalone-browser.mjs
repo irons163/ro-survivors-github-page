@@ -8,7 +8,8 @@ import { STANDALONE_GEAR_IDS } from "../ro-survivors-frontend-2026-12-02/standal
 import { verifyTalentGates } from "./talent-gates-browser.mjs";
 import { verifyFalcon } from "./falcon-browser.mjs";
 import { verifyMount } from "./mount-browser.mjs";
-import { verifyMonsterCards } from "./monster-cards-browser.mjs";
+import { verifyInventoryEquip } from "./inventory-equip-browser.mjs";
+import { verifyCardScores, verifyMonsterCards } from "./monster-cards-browser.mjs";
 import { verifyGearDrops } from "./gear-drops-browser.mjs";
 import { verifyPyramid } from "./pyramid-browser.mjs";
 import { verifyPyramidGameplay } from "./pyramid-gameplay-browser.mjs";
@@ -45,7 +46,7 @@ const url = await new Promise((resolve, reject) => {
 const hook = `
 window.__roTest={camera:ut,movementScale:pm,skillDeityMinimum:Hu.level,
  OI,II,BI,Aw,vg,yg,st,io,Yo,Pt,js,za,Wt,Ae,Zt,It,we,Gr,na,f_,PB,qB,QU,A3,
- Rw,ao,ob,Rk,ub,Lh,ig,kn,X5,Ta,RE,Cn,Qs,ox,I1,e3,sC,MI,Bc,ww,D5,b9,g9,$h,ug,Rc,Lv,
+ Rw,ao,ob,Rk,ub,Lh,ig,kn,X5,LG,Ta,RE,Cn,Qs,ox,I1,e3,sC,MI,Bc,ww,D5,b9,g9,$h,ug,Rc,Lv,
  achievements:aC,saveAchievements:ad,closeStylist:t3,
  talentTreeHtml:FA,talentTooltip:zf,
  showArmorer:VU,openCollection,collectionAdapters,createStandaloneCollectionStore,
@@ -62,6 +63,8 @@ window.__roTest={camera:ut,movementScale:pm,skillDeityMinimum:Hu.level,
  extended:()=>Wt.filter(j=>j.tier==='extended').map(j=>({id:j.id,skills:Object.values(we).filter(s=>s.job===j.id&&s.create).map(s=>s.id)})),
  stage:id=>pt[id],classDef:_e,We,Ym,Xe,eb,gearDrops:qi,gearRate:ry,dropEnemyGear:Is.prototype.dropEnemyGear,translate:d,getSpecialHitUntil:enemy=>B2.get(enemy)??0,
  cardName:jt,cardImage:Ca,socketCard:vb,settings:Be,
+ cardScore:Wl,gearScore:hl,jewelScore:nI,equippedStats:K5,
+ bonusScore:gg,affixBonuses:Vv,removeCard:Xu,
  setMode(fn){const previous=isStandaloneGame;isStandaloneGame=fn;return previous;}
 };`;
 
@@ -119,6 +122,45 @@ try {
     report.pyramidPacking = await verifyPyramidPacking(page, url, process.env.RO_PACKING_BASELINE);
     console.log("Pyramid packing:", JSON.stringify(report.pyramidPacking));
   }
+  report.attackSpeedGS = await page.evaluate(() => {
+    const t = window.__roTest;
+    const [agi] = t.affixBonuses([{stat:"agi",value:1}]);
+    const jobs = ["knight","hunter","wizard"].map(job => [
+      t.bonusScore(agi,job), t.cardScore(4142,job), t.cardScore(4077,job),
+    ]);
+    const weaponGain = itemId => {
+      const item = {uid:"test",itemId,tier:4,quality:2,refine:0,cards:[null,null]};
+      const hero = {job:"knight",inventory:[item],equipped:{weapon:item.uid}};
+      const before = t.gearScore(hero);
+      item.cards[0] = 4142;
+      const single = t.gearScore(hero) - before;
+      item.cards[1] = 4142;
+      return [single,t.gearScore(hero) - before];
+    };
+    const dagger = uid => ({uid,itemId:1234,tier:4,quality:3,refine:0,cards:[null,null,null]});
+    const assassin = {...t.OI("assassin"),job:"assassin",inventory:[dagger("off"),dagger("main")],
+      equipped:{shield:"off",weapon:"main"},cards:{4142:3,4023:2}};
+    const baseline = t.gearScore(assassin);
+    const check = () => [t.equippedStats(assassin).ext.basicAttackSpeed ?? 0,t.gearScore(assassin)-baseline];
+    const dual = [check()];
+    for (const [uid,index] of [["off",0],["main",0],["main",1]]) {
+      if (t.socketCard(assassin,uid,index,4142)) throw Error("Failed to socket Doppelganger");
+      dual.push(check());
+    }
+    for (const [uid,index] of [["main",0],["main",1],["off",0]]) {
+      t.removeCard(assassin,uid,index);
+      dual.push(check());
+    }
+    // Ordinary cards still stack across both weapons.
+    for (const uid of ["main","off"]) t.socketCard(assassin,uid,0,4023);
+    return {jobs,oneHand:weaponGain(1105),twoHand:weaponGain(1163),dual,
+      returned:assassin.cards[4142],ordinary:check()};
+  });
+  // AGI, direct basic attack speed and general haste are scored independently.
+  assert.deepEqual(report.attackSpeedGS, {
+    jobs:[[2.1,20,10],[2.1,20,10],[2.1,20,10]],oneHand:[20,20],twoHand:[32,32],
+    dual:[[0,0],[.2,20],[.2,20],[.2,20],[.2,20],[.2,20],[0,0]],returned:3,ordinary:[0,16],
+  });
   report.migration = await page.evaluate(() => {
     const t = window.__roTest, outcomes = [];
     for (const job of t.classes()) {
@@ -410,6 +452,8 @@ try {
   report.pyramidPartyFlow=await verifyPyramidPartyFlow(page);
   report.orcVillagePartyFlow=await verifyPyramidPartyFlow(page,"orc_village");
   report.labyrinthPartyFlow=await verifyPyramidPartyFlow(page,"labyrinth");
+  report.glastHeimPartyFlow=await verifyPyramidPartyFlow(page,"glast_heim");
+  report.geffenDungeonPartyFlow=await verifyPyramidPartyFlow(page,"geffen_dungeon");
   report.pyramidPlayerContinuity=await verifyPyramidPlayerContinuity(page);
   report.pyramidStatusPull=await verifyPyramidStatusPull(page);
   report.pyramidBoundaryResources=await verifyPyramidBoundaryResources(page);
@@ -606,7 +650,7 @@ try {
   report.glastHeim=await page.evaluate(async()=>{
     const t=window.__roTest;t.close();
     const stage=t.stage('glast_heim');
-    if(stage?.map!=='gl_chyard'||stage.bosses.map(b=>b.id).join()!=='abysmal_knight,skeleton_general,dark_lord')throw Error('Glast Heim stage definition is incomplete');
+    if(stage?.map!=='gl_chyard'||stage.bosses.map(b=>b.id).join()!=='skeleton_general,abysmal_knight,dark_lord')throw Error('Glast Heim stage definition is incomplete');
     // Glast Heim follows Labyrinth Forest in the solo stage picker and unlocks after Baphomet at GS 460.
     const index=t.We.findIndex(s=>s.id==='glast_heim');
     if(t.We[index-1]?.id!=='labyrinth'||!t.We[index].map)throw Error('Glast Heim is not open right after Labyrinth Forest');
@@ -631,11 +675,11 @@ try {
     if(!mobs.some(e=>['ghoul','wraith','khalitzburg'].includes(e.def.id)))throw Error('Glast Heim waves did not spawn its undead');
     const [x,y]=w.walk.nearestWalkable(w.player.x,w.player.y);
     const damage={},levels={};
-    for(const id of ['abysmal_knight','skeleton_general','dark_lord']){
+    for(const {id} of stage.bosses){
       const boss=w.spawnBoss(id,x+80,y+80);if(!boss)throw Error('Glast Heim boss failed to spawn '+id);
       damage[id]=boss.damage;levels[id]=boss.def.level;boss.hp=boss.maxHp=1e9;
     }
-    if(damage.abysmal_knight<damage.dark_lord*.5||damage.skeleton_general<damage.dark_lord*.5)throw Error('Glast Heim mini-bosses were not scaled: '+JSON.stringify(damage));
+    if(damage.skeleton_general!==49||damage.abysmal_knight!==51||damage.dark_lord!==68)throw Error('Glast Heim mini-bosses were not scaled: '+JSON.stringify(damage));
     for(let tick=0;tick<1200;tick++){w.state='playing';w.tick(.05);}
     const lord=w.bosses.find(b=>b.def.id==='dark_lord');
     const nearest=w.walk.nearestWalkable(lord.x,lord.y);
@@ -646,7 +690,7 @@ try {
     w.charExp.level=52;const before=w.charExp.base;w.killEnemy(skeleton);
     const skeletonExp=w.charExp.base-before,skeletonFull=skeleton.def.exp*w.charExp.baseMult*w.script.mobExp;
     if(Math.abs(skeletonExp-skeletonFull)>1e-6)throw Error('Skeleton EXP was not at full rate: '+skeletonExp+' of '+skeletonFull);
-    if(levels.abysmal_knight!==54||levels.skeleton_general!==55||levels.dark_lord!==56)throw Error('Glast Heim boss levels: '+JSON.stringify(levels));
+    if(levels.abysmal_knight!==55||levels.skeleton_general!==54||levels.dark_lord!==56)throw Error('Glast Heim boss levels: '+JSON.stringify(levels));
     w.renderWorld();
     return {map:w.map.name,mobs:mobs.length,mobKinds:[...new Set(mobs.map(e=>e.def.id))],damage,levels,summoned,skeletonExp};
   });
@@ -693,6 +737,8 @@ try {
   assert.equal(report.persisted.cloth,0); // Combat fixtures never auto-apply a claimed dye.
   assert.deepEqual(report.persisted.pet,{intimacy:910,at:1,name:'Existing snake pet'});
   assert.ok(report.persisted.dyes.includes('Shadow'));
+  report.cardScores = await verifyCardScores(page);
+  report.inventoryEquip = await verifyInventoryEquip(page);
   // This fixture adds cards and socketed gear to the shared stash. Run it last.
   for (const stage of ["labyrinth", "orc_village", "glast_heim", "geffen_dungeon"]) {
     report[stage + "Cards"] = await verifyMonsterCards(page, stage);
@@ -709,9 +755,14 @@ try {
     const names=(await caches.keys()).filter(n=>n.startsWith('ro-shell-'));
     const cache=await caches.open(names[0]);
     const cachedModule = async file => !!await cache.match(new URL(file,location.href));
-    return {names,content:await cachedModule('standalone-content.js'),jeweler:await cachedModule('standalone-jeweler.js'),
+    const assets = await caches.open((await caches.keys()).find(name => name.startsWith("ro-assets-")));
+    const index = await (await assets.match("assets/startup-packs.json")).json();
+    const startup = await Promise.all(index.startup.packs.map(pack => assets.match("assets/" + pack.file)));
+    return {names, startup: startup.every(Boolean), registry: await cachedModule('extensions/registry.js'),
+      content:await cachedModule('standalone-content.js'),jeweler:await cachedModule('standalone-jeweler.js'),
       geffen:await cachedModule('standalone-geffen-dungeon.js'),fury:await cachedModule('standalone-boss-fury.js')};
   });
+  assert.ok(report.cache.startup && report.cache.registry);
   assert.ok(report.cache.content&&report.cache.jeweler&&report.cache.geffen&&report.cache.fury);
   // Registration can become ready before clients.claim() controls this first tab.
   await offline.waitForFunction(()=>!!navigator.serviceWorker.controller);

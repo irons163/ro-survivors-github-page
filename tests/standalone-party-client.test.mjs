@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {WebSocket} from "ws";
 import {createPartyServer} from "../server/party-server.mjs";
-import {openParty,partyServerURL,partyHeartbeat,savedParty,waitingPartyBattle} from "../ro-survivors-frontend-2026-12-02/standalone-party-client.js";
+import {openParty,partyServerURL,partyHeartbeat,savedParty,waitingPartyBattle,subscribeBattleCount} from "../ro-survivors-frontend-2026-12-02/standalone-party-client.js";
 import {PARTY_VERSION} from "../ro-survivors-frontend-2026-12-02/standalone-party-protocol.js";
 
 const profile=name=>({name:"玩家"+name,look:{job:"swordsman",gender:"m",equip:{}}});
@@ -13,6 +13,33 @@ test("character PvP never creates a room on a server without character rules",as
   assert.deepEqual(calls,[{path:"/health",method:"GET"}]);
 });
 async function until(predicate){const end=Date.now()+5000;while(!predicate()){if(Date.now()>end)throw Error("party client did not converge");await new Promise(r=>setTimeout(r,10));}}
+
+test("town counts distinguish zero from a stale, missing or disconnected battle service", t=>{
+  t.mock.timers.enable({apis:["setTimeout"]});
+  let source;
+  class News extends EventTarget {
+    constructor(url){ super(); source=this; this.url=url; }
+    close(){ this.closed=true; }
+  }
+  const counts=[];
+  const stop=subscribeBattleCount("https://example.org/v2",n=>counts.push(n),News);
+  assert.equal(source.url,"https://example.org/v2/town/stream");
+  const update=data=>source.dispatchEvent(new MessageEvent("battle-count",{data}));
+  assert.deepEqual(counts,[]);
+  update("18");
+  source.dispatchEvent(new Event("error"));
+  update("0");
+  update("-1");
+  update("3");
+  t.mock.timers.tick(60000);
+  assert.deepEqual(counts,[18,null,0,null,3,null]);
+  update("2");
+  stop();
+  assert.ok(source.closed);
+  update("1");
+  t.mock.timers.tick(60000);
+  assert.equal(counts.at(-1),2);
+});
 
 test("browser transport connects three guests, relays combat, and rejoins its original slot after a drop",async t=>{
   const app=createPartyServer(),url=await app.listen();t.after(()=>app.close());

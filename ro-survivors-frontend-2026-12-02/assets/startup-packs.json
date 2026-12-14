@@ -1,111 +1,50 @@
 {
-  "version": 1,
-  "manifestHash": "bcaa0440adc036bb674c36bab6b6ddc988935251399288a2fedb7436695ce821",
-  "entries": 2448,
-  "packs": [
-    {
-      "file": "packs/startup-0651c984ceffcce3.json",
-      "sha256": "0651c984ceffcce37cea459c6fd7dd4575a6468426680288d9ad5b4ad56a52f7"
-    },
-    {
-      "file": "packs/startup-633d6f33c38e8dbf.json",
-      "sha256": "633d6f33c38e8dbf6fc2d8752abcdc385ec98f8363de535a96e951812702e6cd"
-    },
-    {
-      "file": "packs/startup-c8bdf337ba687119.json",
-      "sha256": "c8bdf337ba687119412ed7080f2dcd7df2d7a02e69986ec757468c4f79413f3e"
-    },
-    {
-      "file": "packs/startup-9c5cc35a4e18734f.json",
-      "sha256": "9c5cc35a4e18734ff18d37422035fea647cf3e8a3d66e2f9f40e867e9f695f5f"
-    },
-    {
-      "file": "packs/startup-1ee2a925f39717df.json",
-      "sha256": "1ee2a925f39717df8e163f1ac1328f464c7ead7133b86737011294a6dbffb191"
-    },
-    {
-      "file": "packs/startup-f8a0f1ad3840a1f0.json",
-      "sha256": "f8a0f1ad3840a1f019db6aabbdd7f1fc4527632783e51613128a4a0f01c125a9"
-    },
-    {
-      "file": "packs/startup-ee5325878cdeecea.json",
-      "sha256": "ee5325878cdeecea2c3fb60c28448cc3d13ee8e080f496d51a72c6c4d2bda696"
-    },
-    {
-      "file": "packs/startup-cf6c17c6a4697731.json",
-      "sha256": "cf6c17c6a4697731731c90297f104ac8e19544a792f417b63410c61d5b62b3ab"
-    },
-    {
-      "file": "packs/startup-c421d89a357a8801.json",
-      "sha256": "c421d89a357a88015cce4d578debf8bbd7cb3b33948020efbca9aff47b13f8c8"
-    },
-    {
-      "file": "packs/startup-47990cbc223ccfce.json",
-      "sha256": "47990cbc223ccfcedc6e1e876dec73b970e6319d1301de93a1e846e337b80363"
-    },
-    {
-      "file": "packs/startup-16ec57e160324739.json",
-      "sha256": "16ec57e1603247390ea644be2c9726bee8e64e8bcb507281cd32b2a9d41f4b70"
-    },
-    {
-      "file": "packs/startup-4fa29d8cbda81a36.json",
-      "sha256": "4fa29d8cbda81a3605a391d56ccf5ce974ac3a70158a768e72ebfec2e012cd9a"
-    },
-    {
-      "file": "packs/startup-e8dab38624d8ba93.json",
-      "sha256": "e8dab38624d8ba934ac7699450637c866dfd1090cb97f37253b782d84927aa8c"
-    },
-    {
-      "file": "packs/startup-1a6b770cf8d59d9c.json",
-      "sha256": "1a6b770cf8d59d9c41844f55287445906e6c04ba08fa9162da2f957a710f07d9"
-    },
-    {
-      "file": "packs/startup-6a39f7d206175a82.json",
-      "sha256": "6a39f7d206175a8247bbadee9a833966c5f2afe537415cad9d411fecd43697e5"
-    },
-    {
-      "file": "packs/startup-63c89cd931ffe285.json",
-      "sha256": "63c89cd931ffe285e584e541699afc56bdd9600b2d53bebfc2c1c239278981bc"
-    },
-    {
-      "file": "packs/startup-b9e30fbd9037d2cb.json",
-      "sha256": "b9e30fbd9037d2cb244444031565d406b79d66654bc9342826d139614fec27f0"
-    },
-    {
-      "file": "packs/startup-f6f655e7e852c395.json",
-      "sha256": "f6f655e7e852c395e7cc2425e438815860e8efd34dcf2f6a4c796781f809b624"
-    },
-    {
-      "file": "packs/startup-dc6dc0bc8074273e.json",
-      "sha256": "dc6dc0bc8074273e2a5d00ab07bd741d66f0a87d8440f1756e521cffb63f96aa"
-    },
-    {
-      "file": "packs/startup-013adc1e4dec6284.json",
-      "sha256": "013adc1e4dec628404f859de12aaf83e065b207e4e37ff4fad51dc5252e1a02d"
-    },
-    {
-      "file": "packs/startup-432f8c09c85a7f20.json",
-      "sha256": "432f8c09c85a7f20707bbf2383cdef4efa93b6a4c88dc6643d34ea8511d99406"
-    },
-    {
-      "file": "packs/startup-105af6361c65f231.json",
-      "sha256": "105af6361c65f23170899f9ddc905db3061c90427daf42538d2d3628e9d7d369"
-    },
-    {
-      "file": "packs/startup-606bb03f01a00f25.json",
-      "sha256": "606bb03f01a00f254c8561921a85dcfd73167b5843f2548918c80004595a3dfe"
-    },
-    {
-      "file": "packs/startup-eb08954341072cba.json",
-      "sha256": "eb08954341072cbae0f27886cf540144e72d234d64764742a6f4d22390f3a11a"
-    },
-    {
-      "file": "packs/startup-661362defefa301f.json",
-      "sha256": "661362defefa301f38d5ec003c4e74e88d68d69c912543e42e4d4739d49d5090"
-    },
-    {
-      "file": "packs/startup-ed1038c61c33ea40.json",
-      "sha256": "ed1038c61c33ea402a31c1952d9dff3d3cbd8743b3a7d0709aed962d0b8748e5"
-    }
-  ]
+  "version": 2,
+  "manifestHash": "65c737c8ecf481d4459074ed063d7cc6ce828ab844dd863852c1a9fc7fdd9508",
+  "startup": {
+    "entries": 336,
+    "packs": [
+      {
+        "file": "packs/startup-7f56333bb6fa69dd.bin",
+        "sha256": "7f56333bb6fa69dd0e85d647474bcd3b6325fb1428651a6cf16155323044a46f"
+      },
+      {
+        "file": "packs/startup-1ff53bd77a972d1a.bin",
+        "sha256": "1ff53bd77a972d1a20684a8ae044572d0c10c8cd5de66f91b07a1e5a6ca9fa65"
+      },
+      {
+        "file": "packs/startup-b6ffc0c0bbfa246d.bin",
+        "sha256": "b6ffc0c0bbfa246d7510cd446f9a438be57a1ebfa106aee6e0d678da084da156"
+      }
+    ]
+  },
+  "battle": {
+    "entries": 604,
+    "packs": [
+      {
+        "file": "packs/startup-45404611aa3fc9b1.bin",
+        "sha256": "45404611aa3fc9b1afe9ec72509e7c1122c3c2ea3e1e5bb7d1cc5876f5ae5284"
+      },
+      {
+        "file": "packs/startup-9a4ef594692c8b08.bin",
+        "sha256": "9a4ef594692c8b08cffb2b6de97a65a747a087c9c92fbdbfefce2f0944b3ba0e"
+      },
+      {
+        "file": "packs/startup-6040ff1efaad22d3.bin",
+        "sha256": "6040ff1efaad22d3341dbafb69a8dbbfb19d3de2e9c58bcd1f087a9cf749fc96"
+      },
+      {
+        "file": "packs/startup-31fbb8f53dcb0b2f.bin",
+        "sha256": "31fbb8f53dcb0b2fc58b795669455702761e069f08c21732b77d8da45dbedf8e"
+      },
+      {
+        "file": "packs/startup-d3e4d7b1741e19f5.bin",
+        "sha256": "d3e4d7b1741e19f5a7ef827345e03fa25b2b4c867ec48d6a249214fff679bbde"
+      },
+      {
+        "file": "packs/startup-86b1962750631b9d.bin",
+        "sha256": "86b1962750631b9dd5dc9ab8391518b12e73a0b7e2339633009b5b67de9e4983"
+      }
+    ]
+  }
 }

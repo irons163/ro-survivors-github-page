@@ -108,7 +108,7 @@ try {
   await page.route("**/build/main-B5fPZH1M.js", route => route.fulfill({
     contentType: "text/javascript", body: source + `
       window.geffenTest = { We, EG, Ff, PARTY_STAGES, d, OI, II, io, st, Zi, An, cl, hide:()=>Gt.hide(),
-        world:()=>W, Ym, qi, Xe, Ae, YG, eq, wL, kn, H };
+        world:()=>W, Ym, qi, Xe, Ae, YG, eq, wL, kn, H, fxTextures:re.fxTextures };
     `,
   }));
   await page.goto(url, { waitUntil: "domcontentloaded" });
@@ -137,7 +137,7 @@ try {
       if (!t.qi[id]?.length || t.qi[id].some(entry => !t.Ae[entry.id])) throw Error("Missing gear for " + id);
     }
     return {gates, previous:previous.id, prereq:t.Ym(char,index,490).needMvp.id,
-      solo:!t.PARTY_STAGES.includes(stage.id), name:stage.name, detail, blocked:document.querySelector("#stg-go").disabled,
+      party:t.PARTY_STAGES.includes(stage.id), name:stage.name, detail, blocked:document.querySelector("#stg-go").disabled,
       record:t.We[t.YG({mvpsDefeated:["baphomet","dark_lord","doppelganger"]})-1]?.id};
   });
   assert.deepEqual(setup.gates, [false, false, false, true]);
@@ -145,12 +145,34 @@ try {
   assert.equal(setup.prereq, "glast_heim");
   assert.equal(setup.record, "geffen_dungeon");
   assert.equal(setup.name, "吉芬地下密穴 2 樓");
-  assert.ok(setup.solo && setup.blocked);
+  assert.ok(setup.party && setup.blocked);
   assert.match(setup.detail,/T4 · Lv 56–60/);
   assert.match(setup.detail,/黑暗之王/);
   assert.match(setup.detail,/半血.*0\.6 秒.*無敵.*加倍/);
   for (const name of ["夢魘領主", "雄壯小惡魔", "死靈"]) assert.ok(setup.detail.includes(name), name);
   await page.screenshot({path:"test-results/geffen-picker.png"});
+
+  const loot = page.locator("#stg-detail .stg-loots");
+  const tip = page.locator(".tooltip.item-tip");
+  await loot.getByAltText("骨製頭盔").hover();
+  await tip.waitFor({state:"visible"});
+  assert.equal(await tip.locator("b").first().textContent(), "骨製頭盔");
+  assert.match(await tip.innerText(), /Tier 4/);
+  assert.match(await tip.locator(".base-stats").innerText(), /DEF/);
+  await loot.getByAltText("風靈拳套").hover();
+  assert.equal(await tip.locator("b").first().textContent(), "風靈拳套");
+  assert.match(await tip.innerText(), /Tier 4/);
+  assert.match(await tip.locator(".base-stats").innerText(), /ATK/);
+  await loot.getByAltText("死靈卡片").hover();
+  assert.equal(await tip.locator("b").first().textContent(), "死靈卡片");
+  assert.match(await tip.innerText(), /武器/);
+  assert.match(await tip.locator(".bon-list").innerText(), /普攻速度 \+20%（不疊加）/);
+  await page.locator("#stg-detail .stg-boss").first().hover();
+  await tip.waitFor({state:"hidden"});
+  await page.locator("#skill-tip .st-boss-hp").waitFor({state:"visible"});
+  await page.locator("#stg-close").hover();
+  await page.locator("#skill-tip").waitFor({state:"hidden"});
+
   await page.setViewportSize({width:390,height:844});
   await page.locator("#stg-list .sel").scrollIntoViewIfNeeded();
   await page.screenshot({path:"test-results/geffen-picker-mobile.png"});
@@ -375,6 +397,44 @@ try {
   });
   await page.waitForFunction(()=>[...window.geffenTest.world().world3d.furyBatches.values()].some(batch=>batch.count>0));
   await page.screenshot({path:"test-results/geffen-aura.png"});
+  await page.evaluate(() => {
+    const t=window.geffenTest, game=t.world(), boss=game.bosses[0];
+    const frenzy=game.bossBrains.get(boss).skills.find(skill=>skill.name==="Furia");
+    const texture=t.fxTextures.get("tex_agi_up");
+    if (!texture) throw Error("Increase AGI texture not loaded");
+    const agility=()=>game.fx.filter(f=>f.view.children[0]?.texture===texture);
+    const play=t.H.play;
+    let sounds=0;
+    t.H.play=function(id,...args) {
+      if (id==="ef_incagility") sounds++;
+      return play.call(this,id,...args);
+    };
+    try {
+      frenzy.run(game,boss);
+      frenzy.run(game,boss);
+      const [fx]=agility();
+      if (sounds!==1 || agility().length!==1 || !fx.upright) throw Error("Frenzy must play Increase AGI once");
+      boss.x+=24;
+      boss.updateView(300,game.time+.3);
+      game.time+=.3;
+      game.updateFxList(300);
+      if (fx.anchor.x!==boss.x || fx.anchor.y!==boss.y || !boss.furyWisps || !boss.sprite.furyGlow)
+        throw Error("Increase AGI must follow the boss alongside the red aura");
+      game.renderWorld();
+    } finally { t.H.play=play; }
+  });
+  await page.screenshot({path:"test-results/geffen-frenzy.png"});
+  await page.evaluate(() => {
+    const t=window.geffenTest, game=t.world();
+    game.time+=.7;
+    game.updateFxList(700);
+    if (game.fx.some(f=>f.view.children[0]?.texture===t.fxTextures.get("tex_agi_up")))
+      throw Error("Increase AGI outlived the original effect");
+    game.passiveFx("increase_agi");
+    const playerFx=game.fx.find(f=>f.view.children[0]?.texture===t.fxTextures.get("tex_agi_up"));
+    if (playerFx?.anchor.x!==game.player.x || playerFx.anchor.y!==game.player.y)
+      throw Error("Normal Increase AGI must still target the player");
+  });
   await page.evaluate(() => {
     const next=window.geffenTest.world(), boss=next.bosses[0];
     const wisps=boss.furyWisps;

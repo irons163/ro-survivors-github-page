@@ -1,4 +1,4 @@
-// Ant Nest Practice (world boss phase one) in the real game: the special
+// Ant Hell and the compatibility path for saved local battles: the special
 // dungeon lists it, it plays on the native anthell02 with its BGM, and Maya lays
 // eggs that hatch and enrages into the client's ill_maya sprite.
 // node tests/ant-hell-browser.mjs  (set RO_ANT_HELL_BANNER=1 to also capture the banner art)
@@ -67,17 +67,17 @@ try {
     const t = window.__antTest, stage = t.stage("ant_nest");
     if (stage?.map !== "anthell02" || stage.bgm !== "ant_hell") throw Error("Ant Nest stage definition is incomplete");
     if (stage.bosses.map(b => b.id).join() !== "maya") throw Error("Maya is not the Ant Nest boss");
-    // The practice is not an expedition stage, and Maya stays out of the Ms008 all-bosses arena.
+    // Ant Hell is not an expedition stage, and Maya stays out of the Ms008 all-bosses arena.
     if (t.We.some(s => s.id === "ant_nest")) throw Error("Ant Nest leaked into the expedition list");
     if (t.stage("mvp_arena").bosses.some(b => b.id === "maya")) throw Error("Maya joined the Ms008 arena");
     if (t.Xe.maya.boss !== "mvp" || t.Xe.maya.phaseSprite !== "maya_enraged") throw Error("Maya definition is incomplete");
     const skills = t.skills("maya").map(s => s.name), phases = t.phases("maya").map(p => p.at);
     if (skills.length !== 6 || phases.join() !== "0.66,0.33") throw Error("Maya skills or phases: " + JSON.stringify({ skills, phases }));
-    return { skills, phases, name: t.translate("Maya"), stageName: t.translate("Práctica del nido") };
+    return { skills, phases, name: t.translate("Maya"), stageName: t.translate("Nido de hormigas") };
   });
   console.log("Definition:", JSON.stringify(definition));
 
-  // The special dungeon NPC lists both runs; the practice opens the usual difficulty dialog.
+  // From the offline plaza Ant Hell points to the South Gate. Ms008 stays playable.
   const panel = await page.evaluate(async () => {
     const t = window.__antTest, c = t.make("knight");
     t.openSpecialDungeons(c.id);
@@ -88,15 +88,52 @@ try {
     const mobs = [...document.querySelectorAll("#sd-detail [data-mob]")].map(b => b.dataset.mob);
     document.querySelector("#sd-go").click();
     await new Promise(resolve => setTimeout(resolve, 50));
-    const dialog = !!document.querySelector("#npc-text .diff");
-    const back = document.querySelector('#sd-list .stg-card[data-stage="mvp_arena"]');
-    return { cards, title, mobs, dialog, hidden: document.querySelector("#special-dungeons").classList.contains("hidden"), back: !!back };
+    const blocked = document.querySelector("#sd-go").disabled && !document.querySelector("#npc-text .diff")
+      && document.querySelector("#sd-detail").textContent.includes("南門") && !t.getWorld();
+    document.querySelector('#sd-list .stg-card[data-stage="mvp_arena"]').click();
+    const back = !document.querySelector("#sd-go").disabled;
+    document.querySelector("#sd-close").click();
+    return { cards, title, mobs, blocked, back };
   });
-  if (panel.cards.join() !== "mvp_arena,ant_nest" || !panel.dialog || !panel.hidden || !panel.mobs.includes("maya"))
-    throw Error("Special dungeon panel: " + JSON.stringify(panel));
-  await page.keyboard.press("Escape");
+  assert.equal(panel.title, "螞蟻地獄");
+  assert.equal(panel.cards.join(), "mvp_arena,ant_nest");
+  assert.ok(panel.blocked && panel.back && panel.mobs.includes("maya"), JSON.stringify(panel));
   console.log("Panel:", JSON.stringify(panel));
 
+  // The full prize row (icon and name) shares the expedition tooltip.
+  await page.evaluate(() => window.__antTest.openSpecialDungeons("ant-test"));
+  const detailTip = page.locator(".tooltip.item-tip");
+  const prize = id => page.locator(`#sd-detail [data-prize="${id}"]`);
+  await page.locator("#sd-detail .sd-prize [data-card]").hover();
+  await detailTip.waitFor({state:"visible"});
+  assert.match(await detailTip.innerText(), /巴風特卡片.*獎品/);
+  await page.locator('#sd-list [data-stage="ant_nest"]').click();
+  await detailTip.waitFor({state:"hidden"});
+  for (const [id, name, effect] of [
+    [9149, "蟻后寵物蛋", /孵化時.*\+1\.5 護甲.*忠誠時.*最大 HP \+8%.*\+8 HP\/秒/s],
+    [2234, "后冠", /聖物.*Tier 4.*冷卻縮減.*爆擊/s],
+    [2235, "王冠", /聖物.*Tier 4.*\+4 INT/s],
+    [2615, "防禦戒指", /聖物.*Tier 4.*護甲.*受到傷害/s],
+    [4146, "蟻后卡片", /盾牌.*10%.*魔法反擊/s],
+  ]) {
+    await prize(id).locator("img").hover();
+    await detailTip.waitFor({state:"visible"});
+    assert.equal(await detailTip.locator("b").first().textContent(), name);
+    assert.match(await detailTip.innerText(), effect);
+  }
+  const egg = await prize(9149).boundingBox();
+  await prize(9149).hover({position:{x:egg.width / 2, y:egg.height - 4}});
+  assert.equal(await detailTip.locator("b").first().textContent(), "蟻后寵物蛋");
+  await page.locator("#sd-detail [data-mob=maya]").hover();
+  await detailTip.waitFor({state:"hidden"});
+  await page.locator("#skill-tip").waitFor({state:"visible"});
+  await prize(4146).focus();
+  await page.locator("#skill-tip").waitFor({state:"hidden"});
+  await detailTip.waitFor({state:"visible"});
+  await page.locator("#sd-close").click();
+  await detailTip.waitFor({state:"hidden"});
+
+  // Exercise the local battle used by existing saves, including its original egg roll.
   const fight = await page.evaluate(async () => {
     const t = window.__antTest, c = t.make("knight");
     await t.start(c, undefined, { ...t.An, bank: 1 }, "ant_nest");
@@ -176,7 +213,7 @@ try {
     await page.locator('#charpanel [data-tab="pets"]').click();
     await page.locator('#cp-pets [data-pet="maya"]').click();
     const detail = page.locator("#cp-pet-detail");
-    assert.match(await detail.innerText(), /巢穴練習.*1%/);
+    assert.equal(await detail.locator(".eq-info > span.muted").innerText(), "螞蟻地獄 · 世界王參與獎");
     assert.match(await detail.innerText(), /忠誠時.*\+3 護甲.*最大 HP \+8%.*\+8 HP\/秒/s);
     await detail.locator("[data-pet-use]").click();
     await page.waitForFunction(() => document.querySelector("#cp-pet-detail .pet-portrait img")?.naturalWidth > 1);
@@ -205,7 +242,7 @@ try {
     console.log("Maya pet:", JSON.stringify(follower));
   }
   if (errors.length) throw Error("Page errors: " + errors.join(" | "));
-  console.log("Ant Nest Practice: OK");
+  console.log("Ant Hell: OK");
 } finally {
   await browser?.close();
   server.kill();

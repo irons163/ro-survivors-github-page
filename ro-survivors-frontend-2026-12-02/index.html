@@ -17,7 +17,9 @@
     <link rel="icon" type="image/png" sizes="64x64" href="app-icons/favicon-ro-64.png" />
     <link rel="icon" href="favicon.ico" sizes="any" />
     <link rel="apple-touch-icon" href="app-icons/app-ro-apple-180.png" />
-    <link rel="stylesheet" href="./standalone-fonts.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=Cinzel:wght@900&family=Cinzel+Decorative:wght@900&display=swap" />
     <title>RO Survivors⁠​​‌​​‌​​​‌​​‌‌‌‌‌​‌​‌​‌‌‌‌​‌‌‌‌‌⁠ · Free Ragnarok Online–inspired survivors game in your browser</title>
     <!-- vista previa al compartir el enlace (Reddit, Discord, X...): URLs absolutas al dominio final -->
     <meta name="description" content="RO Survivors: a free, unofficial Ragnarok Online–inspired survivors game. Play in your browser, no sign-up: pick a job, survive the hordes and meet other players in Prontera." />
@@ -40,9 +42,7 @@
     <link rel="stylesheet" href="./standalone-content.css">
     <link rel="stylesheet" href="./save-transfer.css">
     <link rel="stylesheet" href="./standalone-splash.css">
-    <link rel="stylesheet" href="./cloud-save.css">
     <link rel="stylesheet" href="./standalone-town.css">
-    <link rel="stylesheet" href="./standalone-guide.css">
   <link rel="stylesheet" href="./standalone-town-rooms.css">
     <link rel="stylesheet" href="./standalone-party.css">
   </head>
@@ -235,7 +235,6 @@
         <div id="save-transfer-actions" class="hidden">
           <button class="ro-btn small" type="button" id="save-export">Export save</button>
           <button class="ro-btn small" type="button" id="save-import">Import save</button>
-          <button class="ro-btn small" type="button" id="save-cloud" hidden>Cloud save</button>
           <button class="ro-btn small" type="button" id="save-history">Save history</button>
           <button class="ro-btn small" type="button" id="btn-pvp-build" lang="zh-Hant" disabled>PVP 配置</button>
           <input type="file" id="save-import-file" accept=".json,application/json" hidden>
@@ -251,6 +250,7 @@
             <button class="ro-btn" id="btn-options">⚙ Opciones</button>
             <span class="spacer"></span>
             <button class="ro-btn" id="btn-create">Crear</button>
+            <button class="ro-btn hidden" id="btn-vendor" type="button" disabled></button>
             <button class="ro-btn" id="btn-town" type="button" lang="zh-Hant" disabled>南門組隊聊天</button>
             <button class="ro-btn primary" id="btn-play">Jugar</button>
           </div>
@@ -797,12 +797,11 @@
           <!-- invitado: la partida vive en este navegador, como hasta ahora -->
           <div class="sp-pane" data-sp-pane="guest">
             <div class="sp-feat"><img src="assets/items/1101.png" alt="" />Elige job, empuña tu arma y aguanta la horda. Sin descargas.</div>
-            <div class="sp-feat" data-legacy-account-copy><img src="assets/items/501.png" alt="" />Tus personajes y su equipo se guardan en tu cuenta.</div>
-            <div class="sp-feat" data-legacy-account-copy><img src="assets/items/2220.png" alt="" />A comerciar en la plaza y a jugar con tus personajes desde cualquier sitio.</div>
+            <div class="sp-feat"><img src="assets/items/501.png" alt="" />Tus personajes y su equipo se guardan en tu cuenta.</div>
+            <div class="sp-feat"><img src="assets/items/2220.png" alt="" />A comerciar en la plaza y a jugar con tus personajes desde cualquier sitio.</div>
             <div class="sp-start-actions">
               <button class="ro-btn primary sp-submit" id="sp-play" disabled><i class="sp-fill"></i><span>Cargando…</span></button>
               <button class="ro-btn sp-submit" id="sp-town" type="button" lang="zh-Hant" disabled>南門組隊聊天</button>
-              <button class="ro-btn sp-submit" id="sp-cloud" type="button" hidden>Cloud save</button>
             </div>
             <!-- con la sesión de una cuenta guardada: cerrarla y volver a Invitado / Entrar / Crear cuenta -->
             <button class="ro-btn small sp-leave hidden" id="sp-leave" type="button">Salir</button>
@@ -899,20 +898,6 @@
         <ul class="sp-lang-list hidden" role="listbox"></ul>
       </div>
     </div>
-
-    <dialog id="cloud-save" class="ro-window" aria-labelledby="cloud-save-title">
-      <h2 class="ro-title" id="cloud-save-title" tabindex="-1"></h2>
-      <div class="ro-body">
-        <div id="cloud-save-content"></div>
-        <p id="cloud-save-status" role="status" aria-atomic="true"></p>
-        <div id="cloud-save-download"></div>
-      </div>
-      <div class="btn-row pad">
-        <button class="ro-btn" type="button" id="cloud-save-close"></button>
-        <span class="spacer"></span>
-        <div id="cloud-save-actions"></div>
-      </div>
-    </dialog>
 
     <div id="loading" class="overlay hidden"><div class="loading-ring"></div><div class="loading-text">Cargando assets de Ragnarok…</div><button type="button" class="ro-btn" id="pvp-opening-config" lang="zh-Hant">PVP 開場配置</button></div>
 

@@ -8,7 +8,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
 import { chromium } from "playwright";
-import { stagePages, buildQaPages, QA_REPOSITORY } from "../scripts/stage-pages.mjs";
+import { stagePages, buildQaPages, QA_REPOSITORY } from "../scripts/stage-qa.mjs";
 
 const repo=fileURLToPath(new URL("../",import.meta.url));
 const gameRoot=path.join(repo,"ro-survivors-frontend-2026-12-02");
@@ -23,7 +23,7 @@ window.__qaPagesVerify={
  make(id){const job='swordsman',c={...OI(job),id,name:'QA boundary',slot:0,job,look:{gender:'m',hair:1,hairColor:0,cloth:0},record:II(),createdAt:Date.now(),level:60,jobLevel:50};io(c);return st(id);},
  character:st,
  async start(id){await Zi(st(id),undefined,{...An,bank:1,pace:3},'prontera');await W.world3d.whenReady();},
- frame(){const w=W,advance=w.advance;let elapsed;w.advance=value=>{elapsed=value;};try{Es.ticker.update(Es.ticker.lastTime+50);}finally{w.advance=advance;}return elapsed;}
+ frame(){const w=W,advance=w.advance;let elapsed;w.advance=(value,pace=1)=>{elapsed=value*pace;};try{Es.ticker.update(Es.ticker.lastTime+50);}finally{w.advance=advance;}return elapsed;}
 };`;
 const mime={".js":"text/javascript",".mjs":"text/javascript",".html":"text/html",".css":"text/css",".json":"application/json",".png":"image/png",".jpg":"image/jpeg",".webp":"image/webp",".svg":"image/svg+xml",".wasm":"application/wasm",".ogg":"audio/ogg",".mp3":"audio/mpeg"};
 let browser,server,external;
@@ -162,6 +162,36 @@ try{
   await qa.setViewportSize({width:1280,height:900});
   assert.equal(await qa.evaluate(()=>new URL(navigator.serviceWorker.controller.scriptURL).pathname.endsWith("/qa/network-only-sw.js")),true);
   assert.equal(await normal.evaluate(()=>new URL(navigator.serviceWorker.controller.scriptURL).pathname.endsWith("/qa/network-only-sw.js")),false);
+  // Use the deployed workers and real module. A corrupt QA hit must not make
+  // the first offline battle miss the normal worker's verified copy.
+  const wasmURL = new URL("build/collision.wasm", url).href;
+  const validWasm = async target => WebAssembly.validate(await (await fetch(target)).arrayBuffer());
+  assert.ok(await normal.evaluate(validWasm, wasmURL));
+  const { shell, qaShell } = await qa.evaluate(async target => {
+    const shell = (await caches.keys()).find(name => name.startsWith("ro-shell-"));
+    const scope = (await navigator.serviceWorker.ready).scope;
+    const name = "qa-pages:" + scope + ":" + shell;
+    if (!shell || !(await caches.has(name))) throw Error("Missing versioned shell caches");
+    await (await caches.open(name)).put(target, new Response("truncated"));
+    return { shell, qaShell: name };
+  }, wasmURL);
+  const wasmRequests = requests.get(prefix + "build/collision.wasm");
+  await context.setOffline(true);
+  try {
+    assert.ok(await qa.evaluate(validWasm, wasmURL));
+    assert.equal(await qa.evaluate(async ([target, cacheName]) =>
+      !!await caches.match(target, { cacheName }), [wasmURL, qaShell]), false);
+    const normalBytes = await normal.evaluate(async ([target, cacheName]) => {
+      const hit = await caches.match(target, { cacheName, ignoreVary: true });
+      return hit && Array.from(new Uint8Array(await hit.arrayBuffer()));
+    }, [wasmURL, shell]);
+    assert.deepEqual(Buffer.from(normalBytes), await readFile(path.join(gameRoot, "build/collision.wasm")));
+    assert.ok(await normal.evaluate(async target =>
+      WebAssembly.validate(await (await fetch(target, { cache: "reload" })).arrayBuffer()), wasmURL));
+    assert.equal(requests.get(prefix + "build/collision.wasm"), wasmRequests);
+  } finally {
+    await context.setOffline(false);
+  }
   assert.equal(await qa.evaluate(()=>localStorage.getItem("qa-boundary-marker")),null);
   assert.equal(await qa.evaluate(()=>sessionStorage.getItem("qa-boundary-session")),null);
   assert.equal(await qa.evaluate(()=>window.__qaPagesVerify.character("normal-qa-boundary-character")),undefined);
@@ -241,6 +271,7 @@ try{
   assert.equal(await qa.evaluate(()=>typeof window.__RO_QA__),"undefined");
   assert.equal(digest(await readFile(path.join(gameRoot,bundleRelative))),digest(original));
   assert.deepEqual(errors,[]);
+  await context.close();
   console.log("Pages QA passed: production staging, real HP/speed toggles, separate persistent saves and reset, preserved normal worker/cache/character, scoped QA worker, blocked external connections, mobile/desktop, unchanged normal source.");
 }finally{
   await browser?.close();

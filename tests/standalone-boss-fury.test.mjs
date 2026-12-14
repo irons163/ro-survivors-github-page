@@ -82,7 +82,29 @@ test("resume retains only the remaining fraction of a single burst and never hea
 });
 
 const doppelganger = () => ({...boss("mvp"), def:{id:"doppelganger", boss:"mvp"}});
-const arena = () => ({...stage(4), events:{onBosses() {}}, bosses:[]});
+const arena = () => ({
+  ...stage(4), events:{onBosses() {}}, bosses:[], effects:[],
+  passiveFx(skill, target) { this.effects.push({skill, target}); },
+});
+
+test("only a successful Frenzy cast plays Increase AGI on Doppelganger", () => {
+  const game = arena(), enemy = doppelganger();
+  frenzy.run(game, boss("mvp"));
+  assert.equal(game.effects.length, 0);
+  frenzy.run(game, enemy);
+  frenzy.run(game, enemy);
+  assert.equal(game.effects.length, 1);
+  assert.equal(game.effects[0].skill, "increase_agi");
+  assert.equal(game.effects[0].target, enemy);
+  const restored = doppelganger();
+  restoreBossFury(game, restored, captureBossFury(game, enemy));
+  assert.equal(game.effects.length, 1, "resume must not replay the cast");
+  game.time += frenzy.cd;
+  expireDoppelgangerFrenzy(game, restored);
+  frenzy.run(game, restored);
+  assert.equal(game.effects.length, 2);
+  assert.equal(game.effects[1].target, restored);
+});
 
 test("Doppelganger Frenzy doubles only the attack rate and can overlap the half-HP burst", () => {
   const game = arena(), enemy = doppelganger();

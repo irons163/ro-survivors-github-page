@@ -4,7 +4,7 @@ ENV NODE_ENV=production HOST=0.0.0.0 PORT=8787
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
 COPY server/ ./server/
-COPY ro-survivors-frontend-2026-12-02/standalone-pvp-protocol.js ro-survivors-frontend-2026-12-02/standalone-party-protocol.js ro-survivors-frontend-2026-12-02/standalone-world-boss-protocol.js ./ro-survivors-frontend-2026-12-02/
+COPY ro-survivors-frontend-2026-12-02/standalone-pvp-protocol.js ro-survivors-frontend-2026-12-02/standalone-duel-protocol.js ro-survivors-frontend-2026-12-02/standalone-party-protocol.js ro-survivors-frontend-2026-12-02/standalone-world-boss-protocol.js ./ro-survivors-frontend-2026-12-02/
 # The world boss snapshot lives on a volume; a new named volume takes this owner.
 RUN mkdir -p /data && chown node:node /data
 USER node

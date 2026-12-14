@@ -497,3 +497,35 @@ html.touch #hud > #run-party { left: max(12px, env(safe-area-inset-left)); top: 
 /* One shown teammate row is 44px tall plus the 6px gap. */
 #hud:has(> #run-party > .rp-row:not([hidden])) > #buffs { translate: 0 50px; }
 #hud:has(> #run-party > .rp-row:not([hidden]) ~ .rp-row:not([hidden])) > #buffs { translate: 0 100px; }
+
+/* Chosen-party challenges reuse the native invitation window. */
+#town-pvp-challenge { position: fixed; z-index: 50; right: max(12px, env(safe-area-inset-right)); top: clamp(12px, 25vh, 270px); width: min(360px, calc(100vw - 24px)); max-height: calc(100dvh - clamp(12px, 25vh, 270px) - 12px); overflow-y: auto; box-sizing: border-box; color: #263b56; pointer-events: auto; }
+#lobby-ui > #town-pvp-challenge { zoom: 1; }
+#town-pvp-challenge[hidden] { display: none; }
+#town-pvp-challenge > .ro-title { position: sticky; top: 0; z-index: 1; }
+.town-pvp-roster { margin-bottom: 12px; border: 1px solid #a9b9d3; border-radius: 4px; padding: 8px; background: #f8faff; }
+.town-pvp-roster p { margin: 0; }
+.town-pvp-roster p + p { margin-top: 6px; }
+.town-player-menu { max-height: calc(100dvh - 16px); overflow-y: auto; }
+#lobby-ui > .town-player-menu { zoom: 1; z-index: 60; max-width: calc(100vw - 16px); }
+.town-player-menu .pvp-menu-note { max-width: 180px; color: #445878; font-size: 13px; text-align: left; }
+/* Keep the active card row clear while retaining the match summary on phones. */
+@media (max-width: 720px) and (min-height: 501px) {
+  body:has(#picker:not(.hidden)) #pvp-scoreboard { top: 60vh; }
+  body:has(#picker:not(.hidden)) #pvp-scoreboard > div,
+  body:has(#picker:not(.hidden)) #pvp-scoreboard > .pvp-status,
+  body:has(#picker:not(.hidden)) #pvp-scoreboard > [data-pvp-configure] { display: none; }
+}
+#town-pvp-challenge .town-invite-actions .ro-btn.primary:not(:disabled) {
+  color: #fff;
+  background: linear-gradient(#3a5bb4, #24418e);
+}
+
+/* Direct duels have no kill rewards, money or timed chest drops. */
+body:has(#pvp-scoreboard.duel-panel) #timer-box .hud-chips { display: none; }
+#pvp-scoreboard.duel-panel [role="status"] { overflow-wrap: anywhere; }
+@media (max-height: 500px) {
+  body:has(#picker:not(.hidden)) #pvp-scoreboard.duel-panel {
+    top: 190px; right: 10px; max-height: calc(100dvh - 200px); overflow-y: auto;
+  }
+}

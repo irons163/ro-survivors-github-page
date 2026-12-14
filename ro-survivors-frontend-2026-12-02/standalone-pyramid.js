@@ -1,3 +1,5 @@
+import { addGearDrops } from "./extensions/gear.js";
+
 // Native Pyramid monsters use the preceding wave roles' combat budget. Stage
 // level scaling remains local to Pyramid and never alters shared definitions.
 export const PYRAMID_MONSTERS = Object.freeze([
@@ -21,11 +23,7 @@ export const PYRAMID_GEAR_SOURCES = Object.freeze({
 });
 
 export function registerPyramidGearDrops(table) {
-  for (const [id, source] of Object.entries(PYRAMID_GEAR_SOURCES)) {
-    if (Object.hasOwn(table, id)) continue;
-    if (!Array.isArray(table[source])) throw new TypeError(`Missing Pyramid gear source: ${source}`);
-    table[id] = table[source].map(entry => ({ ...entry }));
-  }
+  addGearDrops(table, PYRAMID_GEAR_SOURCES);
 }
 
 export function canPyramidMeleeHit(game, enemy, target) {
@@ -151,9 +149,7 @@ export const PYRAMID_WAVES = Object.freeze([
 ].map(wave => Object.freeze({ ...wave, pool: Object.freeze(wave.pool) })));
 
 // Native-map party stages whose monsters use the party flow field below.
-// Orc Village's houses and fences and Labyrinth Forest's tree walls block
-// sight the same way Pyramid walls do.
-const PARTY_FLOW_STAGES = new Set(["pyramid", "orc_village", "labyrinth"]);
+const PARTY_FLOW_STAGES = new Set(["pyramid", "orc_village", "labyrinth", "glast_heim", "geffen_dungeon"]);
 
 // Party Pyramid: the native flow field starts from the local player only, so a
 // monster chasing a teammate behind a wall would walk toward the host instead.
@@ -205,9 +201,7 @@ export function updatePyramidPartyFlow(game) {
   return true;
 }
 
-// The party member whose part of the flow field holds this monster, or null
-// outside party Pyramid, Orc Village and Labyrinth Forest (the caller keeps its
-// straight-line choice).
+// Keep the caller's straight-line choice when there is no party flow field.
 export function pyramidPartyChaseTarget(game, enemy) {
   const walk = game.walk;
   if (!PARTY_FLOW_STAGES.has(game.stageId) || !walk || !game.coop || walk.flowCell !== MULTI_FLOW) return null;

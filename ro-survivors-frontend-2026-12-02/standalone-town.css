@@ -46,12 +46,16 @@
 #south-gate-town .town-wb-ticker { position: absolute; z-index: 2; top: calc(max(16px, env(safe-area-inset-top)) + 46px); left: 50%; transform: translateX(-50%);
   max-width: min(520px, calc(100vw - 32px)); padding: 5px 14px; border-radius: 999px; background: rgba(28, 18, 12, .78); color: #ffd98a;
   font-weight: 800; font-size: 13px; line-height: 1.3; text-align: center; text-shadow: 0 1px 2px #000; pointer-events: none;
-  font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 2px 8px rgba(0, 0, 0, .35); }
+  font-variant-numeric: tabular-nums; box-sizing: border-box; width: max-content; white-space: normal; word-break: keep-all; overflow-wrap: anywhere; text-wrap: balance;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .35); }
 #south-gate-town .town-wb-ticker[hidden] { display: none; }
 .town-actions .ro-btn { min-height: 38px; margin: 0; }
 .town-minimap { top: 66px; right: max(16px, env(safe-area-inset-right)); width: 144px; }
-.town-minimap .ro-title { display: flex; justify-content: space-between; gap: 6px; font-size: 12px; }
-#town-count { font-variant-numeric: tabular-nums; white-space: nowrap; }
+#town-count {
+  text-align: center; padding-inline: 3px;
+  font-size: 12px; letter-spacing: 0; font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+#town-count::before { display: none; }
 .town-minimap-image { position: relative; margin: 6px; aspect-ratio: 1; overflow: hidden; background: #253b27; }
 .town-minimap-image img { display: block; width: 100%; height: 100%; opacity: 0.88; }
 .town-map-bounds { position: absolute; box-sizing: border-box; border: 2px solid #fff1a1; background: #ffffbf36; }
@@ -65,108 +69,43 @@
   #south-gate-town .town-quick-actions .ro-btn { padding-inline: 10px; font-size: 13px; }
 }
 
-.in-south-gate-town #chat-toggle { top: auto; bottom: max(12px, env(safe-area-inset-bottom)); }
-.town-tools { display: contents; }
 @media (max-width: 600px) {
-  #south-gate-town {
-    --town-edge: max(8px, env(safe-area-inset-top));
-    --town-left: max(8px, env(safe-area-inset-left));
-    --town-right: max(8px, env(safe-area-inset-right));
-    --town-map-width: 86px;
-    --town-shadow: 0 2px 5px #14244545;
-    --town-header: linear-gradient(#688ac6, #3f609a);
-  }
-  /* Both rows follow the heading when a retry or party search adds content. */
-  .town-tools {
-    display: block; position: absolute; z-index: 2; top: var(--town-edge); left: var(--town-left);
-    width: min(220px, calc(100% - var(--town-left) - var(--town-right) - var(--town-map-width) - 8px));
-    border-radius: 8px; overflow: hidden; border: 1px solid #5774a4;
-    box-shadow: var(--town-shadow); background: #f5f8ff;
-  }
-  #south-gate-town .town-heading, #south-gate-town .town-quick-actions {
-    position: relative; inset: auto; transform: none; min-width: 0; gap: 0;
-    border: 0; border-radius: 0; box-shadow: none;
-  }
-  #south-gate-town .town-long, .town-place-body > strong, .town-actions .desktop-only { display: none; }
-  .town-heading > .ro-title {
-    display: flex; align-items: center; gap: 6px; padding: 0 48px 0 10px;
-    height: 32px; font-size: 13px; font-weight: 700; background: var(--town-header);
-  }
-  .town-heading > .ro-title::before { display: none; }
-  [data-connection="online"] .town-heading > .ro-title::before {
-    display: block; width: 7px; height: 7px; margin: 0; transform: none;
-    background: #87f2b5; border-radius: 50%; box-shadow: none;
-  }
-  .town-place-body { padding: 0; gap: 0; background: #f7faff; }
-  #town-connection { padding: 4px 8px; }
-  [data-connection="online"] #town-connection {
-    position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%);
-  }
-  .town-heading-tools { margin: 0; gap: 0; }
+  .town-heading { top: max(8px, env(safe-area-inset-top)); left: max(8px, env(safe-area-inset-left)); min-width: 174px; }
+  .town-place-body { gap: 1px; padding: 6px 10px; }
+  .town-actions { top: max(8px, env(safe-area-inset-top)); right: max(8px, env(safe-area-inset-right)); }
+  .town-actions .ro-btn { min-height: 42px; padding-inline: 10px; font-size: 13px; }
+  .town-actions .desktop-only { display: none; }
+  /* standalone-town.js moves 人物/組隊 into the heading row and 離開 into its title bar. */
+  #south-gate-town .town-long { display: none; }
+  .town-heading-tools { margin-top: 4px; }
   .town-heading-tools .town-actions { display: contents; }
-  #south-gate-town .town-tools :is(.town-heading-tools, .town-quick-actions) .ro-btn,
-  #south-gate-town .town-heading > #town-exit {
-    display: inline-flex; justify-content: center; align-items: center; gap: 4px;
-    flex: 1; margin: 0; min-height: 36px; padding: 0 3px; white-space: nowrap;
-    background: transparent; border: 0; border-radius: 0; box-shadow: none;
-    color: #294575; font-size: 12px; line-height: 1.25; font-weight: 600;
-  }
-  #south-gate-town .town-heading > #town-exit {
-    position: absolute; top: 0; right: 0; color: #fff; min-height: 32px; min-width: 46px;
-  }
-  #south-gate-town .town-tools .ro-btn:focus-visible { outline-offset: -3px; }
-  #south-gate-town .town-heading > #town-exit:focus-visible { outline-color: #fff; }
-  #south-gate-town .town-quick-actions:has(button:not([hidden])) {
-    border-top: 1px solid #cad6ed; background: #e7effd;
-  }
-  #south-gate-town .town-tools .ro-btn:active { background-color: #7699cf42; }
-  #south-gate-town .town-tools .ro-btn:disabled { opacity: .6; }
-  #south-gate-town .town-tools #town-room-open[aria-expanded="true"] { color: #194c9d; background: #deeaff; }
-  .town-heading-tools :is(#town-room-open, #town-party, #town-character)::before,
-  .in-south-gate-town #chat-toggle::before {
-    content: ""; width: 15px; height: 15px; flex: none;
-    background: currentColor; mask: var(--town-icon) center / contain no-repeat;
-  }
-  #town-room-open, .in-south-gate-town #chat-toggle {
-    --town-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 3.5h12a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3H10l-5 3v-3a3 3 0 0 1-2-3v-9a3 3 0 0 1 3-3ZM7 9h10M7 13h6'/%3E%3C/svg%3E");
-  }
-  #town-character {
-    --town-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='12' cy='7.5' r='4'/%3E%3Cpath d='M4.5 21a7.5 7 0 0 1 15 0'/%3E%3C/svg%3E");
-  }
-  #town-party {
-    --town-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='9' cy='8' r='3.5'/%3E%3Cpath d='M2.5 20v-1a6.5 5 0 0 1 13 0v1M16 5a3.5 3.5 0 0 1 0 6.5M18 14.5a5 5 0 0 1 3.5 5'/%3E%3C/svg%3E");
-  }
-  .town-quick-actions .ro-btn { position: relative; }
-  .town-quick-actions:has(#town-quick:not([hidden])) #town-quick-pvp::before {
-    content: ""; position: absolute; inset: 9px auto 9px 0; width: 1px;
-    background: #b8c8e1;
-  }
-  #south-gate-town .town-wb-ticker { top: calc(var(--town-edge) + 120px); }
-  .town-minimap {
-    top: var(--town-edge); right: var(--town-right); width: var(--town-map-width);
-    border-radius: 8px; box-shadow: var(--town-shadow); background: #f7faff;
-  }
-  .town-minimap .ro-title {
-    align-items: center; gap: 2px; height: 21px; padding: 0 4px; font-size: 11px; letter-spacing: 0;
-    white-space: nowrap; background: var(--town-header);
-  }
+  #south-gate-town .town-heading-tools .ro-btn { min-height: 30px; padding: 2px 8px; font-size: 12px; line-height: 1.2; }
+  .town-heading > .ro-title { padding-right: 52px; }
+  #south-gate-town .town-heading > #town-exit { position: absolute; top: 4px; right: 5px; margin: 0; min-height: 0; height: 24px; padding: 0 9px; font-size: 12px; line-height: 1; }
+  #south-gate-town { --town-map-width: 124px; }
+  /* The heading fills the top left: sit above the minimap, sharing its right edge and width. */
+  #south-gate-town .town-quick-actions { top: max(8px, env(safe-area-inset-top)); left: auto; right: max(8px, env(safe-area-inset-right)); transform: none; flex-direction: column; gap: 6px; width: var(--town-map-width); }
+  #south-gate-town .town-quick-actions .ro-btn { box-sizing: border-box; width: var(--town-map-width); min-height: 42px; padding-inline: 6px; font-size: 13px; }
+  .town-minimap { top: 60px; right: max(8px, env(safe-area-inset-right)); width: var(--town-map-width); }
+  /* One row: place on the left, head count on the right; no diamond at this width. */
+  .town-minimap .ro-title { align-items: center; gap: 4px; padding: 5px 7px; font-size: 11px; letter-spacing: 0; white-space: nowrap; }
   .town-minimap .ro-title::before { display: none; }
-  .town-minimap-image { margin: 2px; }
-  .town-coordinates {
-    position: absolute; inset: auto 2px 2px; padding: 1px; line-height: 1.25;
-    color: #f6faff; background: #172e4ac9; font-variant-numeric: tabular-nums;
-  }
-  .in-south-gate-town #chat-toggle, #south-gate-town #town-guide-launch {
-    position: absolute; bottom: max(8px, env(safe-area-inset-bottom)); margin: 0;
-    display: inline-flex; align-items: center; justify-content: center; gap: 5px;
-    width: auto; height: 34px; min-height: 34px; padding: 0 10px;
-    font-size: 12px; border: 1px solid #8fa7cd; border-radius: 7px; box-shadow: 0 2px 4px #172e4a38;
-    background: #f4f8ff; color: #294575;
-  }
-  .in-south-gate-town #chat-toggle { left: max(8px, env(safe-area-inset-left)); width: 38px; font-size: 0; }
-  .in-south-gate-town #chat-toggle::before { width: 18px; height: 18px; }
-  .in-south-gate-town #chat-toggle.on { color: #fff; background: #3c609c; }
-  #south-gate-town #town-guide-launch svg { width: 16px; height: 16px; }
+  #town-count { padding: 5px 0; font-size: 11px; line-height: 1.35; }
+  .town-minimap-image { margin: 4px; }
+}
+@media (max-width: 369px) {
+  #south-gate-town { --town-map-width: 98px; }
+  #town-count > span { display: block; }
+  #town-count .town-divider { display: none; }
+}
+@media (max-width: 360px) {
+  .town-actions { flex-direction: column; align-items: flex-end; gap: 6px; }
+  .town-minimap { top: 112px; }
+  /* With a party the actions move to the left, so the minimap sits right under 快速組隊. */
+  #south-gate-town:has(.town-actions.has-party) .town-minimap { top: 60px; }
+}
+@media (max-width: 600px) {
+  #south-gate-town .town-quick-actions:has(#town-quick-pvp):has(#town-quick:not([hidden])) ~ .town-minimap { top: max(108px, calc(env(safe-area-inset-top) + 100px)); }
 }
 /* Keep the native chat controls; only adjust town-specific mobile placement. */
 .in-south-gate-town #lobby-chat { zoom: 1; }
@@ -175,6 +114,7 @@
 .in-south-gate-town .chat-ch.whisper { background: linear-gradient(#914580, #6e2c66); }
 .in-south-gate-town #chat-input::placeholder { color: #586b84; }
 .in-south-gate-town #chat-input:focus-visible { outline: 2px solid #385da5; outline-offset: 2px; }
+.in-south-gate-town #chat-toggle { top: auto; bottom: max(12px, env(safe-area-inset-bottom)); }
 .in-south-gate-town .town-player-name { pointer-events: auto; cursor: pointer; }
 .in-south-gate-town .town-player-name:hover { text-decoration: underline; text-underline-offset: 3px; }
 .in-south-gate-town .town-player-name:focus-visible { outline: 2px solid #fff; outline-offset: 3px; border-radius: 2px; }

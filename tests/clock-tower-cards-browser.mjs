@@ -36,7 +36,7 @@ export async function verifyClockTowerCards(page) {
     for(const [mob,id] of regular) {
       if(c.cards[id] !== (prior[id]??0)+1)throw Error("Card missing from album "+id);
       const card=t.Zt[id], art=new Image();
-      if(card.tier!==4||card.monster!==mob||!card.unique)throw Error("Invalid card "+id);
+      if(card.tier!==4||card.monster!==mob||!card.uniquePerCharacter)throw Error("Invalid card "+id);
       art.src=t.cardImage(id);
       await art.decode();
       if(art.naturalWidth!==300||art.naturalHeight!==400)throw Error("Bad art "+id);
@@ -82,6 +82,20 @@ export async function verifyClockTowerCards(page) {
     const head=saved.inventory.find(v=>v.uid===saved.equipped.head_top);
     head.cards.push(4185,4229);
     if(t.K5(saved).int!==after.int||t.hl(saved)!==score)throw Error("Duplicate cards stacked");
+    // An offhand duplicate must not add MATK or GS, but takes over when
+    // the main weapon's card is removed.
+    const dagger=uid=>({uid,itemId:1234,tier:4,quality:3,refine:0,cards:[null]});
+    const main=dagger("main"), off=dagger("off");
+    const dual={...t.OI("assassin"),job:"assassin",inventory:[off,main],equipped:{weapon:"main",shield:"off"}};
+    const baseScore=t.hl(dual), baseMagic=t.K5(dual).matk;
+    const oneScore=baseScore+t.cardScore(4625,"assassin");
+    for(const pair of [[4625,null],[4625,4625],[null,4625]]) {
+      [main.cards[0],off.cards[0]]=pair;
+      if(t.hl(dual)!==oneScore||Math.abs(t.K5(dual).matk-baseMagic*1.15)>1e-6)throw Error("Offhand Timeholder bonus");
+    }
+    for(const [, ...ids] of Object.values(slots)) {
+      for (const id of ids) if (!(t.cardScore(id,"knight")>0)) throw Error("Missing card GS "+id);
+    }
     const family={};
     for(const [job,advancedJob] of [["acolyte"],["priest"],["monk"],["priest","high_priest"],["monk","champion"],["wizard"]]){
       const hero={...saved,job,advancedJob,promotion:job==="acolyte"?undefined:job};

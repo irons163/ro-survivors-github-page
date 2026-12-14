@@ -4,6 +4,14 @@ export const PUNK = Object.freeze({ speed: .20, duration: 2, cooldown: 6 });
 export const CLOCK = Object.freeze({ threshold: .20, reduction: .40, cooldown: 8 });
 export const TIMEHOLDER = Object.freeze({ radius: 160, duration: 1.5, cooldown: 10 });
 
+// Both the equipment preview and the combat loadout use the full job line.
+export function applyRidewordBonus(stats, jobs) {
+  if (stats.ext.rideword && jobs.includes("acolyte")) {
+    stats.int++;
+    stats.armor++;
+  }
+}
+
 export function registerClockTowerCards(define, { int, vit, flee, cast, extra, text }) {
   define(4313, "punk", "garment", [
     flee(.03), extra("punkSpeed", () => text(

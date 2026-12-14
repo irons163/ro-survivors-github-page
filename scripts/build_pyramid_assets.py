@@ -348,13 +348,6 @@ def main():
                 shutil.rmtree(dest)
             dest.parent.mkdir(parents=True,exist_ok=True)
             shutil.copytree(src,dest)
-    # BGM files live outside the GRFs, in the installed client's BGM folder.
-    from build_native_stage import bgm_name
-    track = bgm_name(client,'moc_pryd06')
-    bgm_source = args.source.resolve()/'extracted/app/BGM'/track
-    bgm_bytes = bgm_source.read_bytes()
-    (ASSETS/'bgm/pyramid.mp3').write_bytes(bgm_bytes)
-    manifest['bgm']['pyramid'] = 'bgm/pyramid.mp3'
     manifest['maps']['pyramid'] = 'maps/pyramid/map.json'
     manifest_path.write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+"\n")
     outputs = []
@@ -364,7 +357,6 @@ def main():
                 data = path.read_bytes()
                 outputs.append({"file":path.relative_to(ASSETS).as_posix(),"bytes":len(data),
                                 "sha256":hashlib.sha256(data).hexdigest()})
-    outputs.append({"file":"bgm/pyramid.mp3","bytes":len(bgm_bytes),"sha256":hashlib.sha256(bgm_bytes).hexdigest()})
     shared = []
     for relative in sorted({value for key,value in manifest['sounds'].items()
                             if key.startswith('pyramid_') and not value.startswith('sounds/pyramid/')}):
@@ -372,9 +364,7 @@ def main():
         shared.append({"file":relative,"bytes":len(data),"sha256":hashlib.sha256(data).hexdigest()})
     dump(ASSETS/'maps/pyramid/import-provenance.json',{
         "installer":"RAGNAROK_261002.exe","installerSHA256":"3d4202eb52b885b94b4e84b40ae5669b97d0c3649a8302f2246d0d1af0e1dc71",
-        "map":report,"bgm":{"track":track,"source":"data/mp3nametable.txt → moc_pryd06.rsw"},"monsters":monsters,"effects":effects,
-        "sources":list(client.used.values())+[{"file":bgm_source.relative_to(args.source.resolve()).as_posix(),"bytes":len(bgm_bytes),
-                                               "sha256":hashlib.sha256(bgm_bytes).hexdigest()}],
+        "map":report,"monsters":monsters,"effects":effects,"sources":list(client.used.values()),
         "outputs":outputs,"sharedOutputs":shared,"missing":[],
-        "notes":"Native GND/RSW/GAT map, client minimap, the map's own BGM, SPR pixels and ACT timing. Exact palette PNG, mirror/frame sharing and atlas packing are lossless; shared sounds are byte-identical to client sources. No generated artwork or custom recoloring."})
+        "notes":"Native GND/RSW/GAT map, client minimap, SPR pixels and ACT timing. Exact palette PNG, mirror/frame sharing and atlas packing are lossless; shared sounds are byte-identical to client sources. No generated artwork or custom recoloring."})
     print(json.dumps({"map":report,"monsters":monsters,"effects":effects},ensure_ascii=False))

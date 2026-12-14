@@ -2,14 +2,19 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import vm from "node:vm";
+import {createHash} from "node:crypto";
 
 const source=(await readFile(new URL("../qa-pages/network-only-sw.js",import.meta.url),"utf8"))
+  .replaceAll("__QA_COLLISION_HASH__", createHash("sha256").update("valid").digest("hex"))
   .replaceAll("__QA_NORMAL_ASSETS__","ro-assets-test").replaceAll("__QA_NORMAL_SHELL__","ro-shell-test");
 const scope="https://qa.test/game/qa/",asset=name=>new Request(`https://qa.test/game/assets/${name}`);
 function worker(fetcher,packs={}){
   const handlers={},stores=new Map(),messages=[];let offset=0;
   const caches={
-    async open(name){if(!stores.has(name))stores.set(name,new Map());return {put:async(req,response)=>stores.get(name).set(req.url,response)};},
+    async open(name){if(!stores.has(name))stores.set(name,new Map());return {
+      put:async(req,response)=>stores.get(name).set(req.url,response),
+      delete:async req=>stores.get(name).delete(req.url),
+    };},
     async match(req,{cacheName}){return stores.get(cacheName)?.get(req.url)?.clone();},
     async keys(){return [...stores.keys()];},async delete(name){return stores.delete(name);},
   };
@@ -18,12 +23,67 @@ function worker(fetcher,packs={}){
     {url:scope,postMessage:message=>messages.push(message)},
     {url:"https://qa.test/game/",postMessage:()=>assert.fail("normal page received QA message")},
   ]},addEventListener:(type,handler)=>{handlers[type]=handler;}};
-  vm.runInNewContext(source.replaceAll("__QA_ASSET_PACKS__",JSON.stringify(packs)),{self,caches,fetch:fetcher,URL,Request,Response,Date:Clock,setTimeout,clearTimeout,Map,Promise,atob,Uint8Array});
+  vm.runInNewContext(source.replaceAll("__QA_ASSET_PACKS__",JSON.stringify(packs)),{self,caches,fetch:fetcher,URL,Request,Response,Date:Clock,setTimeout,clearTimeout,Map,Promise,atob,Uint8Array,crypto});
   return {stores,caches,messages,advance:ms=>{offset+=ms;},
     request(req){let result;handlers.fetch({request:req,respondWith:promise=>{result=promise;}});return result;},
     activate(){let result;handlers.activate({waitUntil:promise=>{result=promise;}});return result;},
   };
 }
+
+test("QA map repair bypasses both cache copies and refreshes only QA, even during a normal read", async () => {
+  const request = asset("maps/endless/walk.bin");
+  const qaName = "qa-pages:" + scope + ":ro-assets-test";
+  let calls = 0;
+  const w = worker(async req => {
+    assert.equal(req.cache, "reload");
+    calls++;
+    return new Response("fresh");
+  });
+  await (await w.caches.open(qaName)).put(request, new Response("broken"));
+  await (await w.caches.open("ro-assets-test")).put(request, new Response("normal"));
+  const [hit, retried] = await Promise.all([w.request(request), w.request(new Request(request, {cache:"reload"}))]);
+  assert.equal(await hit.text(), "broken");
+  assert.equal(await retried.text(), "fresh");
+  assert.equal(await (await w.request(request)).text(), "fresh");
+  assert.equal(calls, 1);
+  assert.equal(await w.stores.get("ro-assets-test").get(request.url).text(), "normal");
+});
+
+test("offline QA skips damaged WASM and uses the valid normal cache on the first request", async () => {
+  const request = new Request("https://qa.test/game/build/collision.wasm");
+  const qaName = "qa-pages:" + scope + ":ro-shell-test";
+  for (const damaged of [new Response("truncated"), new Response("valid", { status: 503 })]) {
+    let calls = 0;
+    const w = worker(async () => { calls++; throw Error("offline"); });
+    const normal = new Response("valid");
+    await (await w.caches.open("ro-shell-test")).put(request, normal);
+    await (await w.caches.open(qaName)).put(request, damaged);
+    const response = await w.request(request);
+    assert.equal(response.status, 200);
+    assert.equal(await response.text(), "valid");
+    assert.equal(calls, 0);
+    assert.equal(w.stores.get(qaName).has(request.url), false);
+    assert.equal(w.stores.get("ro-shell-test").get(request.url), normal);
+  }
+});
+
+test("QA discards invalid WASM without modifying the normal worker's cache", async () => {
+  const request = new Request("https://qa.test/game/build/collision.wasm");
+  const qaName = "qa-pages:" + scope + ":ro-shell-test";
+  let calls = 0;
+  const w = worker(async req => {
+    assert.equal(req.cache, "no-store");
+    return new Response(++calls === 1 ? "corrupt" : "valid");
+  });
+  await (await w.caches.open("ro-shell-test")).put(request, new Response("old"));
+  await (await w.caches.open(qaName)).put(request, new Response("truncated"));
+  assert.equal((await w.request(request)).type, "error");
+  assert.equal(w.stores.get(qaName).has(request.url), false);
+  assert.equal(await (await w.request(request)).text(), "valid");
+  assert.equal(await (await w.request(request)).text(), "valid");
+  assert.equal(calls, 2);
+  assert.equal(await w.stores.get("ro-shell-test").get(request.url).text(), "old");
+});
 
 test("QA coalesces identical requests, reuses cached assets, and only reads normal caches",async()=>{
   let calls=0;

@@ -1,5 +1,4 @@
 import { createTownRoomClient, ROOM_ERRORS } from './standalone-town-rooms-client.js';
-import { keepChatAboveKeyboard } from './standalone-chat-keyboard.js';
 
 const lockIcon='<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5 7V5a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>';
 const button=(text,primary=false)=>{
@@ -14,52 +13,19 @@ export function createTownRooms({lobby,root,identity,name,stop,notify}) {
   opener.setAttribute('aria-keyshortcuts','Alt+C');opener.title='開啟玩家聊天室（Alt+C，也可輸入 /chat）';
   const openerSlot=root.querySelector('.town-heading-tools');
   if(openerSlot)openerSlot.prepend(opener);else root.querySelector('.town-place-body').append(opener);
-  const layer=document.createElement('div');layer.className='town-rooms-layer';layer.id='town-rooms';root.append(layer);
-  opener.setAttribute('aria-controls',layer.id);opener.setAttribute('aria-expanded','false');
+  const layer=document.createElement('div');layer.className='town-rooms-layer';root.append(layer);
   const panel=document.createElement('section');panel.className='ro-window town-room-panel';panel.hidden=true;
   panel.setAttribute('role','dialog');panel.setAttribute('aria-labelledby','town-room-title');
-  panel.innerHTML=`<div class="ro-title town-room-titlebar">
-      <h2 id="town-room-title"></h2>
-      <div class="town-room-occupancy">
-        <button id="town-room-roster" type="button" aria-label="房內成員" aria-describedby="town-room-count" aria-controls="town-room-roster-panel" aria-expanded="false">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20v-1a6.5 5 0 0 1 13 0v1M16 5a3.5 3.5 0 0 1 0 6.5M18 14.5a5 5 0 0 1 3.5 5"/></svg>
-        </button>
-        <span id="town-room-count"></span>
-      </div>
-      <button class="ro-btn small" id="town-room-minimize" type="button" aria-label="收合聊天室" title="收合聊天室，保留房間與訊息">收合</button>
-    </div>
+  panel.innerHTML=`<div class="ro-title town-room-titlebar"><h2 id="town-room-title"></h2><span id="town-room-count"></span></div>
     <div class="town-room-content"><div class="town-room-conversation"><div id="town-room-log" role="log" aria-live="polite" aria-relevant="additions" aria-label="房內聊天紀錄"></div>
-    <form id="town-room-chat"><label class="town-room-input-label" for="town-room-message">房內發言</label><div class="town-room-compose"><input id="town-room-message" autocomplete="off" maxlength="160" placeholder="只傳給房內成員…"><button class="ro-btn primary" type="submit" aria-label="傳送">傳送<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m21 3-7 18-3.6-7.4L3 10zM10.4 13.6 21 3"/></svg></button></div><span id="town-room-chat-status" role="status"></span></form></div>
-    <aside id="town-room-roster-panel" class="town-room-member-panel" aria-label="房內成員"><h3>房內成員</h3><ul id="town-room-members"></ul></aside></div>
+    <form id="town-room-chat"><label class="town-room-input-label" for="town-room-message">房內發言</label><div class="town-room-compose"><input id="town-room-message" autocomplete="off" maxlength="160" placeholder="只傳給房內成員…"><button class="ro-btn primary" type="submit">傳送</button></div><span id="town-room-chat-status" role="status"></span></form></div>
+    <aside class="town-room-member-panel" aria-label="房內成員"><h3>房內成員</h3><ul id="town-room-members"></ul></aside></div>
     <div class="town-room-footer"><span id="town-room-privacy"></span><button class="ro-btn" id="town-room-settings" type="button">房間設定</button><button class="ro-btn" id="town-room-leave" type="button">離開聊天室</button></div>`;
   layer.append(panel);
   const $=selector=>panel.querySelector(selector),log=$('#town-room-log'),input=$('#town-room-message');
-  const roster=$('#town-room-roster');
-  function showMembers(open){
-    roster.setAttribute('aria-expanded',String(open));
-    if(!open)log.scrollTop=log.scrollHeight;
-  }
-  roster.onclick=()=>showMembers(roster.getAttribute('aria-expanded')!=='true');
-  input.addEventListener('focus',()=>showMembers(false));
-  const releaseKeyboard=keepChatAboveKeyboard({root:layer,input});
-  // The plaza chat sets --kb on its own element. This window is its sibling.
-  const viewport=window.visualViewport;
-  const fitKeyboard=()=>{
-    const height=Math.max(0,window.innerHeight-viewport.height-viewport.offsetTop);
-    layer.style.setProperty('--kb',Math.round(height)+'px');
-  };
-  viewport?.addEventListener('resize',fitKeyboard);
-  viewport?.addEventListener('scroll',fitKeyboard);
   let composing=false,sending=false,fieldSerial=0;
-  function showPanel(visible){
-    panel.hidden=!visible;
-    opener.setAttribute('aria-expanded',String(visible||!!form));
-    if(visible)showMembers(false);
-  }
-  function minimize(){
-    showPanel(false);
-    opener.focus({preventScroll:true});
-  }
+  const nativeMenuOpen=lobby.menuOpen;
+  lobby.menuOpen=function(){return !!current||nativeMenuOpen.call(lobby);};
   const refreshOpener=()=>{
     // Phones hide .town-long: 聊天室 / 聊天室… keep the heading row short.
     opener.innerHTML=current?'<span class="town-long">我的</span>聊天室':connection==='online'?'<span class="town-long">開</span>聊天室':connection==='connecting'?'聊天室<span class="town-long">連線中</span>…':'聊天室<span class="town-long">重新連線</span>';
@@ -74,18 +40,18 @@ export function createTownRooms({lobby,root,identity,name,stop,notify}) {
     if(disposed)return;
     const previous=current;current=room;refreshOpener();
     if(!room){
-      const restoreFocus=layer.contains(document.activeElement);
+      panel.hidden=true;
       if(previous){
         closeForm();
         if(reason==='kicked')notify(ROOM_ERRORS.kicked);
         else if(reason==='owner_left')notify('房主已離開，聊天室已關閉。');
         else if(reason==='offline')notify('聊天室連線中斷，已離開房間；你仍留在南門廣場。');
-        if(restoreFocus)opener.focus({preventScroll:true});
+        opener.focus();
       }
-      showPanel(false);
       return;
     }
-    $('#town-room-title').title=$('#town-room-title').textContent=room.title;$('#town-room-count').textContent=`${room.count}/${room.limit}`;
+    stop();
+    $('#town-room-title').textContent=room.title;$('#town-room-count').textContent=`${room.count}/${room.limit}`;
     $('#town-room-privacy').textContent=room.locked?'密碼房・僅房內發言':'公開房・僅房內發言';
     const isOwner=room.ownerId===identity.id;
     $('#town-room-settings').hidden=!isOwner;$('#town-room-leave').textContent=isOwner?'關閉聊天室':'離開聊天室';
@@ -98,28 +64,26 @@ export function createTownRooms({lobby,root,identity,name,stop,notify}) {
       if(isOwner&&member.id!==identity.id){const kick=button('移出');kick.classList.add('small');kick.setAttribute('aria-label',`移出 ${member.name}`);kick.onclick=async()=>{kick.disabled=true;try{await client.kick(member.id);}catch(error){$('#town-room-chat-status').textContent=errorText(error);kick.disabled=false;}};item.append(kick);}
       list.append(item);
     }
-    // A membership update must not interrupt another action or reopen a minimized room.
+    panel.hidden=false;
     if(previous?.id!==room.id){
       closeForm();log.replaceChildren();const welcome=document.createElement('p');welcome.className='town-room-system';welcome.textContent='已加入聊天室，發言只會傳給房內成員。';log.append(welcome);
-      $('#town-room-chat-status').textContent='';input.value='';showPanel(true);
+      $('#town-room-chat-status').textContent='';input.value='';input.focus();
     }
   }
   function closeForm(){
     if(!form)return;
-    const {overlay,restore,returnToPanel}=form,restoreFocus=overlay.contains(document.activeElement);
-    overlay.remove();form=null;showPanel(returnToPanel&&!!current);
-    if(restoreFocus&&restore?.isConnected&&!restore.disabled)restore.focus({preventScroll:true});
+    const restore=form.restore;form.overlay.remove();form=null;
+    if(restore?.isConnected&&!restore.disabled)restore.focus();
   }
   function openForm(title){
-    closeForm();
-    const overlay=document.createElement('section');overlay.className='ro-window town-room-form-window';
-    overlay.setAttribute('role','dialog');overlay.setAttribute('aria-labelledby','town-room-form-title');
-    overlay.innerHTML=`<div class="ro-title"><h2 id="town-room-form-title"></h2></div><form class="town-room-form"><div class="town-room-fields"></div><p class="town-room-error" role="alert"></p><div class="town-room-form-actions"></div></form>`;
+    stop();closeForm();
+    const overlay=document.createElement('div');overlay.className='overlay town-room-form-overlay';
+    overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');overlay.setAttribute('aria-labelledby','town-room-form-title');
+    overlay.innerHTML=`<section class="ro-window town-room-form-window"><div class="ro-title"><h2 id="town-room-form-title"></h2></div><form class="town-room-form"><div class="town-room-fields"></div><p class="town-room-error" role="alert"></p><div class="town-room-form-actions"></div></form></section>`;
     const fields=overlay.querySelector('.town-room-fields'),actions=overlay.querySelector('.town-room-form-actions'),error=overlay.querySelector('.town-room-error');
     overlay.querySelector('h2').textContent=title;
     const cancel=button('取消');cancel.onclick=()=>{if(!form?.busy)closeForm();};actions.append(cancel);
-    const state=form={overlay,fields,actions,error,cancel,busy:false,restore:document.activeElement,returnToPanel:!panel.hidden};
-    showPanel(false);layer.append(overlay);
+    const state=form={overlay,fields,actions,error,cancel,busy:false,restore:document.activeElement};layer.append(overlay);
     return state;
   }
   function field(parent,labelText,control){
@@ -141,9 +105,8 @@ export function createTownRooms({lobby,root,identity,name,stop,notify}) {
     };
   }
   function settings(edit=false){
-    if(form){form.overlay.querySelector('input,button:enabled')?.focus();return;}
     if(!client?.online)return serviceNotice();
-    if(current&&!edit){showPanel(true);input.focus();return;}
+    if(current&&!edit){panel.hidden=false;input.focus();return;}
     const room=edit?current:null,state=openForm(edit?'聊天室設定':'開啟聊天室');
     const title=document.createElement('input');title.type='text';title.maxLength=32;title.required=true;title.value=room?.title??'';title.name='title';title.autocomplete='off';field(state.fields,'聊天室名稱',title);
     const limit=document.createElement('select');limit.name='limit';
@@ -165,9 +128,8 @@ export function createTownRooms({lobby,root,identity,name,stop,notify}) {
     state.cancel.textContent='關閉';const retry=button('重新連線',true);retry.onclick=()=>{client?.reconnect();closeForm();};state.actions.append(retry);retry.focus();
   }
   function join(room){
-    if(form?.busy)return;
     if(!client?.online)return serviceNotice();
-    if(current){if(current.id===room.id)settings();else notify('請先離開目前的聊天室。');return;}
+    if(current){if(current.id===room.id){panel.hidden=false;input.focus();}else notify('請先離開目前的聊天室。');return;}
     const state=openForm(`加入「${room.title}」`);
     if(room.locked){
       const password=document.createElement('input');password.type='password';password.name='password';password.maxLength=32;password.required=true;password.autocomplete='current-password';field(state.fields,'聊天室密碼',password);
@@ -179,10 +141,10 @@ export function createTownRooms({lobby,root,identity,name,stop,notify}) {
     }
   }
   function leave(){
-    if(!current||form?.busy)return;
+    if(!current)return;
     if(current.ownerId===identity.id&&current.count>1){
       const state=openForm('關閉聊天室');const note=document.createElement('p');note.textContent=`房內還有 ${current.count-1} 位玩家。關閉後，所有成員都會離開這個房間。`;state.fields.append(note);
-      submitForm(state,'關閉聊天室',()=>client.leave());state.cancel.focus();
+      submitForm(state,'關閉聊天室',()=>client.leave());
     }else void client.leave().catch(error=>{$('#town-room-chat-status').textContent=errorText(error);});
   }
   function refreshCatalog(next){
@@ -200,34 +162,27 @@ export function createTownRooms({lobby,root,identity,name,stop,notify}) {
     }
   }
   const keepButtonKey=event=>{if(['Enter',' '].includes(event.key)&&event.target.closest('button'))event.stopPropagation();};
-  opener.addEventListener('keydown',keepButtonKey);
-  layer.addEventListener('focusin',event=>{if(event.target.matches('input,select'))stop();});
-  layer.addEventListener('keydown',event=>{
-    if(event.target.matches('input,select'))event.stopPropagation();
-    else keepButtonKey(event);
-  });
-  $('#town-room-minimize').onclick=minimize;
+  opener.addEventListener('keydown',keepButtonKey);layer.addEventListener('keydown',keepButtonKey);
   opener.onclick=()=>settings();$('#town-room-settings').onclick=()=>settings(true);$('#town-room-leave').onclick=leave;
   input.addEventListener('compositionstart',()=>{composing=true;});input.addEventListener('compositionend',()=>{composing=false;});
   $('#town-room-chat').onsubmit=async event=>{
     event.preventDefault();event.stopPropagation();if(composing||sending||!input.value.trim())return;
     if(input.value.trim()==='/q'){leave();return;}
-    const draft=input.value;sending=true;const submit=$('#town-room-chat button');
-    if(document.activeElement===submit)input.focus();
-    submit.disabled=true;$('#town-room-chat-status').textContent='';
+    const draft=input.value;sending=true;const submit=$('#town-room-chat button');submit.disabled=true;$('#town-room-chat-status').textContent='';
     try{await client.send(draft);if(input.value===draft)input.value='';}
     catch(error){$('#town-room-chat-status').textContent=errorText(error);}
-    finally{sending=false;submit.disabled=false;}
+    finally{sending=false;submit.disabled=false;if(!panel.hidden)input.focus();}
   };
   const keydown=event=>{
-    if(event.isComposing||composing)return;
     if(event.altKey&&!event.ctrlKey&&!event.metaKey&&(event.code==='KeyC'||event.key.toLowerCase()==='c')){
-      if(lobby.menuOpen())return;
       event.preventDefault();event.stopImmediatePropagation();settings();return;
     }
-    if(event.key==='Escape'&&layer.contains(document.activeElement)&&!lobby.menuOpen()){
-      event.preventDefault();event.stopImmediatePropagation();
-      if(!form)minimize();else if(!form.busy)closeForm();
+    if(form&&event.key==='Escape'){event.preventDefault();event.stopImmediatePropagation();if(!form.busy)closeForm();return;}
+    if(form&&event.key==='Tab'){
+      const controls=[...form.overlay.querySelectorAll('input,select,button')].filter(el=>!el.disabled&&el.getClientRects().length);
+      const first=controls[0],last=controls.at(-1);
+      if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}
+      else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}
     }
   };
   const offline=()=>client?.suspend(),online=()=>client?.resume();
@@ -248,8 +203,7 @@ export function createTownRooms({lobby,root,identity,name,stop,notify}) {
       const sign=signs.get(room.id),player=room.ownerId===identity.id?lobby.player:lobby.others.get(room.ownerId)?.player;
       sign.hidden=!player;if(player)lobby.placeAbove(sign,player.x,player.y,90);
     }},
-    dispose(){if(disposed)return;disposed=true;client?.close();releaseKeyboard();
-      viewport?.removeEventListener('resize',fitKeyboard);viewport?.removeEventListener('scroll',fitKeyboard);
+    dispose(){if(disposed)return;disposed=true;client?.close();lobby.menuOpen=nativeMenuOpen;
       window.removeEventListener('keydown',keydown,true);window.removeEventListener('offline',offline);window.removeEventListener('online',online);
       for(const sign of signs.values())sign.remove();signs.clear();opener.remove();layer.remove();},
   });

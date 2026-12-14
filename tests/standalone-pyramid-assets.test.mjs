@@ -30,7 +30,6 @@ test("every shipped Pyramid output is covered by the client import provenance", 
     }
   }
   for (const directory of ["maps/pyramid/", "sprites/pyramid/", "sounds/pyramid/"]) collect(directory);
-  files.push("bgm/pyramid.mp3");
   assert.deepEqual(provenance.outputs.map(output => output.file).sort(), files.sort());
   for (const output of [...provenance.outputs, ...provenance.sharedOutputs]) {
     const bytes = read(output.file);
@@ -176,14 +175,4 @@ with tempfile.TemporaryDirectory() as directory:
     assert first != module.asset_identity(root), 'same-size changed terrain kept stale cache'
 `], { encoding: "utf8" });
   assert.equal(result.status, 0, result.stderr);
-});
-
-test("Pyramid plays the client's own moc_pryd06 BGM", () => {
-  const provenance = json(folder + "import-provenance.json");
-  assert.equal(provenance.bgm.track, "22.mp3");
-  const bgm = read(manifest.bgm.pyramid);
-  const digest = createHash("sha256").update(bgm).digest("hex");
-  assert.ok(provenance.sources.some(source => source.file === "extracted/app/BGM/22.mp3" && source.sha256 === digest));
-  const data = readFileSync(new URL("../build/soul_linker-JI7_ZzFw.js", assets), "utf8");
-  assert.match(data, /pyramid:\{map:"pyramid",bgm:"pyramid",/);
 });

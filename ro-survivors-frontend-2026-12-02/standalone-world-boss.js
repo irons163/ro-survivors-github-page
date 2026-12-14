@@ -1,7 +1,8 @@
 // World boss client: the player's id, status requests, and a run that batches
 // hunt points to the battle service while the player fights their own Maya.
 // The service is the party battle service (standalone-party-config.json).
-import { WORLD_BOSS_REPORT_SECS, WORLD_BOSS_MAX_BURROWS, WORLD_BOSS_NOTICE_MINUTES, worldBossShare, worldBossPhase } from "./standalone-world-boss-protocol.js";
+import { WORLD_BOSS_REPORT_SECS, WORLD_BOSS_MAX_BURROWS, WORLD_BOSS_NOTICE_MINUTES, WORLD_BOSS_RESULT_MINUTES, MAYA_CARD, MAYA_LAST_HIT_GEAR, worldBossShare, worldBossPhase } from "./standalone-world-boss-protocol.js";
+import { MAYA_WORLD_LOOT, WORLD_BOSS_BURROW_LOOT_CHANCE, MAYA_WORLD_LOOT_TIER, MAYA_RELIC_QUALITY, mayaWorldGear } from "./standalone-ant-hell.js";
 
 const PLAYER_KEY = "ro-survivors.world-boss.v1";
 
@@ -33,7 +34,7 @@ export async function worldBossServer(configLoader = () => fetch(new URL("./stan
 export async function askWorldBoss(endpoint, body, fetchImpl = globalThis.fetch) {
   if (!endpoint) return null;
   try {
-    const response = await fetchImpl(endpoint, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    const response = await fetchImpl(endpoint, { method: "POST", signal: globalThis.AbortSignal?.timeout?.(4000), headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
     if (!response.ok) return response.status === 400 ? { rejected: true } : null;
     return await response.json();
   } catch { return null; }
@@ -53,13 +54,14 @@ export function createWorldBossRun({ endpoint, pid, name, job, view = null, fetc
   let pending = 0, burrows = 0, batch = null, seq = 0, busy = null;
   const listeners = new Set();
   const run = {
-    id: runId(random), state: view, receivedAt: Date.now(), replaced: false, earned: 0, sent: 0, failures: 0, game: null, closed: false,
+    id: runId(random), pid, state: view, receivedAt: Date.now(), replaced: false, earned: 0, sent: 0, failures: 0, game: null, closed: false,
     // Set by the battle: seconds left in this run, and how it ended ("time",
     // "escaped", "defeated", "dead"), for the HUD and the result screen.
-    left: null, ended: null,
+    left: null, ended: null, lastHitReward: null, participation: null, rankReward: null,
+    joined: !!view?.active && !!view.event && !view.event.result, finished: false,
     // The event this run belongs to; points never go to a later one.
     eventId: view?.event?.id ?? null,
-    add(points) { if (points > 0 && !run.closed) { pending += points; run.earned += points; } },
+    add(points) { if (points > 0 && !run.closed && !run.finishing) { pending += points; run.earned += points; } },
     burrow() { if (!run.closed) burrows = Math.min(WORLD_BOSS_MAX_BURROWS, burrows + 1); },
     share() { const event = run.state?.event; return event ? event.share ?? worldBossShare(event.left, event.max) : 1; },
     phase() { return worldBossPhase(run.share()); },
@@ -69,28 +71,64 @@ export function createWorldBossRun({ endpoint, pid, name, job, view = null, fetc
     over() { const event = run.state?.event; return !event ? null : !run.ours() ? "escaped" : event.result; },
     onChange(listener) { listeners.add(listener); return () => listeners.delete(listener); },
     flush() {
+      if (run.finished || run.closed) return Promise.resolve();
       busy ??= (async () => {
         if (!batch && pending > 0 && run.open()) {
-          batch = { seq: ++seq, points: pending, ...burrows ? { burrows } : {} };
+          batch = { eventId: run.eventId, seq: ++seq, points: pending, ...burrows ? { burrows } : {} };
           pending = 0; burrows = 0;
         }
         const who = { kind: "anon", id: pid, name, job };
         const body = batch ? { ...who, run: run.id, ...batch } : who;
         const answer = await askWorldBoss(await endpoint, body, fetchImpl);
+        if (run.finished) return;
         if (!answer) { run.failures++; return; }
         if (answer.rejected) { batch = null; return; }
         run.state = answer; run.failures = 0; run.receivedAt = Date.now();
         run.eventId ??= answer.event?.id ?? null;
-        if (batch) { run.sent += answer.report?.accepted ?? 0; run.replaced = answer.report?.reason === "replaced"; batch = null; }
+        if (run.open()) run.joined = true;
+        if (batch) {
+          run.sent += answer.report?.accepted ?? 0;
+          run.replaced ||= answer.report?.reason === "replaced";
+          batch = null;
+          // Only a winning report or its retry carries a private receipt.
+          const reward = answer.report?.lastHitReward;
+          if (!run.lastHitReward && run.over() === "defeated" && reward === answer.event.lastHit?.reward
+              && (reward === MAYA_CARD || MAYA_LAST_HIT_GEAR.includes(reward))) {
+            run.lastHitReward = reward;
+          }
+        }
         for (const listener of listeners) listener(run);
       })().finally(() => { busy = null; });
       return busy;
     },
-    async settle() {
-      await busy;
-      if (batch || pending > 0) await run.flush();
-      else if (!run.closed) await run.flush();
-      return run;
+    // Only one drain, even if the clock, player death and party shutdown
+    // coincide. Retry a lost winning reply using the original batch number.
+    settle({ partyDeadline = false } = {}) {
+      return run.finishing ??= (async () => {
+        let timer;
+        const drain = async () => {
+          await busy;
+          if (run.over() || run.closed) return;
+          if (batch) await run.flush();
+          if (!run.over()) await run.flush();
+          if (batch) await run.flush();
+          // Combat has stopped. Allow one regular reporting interval for
+          // the other members' final damage before deciding a retreat.
+          if (partyDeadline && !run.over() && !run.finished) {
+            await new Promise(resolve => setTimeout(resolve, WORLD_BOSS_REPORT_SECS * 1000));
+            await run.flush();
+          }
+        };
+        try {
+          if (!run.over()) await Promise.race([drain(), new Promise(resolve => {
+            timer = setTimeout(() => { run.failures++; resolve(); }, 6000);
+          })]);
+          return run;
+        } finally {
+          clearTimeout(timer);
+          run.finished = true;
+        }
+      })();
     },
     close() {
       if (run.closed) return;
@@ -104,7 +142,7 @@ export function createWorldBossRun({ endpoint, pid, name, job, view = null, fetc
 }
 
 // The next ant_nest battle runs as a world boss run when one is armed. Every
-// entry from the special dungeon arms or disarms, so practice never reports.
+// new hunt is armed before loading. Resumed local saves must never report.
 let armed = null, current = null;
 export function armWorldBossRun(run) { armed = run; }
 export function disarmWorldBossRun() { armed = null; }
@@ -128,6 +166,109 @@ export function closeWorldBossRun() {
 const format = n => Math.floor(n).toLocaleString("en-US");
 const clock = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
 
+export function worldBossRewardName(id, text) {
+  switch (id) {
+    case 9149: return text("Huevo de Maya", "Maya Egg", "蟻后寵物蛋", "Ovo de Maya", "マヤーの卵");
+    case MAYA_CARD: return text("Carta de Maya", "Maya Card", "蟻后卡片", "Carta Maya", "マヤーカード");
+    case 2234: return text("Tiara", "Tiara", "后冠", "Diadema", "ティアラ");
+    case 2235: return text("Corona", "Crown", "王冠", "Coroa", "王冠");
+    case 2615: return text("Anillo de defensa", "Safety Ring", "防禦戒指", "Anel de Defesa", "セイフティリング");
+    default: return "";
+  }
+}
+
+function worldBossRewardIcon(id) {
+  if (id === MAYA_CARD) return `assets/cards/${id}.png`;
+  return `assets/items/${id === 9149 ? 9009 : id}.png`;
+}
+
+// The server ranks the player across runs. Only the final personal view can
+// establish eligibility, even if a teammate has already announced victory.
+export function mayaRankReward(run, random = Math.random) {
+  const { event, me } = run.state ?? {};
+  const rank = me?.rank;
+  if (run.ended !== "defeated" || !run.joined || run.replaced || !run.eventId ||
+      event?.id !== run.eventId || event.result !== "defeated" ||
+      !Number.isInteger(rank) || rank < 1 || rank > 5) return null;
+  return { rank, id: mayaWorldGear(random), quality: MAYA_RELIC_QUALITY };
+}
+
+// Keep the local receipt with the browser's player ID, across characters and
+// tabs. The synchronous save callback returns true when it included the prize.
+// Save the normal battle loot even when the rank prize was already taken.
+export async function saveMayaRewards(run, random, save) {
+  const prize = mayaRankReward(run, random);
+  if (!prize) return save(null);
+  const key = `ro-survivors.world-boss.rank.v1.${run.pid}`;
+  const commit = () => {
+    let claimed = false;
+    try { claimed = localStorage.getItem(key) === run.eventId; } catch {}
+    if (claimed) return save(null);
+    if (save(prize)) {
+      try { localStorage.setItem(key, run.eventId); } catch {}
+    }
+  };
+  // A blocked storage API must not prevent the battle itself from settling.
+  let started = false;
+  try {
+    const locks = globalThis.navigator?.locks;
+    if (locks) return await locks.request(key, () => { started = true; return commit(); });
+  } catch (error) {
+    if (started) throw error; // Never retry a save that already started.
+  }
+  return commit();
+}
+
+// The three gear options are shared by burrows, participation, rank and last hit.
+// List each item once and distinguish ground pickups from settlement rewards.
+export function mayaPrizesHtml(text) {
+  const gear = 'T' + MAYA_WORLD_LOOT_TIER;
+  const rate = Math.round(WORLD_BOSS_BURROW_LOOT_CHANCE * 100) + '%';
+  const items = [9149, ...MAYA_WORLD_LOOT.map(item => item.id), MAYA_CARD];
+  const icons = items.map(id => {
+    const card = id === MAYA_CARD;
+    const name = worldBossRewardName(id, text);
+    return `<li data-prize="${id}" tabindex="0"><span class="stg-loot${card ? " card" : ""}"><img src="${worldBossRewardIcon(id)}" alt=""></span>${name}</li>`;
+  }).join("");
+  const rows = [
+    [text("Al esconderse", "Burrow", "鑽地掉落", "Ao se esconder", "潜伏時"),
+      text(`Cada vez que Maya se esconde, hay un ${rate} de probabilidad de que suelte una pieza de equipo ${gear}.`,
+        `Each time Maya burrows, she has a ${rate} chance to drop one ${gear} item.`,
+        `每次鑽地有 ${rate} 機率掉落一件 ${gear} 裝備。`,
+        `Cada vez que Maya se esconde, há ${rate} de chance de cair um equipamento ${gear}.`,
+        `地中に潜るたびに${rate}の確率で${gear}装備が1個ドロップします。`)],
+    [text("Participación", "Participation", "參與獎", "Participação", "参加報酬"),
+      text(`Si sigues en combate al ganar, recibes el huevo de Maya o una pieza ${gear} si ya la tienes.`,
+        `Stay in the hunt until the shared HP reaches zero to earn Maya’s egg, or one ${gear} item if you already own her.`,
+        `全服擊敗蟻后時仍在場，結算可得蟻后寵物蛋。已持有蟻后者改得一件 ${gear} 裝備。`,
+        `Se estiver na luta quando Maya cair, receba o ovo dela ou um equipamento ${gear} se já a tiver.`,
+        `全体HPがゼロになった時に参戦中ならマヤーの卵を獲得。所持済みなら${gear}装備を1個獲得。`)],
+    [text("Contribución", "Contribution", "貢獻獎", "Contribuição", "貢献報酬"),
+      text(`Si estás entre los 5 primeros por puntos y sigues en combate al ganar, recibes una pieza de equipo ${gear} de calidad Reliquia adicional.`,
+        `Finish in the top 5 by hunt points and stay until victory to earn one extra piece of ${gear} Relic gear.`,
+        `全服擊敗蟻后時仍在場的累積討伐點前 5 名，各加發一件 ${gear} 聖物裝備。可與參與獎、最後一擊獎勵疊加。`,
+        `Se ficar entre os 5 primeiros em pontos e lutar até a vitória, você ganha mais um equipamento ${gear} de qualidade Relíquia.`,
+        `討伐時に参戦中で累積ポイント上位5位以内なら、${gear}のレリック装備を追加で1個獲得します。`)],
+    [text("Último golpe", "Last hit", "最後一擊", "Último golpe", "とどめ"),
+      text(`Un premio extra: carta de Maya (10%) o una de las tres piezas ${gear} de calidad Reliquia (30% cada una).`,
+        `One extra reward. Maya Card has a 10% chance and each of the three ${gear} Relic items has a 30% chance.`,
+        `額外抽一份獎品，蟻后卡片 10%，三種 ${gear} 聖物裝備各 30%。`,
+        `Um prêmio extra: Carta Maya (10%) ou um dos três equipamentos ${gear} de qualidade Relíquia (30% cada).`,
+        `追加報酬はマヤーカードが10%、レリック品質の${gear}装備3種が各30%です。`)],
+  ];
+  return `<div class="wb-prizes"><ul>${icons}</ul><dl>${rows.map(([name, detail]) =>
+    `<dt>${name}</dt><dd>${detail}</dd>`).join("")}</dl></div>`;
+}
+
+function victoryLine(hit, text) {
+  const victory = text("¡Maya derrotada por todos!", "Maya defeated by everyone!", "全服已擊敗蟻后！", "Maya derrotada por todos!", "全員でマヤーを撃破！");
+  if (!hit?.name) return victory;
+  const last = text("Último golpe", "Last hit", "最後一擊", "Último golpe", "とどめ");
+  const item = worldBossRewardName(hit.reward, text);
+  const suffix = item ? text(" recibe ", " received ", "，獲得", " recebeu ", " が獲得 ") + "[" + item + "]" : "";
+  return `${victory} ${last}: ${hit.name}${suffix}`;
+}
+
 // One line of the event feed, or null for kinds this client does not know.
 // text(es, en, zh, pt, ja); the name stays as sent (show it with textContent).
 export function worldBossFeedText(entry, text) {
@@ -140,21 +281,20 @@ export function worldBossFeedText(entry, text) {
       ? text("¡La Maya de todos entra en furia!", "Everyone's Maya is enraged!", "全服蟻后進入狂怒！", "A Maya de todos entrou em fúria!", "全員のマヤーが怒り狂った！")
       : text("¡La Maya de todos empieza a poner huevos!", "Everyone's Maya starts laying eggs!", "全服蟻后進入產卵期！", "A Maya de todos começou a pôr ovos!", "全員のマヤーが産卵期に入った！");
     case "low": return text("¡A la Maya de todos le queda un 10 %!", "Everyone's Maya is down to 10%!", "全服蟻后只剩 10%！", "A Maya de todos está com 10%!", "全員のマヤー、残り 10%！");
-    case "defeated": return text("{name} da el último golpe: ¡Maya ha caído!", "{name} lands the last hit: Maya has fallen!", "{name} 給了最後一擊，蟻后倒下了！", "{name} dá o último golpe: Maya caiu!", "{name} がとどめを刺した！ マヤー撃破！").replace("{name}", name);
+    case "defeated": return victoryLine(entry, text);
     case "escaped": return text("Se acabó el tiempo: Maya vuelve al fondo del nido", "Time is up: Maya retreats into the nest", "時間到：蟻后退回巢穴深處", "Acabou o tempo: Maya volta ao fundo do ninho", "時間切れ：マヤーは巣の奥へ退いた");
     default: return null;
   }
 }
 
-// Feed entries not seen yet. Own entries are left out: the battle already says
-// those. The first call only marks what is there as seen.
+// Skip personal actions except the last hit. The first read only marks existing entries as seen.
 export function worldBossFeedReader() {
   let seen = null;
   return state => {
     const feed = state?.event?.feed ?? [];
     const last = feed.reduce((max, entry) => Math.max(max, entry.id), seen ?? 0);
     if (seen === null) { seen = last; return []; }
-    const fresh = feed.filter(entry => entry.id > seen && !entry.mine);
+    const fresh = feed.filter(entry => entry.id > seen && (!entry.mine || entry.type === "defeated"));
     seen = last;
     return fresh;
   };
@@ -210,16 +350,16 @@ export function mountWorldBossHud(run, text, doc = globalThis.document) {
 // Special dungeon panel section for the world boss. text(es, en, zh, pt, ja);
 // escape for names; jobName for job ids.
 export function worldBossPanelHtml(view, { text, escape, jobName = id => id, now = Date.now() }) {
-  if (!view) return `<p class="wb-note">${text("El servicio del jefe mundial no está disponible. Puedes practicar igualmente.",
-    "The world boss service is unavailable. You can still practise.", "世界王服務目前無法連線，仍可進行練習。",
-    "O serviço do chefe mundial está indisponível. Você ainda pode treinar.", "ワールドボスのサービスに接続できません。練習は可能です。")}</p>`;
+  if (!view) return `<p class="wb-note">${text("No se puede conectar al servicio del jefe mundial. Inténtalo más tarde.",
+    "The world boss service is unavailable. Please try again later.", "世界王服務目前無法連線，請稍後再試。",
+    "O serviço do chefe mundial está indisponível. Tente novamente mais tarde.", "ワールドボスのサービスに接続できません。しばらくしてからお試しください。")}</p>`;
   const event = view.event, time = at => new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   const next = view.next ? `${text("Próxima aparición", "Next appearance", "下次出現", "Próxima aparição", "次回出現")} ${new Date(view.next).toLocaleDateString([], { month: "numeric", day: "numeric" })} ${time(view.next)}` : "";
   let head;
   if (view.active) {
     head = `<b>${text("¡Maya está aquí!", "Maya is here!", "蟻后出現中！", "Maya está aqui!", "マヤー出現中！")}</b> ${text("Quedan", "Left", "剩餘", "Restam", "残り")} ${clock(event.endsAt - view.now)}`;
   } else if (event?.result === "defeated") {
-    head = `<b>${text("Derrotada por todos", "Defeated by everyone", "全服已擊敗", "Derrotada por todos", "全員で撃破")}</b>${event.lastHit ? ` · ${text("Último golpe", "Last hit", "最後一擊", "Último golpe", "とどめ")} ${escape(event.lastHit.name)}` : ""} · ${next}`;
+    head = `<b>${escape(victoryLine(event.lastHit, text))}</b> · ${next}`;
   } else if (event?.result === "escaped") {
     head = `<b>${text("Escapó", "Escaped", "蟻后已退回巢穴", "Escapou", "逃走")}</b> · ${next}`;
   } else head = next || text("Sin horario", "No schedule", "尚未排定", "Sem horário", "予定なし");
@@ -231,9 +371,20 @@ export function worldBossPanelHtml(view, { text, escape, jobName = id => id, now
 }
 
 // The world boss part of the result screen: this run's points, the player's
-// total and rank, and how the run ended. It refreshes once the last report is
-// answered. text(es, en, zh, pt, ja).
+// total and rank, and the prizes already included in the saved run.
 export function worldBossResultHtml(run, text) {
+  const reward = (key, id, label) => {
+    const item = worldBossRewardName(id, text);
+    if (!item) return "";
+    const card = id === MAYA_CARD;
+    if (key === "last-hit" && MAYA_LAST_HIT_GEAR.includes(id))
+      label += " · " + text("Relic", "Relic", "聖物", "Relíquia", "レリック");
+    return `<div class="wb-reward${card ? " wb-card-prize" : ""}" data-reward="${key}">`
+      + `<img alt="" src="${worldBossRewardIcon(id)}"><div><small>${label}</small><strong>${item}</strong></div></div>`;
+  };
+  const rewards = reward("last-hit", run.lastHitReward, text("Último golpe", "Last hit reward", "最後一擊獎勵", "Prêmio do último golpe", "とどめ報酬"))
+    + reward("participation", run.participation, text("Participación", "Participation reward", "參與獎", "Participação", "参加報酬"))
+    + reward("rank", run.rankReward?.id, text("Contribución", "Contribution", "貢獻獎", "Contribuição", "貢献報酬"));
   const event = run.state?.event, me = run.state?.me;
   const why = {
     time: text("Se acabó el tiempo de esta partida: Maya se esconde en el nido.", "This run is over: Maya burrows back into the nest.", "本場時間到：蟻后鑽回地底。", "O tempo desta partida acabou: Maya se esconde no ninho.", "今回の時間切れ：マヤーは地中に潜った。"),
@@ -245,13 +396,14 @@ export function worldBossResultHtml(run, text) {
     ? `<small>${text("Contados", "Counted", "實際計入", "Contados", "計上")} ${format(run.sent)}</small>` : "";
   return `<h3>${text("Caza de Maya", "Maya hunt", "世界王討伐", "Caçada à Maya", "マヤー討伐")}</h3>`
     + (why ? `<p class="wb-why">${why}</p>` : "")
+    + (rewards ? `<div class="wb-rewards">${rewards}</div>` : "")
     + `<div class="wb-result-grid">`
     + `<span>${text("Puntos de esta partida", "This run's points", "本場討伐點", "Pontos desta partida", "今回の討伐ポイント")}</span><b>${format(run.earned)}</b>${capped}`
     + `<span>${text("Tu total", "Your total", "累積討伐點", "Seu total", "累計")}</span><b>${format(me?.points ?? 0)}</b>`
     + `<span>${text("Clasificación", "Rank", "目前名次", "Classificação", "順位")}</span><b>${rank}</b>`
     + `</div>`
     + (run.replaced ? `<p class="wb-off">${text("Otra partida tuya contaba: esta no sumó", "Another run of yours was counting: this one did not add", "你在另一場計點，這一場沒有計入", "Outra partida sua estava contando: esta não somou", "別のプレイが集計中だったため、このプレイは加算されなかった")}</p>` : "")
-    + (run.failures ? `<p class="wb-off">${text("Sin conexión: los puntos se enviarán al volver", "Offline: points will be sent when back", "連線中斷：點數恢復連線後補送", "Sem conexão: os pontos serão enviados ao voltar", "オフライン：復帰後に送信")}</p>` : "");
+    + (run.failures ? `<p class="wb-off">${text("No se pudo confirmar el último informe.", "Could not confirm the final report.", "最後一次討伐回報未能確認。", "Não foi possível confirmar o último envio.", "最終報告を確認できませんでした。")}</p>` : "");
 }
 
 export function mountWorldBossResult(run, container, text, doc = globalThis.document) {
@@ -259,10 +411,8 @@ export function mountWorldBossResult(run, container, text, doc = globalThis.docu
   container.querySelector("#wb-result")?.remove();
   const box = doc.createElement("section");
   box.id = "wb-result";
-  const render = () => { box.innerHTML = worldBossResultHtml(run, text); };
-  render();
+  box.innerHTML = worldBossResultHtml(run, text);
   container.prepend(box);
-  run.settle?.().then(render, render);
   return box;
 }
 
@@ -294,19 +444,23 @@ export function worldBossNoticeText(notice, text) {
 
 // The ticker line for a state at server time `at`, or null when there is nothing
 // to say: the coming event in its last WORLD_BOSS_NOTICE_MINUTES, the open event,
-// and for ten minutes after, how it ended.
+// and for WORLD_BOSS_RESULT_MINUTES after, how it ended (followed by the coming
+// event when both apply).
 export function worldBossTickerText(state, at, text) {
   const event = state?.event;
   if (state?.active && event && !event.result)
     return `${text("¡Maya mundial!", "World Maya is here!", "世界王蟻后出現中！", "Maya mundial!", "ワールドマヤー出現中！")} ${Math.ceil(worldBossShare(event.left, event.max) * 100)}% · ${clock(event.endsAt - at)} · ${text("Calabozo especial", "Special Dungeon", "到特殊副本參加", "Calabouço especial", "特殊ダンジョンへ")}`;
-  if (event?.result && at - (event.endedAt ?? 0) < 10 * 6e4)
-    return event.result === "defeated"
-      ? text("¡Maya derrotada por todos!", "Maya defeated by everyone!", "全服已擊敗蟻后！", "Maya derrotada por todos!", "全員でマヤーを撃破！") + (event.lastHit?.name ? ` ${text("Último golpe", "Last hit", "最後一擊", "Último golpe", "とどめ")}: ${event.lastHit.name}` : "")
+  const coming = state?.next && state.next > at && state.next - at <= WORLD_BOSS_NOTICE_MINUTES * 6e4
+    ? text("Maya aparece a las {t} · {left}", "Maya appears at {t} · {left}", "世界王蟻后將於 {t} 出現 · 剩 {left}", "Maya aparece às {t} · {left}", "マヤーは {t} に出現 · 残り {left}")
+      .replace("{t}", hhmm(state.next)).replace("{left}", clock(state.next - at))
+    : null;
+  if (event?.result && at - (event.endedAt ?? 0) < WORLD_BOSS_RESULT_MINUTES * 6e4) {
+    const ended = event.result === "defeated"
+      ? victoryLine(event.lastHit, text)
       : text("Maya volvió al fondo del nido", "Maya retreated into the nest", "蟻后退回巢穴深處", "Maya voltou ao fundo do ninho", "マヤーは巣の奥へ退いた");
-  if (state?.next && state.next > at && state.next - at <= WORLD_BOSS_NOTICE_MINUTES * 6e4)
-    return text("Maya aparece a las {t} · {left}", "Maya appears at {t} · {left}", "世界王蟻后將於 {t} 出現 · 剩 {left}", "Maya aparece às {t} · {left}", "マヤーは {t} に出現 · 残り {left}")
-      .replace("{t}", hhmm(state.next)).replace("{left}", clock(state.next - at));
-  return null;
+    return coming ? `${ended} · ${coming}` : ended;
+  }
+  return coming;
 }
 
 // The south gate ticker under the quick party button, plus a chat line for each
@@ -332,7 +486,7 @@ export function mountWorldBossTicker({ root, system = () => {}, text = (es, en, 
       // Opening and ending change the ticker before the next state arrives.
       if (notice.type === "open" && state) state = { ...state, active: true, event: { ...state.event, id: notice.event, startsAt: notice.startsAt, endsAt: notice.endsAt, max: notice.max, left: notice.max, result: null } };
       if ((notice.type === "defeated" || notice.type === "escaped") && state?.event)
-        state = { ...state, active: false, event: { ...state.event, result: notice.type, endedAt: notice.at, ...notice.type === "defeated" ? { left: 0, lastHit: { name: notice.name, job: notice.job } } : {} } };
+        state = { ...state, active: false, event: { ...state.event, result: notice.type, endedAt: notice.at, ...notice.type === "defeated" ? { left: 0, lastHit: { name: notice.name, job: notice.job, reward: notice.reward } } : {} } };
       render();
     },
   });

@@ -21,6 +21,7 @@ export const DOPPELGANGER_FRENZY = Object.freeze({
     if (!DOPPELGANGER_FRENZY.can(game, enemy)) return 0;
     enemy.frenzyUntil = game.time + DOPPELGANGER_FRENZY.duration;
     enemy.frenzyReadyAt = game.time + DOPPELGANGER_FRENZY.cd;
+    game.passiveFx("increase_agi", enemy);
     game.events.onBosses(game.bosses);
     return 0;
   },

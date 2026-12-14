@@ -105,8 +105,10 @@ export function mountPartyWindow({root, jobName = () => "", stageName = () => ""
     list.replaceChildren(...members.map(member => memberRow(member, room)));
     if (refocus) list.querySelector('[data-party-window="ready"]:not(:disabled)')?.focus();
     let place = "";
-    try { place = text(stageName(room.trip?.stage)); } catch {}
-    trip.textContent = room.quickQueue ? "快速對戰・保持原隊伍配對中" : room.mode==="pvp"?`${pvpFormat(room)} ${pvpRulesName(room)}`:state.connection !== "online" ? "正在連線戰鬥服務…" : place ? `目的地：${place}` : "";
+    const target = state.proposedTrip ?? room.trip;
+    try { place = text(stageName(target?.stage)); } catch {}
+    const destinationLabel = state.proposedTrip ? "確認中" : "目的地";
+    trip.textContent = room.quickQueue?"快速對戰・保持原隊伍配對中":room.mode==="pvp"?`${pvpFormat(room)} ${pvpRulesName(room)}`:state.connection !== "online" ? "正在連線戰鬥服務…" : place ? `${destinationLabel}：${target.diff?.pace ?? 1}× ${place}` : "";
     panel.dataset.connection = state.connection;
     schedule();
   }

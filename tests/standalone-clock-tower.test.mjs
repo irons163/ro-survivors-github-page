@@ -10,6 +10,7 @@ import {
   TIME_STOP, startTimeStop, updateClockCast, releaseTimeStop, captureTimeStop, restoreTimeStop,
 } from "../ro-survivors-frontend-2026-12-02/standalone-time-stop.js";
 import { bossAttackRate } from "../ro-survivors-frontend-2026-12-02/standalone-boss-fury.js";
+import { scoreStatChanges } from "../ro-survivors-frontend-2026-12-02/standalone-gear-score.js";
 import {
   triggerPunk, clockGuardDamage, clockCardDamage, triggerTimeholder,
   captureClockCardTimers, restoreClockCardTimers,
@@ -23,6 +24,18 @@ const folder = "maps/c_tower2/";
 const manifest = json("manifest.json");
 const map = json(folder + "map.json");
 const provenance = json(folder + "import-provenance.json");
+
+test("Clock Tower card GS uses combat weights, limited targets and maximum uptime",()=>{
+  const weights={damageMult:250,bossEliteMult:70,speedMult:120,stunChance:120,maxHpPct:180,
+    damageReduction:250,expMult:60,endureReflect:40,lifesteal:300,dotDmg:80};
+  const value=ext=>scoreStatChanges({ext:{}},{ext},weights,{},true);
+  assert.equal(value({punkSpeed:.2}),8);
+  assert.equal(value({alarmHp:.05}),9);
+  assert.equal(value({clockGuard:.4}),25);
+  assert.equal(value({magicBossDamage:.15}),10.5);
+  assert.equal(value({physicalMobDamage:.15}),9.375);
+  assert.equal(value({timeholderMatk:.15}),46.5);
+});
 
 test("Clock guard checks damage after shields and respects the remaining reduction cap", () => {
   const game={time:0,stats:{maxHp:1000,ext:{clockGuard:.4}}};

@@ -7,3 +7,5 @@ server/.secrets/
 test-results/
 __pycache__/
 /.impeccable/review/
+
+/rust/collision/target/

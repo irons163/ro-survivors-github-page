@@ -6,12 +6,8 @@ export function instrumentQaBundle(source) {
       "hurtPlayer(e,t,s=!1){if(globalThis.__RO_QA__?.lockHp)return;",
     ],
     [
-      "W.advance(u.deltaMS/1e3*(tr>0&&W.endless?lW(W):qc))",
-      "W.advance(u.deltaMS/1e3*(globalThis.__RO_QA__?.speed===5?5:(tr>0&&W.endless?lW(W):qc)))",
-    ],
-    [
-      "Co.STEP*5",
-      "Co.STEP*(globalThis.__RO_QA__?.speed===5?25:5)",
+      "tr>0&&W.endless?W.advance(u.deltaMS/1e3*lW(W)):W.advance(u.deltaMS/1e3,qc)",
+      "globalThis.__RO_QA__?.speed===5?W.advance(u.deltaMS/1e3,5):tr>0&&W.endless?W.advance(u.deltaMS/1e3*lW(W)):W.advance(u.deltaMS/1e3,qc)",
     ],
   ];
   for (const [anchor, replacement] of edits) {
