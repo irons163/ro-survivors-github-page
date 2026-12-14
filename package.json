@@ -9,6 +9,8 @@
     "test:geffen-dungeon": "node --test tests/standalone-geffen-dungeon.test.mjs tests/standalone-boss-fury.test.mjs && node tests/geffen-dungeon-browser.mjs",
     "test:clock-tower": "node --test tests/standalone-clock-tower.test.mjs && node tests/clock-tower-browser.mjs",
     "test:taekwon": "node --test tests/standalone-weapon-drops.test.mjs tests/standalone-classes.test.mjs && node tests/taekwon-browser.mjs",
+    "build:qa:pages": "npm ci && node scripts/stage-qa.mjs",
+    "test:qa:pages": "node --test tests/qa-isolation.test.mjs tests/qa-pages.test.mjs tests/qa-request-cache.test.mjs && node tests/qa-pages-browser.mjs",
     "build:startup": "node scripts/build-startup-packs.mjs",
     "build:collision": "node scripts/build-collision.mjs",
     "test:collision": "node --test tests/collision.test.mjs && node tests/collision-browser.mjs",

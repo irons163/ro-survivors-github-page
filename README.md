@@ -7,6 +7,10 @@ RO Survivors 是一款受《Ragnarok Online》啟發的生存動作遊戲。選�
 
 **[加入 Discord 討論區](https://discord.com/invite/gnExqbfnj)**
 
+## irons163 開發測試站
+
+這個 fork 的 `dev` 發布[一般入口](https://irons163.github.io/ro-survivors-github-page/)及 [QA 入口](https://irons163.github.io/ro-survivors-github-page/qa/)。QA 使用獨立的本機存檔，左下角可開啟鎖血與 5 倍速，重新載入後兩者預設關閉。可在兩個入口的網址結尾加上 `?collision=js` 測試 JavaScript 備援。
+
 ## 從選角畫面整理背包
 
 選好角色後按「礦石商人」就能直接販賣裝備與卡片，不必先載入主城。商店與背包每頁最多顯示 48 格，可用箭頭翻頁或選擇頁碼。關閉商店會回到原本的選角畫面。

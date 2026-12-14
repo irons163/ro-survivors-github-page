@@ -1,0 +1,12 @@
+name: Verify the development site
+description: Verify the collision kernel, browser parity and isolated Pages test entry.
+runs:
+  using: composite
+  steps:
+    - uses: ./.github/actions/verify-collision
+    - shell: bash
+      run: |
+        npm ci
+        npx playwright install --with-deps chromium
+        npm run test:collision
+        npm run test:qa:pages

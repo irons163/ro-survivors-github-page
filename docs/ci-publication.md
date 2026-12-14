@@ -1,5 +1,11 @@
 # 主專案發布與下游同步
 
+## irons163 測試站
+
+`irons163/ro-survivors-github-page` 以 `dev` 為預設分支時，Auto Sync 只將 `main` 快轉至上游版本。測試站由 `dev` 發布。驗證會重建 Rust 模組，比對發行的 WASM，測試戰鬥結果與 QA 隔離。可在本機執行 `npm run test:collision` 和 `npm run test:qa:pages`。
+
+發布時先產生一般頁面，再由 `scripts/stage-qa.mjs` 加入獨立的 `/qa/` 入口。QA 素材、測試工具及存檔均與一般遊戲分開管理。更新上游時，請保留 `dev` 的測試流程及 QA 入口，並重新產生啟動包。下列通用流程適用於上游及一般 fork。
+
 ## 分支角色
 
 | 分支 | 用途 |

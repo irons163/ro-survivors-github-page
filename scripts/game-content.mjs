@@ -1,3 +1,4 @@
+import {QA_REPOSITORY} from "./qa-target.mjs";
 import {createHash} from "node:crypto";
 import {execFileSync} from "node:child_process";
 
@@ -6,7 +7,7 @@ export const GAME_DIRECTORY="ro-survivors-frontend-2026-12-02";
 export const PUBLISHED_BUILD_INPUTS=["scripts/precache.py"];
 
 // Match the files staged by stage-pages.mjs, including removals and renamed assets.
-export function gameFingerprint(entries){
+export function gameFingerprint(entries,{includeQa=false}={}){
   if(!Array.isArray(entries))throw new Error("Missing game tree");
   const files=[];
   let gameFiles=0;
@@ -14,7 +15,9 @@ export function gameFingerprint(entries){
   for(const entry of entries){
     if(typeof entry.path!=="string")throw new Error("Invalid tree path");
     const game=entry.path.startsWith(`${GAME_DIRECTORY}/`) && !entry.path.startsWith(`${GAME_DIRECTORY}/backup-info/`);
-    if((!game && !PUBLISHED_BUILD_INPUTS.includes(entry.path)) || entry.type==="tree")continue;
+    const qa=includeQa && (entry.path.startsWith("qa-pages/") ||
+      ["scripts/stage-pages.mjs","scripts/stage-qa.mjs","scripts/qa-target.mjs","tests/qa/inject.mjs","package-lock.json"].includes(entry.path));
+    if((!game && !qa && !PUBLISHED_BUILD_INPUTS.includes(entry.path)) || entry.type==="tree")continue;
     if(entry.type!=="blob" || !["100644","100755","120000"].includes(entry.mode) || !/^[a-f0-9]{40}$/.test(entry.sha))throw new Error("Unsupported published game entry");
     if(seen.has(entry.path))throw new Error("Duplicate game path");
     seen.add(entry.path);
@@ -56,14 +59,15 @@ export async function lastSuccessfulDeployment(get,repository,branch){
   throw new Error("Deployment history limit reached; refusing to guess a baseline");
 }
 
-export async function contentPlan({get,repository,branch="main",entries}){
+export async function contentPlan({get,repository,branch="main",entries,includeQa=false}){
   if(!/^[\w.-]+\/[\w.-]+$/.test(repository))throw new Error("Invalid repository");
-  const fingerprint=gameFingerprint(entries);
+  if(includeQa && repository!==QA_REPOSITORY)throw new Error("QA publication is downstream-only");
+  const fingerprint=gameFingerprint(entries,{includeQa});
   const previous=await lastSuccessfulDeployment(get,repository,branch);
   if(!previous)return {changed:true,previousSha:null,fingerprint,reason:"first publication"};
   const tree=await get(`/repos/${repository}/git/trees/${previous.sha}?recursive=1`);
   if(tree.truncated!==false)throw new Error("Incomplete deployed tree; refusing to deploy");
-  const changed=fingerprint!==gameFingerprint(tree.tree);
+  const changed=fingerprint!==gameFingerprint(tree.tree,{includeQa});
   return {changed,previousSha:previous.sha,fingerprint,reason:changed?"published game content changed":"published game content unchanged"};
 }
 

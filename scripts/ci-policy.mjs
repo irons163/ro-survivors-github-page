@@ -1,4 +1,5 @@
 import { actionsContext, writeOutputs } from "./actions-context.mjs";
+import { QA_REPOSITORY } from "./qa-target.mjs";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { resolve } from "node:path";
@@ -46,6 +47,7 @@ export function ciPolicy({ repository, eventName, ref, defaultBranch = "main", s
     fullTests: eligible && upstream && !fastDeployment && !documentationPR
       && (eventName === "pull_request" || gameChanged !== false),
     deploy: eligible && publicationRef && eventName !== "pull_request" && gameChanged === true
+      && (repository!==QA_REPOSITORY || defaultBranch!=="dev" || defaultRef)
       && (!upstream || eventName === "workflow_dispatch"),
   };
 }
