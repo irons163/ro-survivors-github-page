@@ -24,6 +24,25 @@ test("all shipped maps satisfy grid and mesh bounds including empty walls and sh
   }
 });
 
+test("only maps flagged as missing every ambient clip skip the optional metadata", async () => {
+  const requests = [];
+  const files = {
+    "map.json": {width:1, height:1, cells:"cells", heights:"heights", walls:"walls", ambient:"ambient.json"},
+    "ambient.json": {files:["sounds/a1.wav"], emitters:[{s:0}]},
+  };
+  const readMap = createMapReader(async file => {
+    requests.push(file);
+    return files[file] ? Response.json(files[file]) : new Response(new Uint8Array({cells:32,heights:16,walls:0}[file]));
+  });
+  const skipped = await readMap("test", "map.json", url => url, false);
+  assert.equal(skipped.map.ambient, null);
+  assert.deepEqual(skipped.sounds, []);
+  assert.ok(!requests.includes("ambient.json"));
+  const normal = await readMap("test", "map.json", url => url);
+  assert.deepEqual(normal.sounds, [["amb_test_0", "sounds/a1.wav"]]);
+  assert.deepEqual(normal.map.ambient.emitters, [{s:0}]);
+});
+
 test("reject HTTP failures and truncated binary data, then bypass stale cache on retry", async () => {
   const map = {
     width: 1, height: 1, cells: "cells", heights: "heights", walls: "walls", models: "models.json",

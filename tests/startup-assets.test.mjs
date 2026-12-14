@@ -15,6 +15,7 @@ test('both compressed phases preserve original files and stay within transfer bu
   const generated = await startupEntries();
   assert.equal(index.version, 2);
   assert.equal(index.manifestHash, digest(JSON.stringify(generated.manifest)), 'Run npm run build:startup');
+  assert.deepEqual(index.silentMaps, generated.silentMaps, 'Rebuild after adding or removing ambient audio');
   const seen = new Set();
   for (const [phase, budget] of [['startup', 550000], ['battle', 1200000]]) {
     const actual = new Map();
@@ -66,6 +67,7 @@ test('real scene loads all sheets first and shares a single retriable battle loa
   assert.equal(progress.at(-1), 1);
   assert.equal(scene.sheets.size, Object.keys(scene.manifest.sprites).length);
   assert.equal(scene.icons.size, Object.keys(scene.manifest.icons).length);
+  assert.deepEqual([...scene.silentMaps], index.silentMaps);
   assert.equal(scene.sheets.get('poring').source, 'assets/sprites/poring.png');
   assert.equal(typeof scene.sheets.get('npc_knight').source, 'object');
   assert.equal(scene.itemTextures.size + scene.iconTextures.size + scene.strs.size + scene.fxTextures.size, 0);

@@ -22,6 +22,7 @@ window.__qaPagesVerify={
  ready(){Es.ticker.stop();Gt.hide();},
  make(id){const job='swordsman',c={...OI(job),id,name:'QA boundary',slot:0,job,look:{gender:'m',hair:1,hairColor:0,cloth:0},record:II(),createdAt:Date.now(),level:60,jobLevel:50};io(c);return st(id);},
  character:st,
+ mapFiles:id=>re.mapFiles(id),
  async start(id){await Zi(st(id),undefined,{...An,bank:1,pace:3},'prontera');await W.world3d.whenReady();},
  frame(){const w=W,advance=w.advance;let elapsed;w.advance=(value,pace=1)=>{elapsed=value*pace;};try{Es.ticker.update(Es.ticker.lastTime+50);}finally{w.advance=advance;}return elapsed;}
 };`;
@@ -195,6 +196,10 @@ try{
   assert.equal(await qa.evaluate(()=>localStorage.getItem("qa-boundary-marker")),null);
   assert.equal(await qa.evaluate(()=>sessionStorage.getItem("qa-boundary-session")),null);
   assert.equal(await qa.evaluate(()=>window.__qaPagesVerify.character("normal-qa-boundary-character")),undefined);
+  const prefetch = await qa.evaluate(()=>window.__qaPagesVerify.mapFiles("prt_fild08"));
+  assert.ok(prefetch.length > 0);
+  assert.ok(prefetch.every(file=>file.startsWith(url+"assets/maps/prt_fild08/")));
+  assert.equal(requests.get(prefix+"qa/assets/maps/prt_fild08/map.json") ?? 0, 0);
   const history = (page, content) => page.evaluate(async value => {
     const {saveHistory} = await import(new URL("save-history.js", document.baseURI).href);
     return (await saveHistory(value && {content:value,reason:"manual",savedAt:new Date().toISOString()})).map(row=>row.content);

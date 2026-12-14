@@ -114,6 +114,8 @@ export async function prepareAssets(scene, { manifestUrl, loadTexture, createShe
     for (const [id, file] of Object.entries(manifest[name])) scene[name].set(id, "assets/" + file);
   }
   const catalog = await loadStartupAssets(manifest, { base, fetcher, index });
+  scene.silentMaps = new Set(catalog.packed && index?.version === 2 && Array.isArray(index.silentMaps)
+    ? index.silentMaps : []);
   const sprites = Object.entries(manifest.sprites);
   let completed = 0;
   await forEachLimited(sprites, 8, async ([id, file]) => {

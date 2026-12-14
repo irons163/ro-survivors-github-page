@@ -1,4 +1,4 @@
-import { readFile, writeFile, mkdir, readdir, rm } from "node:fs/promises";
+import { readFile, writeFile, mkdir, readdir, rm, stat } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
@@ -36,7 +36,23 @@ export async function startupEntries(root = game) {
     }
     return entries;
   }
-  return { manifest, startup: await collect(startup), battle: await collect(battle) };
+  // Upstream map metadata may name ambient sounds omitted from the web build.
+  // Do not prefetch those directories or keep retrying missing clips in combat.
+  const silentMaps = [];
+  for (const [id, file] of Object.entries(manifest.maps ?? {})) {
+    const map = JSON.parse(await read(file));
+    if (!map.ambient) continue;
+    const folder = path.posix.dirname(file);
+    const { files } = JSON.parse(await read(path.posix.join(folder, map.ambient)));
+    const available = await Promise.all(files.map(async clip => {
+      const name = path.posix.join(folder, clip);
+      if (path.isAbsolute(name) || name.split("/").includes("..")) throw Error("Invalid map sound path");
+      try { return (await stat(path.join(assets, name))).isFile(); }
+      catch (error) { if (error.code === "ENOENT") return false; throw error; }
+    }));
+    if (!available.some(Boolean)) silentMaps.push(id);
+  }
+  return { manifest, silentMaps, startup: await collect(startup), battle: await collect(battle) };
 }
 
 function packFiles(entries) {
@@ -73,11 +89,11 @@ function packFiles(entries) {
 }
 
 export async function buildStartupPacks(root = game) {
-  const { manifest, startup, battle } = await startupEntries(root);
+  const { manifest, silentMaps, startup, battle } = await startupEntries(root);
   const assets = path.join(root, "assets"), directory = path.join(assets, "packs");
   await mkdir(directory, { recursive: true });
   const keep = new Set();
-  const index = { version: 2, manifestHash: digest(JSON.stringify(manifest)) };
+  const index = { version: 2, manifestHash: digest(JSON.stringify(manifest)), silentMaps };
   for (const [phase, entries] of Object.entries({ startup, battle })) {
     const packs = packFiles(entries);
     for (const pack of packs) {

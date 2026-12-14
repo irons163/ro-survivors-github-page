@@ -1,6 +1,26 @@
 {
   "version": 2,
   "manifestHash": "65c737c8ecf481d4459074ed063d7cc6ce828ab844dd863852c1a9fc7fdd9508",
+  "silentMaps": [
+    "prt_fild08",
+    "prontera",
+    "pay_fild08",
+    "sunken_deck",
+    "payon_cave",
+    "sunken",
+    "prt_throne",
+    "prt_sewer",
+    "prontera_plaza",
+    "festival",
+    "prontera_field",
+    "payon_field",
+    "byalan_field",
+    "geffen_field",
+    "goblin_camp",
+    "goblin_pit",
+    "gef_fild08",
+    "gef_fild09_sur"
+  ],
   "startup": {
     "entries": 336,
     "packs": [

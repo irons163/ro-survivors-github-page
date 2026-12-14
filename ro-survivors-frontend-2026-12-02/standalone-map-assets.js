@@ -59,7 +59,7 @@ export function createMapReader(fetcher = fetch) {
     return { ...info, textures, waterTextures, themeWater: info.themeWater && Object.fromEntries(themes), data: new Float32Array(data) };
   }
 
-  return async function readMap(name, path, loadTexture) {
+  return async function readMap(name, path, loadTexture, loadAmbient = true) {
     const map = await json(path);
     const folder = path.slice(0, path.lastIndexOf("/") + 1);
     const urls = [];
@@ -78,7 +78,7 @@ export function createMapReader(fetcher = fetch) {
       collision && binary(folder + collision.file, 1, gridSize(collision.w, collision.h)),
       altitude && binary(folder + altitude.file, 16, gridSize(altitude.w, altitude.h)),
       Promise.all((map.themes ?? []).map(async theme => ({ id: theme.id, cells: await cellsFor(theme.cells) }))),
-      map.ambient && json(folder + map.ambient),
+      loadAmbient && map.ambient && json(folder + map.ambient),
       map.models && models(folder, map.models, texture),
       texture(map.atlas), texture(map.shadow), texture(map.light),
     ]);
