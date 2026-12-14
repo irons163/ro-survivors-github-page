@@ -40,7 +40,7 @@ try {
   await page.route("**/build/main-B5fPZH1M.js", route => route.fulfill({
     contentType: "text/javascript", body: source + `
       window.clockTest = { We, EG, Ff, PARTY_STAGES, d, OI, II, io, st, Zi, An, cl, hide:()=>Gt.hide(),
-        world:()=>W, qi, Ae, YG, H };
+        world:()=>W, qi, Ae, YG, H, re };
     `,
   }));
   await page.goto(url, { waitUntil: "domcontentloaded" });
@@ -83,8 +83,8 @@ try {
   const start = await page.evaluate(async () => {
     const t = window.clockTest;
     document.querySelector("#stg-close").click();
-    t.enter = async save => {
-      await t.Zi(t.st("clock-test"), save, { ...t.An, bank:1, bossUp:1 }, "clock_tower");
+    t.enter = async (save,bossUp=1) => {
+      await t.Zi(t.st("clock-test"), save, { ...t.An, bank:1, bossUp }, "clock_tower");
       const w = t.world();
       await w.world3d.whenReady();
       w.god = true;
@@ -147,7 +147,7 @@ try {
       advance(time + .2);
       const boss = w.bosses[0];
       if (!boss || !w.spawnable(boss.x,boss.y)) throw Error("Unreachable boss at " + time);
-      bosses.push(boss.def.id);
+      bosses.push([boss.def.id, boss.maxHp]);
       if (time === 540) break;
       if (time === 360) {
         const summon = w.bossBrains.get(boss).skills.find(skill => skill.name === "Alarma general");
@@ -156,6 +156,11 @@ try {
         const adds = w.enemies.slice(count);
         if (adds.length !== 4 || adds.some(e=>e.def.id !== "alarm" || !w.spawnable(e.x,e.y))) {
           throw Error("Expected four reachable Alarms");
+        }
+        // The wave curve cancels changes to base HP alone. Check live HP
+        // just after 6:00, allowing for frame timing and integer rounding.
+        if (adds.some(e=>Math.abs(e.maxHp / 20777 - 1.1) > .01)) {
+          throw Error("Clock Tower HP increase missing from summoned Alarms");
         }
       }
       w.damageEnemy(boss,boss.maxHp*2,{src:"bash",final:true});
@@ -189,8 +194,10 @@ try {
     return {monsters:[...monsters].sort(),bosses,skills:skills.map(skill=>t.d(skill.name)),deadline:resumed.mvpUntil};
   });
   assert.deepEqual(combat.monsters, ["alarm","clock","elder","punk","rideword"]);
-  assert.deepEqual(combat.bosses, ["angry_clock","c_tower_manager","timeholder"]);
-  assert.deepEqual(combat.skills, ["鐘擺連擊","時空跳躍","整點鐘聲","午夜十二刻"]);
+  assert.deepEqual(combat.bosses, [
+    ["angry_clock",2073803], ["c_tower_manager",2649859], ["timeholder",5440531],
+  ]);
+  assert.deepEqual(combat.skills, ["鐘擺連擊","時間暫停","整點鐘聲","午夜十二刻"]);
   assert.ok(Math.abs(combat.deadline - 720) < .1);
   const ending = await page.evaluate(() => {
     const w = window.clockTest.world();
@@ -204,8 +211,97 @@ try {
     return w.snapshot().mvpsKilled;
   });
   assert.deepEqual(ending, ["timeholder"]);
+  // Ordinary difficulty, with no stronger-boss modifier or QA-only powers.
+  await page.evaluate(async()=>{
+    const t=window.clockTest;
+    t.cl();
+    const w=await t.enter(undefined,0);
+    w.time=540;
+    w.nextBoss=2;
+    w.spawn(.05);
+    w.spawnHold=true;
+    const boss=w.bosses[0], brain=w.bossBrains.get(boss);
+    if (boss.maxHp!==3108875 || brain.skills.length!==3) throw Error("Normal Timeholder");
+    const p=w.player;
+    boss.x=p.x-300; boss.y=p.y;
+    const index=brain.skills.findIndex(skill=>skill.name==="Detener el tiempo");
+    if (index<0 || brain.skills[index].cd!==14) throw Error("Missing Time Stop");
+    t.step=(world,count)=>{
+      world.state="playing";
+      for(let i=0;i<count;i++)world.tick(1/60);
+      world.renderWorld();
+      world.state="paused";
+    };
+    w.pickShieldUntil=0;
+    brain.ready.fill(120);
+    brain.cast(w,index,{pos:()=>p});
+    t.step(w,72);
+    if (Math.abs(w.clockCast.dial.progress-.5)>.01) throw Error("Clock speed");
+  });
+  await page.screenshot({path:"test-results/time-stop-warning.png"});
+  await page.evaluate(()=>{
+    const t=window.clockTest,w=t.world(),p=w.player;
+    const home={x:p.x,y:p.y};
+    p.x+=185;
+    t.step(w,73);
+    if(w.clockCast || p.sprite.timeStopped)throw Error("Should escape stationary warning");
+    Object.assign(p,home);
+    const boss=w.bosses[0],brain=w.bossBrains.get(boss);
+    brain.cast(w,1,{pos:()=>p});
+    t.step(w,143);
+    if(p.sprite.timeStopped)throw Error("Early hit");
+    t.step(w,1);
+    if(!p.sprite.timeStopped || !w.fx.some(f=>f.data===t.re.str("str_stonecurse")))throw Error("Missing stone effect");
+    const {x,y}=p, frame=p.sprite.time;
+    const hp=w.hp;
+    w.god=false;
+    w.hurtPlayer(10,boss,true);
+    if(!(w.hp<hp))throw Error("Petrification granted invincibility");
+    w.god=true;
+    w.keys.add("d");
+    const prev=boss.hp;
+    w.damageEnemy(boss,100,{src:"bash",final:true});
+    w.procDamage(boss,100,"bash","test",0xffffff);
+    if(boss.hp!==prev || w.weapons.some(weapon=>w.canUseRunWeapon(weapon)))throw Error("Attack while petrified");
+    t.step(w,22);
+    if(x!==p.x||y!==p.y||p.sprite.time!==frame)throw Error("Moved or animated while petrified");
+    if(![...w.world3d.stoneBatches.values()].some(batch=>batch.count>0))throw Error("No stone sprite");
+  });
+  await page.screenshot({path:"test-results/time-stop-hit.png"});
+  const stop = await page.evaluate(async()=>{
+    const t=window.clockTest,game=t.world();
+    t.step(game,38);
+    const save=JSON.parse(JSON.stringify(game.snapshot()));
+    if(Math.abs(save.timeStop.left-2)>.0001)throw Error("Wrong remaining stop time");
+    t.cl();
+    const w=await t.enter(save,0), p=w.player, boss=w.bosses[0], brain=w.bossBrains.get(boss);
+    const home={x:p.x,y:p.y};
+    w.keys.add("d");
+    t.step(w,119);
+    if(!p.sprite.timeStopped || p.x!==home.x || p.y!==home.y)throw Error("Early escape after resume");
+    t.step(w,1);
+    if(p.sprite.timeStopped || w.weapons.some(weapon=>!w.canUseRunWeapon(weapon)) ||
+      Math.abs(boss.castLockUntil-w.time-.5)>.001)throw Error("Recovery window");
+    t.step(w,5);
+    if(p.x===home.x && p.y===home.y)throw Error("Still rooted");
+    w.keys.clear();
+    brain.ready.fill(120);
+    w.damageEnemy(boss,boss.maxHp*2,{src:"bash",final:true});
+    t.step(w,40);
+    if(!boss.tierFury)throw Error("Missing fury");
+    w.pickShieldUntil=0;
+    brain.cast(w,1,{pos:()=>p});
+    t.step(w,71);
+    if(p.sprite.timeStopped)throw Error("Early fury hit");
+    t.step(w,1);
+    const duration=w.timeStopUntil-w.time;
+    if(!p.sprite.timeStopped || Math.abs(duration-3)>.001)throw Error("Fury did not use three seconds");
+    t.step(w,180);
+    if(p.sprite.timeStopped)throw Error("Still petrified");
+    return {normalRemaining:save.timeStop.left, furyDuration:duration};
+  });
   assert.deepEqual(errors, []);
-  console.log(JSON.stringify({start,combat,ending}, null, 2));
+  console.log(JSON.stringify({start,combat,ending,stop}, null, 2));
 } finally {
   await browser?.close();
   server.kill();

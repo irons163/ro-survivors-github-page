@@ -6,6 +6,10 @@ import {
   CLOCK_TOWER_STAGE as stage, CLOCK_TOWER_NAME, CLOCK_TOWER_MONSTERS as monsters,
   CLOCK_TOWER_GEAR as gear, CLOCK_TOWER_TRAITS as traits, clockTowerText,
 } from "../ro-survivors-frontend-2026-12-02/standalone-clock-tower.js";
+import {
+  TIME_STOP, startTimeStop, updateClockCast, releaseTimeStop, captureTimeStop, restoreTimeStop,
+} from "../ro-survivors-frontend-2026-12-02/standalone-time-stop.js";
+import { bossAttackRate } from "../ro-survivors-frontend-2026-12-02/standalone-boss-fury.js";
 
 const assets = new URL("../ro-survivors-frontend-2026-12-02/assets/", import.meta.url);
 const read = path => readFileSync(new URL(path, assets));
@@ -15,6 +19,67 @@ const folder = "maps/c_tower2/";
 const manifest = json("manifest.json");
 const map = json(folder + "map.json");
 const provenance = json(folder + "import-provenance.json");
+
+function castFixture(fury=false) {
+  const boss = { def:{id:"timeholder"}, tierFury:fury, x:0,y:0,castLockUntil:0,face(){},setState(){} };
+  const player = {x:120,y:80,sprite:{},moving:true};
+  const game = {
+    time:550, player, bosses:[boss], weapons:[], buffValue:()=>0,
+    bossBrains:new Map([[boss,{skills:[TIME_STOP],ready:[8]}]]),
+    zoneDecal(kind) {
+      assert.equal(kind,"clock");
+      return {dispose(){this.disposed=true}};
+    },
+  };
+  startTimeStop(game,boss,{aim:()=>player},bossAttackRate(boss));
+  return game;
+}
+
+test("Time Stop cancels before impact on Fury or boss death and respects immunity", () => {
+  for (const cancel of [
+    g=>g.bosses[0].tierFury=true, g=>g.bosses[0].dead=true, g=>g.player.dead=true,
+    g=>g.pickShieldUntil=554, g=>g.buffValue=key=>Number(key==="immune"),
+    g=>g.player.x+=TIME_STOP.radius+1,
+  ]) {
+    const g=castFixture(), {dial,until}=g.clockCast;
+    cancel(g);
+    g.time=until;
+    updateClockCast(g,()=>assert.fail("Unexpected stone curse"));
+    assert.ok(dial.disposed && !g.clockCast && !g.player.sprite.timeStopped);
+  }
+});
+
+test("the dial resumes on its original spot and interrupts all casts for three seconds", () => {
+  for (const fury of [false,true]) {
+    const g=castFixture(fury), duration=fury?1.2:2.4;
+    g.time+=duration/2;
+    g.player.x+=60;
+    const save=JSON.parse(JSON.stringify(captureTimeStop(g)));
+    g.clockCast=null;
+    const brain=g.bossBrains.get(g.bosses[0]);
+    brain.ready[0]=0;
+    restoreTimeStop(g,save.timeStop,bossAttackRate);
+    assert.equal(g.clockCast.dial.x,120);
+    assert.equal(brain.ready[0],8);
+    assert.ok(Math.abs(g.clockCast.dial.progress-.5)<1e-8);
+    let cancelled=0, hits=0;
+    g.weapons=["sword","bash"].map(id=>({id,casting:true,echo:{},endCast(game,completed){
+      assert.equal(completed,false);
+      cancelled++;
+    }}));
+    g.time+=duration/2;
+    updateClockCast(g,()=>hits++);
+    assert.equal(hits,1);
+    assert.equal(cancelled,2);
+    assert.ok(g.weapons.every(w=>!w.echo));
+    assert.equal(g.bosses[0].castLockUntil,g.time+3.5);
+    g.time+=2.999;
+    assert.equal(releaseTimeStop(g),false);
+    g.time+=.001;
+    assert.equal(releaseTimeStop(g),true);
+    assert.equal(g.player.sprite.timeStopped,false);
+  }
+});
 
 test("Clock Tower uses the supplied minimap unchanged and the c_tower2 track", () => {
   assert.equal(stage.map, "c_tower2");
