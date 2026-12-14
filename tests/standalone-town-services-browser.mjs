@@ -18,6 +18,21 @@ const town=JSON.parse(await readFile(new URL('../ro-survivors-frontend-2026-12-0
 const hook=`
 const servicesOriginalGearscore=hl;hl=character=>character.id===window.__servicesCharacter?100000:servicesOriginalGearscore(character);
 window.__servicesTest={lobby:()=>ce,world:()=>W,
+  seedSmith(){
+    const stash=Pt();
+    for(const [uid,itemId,refine] of [['first',1105,0],['second',1105,0],['risky',2303,4]]){
+      stash.inventory.push({...Lh(itemId,1),uid,quality:4,tier:3,ilvl:40,refine,affixes:[]});
+    }
+    stash.materials[Ut.phracon]=2;
+    stash.materials[Ut.emveretarcon]=1;
+    Yo(stash);
+  },
+  smithSave(){
+    const {inventory,materials}=Pt();
+    return [inventory.find(item=>item.uid==='second').refine,inventory.some(item=>item.uid==='risky'),
+      materials[Ut.phracon]??0,materials[Ut.emveretarcon]??0];
+  },
+  smithGamepadRows:()=>xT(document.getElementById('smith-list')).map(row=>row.dataset.uid),
   freeze(){W.god=true;W.spawn=()=>{};for(const weapon of W.weapons)weapon.timer=99999;},
   end(win){if(W.story){W.story.destroy();W.story=null;}W.events.onGameOver(win);},
   make(name){const c={...OI('swordsman'),id:crypto.randomUUID(),name,slot:0,job:'swordsman',look:{gender:'m',hair:1,hairColor:0,cloth:0},record:II(),createdAt:Date.now(),level:1,jobLevel:1};io(c);window.__servicesCharacter=c.id;window.dispatchEvent(new Event('ro-local-save-imported'));},
@@ -38,6 +53,41 @@ const PANELS={
 };
 // The battle NPCs start their stage from here and their settlement comes back here.
 const BATTLES={festival:['#festival','#festival-play'],event:['#special-dungeons','#sd-go']};
+async function verifySmith(page){
+  const rows=page.locator('#smith-list .cand'),go=page.locator('#smith-go');
+  const save=()=>page.evaluate(()=>window.__servicesTest.smithSave());
+  const order=()=>rows.evaluateAll(nodes=>nodes.map(node=>node.dataset.uid).filter(uid=>uid!=='risky'));
+  assert.deepEqual(await order(),['first','second']);
+  assert.deepEqual(await page.evaluate(()=>window.__servicesTest.smithGamepadRows()),await rows.evaluateAll(nodes=>nodes.map(node=>node.dataset.uid)));
+  // Check node identity instead of wall time, which varies by test machine.
+  const untouched=await page.locator('#smith-list [data-uid="first"]').elementHandle();
+  await page.locator('#smith-list [data-uid="second"] .cand-info b').click();
+  assert.ok(await untouched.evaluate(node=>node.isConnected),'selecting a piece keeps the list');
+  await go.click();
+  assert.ok(await untouched.evaluate(node=>node.isConnected),'refining keeps unrelated rows');
+  assert.deepEqual(await order(),['second','first'],'higher GS moves the piece above its former tie');
+  assert.match(await page.locator('#smith-list .sel .cand-info b').textContent(),/^\+1 /);
+  assert.equal(await page.locator('#smith-list .sel .gs b').textContent(),await page.locator('#smith-detail .gs b').textContent());
+  assert.deepEqual(await save(),[1,true,1,1]);
+  await page.locator('#smith-filters [data-f="armor"] small').click();
+  await go.click(); // The selected weapon is still in the detail panel.
+  assert.deepEqual(await save(),[2,true,0,1]);
+  assert.ok(await go.isDisabled());
+  await page.locator('#smith-list [data-uid="risky"]').click();
+  await go.click();
+  assert.deepEqual(await save(),[2,true,0,1],'confirmation must precede spending ore');
+  await page.locator('#npc-options button.primary').evaluate(button=>{
+    const random=Math.random;
+    try{Math.random=()=>0.999;button.click();}finally{Math.random=random;}
+  });
+  assert.deepEqual(await save(),[2,false,0,0]);
+  assert.ok(await page.locator('#smith-detail .ref-result.fail').isVisible());
+  assert.ok(await page.locator('#smith-filters [data-f="armor"]').isDisabled());
+  assert.ok(await page.locator('#smith-list .empty-note').isVisible());
+  await page.locator('#smith-filters [data-f="all"]').click();
+  assert.equal(await rows.count(),2);
+  assert.match(await rows.first().locator('.cand-info b').textContent(),/^\+2 /);
+}
 const report={errors:[],opened:[]};let browser;
 try{
   const chrome=process.env.CHROME_PATH??'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
@@ -72,10 +122,12 @@ try{
   assert.equal(await page.locator('#south-gate-town').getAttribute('data-players'),'1','NPCs are scenery, not players');
   await page.screenshot({path:fileURLToPath(new URL('south-gate-services.png',results)),animations:'disabled'});
   for(const [id,[panel,close]]of Object.entries(PANELS)){
+    if(id==='smith')await page.evaluate(()=>window.__servicesTest.seedSmith());
     await page.evaluate(id=>window.__servicesTest.near(id),id);await page.waitForTimeout(150);
     await page.locator(`[data-town-service="${id}"]`).click();
     await page.locator(`${panel}:not(.hidden)`).waitFor({timeout:20000});
     if(id==='armory')assert.ok((await page.locator('#npc-dialog .ro-title').textContent()).length>0);
+    if(id==='smith')await verifySmith(page);
     await page.screenshot({path:fileURLToPath(new URL(`panel-${id}.png`,results)),animations:'disabled'});
     await page.locator(close).click();await page.locator(panel).waitFor({state:'hidden'});
     assert.equal(await page.evaluate(()=>!!document.querySelector('#south-gate-town[data-connection="online"]')),true,`${id} keeps the south gate open`);

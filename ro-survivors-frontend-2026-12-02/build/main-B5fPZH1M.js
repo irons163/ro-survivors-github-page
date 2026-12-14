@@ -2469,18 +2469,108 @@ if(isStandaloneGame()){
  button.textContent=S("Colección","Collection","收藏商店","Coleção","コレクション");
  button.onclick=()=>openCollection(a,o);document.getElementById("npc-text").append(button);
 }
-(h=document.activeElement)==null||h.blur()},i=l=>{n=!1,H.ui("ef_coin",.5),s=d("Has comprado {what} por {price}. Lo tienes en el inventario de {who}.",{what:`<b>${Rl(kt(l))}</b>`,price:`<b>${Wd(Ml)} ${d("Puntos Kafra")}</b>`,who:Rl(e.name)}),o()},r=l=>{if(n||Pt().kafra<Ml)return;if(en()){n=!0,o(),AB(l,a).then(()=>i(l)).catch(u=>{n=!1,s=Rl(u.message),o()});return}const c=Pt();c.kafra-=Ml,c.inventory.push({...Lh(l,Ae[l].cardSlots),owner:a,isNew:!0}),Yo(c),i(l)};o()}const xo=a=>document.getElementById(a),A$=a=>{var e;return!!((e=a.jewels)!=null&&e.some(Boolean))},Ns=a=>a.replace(/[&<>"]/g,e=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[e]),j0=[{id:"all",name:"Todo",weapon:null},{id:"weapon",name:"Armas",weapon:!0},{id:"armor",name:"Armaduras",weapon:!1}];let L$="all";const j$=new Map;let Bl=!1,So=null;function WU(a,e){let t=st(a),s=null,n="",o=!1,i=!0;const r=M=>M?t.inventory.find(E=>E.uid===M):void 0,l=M=>M.quality?ia(M.quality):"inherit",c=M=>Xo(M,t.job),u=M=>{const E=M.cards.length;if(!E)return"";const $=M.cards.filter(Boolean).length;return`<span class="card-gems${$?" has":""}">${"◆".repeat($)}${"◇".repeat(E-$)}</span>`},h=()=>{const M=nu(t);return t.inventory.filter(E=>Lo(t,E)&&au(Ae[E.itemId])&&!M.has(E.uid)).sort((E,$)=>Number(Jn(t,$.uid))-Number(Jn(t,E.uid))||c($)-c(E))},m=()=>{const M=h(),E=T=>Ae[T.itemId].slot==="weapon",$=(T,q)=>T.weapon===null||E(q)===T.weapon,C=j0.find(T=>T.id===L$)??j0[0];xo("smith-filters").innerHTML=j0.map(T=>{const q=M.filter(j=>$(T,j)).length;return`<button class="inv-chip${T.id===C.id?" active":""}" data-f="${T.id}"${q||T.id==="all"?"":" disabled"}>${d(T.name)} <small>${q}</small></button>`}).join(""),xo("smith-filters").querySelectorAll(".inv-chip").forEach(T=>{T.onclick=()=>{L$=T.dataset.f,m()}});const L=M.filter(T=>$(C,T));xo("smith-list").innerHTML=L.length?L.map(T=>{const q=ua.find(N=>N.gear===Ae[T.itemId].slot).name,j=Jn(t,T.uid)?d("Equipado"):q;return`<div class="cand${T.quality?` q${T.quality}`:""}${T.uid===s?" sel":""}" data-uid="${T.uid}">
-              <div class="ico"><img src="${Ee(T.itemId)}"></div>
-              <div class="cand-info"><b style="color:${l(T)}">${Ns(ea(T))}</b><small>${Ns(j)}</small></div>
-              <div class="cand-side">${u(T)}<span class="gs">GS <b>${c(T)}</b></span></div>
-            </div>`}).join(""):`<div class="empty-note">${d("No tienes nada que se pueda refinar.")}</div>`,xo("smith-list").querySelectorAll(".cand").forEach(T=>{T.onclick=()=>{s=T.dataset.uid,j$.set(a,s),n="",o=!1,g()}})},f=()=>{const M=xo("smith-detail"),E=xo("smith-go"),$=r(s),C=$&&Ae[$.itemId],L=C&&au(C);if(!$||!C||!L){M.innerHTML=o?`<div class="ref-result fail">${n}</div>`:`<div class="empty-note">${d("Elige la pieza que quieres refinar.")}</div>`,E.disabled=!0,E.textContent=d("Refinar");return}const T=$.refine??0,q=T>=zs,j=Pt().materials,N=pb(L,Math.min(zs,T+1)),D=j_(),R=j[N]??0,B=`<div class="ref-ore sel"><img src="${Ee(N)}"><span class="cand-info"><b>${Ns(kt(N))}</b><small>${d("tienes {n}",{n:R})}</small></span>${q?"":`<span class="pct">${ic(T+1)}%</span>`}</div>`,U=Array.from({length:zs},(F,V)=>{const J=V+1,ne=ic(J);return`<span class="${[J<=T?"done":"",J===T+1?"next":"",ne<100?"risk":""].filter(Boolean).join(" ")}">+${J}<b>${ne}%</b></span>`}).join(""),z=kn($,T);let Y="";if(!q){const F=kn($,T+1),V=kn($,zs),J=[],ne=(ht,Me,fe,De)=>{Me!==De&&J.push({k:ht,x:Me,y:fe,same:Me===fe})};ne("ATK",`${z.atk}`,`${F.atk}`,`${V.atk}`),ne("MATK",`${z.matk}`,`${F.matk}`,`${V.matk}`),ne("DEF",Qe(z.def,1),Qe(F.def,1),Qe(V.def,1));const oe=wn(Ri($)),Ie=wn(Ri({...$,refine:T+1})),rt=wn(Ri({...$,refine:zs}));oe.forEach((ht,Me)=>ne("",Ns(ht),Ns(Ie[Me]),Ns(rt[Me]))),Y=J.length?`<div class="box-title">${d("Al subir a +{n}",{n:T+1})}</div><div class="ref-gain">${J.map(({k:ht,x:Me,y:fe,same:De})=>`<span${De?' class="same"':""}>${ht?`<b>${ht}</b> `:""}${Me}</span><span${De?' class="same"':""}>▶</span><i${De?' class="same"':""}>${fe}</i>`).join("")}</div>`:""}const G=q?0:ic(T+1),O=q?`<div class="ref-safe">${d("Ya está al máximo (+{n}).",{n:zs})}</div>`:G>=100?`<div class="ref-safe">${d("Seguro hasta +{n}: no puede fallar.",{n:D})}</div>`:`<div class="ref-warn">${d("{p}% de éxito. Si falla, la pieza se rompe y se pierde junto con sus cartas.",{p:G})}${A$($)?` ${d("También se pierden sus gemas.")}`:""}</div>`,A=[z.atk?`+${z.atk} ATK`:"",z.matk?`+${z.matk} MATK`:"",z.def?`DEF ${Qe(z.def,1)}`:""].filter(Boolean).join(" · "),_=`${L==="armor"?d("Armadura"):d("Arma")} · Tier ${En($)}`;M.innerHTML=`<div class="eq-item"><img class="big" src="${Ee($.itemId)}"><div class="eq-info">
+(h=document.activeElement)==null||h.blur()},i=l=>{n=!1,H.ui("ef_coin",.5),s=d("Has comprado {what} por {price}. Lo tienes en el inventario de {who}.",{what:`<b>${Rl(kt(l))}</b>`,price:`<b>${Wd(Ml)} ${d("Puntos Kafra")}</b>`,who:Rl(e.name)}),o()},r=l=>{if(n||Pt().kafra<Ml)return;if(en()){n=!0,o(),AB(l,a).then(()=>i(l)).catch(u=>{n=!1,s=Rl(u.message),o()});return}const c=Pt();c.kafra-=Ml,c.inventory.push({...Lh(l,Ae[l].cardSlots),owner:a,isNew:!0}),Yo(c),i(l)};o()}const xo=a=>document.getElementById(a),A$=a=>{var e;return!!((e=a.jewels)!=null&&e.some(Boolean))},Ns=a=>a.replace(/[&<>"]/g,e=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[e]),j0=[{id:"all",name:"Todo",weapon:null},{id:"weapon",name:"Armas",weapon:!0},{id:"armor",name:"Armaduras",weapon:!1}];let L$="all";const j$=new Map;let Bl=!1,So=null;
+function WU(a,e){
+  let t=st(a),s=null,n="",o=false,i=true;
+  const r=uid=>uid?t.inventory.find(item=>item.uid===uid):undefined;
+  const l=item=>item.quality?ia(item.quality):"inherit";
+  const c=item=>Xo(item,t.job);
+  const u=item=>{
+    const slots=item.cards.length;
+    if(!slots)return "";
+    const filled=item.cards.filter(Boolean).length;
+    return `<span class="card-gems${filled?" has":""}">${"◆".repeat(filled)}${"◇".repeat(slots-filled)}</span>`;
+  };
+  const list=xo("smith-list"),filters=xo("smith-filters");
+  const emptyList=()=>`<div class="empty-note">${d("No tienes nada que se pueda refinar.")}</div>`;
+  const matches=(entry,filter)=>filter.weapon===null||entry.weapon===filter.weapon;
+  const activeFilter=()=>j0.find(filter=>filter.id===L$)??j0[0];
+  // Preserve inventory order for ties even after a piece moves up the list.
+  const compare=(left,right)=>right.equipped-left.equipped||right.score-left.score||left.order-right.order;
+  let candidates=[];
+  function renderFilters(){
+    filters.innerHTML=j0.map(filter=>{
+      const count=candidates.filter(entry=>matches(entry,filter)).length;
+      return `<button class="inv-chip${filter.id===L$?" active":""}" data-f="${filter.id}"${count||filter.id==="all"?"":" disabled"}>${d(filter.name)} <small>${count}</small></button>`;
+    }).join("");
+    for(const chip of filters.children)chip.onclick=()=>{
+      if(chip.dataset.f===L$)return;
+      L$=chip.dataset.f;
+      renderList();
+    };
+  }
+  function renderList(){
+    renderFilters();
+    const filter=activeFilter(),visible=candidates.filter(entry=>matches(entry,filter)).sort(compare);
+    list.innerHTML=visible.length?visible.map(({item,equipped,score})=>{
+      const label=equipped?d("Equipado"):ua.find(slot=>slot.gear===Ae[item.itemId].slot).name;
+      return `<div class="cand${item.quality?` q${item.quality}`:""}${item.uid===s?" sel":""}" data-uid="${Ns(item.uid)}">
+        <div class="ico"><img src="${Ee(item.itemId)}"></div>
+        <div class="cand-info"><b style="color:${l(item)}">${Ns(ea(item))}</b><small>${Ns(label)}</small></div>
+        <div class="cand-side">${u(item)}<span class="gs">GS <b>${score}</b></span></div>
+      </div>`;
+    }).join(""):emptyList();
+    // Gamepad navigation discovers selectable rows through their onclick property.
+    for(const row of list.querySelectorAll(".cand"))row.onclick=selectPiece;
+  }
+  function selectPiece(event){
+    const row=event.currentTarget;
+    list.querySelector(".cand.sel")?.classList.remove("sel");
+    row.classList.add("sel");
+    s=row.dataset.uid;
+    j$.set(a,s);
+    n="";
+    o=false;
+    renderDetail();
+  }
+  function refreshSmith(){
+    if(!i)return;
+    const taken=nu(t);
+    candidates=t.inventory.filter(item=>Lo(t,item)&&au(Ae[item.itemId])&&!taken.has(item.uid))
+      .map((item,order)=>({item,order,score:c(item),equipped:Jn(t,item.uid),weapon:Ae[item.itemId].slot==="weapon"}));
+    if(!candidates.some(entry=>entry.item.uid===s))s=null;
+    renderList();
+    renderDetail();
+  }
+  // Only the selected piece can change during a synchronous local refine.
+  // The selection can also be outside the current filter.
+  function refreshLocalPiece(){
+    const position=candidates.findIndex(candidate=>candidate.item.uid===s);
+    if(position<0)return refreshSmith();
+    const row=list.querySelector(".cand.sel"),item=r(s);
+    if(!item){
+      candidates.splice(position,1);
+      row?.remove();
+      if(!list.childElementCount)list.innerHTML=emptyList();
+      renderFilters();
+      s=null;
+    }else{
+      const entry=candidates[position];
+      entry.item=item;
+      entry.score=c(item);
+      if(row){
+        row.querySelector(".cand-info b").textContent=ea(item);
+        row.querySelector(".gs b").textContent=entry.score;
+        const filter=activeFilter();
+        let index=0;
+        for(const other of candidates)if(matches(other,filter)&&compare(other,entry)<0)index++;
+        if(list.children[index]!==row){
+          row.remove();
+          list.insertBefore(row,list.children[index]??null);
+        }
+      }
+    }
+    renderDetail();
+  }
+  const renderDetail=()=>{const M=xo("smith-detail"),E=xo("smith-go"),$=r(s),C=$&&Ae[$.itemId],L=C&&au(C);if(!$||!C||!L){M.innerHTML=o?`<div class="ref-result fail">${n}</div>`:`<div class="empty-note">${d("Elige la pieza que quieres refinar.")}</div>`,E.disabled=!0,E.textContent=d("Refinar");return}const T=$.refine??0,q=T>=zs,j=Pt().materials,N=pb(L,Math.min(zs,T+1)),D=j_(),R=j[N]??0,B=`<div class="ref-ore sel"><img src="${Ee(N)}"><span class="cand-info"><b>${Ns(kt(N))}</b><small>${d("tienes {n}",{n:R})}</small></span>${q?"":`<span class="pct">${ic(T+1)}%</span>`}</div>`,U=Array.from({length:zs},(F,V)=>{const J=V+1,ne=ic(J);return`<span class="${[J<=T?"done":"",J===T+1?"next":"",ne<100?"risk":""].filter(Boolean).join(" ")}">+${J}<b>${ne}%</b></span>`}).join(""),z=kn($,T);let Y="";if(!q){const F=kn($,T+1),V=kn($,zs),J=[],ne=(ht,Me,fe,De)=>{Me!==De&&J.push({k:ht,x:Me,y:fe,same:Me===fe})};ne("ATK",`${z.atk}`,`${F.atk}`,`${V.atk}`),ne("MATK",`${z.matk}`,`${F.matk}`,`${V.matk}`),ne("DEF",Qe(z.def,1),Qe(F.def,1),Qe(V.def,1));const oe=wn(Ri($)),Ie=wn(Ri({...$,refine:T+1})),rt=wn(Ri({...$,refine:zs}));oe.forEach((ht,Me)=>ne("",Ns(ht),Ns(Ie[Me]),Ns(rt[Me]))),Y=J.length?`<div class="box-title">${d("Al subir a +{n}",{n:T+1})}</div><div class="ref-gain">${J.map(({k:ht,x:Me,y:fe,same:De})=>`<span${De?' class="same"':""}>${ht?`<b>${ht}</b> `:""}${Me}</span><span${De?' class="same"':""}>▶</span><i${De?' class="same"':""}>${fe}</i>`).join("")}</div>`:""}const G=q?0:ic(T+1),O=q?`<div class="ref-safe">${d("Ya está al máximo (+{n}).",{n:zs})}</div>`:G>=100?`<div class="ref-safe">${d("Seguro hasta +{n}: no puede fallar.",{n:D})}</div>`:`<div class="ref-warn">${d("{p}% de éxito. Si falla, la pieza se rompe y se pierde junto con sus cartas.",{p:G})}${A$($)?` ${d("También se pierden sus gemas.")}`:""}</div>`,A=[z.atk?`+${z.atk} ATK`:"",z.matk?`+${z.matk} MATK`:"",z.def?`DEF ${Qe(z.def,1)}`:""].filter(Boolean).join(" · "),_=`${L==="armor"?d("Armadura"):d("Arma")} · Tier ${En($)}`;M.innerHTML=`<div class="eq-item"><img class="big" src="${Ee($.itemId)}"><div class="eq-info">
         <div class="eq-name"><b style="color:${l($)}">${Ns(ea($))}</b>${u($)}<span class="gs">GS <b>${c($)}</b></span></div>
         <span class="muted">${$.quality?`${Ue[$.quality].name} · `:""}${_} · ${d("Seguro hasta +{n}",{n:D})}</span>
         ${A?`<div class="base-stats">${A}</div>`:""}</div></div>
       <div class="ref-ores">${B}</div>
       <div class="ref-ladder">${U}</div>
       ${O}${Y}
-      <div class="ref-result ok">${n}</div>`,E.disabled=q||!(R>0)||Bl,E.textContent=q?d("Refinar"):d("Refinar a +{n}",{n:T+1})},g=()=>{i&&(m(),f())},y=(M,E,$)=>{if(!i){So==null||So();return}H.ui(M?"bs_refinesuccess":"bs_refinefailed",.6),M?n=d("+{n}: ¡refine con éxito!",{n:$}):(o=!0,n=d("El refine ha fallado: {what} se ha roto.",{what:`<b>${Ns(E)}</b>`})),t=st(a),g()},p=M=>{if(!i||Bl||M!==s)return;const E=r(M),$=E&&au(Ae[E.itemId]);if(!E||!$||(E.refine??0)>=zs)return;const C=pb($,(E.refine??0)+1),L=Pt();if(!(L.materials[C]>0))return;const T=ea(E);if(en()){Bl=!0,xo("smith-go").disabled=!0,jB(E.uid).then(q=>{Bl=!1,y(q,T,q?(E.refine??0)+1:0)}).catch(q=>{if(Bl=!1,!i)return So==null?void 0:So();n=Ns(q.message),g()});return}L.materials[C]--,L.materials[C]<=0&&delete L.materials[C],Yo(L),D_(E)?(H.ui("bs_refinesuccess",.6),n=d("+{n}: ¡refine con éxito!",{n:E.refine??0})):(H.ui("bs_refinefailed",.6),E.cards=E.cards.map(()=>null),J5(t,E.uid),o=!0,n=d("El refine ha fallado: {what} se ha roto.",{what:`<b>${Ns(T)}</b>`})),io(t),t=st(a),g()};xo("smith-go").onclick=()=>{const M=r(s),E=M&&au(Ae[M.itemId]);if(!M||!E||Bl)return;const $=M.uid,C=ic((M.refine??0)+1);if(C>=100)return p($);const L=`<b style="color:${l(M)}">${Ns(ea(M))}</b>${M.quality?` (${Ns(Ue[M.quality].name)})`:""}`,T=`<div class="confirm-piece"><div class="item-cell${M.quality?` q${M.quality}`:""}"><img src="${Ee(M.itemId)}"></div><span>${L}${u(M)}</span></div>`;ga(d("Refinar"),`${T}${d("{p}% de éxito. Si falla, {what} se rompe y se pierde con sus cartas. ¿Seguro?",{p:C,what:L})}${A$(M)?`<div class="ref-warn">${d("También se pierden sus gemas.")}</div>`:""}`,d("Refinar"),()=>p($))};const b=()=>{i=!1,So===x&&(So=null),window.removeEventListener("keydown",v),ve("smith"),e()},v=M=>{M.key==="Escape"&&document.getElementById("npc-dialog").classList.contains("hidden")&&b()};window.addEventListener("keydown",v),xo("smith-close").onclick=b;const x=()=>{t=st(a),g()};So=x;const k=j$.get(a);s=k&&h().some(M=>M.uid===k)?k:null,g(),gt("smith")}const Dt=a=>document.getElementById(a),Yt=a=>a.replace(/[&<>"]/g,e=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[e]),Dl=a=>a.toLocaleString(d("es-ES")),XU="Joyero";let Nl="set",Wp="all";const YU=450;let br=!1;const pu=a=>re.icons.get(_s[a].icon)??"",Xp=a=>`<div class="item-cell q${a.quality} jw-cell"><img src="${pu(a.color)}" alt=""></div>`,JA=a=>a?ia(a):"inherit",vr=a=>`<b style="color:${JA(a.quality)}">${Yt(Yn(a))}</b>`;function JU(a){return ao(a.promotion??a.job).find(e=>Gr[e])??null}function saveLocalJewelSocket(characterId,uid,hole,key){
+      <div class="ref-result ok">${n}</div>`,E.disabled=q||!(R>0)||Bl,E.textContent=q?d("Refinar"):d("Refinar a +{n}",{n:T+1})},y=(M,E,$)=>{if(!i){So==null||So();return}H.ui(M?"bs_refinesuccess":"bs_refinefailed",.6),M?n=d("+{n}: ¡refine con éxito!",{n:$}):(o=!0,n=d("El refine ha fallado: {what} se ha roto.",{what:`<b>${Ns(E)}</b>`})),t=st(a),refreshSmith()},p=M=>{if(!i||Bl||M!==s)return;const E=r(M),$=E&&au(Ae[E.itemId]);if(!E||!$||(E.refine??0)>=zs)return;const C=pb($,(E.refine??0)+1),L=Pt();if(!(L.materials[C]>0))return;const T=ea(E);if(en()){Bl=!0,xo("smith-go").disabled=!0,jB(E.uid).then(q=>{Bl=!1,y(q,T,q?(E.refine??0)+1:0)}).catch(q=>{if(Bl=!1,!i)return So==null?void 0:So();n=Ns(q.message),refreshSmith()});return}L.materials[C]--,L.materials[C]<=0&&delete L.materials[C],Yo(L),D_(E)?(H.ui("bs_refinesuccess",.6),n=d("+{n}: ¡refine con éxito!",{n:E.refine??0})):(H.ui("bs_refinefailed",.6),E.cards=E.cards.map(()=>null),J5(t,E.uid),o=!0,n=d("El refine ha fallado: {what} se ha roto.",{what:`<b>${Ns(T)}</b>`})),io(t),t=st(a),refreshLocalPiece()};xo("smith-go").onclick=()=>{const M=r(s),E=M&&au(Ae[M.itemId]);if(!M||!E||Bl)return;const $=M.uid,C=ic((M.refine??0)+1);if(C>=100)return p($);const L=`<b style="color:${l(M)}">${Ns(ea(M))}</b>${M.quality?` (${Ns(Ue[M.quality].name)})`:""}`,T=`<div class="confirm-piece"><div class="item-cell${M.quality?` q${M.quality}`:""}"><img src="${Ee(M.itemId)}"></div><span>${L}${u(M)}</span></div>`;ga(d("Refinar"),`${T}${d("{p}% de éxito. Si falla, {what} se rompe y se pierde con sus cartas. ¿Seguro?",{p:C,what:L})}${A$(M)?`<div class="ref-warn">${d("También se pierden sus gemas.")}</div>`:""}`,d("Refinar"),()=>p($))};const b=()=>{i=!1,So===x&&(So=null),window.removeEventListener("keydown",v),ve("smith"),e()},v=M=>{M.key==="Escape"&&document.getElementById("npc-dialog").classList.contains("hidden")&&b()};window.addEventListener("keydown",v),xo("smith-close").onclick=b;const x=()=>{t=st(a),refreshSmith()};So=x;s=j$.get(a)??null,refreshSmith(),gt("smith")}
+const Dt=a=>document.getElementById(a),Yt=a=>a.replace(/[&<>"]/g,e=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[e]),Dl=a=>a.toLocaleString(d("es-ES")),XU="Joyero";let Nl="set",Wp="all";const YU=450;let br=!1;const pu=a=>re.icons.get(_s[a].icon)??"",Xp=a=>`<div class="item-cell q${a.quality} jw-cell"><img src="${pu(a.color)}" alt=""></div>`,JA=a=>a?ia(a):"inherit",vr=a=>`<b style="color:${JA(a.quality)}">${Yt(Yn(a))}</b>`;function JU(a){return ao(a.promotion??a.job).find(e=>Gr[e])??null}function saveLocalJewelSocket(characterId,uid,hole,key){
   const character=st(characterId);
   const stash=Pt();
   const item=stash.inventory.find(entry=>entry.uid===uid);
