@@ -1,7 +1,7 @@
 {
   "version": 1,
   "source": "librarian",
-  "fingerprint": "43b739e31f0a324ae5d002e3ddb8129035c473297806aa792dbdc9c582c411da",
+  "fingerprint": "a91b0fa5b9f204a3d61a25c6bd0fce55c6d9d109aced716d633e331d42bf6b1b",
   "sections": [
     "start",
     "stats",
@@ -1482,7 +1482,7 @@
       "title": "各部位卡片",
       "subtitle": "加成與掉落怪物",
       "rank": null,
-      "text": "戰利品\n各部位卡片 關卡中掉落的所有卡片\n運作方式\n劍魚卡片 +4 冷卻縮減 柏伊亞嵐島 T2: 劍魚\n毒魔菇卡片 +2 STR 斐揚森林 T2: 毒魔菇\n狸貓卡片 +12% 拾取範圍 · +3% 移動速度 斐揚森林 T2: 狸貓\n將軍魔碑卡片 +30 最大 HP · +1 護甲 斐揚森林 T2: 將軍魔碑\n森靈卡片 +2 DEX 斐揚森林 T2: 森靈\n妖道卡片 +2 VIT 斐揚洞穴 T2: 妖道\n鬼火卡片 +4% 範圍 斐揚洞穴 T2: 鬼火\n犬妖卡片 III +5% 傷害 吉芬原野 T3: 大斧犬妖, 👑 鐵鎚犬妖頭目\n哥布靈王座 T3: 大斧犬妖\n俄塞里斯卡片 每局可滿血復活一次 夢羅克金字塔 T3: 👑 俄塞里斯\n獸人弓箭手卡片 擊殺人形小怪時有 10% 機率額外掉落一顆經驗寶石。 獸人村 T3: 獸人弓箭手\n灰森靈卡片 擊殺任意小怪時，額外掉落一顆經驗寶石的機率 +10%。 迷宮森林 T3: 灰森靈\n螳螂卡片 +3 STR 迷宮森林 T3: 螳螂\n惡靈卡片 +20% 毒、燃燒與流血傷害 克雷斯特漢姆古城 T3: 惡靈\n石砲火樹卡片 +5% 傷害 燈籠節 T2: 石砲火樹\n彈簧兔卡片 +50% 肉的治療量 燈籠節 T2: 節慶扭蛋",
+      "text": "戰利品\n各部位卡片 關卡中掉落的所有卡片\n運作方式\n劍魚卡片 +4 冷卻縮減 柏伊亞嵐島 T2: 劍魚\n毒魔菇卡片 +2 STR 斐揚森林 T2: 毒魔菇\n狸貓卡片 +12% 拾取範圍 · +3% 移動速度 斐揚森林 T2: 狸貓\n將軍魔碑卡片 +30 最大 HP · +1 護甲 斐揚森林 T2: 將軍魔碑\n森靈卡片 +2 DEX 斐揚森林 T2: 森靈\n妖道卡片 +2 VIT 斐揚洞穴 T2: 妖道\n鬼火卡片 +4% 範圍 斐揚洞穴 T2: 鬼火\n犬妖卡片 III +5% 傷害 吉芬原野 T3: 大斧犬妖, 👑 鐵鎚犬妖頭目\n哥布靈王座 T3: 大斧犬妖\n俄塞里斯卡片 每局可滿血復活一次 夢羅克金字塔 T3: 👑 俄塞里斯\n獸人弓箭手卡片 擊殺人形小怪時有 10% 機率額外掉落一顆經驗寶石。 獸人村 T3: 獸人弓箭手\n灰森靈卡片 擊殺任意小怪時，額外掉落一顆經驗寶石的機率 +10%。組隊時取全隊灰森靈卡加成的平均值。 迷宮森林 T3: 灰森靈\n螳螂卡片 +3 STR 迷宮森林 T3: 螳螂\n惡靈卡片 +20% 毒、燃燒與流血傷害 克雷斯特漢姆古城 T3: 惡靈\n石砲火樹卡片 +5% 傷害 燈籠節 T2: 石砲火樹\n彈簧兔卡片 +50% 肉的治療量 燈籠節 T2: 節慶扭蛋",
       "locale": "zh-TW"
     },
     {
@@ -4461,7 +4461,7 @@
       "title": "Cards by slot",
       "subtitle": "Their bonuses and who drops them",
       "rank": null,
-      "text": "Loot\nCards by slot Every card that drops in the stages\nHow they work\nBongun Card +2 VIT Payon Cave T2: Bongun\nHorong Card +4% area Payon Cave T2: Horong\nKobold Card III +5% damage Geffen Fields T3: Kobold, 👑 Hammer Kobold\nGoblin Throne T3: Kobold\nOsiris Card You revive once per run with full HP Morroc Pyramids T3: 👑 Osiris\nOrc Archer Card 10% chance for a non-boss Demi-Human to drop an extra EXP gem. Orc Village T3: Orc Archer\nMantis Card +3 STR Labyrinth Forest T3: Mantis\nStem Worm Card +10% chance for any non-boss monster to drop an extra EXP gem. Labyrinth Forest T3: Stem Worm\nWraith Card +20% poison, burn and bleed damage Glast Heim Castle T3: Wraith\nSpring Rabbit Card +50% meat heal Lantern Festival T2: Festival Ball\nStone Shooter Card +5% damage Lantern Festival T2: Stone Shooter",
+      "text": "Loot\nCards by slot Every card that drops in the stages\nHow they work\nBongun Card +2 VIT Payon Cave T2: Bongun\nHorong Card +4% area Payon Cave T2: Horong\nKobold Card III +5% damage Geffen Fields T3: Kobold, 👑 Hammer Kobold\nGoblin Throne T3: Kobold\nOsiris Card You revive once per run with full HP Morroc Pyramids T3: 👑 Osiris\nOrc Archer Card 10% chance for a non-boss Demi-Human to drop an extra EXP gem. Orc Village T3: Orc Archer\nMantis Card +3 STR Labyrinth Forest T3: Mantis\nStem Worm Card +10% chance for any non-boss monster to drop an extra EXP gem. Parties use the average Stem Worm bonus across all members. Labyrinth Forest T3: Stem Worm\nWraith Card +20% poison, burn and bleed damage Glast Heim Castle T3: Wraith\nSpring Rabbit Card +50% meat heal Lantern Festival T2: Festival Ball\nStone Shooter Card +5% damage Lantern Festival T2: Stone Shooter",
       "locale": "en"
     },
     {

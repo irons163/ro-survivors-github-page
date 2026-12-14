@@ -364,6 +364,21 @@ export async function verifyMonsterCards(page, stage) {
       stats.dotDmg = .25;
       game.hurtPlayer(18, target);
       const boostedDps = target.bleedDps;
+
+      // Keep the Stem Worm in acc2 and fill both accessories through the save path.
+      const saved = t.st(c.id);
+      saved.cards[4224] = (saved.cards[4224] ?? 0) + 3;
+      for (const [slot, index] of [["acc1", 0], ["acc1", 1], ["acc2", 1]]) {
+        const error = t.socketCard(saved, saved.equipped[slot], index, 4224);
+        if (error) throw Error(error);
+      }
+      t.io(saved);
+      game.loadout = t.yg(t.st(c.id));
+      game.recomputeStats();
+      common.fourStemWorms = {
+        chance: game.stats.extraGemChance,
+        gems: [gems("mantis", .3999), gems("mantis", .4), gems("vagabond_wolf", 0)],
+      };
       return { ...common, effects, gemCounts, healed, totalHeal, cap, immune, lost, maxHp, dps, duration, tick, boostedDps };
     } finally {
       t.settings.lang = language;
@@ -402,6 +417,7 @@ export async function verifyMonsterCards(page, stage) {
     assert.deepEqual(result.originalTiming.slice(2), result.timing.slice(2));
   } else if (stage === "labyrinth") {
     assert.deepEqual(result.gemCounts, [2, 2, 1]);
+    assert.deepEqual(result.fourStemWorms, { chance: .4, gems: [2, 1, 12] });
     assert.deepEqual(result.effects, [3, 3, .01, .03, .1, .02, .1]);
     assert.equal(result.healed, 2);
     assert.ok(Math.abs(result.totalHeal - result.cap) < 1e-6);

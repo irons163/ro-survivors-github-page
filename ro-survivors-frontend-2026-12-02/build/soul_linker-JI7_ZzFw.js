@@ -5226,12 +5226,16 @@ de(4115, "hunter_fly", "weapon", 3, [
   ))(.02),
 ]);
 de(4224, "stem_worm", "accessory", 3, [
-  Ka((stats, chance) => stats.extraGemChance += chance, chance => eX(
-    `+${uo(chance)} de probabilidad de una gema de EXP extra al derrotar a cualquier monstruo que no sea jefe.`,
-    `+${uo(chance)} chance for any non-boss monster to drop an extra EXP gem.`,
-    `擊殺任意小怪時，額外掉落一顆經驗寶石的機率 +${uo(chance)}。`,
-    `+${uo(chance)} de chance de obter uma gema de EXP extra ao derrotar qualquer monstro que não seja chefe.`,
-    `ボス以外のモンスターを倒した時、EXPジェムを追加で1個ドロップする確率 +${uo(chance)}。`
+  Ka((stats, chance) => {
+    stats.extraGemChance += chance;
+    // Keep the card contribution separate from Steal for shared party drops.
+    stats.ext.stemWormChance = (stats.ext.stemWormChance ?? 0) + chance;
+  }, chance => eX(
+    `+${uo(chance)} de probabilidad de una gema de EXP extra al derrotar a cualquier monstruo que no sea jefe. En grupo se usa la bonificación media de esta carta.`,
+    `+${uo(chance)} chance for any non-boss monster to drop an extra EXP gem. Parties use the average Stem Worm bonus across all members.`,
+    `擊殺任意小怪時，額外掉落一顆經驗寶石的機率 +${uo(chance)}。組隊時取全隊灰森靈卡加成的平均值。`,
+    `+${uo(chance)} de chance de obter uma gema de EXP extra ao derrotar qualquer monstro que não seja chefe. Em grupo, vale a média dos bônus desta carta entre os membros.`,
+    `ボス以外のモンスターを倒した時、EXPジェムを追加で1個ドロップする確率 +${uo(chance)}。パーティーでは全員のステムワームカードの効果を平均する。`
   ))(.10),
 ]);
 de(4301, "killer_mantis", "armor", 3, [

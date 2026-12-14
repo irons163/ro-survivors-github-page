@@ -16,6 +16,19 @@ export function takePendingPartyDamage(enemy) {
   return pending + damage;
 }
 
+// One shared drop roll. Replace only the host's Stem Worm bonus with the
+// party mean, using the same participants as the shared EXP multiplier.
+export function partyExtraGemChance(stats, mates) {
+  const own = stats.ext.stemWormChance ?? 0;
+  let points = Math.round(own * 100), players = 1;
+  for (const mate of mates.values()) {
+    if (!mate.avatar.player) continue;
+    points += mate.stemWormPct ?? 0;
+    players++;
+  }
+  return stats.extraGemChance - own + points / (100 * players);
+}
+
 // Receipts come from the room service, including catch-up after reconnect.
 // Keep this set for the complete battle, across host handoffs and transports.
 // Drops show in the corner feed, so receiving one never pauses this player

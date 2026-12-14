@@ -124,6 +124,11 @@ function boundedJSON(value, depth = 0, budget = {left:40000}) {
   return keys.length <= 40 && keys.every(key => key.length <= 64 && !["__proto__","constructor","prototype"].includes(key) && boundedJSON(value[key],depth + 1,budget));
 }
 
+// Whole percentage points, from at most two cards on each accessory.
+export function validStemWormPct(value) {
+  return Number.isInteger(value) && value >= 0 && value <= 40 && value % 10 === 0;
+}
+
 export function validateBattleData(value) {
   if (!record(value) || !kinds.has(value.k) || !boundedJSON(value)) return false;
   if (["mobs","win","over"].includes(value.k) && value.balls !== undefined
@@ -141,6 +146,7 @@ export function validateBattleData(value) {
     case "hits": return lists(["h"]) && value.h.every(row => Array.isArray(row) && row.length === 2 && row.every(finite))
       && (value.c===undefined || rows("c",7)) && (value.x===undefined || numbers("x")) && (value.z===undefined || rows("z",3));
     case "me": return ["x","y","f","hp","mhp"].every(key => finite(value[key])) && Math.abs(value.x)<=1000000 && Math.abs(value.y)<=1000000
+      && (value.sw === undefined || validStemWormPct(value.sw))
       // A Mirror Image clone standing in for the sender.
       && (value.dc === undefined || numbers("dc") && value.dc.length === 2 && value.dc.every(n => Math.abs(n) <= 1000000));
     case "acts": return rows("a",3,3);
