@@ -1881,20 +1881,7 @@ addBuff(e,t,s,n,o){
   const m=e.def.boss==="mvp"?Fr:e.def.boss==="mini"?iy:0,f=!!e.def.boss;
   if(!l){
     const rolls=this.localStageLoot&&f?Math.max(1,e.def.lootRolls??1):1;
-    const gearTable=qi[e.def.id]??[];
-    for(let roll=0;roll<rolls;roll++){
-      for(const gear of gearTable){
-        if(!f&&this.mobLoot>=Fl(i))break;
-        // Standalone mobs roll each gear entry at twice the upstream chance; bosses keep theirs.
-        if(!(ge()<ry(gear.id,gear.rate,f)*i*(f?1:2)))continue;
-        // Upstream's 4th flag returns a top-tier placeholder for server-identified tier 3 gear,
-        // so standalone loot rolls its own tuned weights instead (tier 3 and tier 1/2 each have their own roll).
-        const quality=this.t3Loot?this.rollT3GearQuality(m):this.rollGearQuality(m);
-        this.dropPickup("loot",e.x+(ge()-.5)*70,e.y+10+ge()*20,0,gear.id,quality,e.def.id);
-        if(f)break;
-        this.mobLoot++;
-      }
-    }
+    this.dropEnemyGear(e,m,i,rolls);
     if(this.localStageLoot&&f&&this.itemTier()>=L5){
       for(let roll=1;roll<=rolls;roll++)this.dropJewel(e,roll,null);
     }
@@ -1905,6 +1892,33 @@ addBuff(e,t,s,n,o){
     const chance = this.stats.extraGemChance + (orcArcher && jr[e.def.id]?.race === "demihuman" ? orcArcher : 0);
     const C = ge() < chance ? E(M) : 0;
     if(C>0&&this.dropGem(e.x+12,e.y+6,C),e.elite?(this.dropPickup("chest",e.x,e.y+6,0),this.dropMeat(e.x-14,e.y+4),this.dropPickup("zeny",e.x+16,e.y-8,(15+e.def.exp*3)*this.partyZeny(e))):(ge()<.22&&this.dropPickup("zeny",e.x-8,e.y+4,(1+Math.ceil(e.def.exp/2))*this.partyZeny(e)),!this.isStory&&ge()<f7*k&&this.dropPickup("chest",e.x,e.y+6,0)),ge()<(e.elite?m7:p7)&&this.dropPickup("magnet",e.x+6,e.y-12,0),!e.elite){const L=this.time-this.lastMeatAt>(this.isStory?A7:E7)&&this.hp<this.stats.maxHp*.4,T=S7*this.stats.potionDropMult*(this.isStory?T7:1);(L||ge()<T)&&this.dropMeat(e.x+10,e.y)}}e.elite&&this.spreadAroundChest(s)}mysteryDrop(e,t,s,n){const o=this.dropCap,i=!!e.def.boss,r=i&&!!this.script.season,l=this.killsBy.get(e.def.id)??1,c=this.dropSeed,u=f=>c!==null?rr(c,e.def.id,l,f):ge();t&&!r&&!(i&&this.difficulty.easy===1)&&this.mysteryCards<o.card&&u(1)<(i?kl.boss:this.difficulty.easy===1?kl.mob*Lk:kl.mob)*s&&(this.mysteryCards++,this.dropMystery(e,1,l,t));const h=i?Math.max(1,e.def.lootRolls??1):1;if(i&&c!==null&&!r&&this.itemTier()>=L5)for(let f=0;f<h;f++)this.dropJewel(e,(l-1)*h+f+1,c);let m=this.gearOdds.get(e.def.id);if(m===void 0){let f=1;for(const g of qi[e.def.id]??[])f*=1-Math.min(1,ry(g.id,g.rate,i)*n);m=1-f,this.gearOdds.set(e.def.id,m)}if(!(m<=0)){if(i){const f=e.def.group??e.def.id;for(let g=0;g<h;g++){const y=(l-1)*h+g+1,p=this.bossDrops.get(f)??0;if(p>=(o.boss[f]??0))return;(c!==null?rr(c,e.def.id,y,0):ge())>=m||(this.bossDrops.set(f,p+1),this.dropMystery(e,0,y,t))}return}else{if(this.mobLoot>=o.mob||u(0)>=m)return;this.mobLoot++}this.dropMystery(e,0,l,t)}}dropMystery(e,t,s,n){var i;if(this.dropSeed!==null)return this.dropSeeded(e,t,s,n);const o=this.dropsBy.get(e.def.id)??[0,0];o[t]++,this.dropsBy.set(e.def.id,o),(i=this.onDrop)==null||i.call(this,!!e.def.boss),this.dropPickup("mystery",e.x+(ge()-.5)*60,e.y+10+ge()*20,0,Ux(e.def.id),t,e.def.id)}dropsOut(){return this.dropSeed!==null?Object.fromEntries(this.dropsIdx):Object.fromEntries(this.dropsBy)}dropSeeded(e,t,s,n){var u;const o=this.dropSeed,i=e.def.id,r=this.dropsIdx.get(i)??[[],[],[]];let l,c;if(t){if(!n)return;l=n,c=Gn,r[1].push(s)}else{const h=!!e.def.boss,m=(qi[i]??[]).filter(y=>!Du(y.id)).map(y=>[y.id,ry(y.id,y.rate,h)]);if(l=bP(rr(o,i,s,2),m),l===null)return;const f=Math.round(Math.max(0,this.stats.discovery)*1e3),g=e.def.boss==="mvp"?Fr:e.def.boss==="mini"?iy:0;c=jk(rr(o,i,s,3),GS,g,f/1e3,this.difficulty.easy===1,this.t3n,this.t3Loot),r[0].push(s),r[2].push(f)}this.dropsIdx.set(i,r),(u=this.onDrop)==null||u.call(this,!!e.def.boss),this.dropPickup("drop",e.x+(ge()-.5)*60,e.y+10+ge()*20,t,l,c,i)}
+dropEnemyGear(enemy, minimum, multiplier, rolls) {
+  const table = qi[enemy.def.id];
+  if (!table?.length) return;
+  const drop = id => {
+    const quality = this.t3Loot ? this.rollT3GearQuality(minimum) : this.rollGearQuality(minimum);
+    this.dropPickup("loot", enemy.x + (ge() - .5) * 70, enemy.y + 10 + ge() * 20, 0, id, quality, enemy.def.id);
+  };
+  if (enemy.def.boss) {
+    // Preserve the chance that at least one entry succeeds. As in dropSeeded,
+    // pick the item by unscaled weights, even when the drop is guaranteed.
+    const weights = table.map(({ id, rate }) => [id, ry(id, rate, true)]);
+    const miss = weights.reduce((p, [, weight]) => p * (1 - Math.min(1, weight * multiplier)), 1);
+    const bossChance = 1 - miss;
+    for (let roll = 0; roll < rolls; roll++) {
+      if (ge() < bossChance) drop(weights.length === 1 ? weights[0][0] : bP(ge(), weights));
+    }
+    return;
+  }
+  // Ordinary and elite mobs can drop multiple items, each at twice the base chance.
+  for (const { id, rate } of table) {
+    if (this.mobLoot >= Fl(multiplier)) break;
+    if (ge() < ry(id, rate, false) * multiplier * 2) {
+      drop(id);
+      this.mobLoot++;
+    }
+  }
+}
 rollGearQuality(minimum){
   // Tier 1/2 standalone gear: upstream's weights (Common 55 / Uncommon 25 / Rare 13 / Epic 6.6 / Legendary 1.5, raised by
   // discovery; easy keeps Epic x0.7 and Legendary x0.33), except that mobs drop no Common on normal and half the Common on easy.

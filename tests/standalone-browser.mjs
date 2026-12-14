@@ -9,6 +9,7 @@ import { verifyTalentGates } from "./talent-gates-browser.mjs";
 import { verifyFalcon } from "./falcon-browser.mjs";
 import { verifyMount } from "./mount-browser.mjs";
 import { verifyMonsterCards } from "./monster-cards-browser.mjs";
+import { verifyGearDrops } from "./gear-drops-browser.mjs";
 import { verifyPyramid } from "./pyramid-browser.mjs";
 import { verifyPyramidGameplay } from "./pyramid-gameplay-browser.mjs";
 import { verifyPyramidEdges } from "./pyramid-edge-browser.mjs";
@@ -59,7 +60,7 @@ window.__roTest={camera:ut,movementScale:pm,skillDeityMinimum:Hu.level,
  },
  classes:()=>za.map(j=>({id:j.id,base:j.base,skills:[...new Set(Object.values(It).filter(t=>t.job===j.id&&t.learn).map(t=>t.learn))]})),
  extended:()=>Wt.filter(j=>j.tier==='extended').map(j=>({id:j.id,skills:Object.values(we).filter(s=>s.job===j.id&&s.create).map(s=>s.id)})),
- stage:id=>pt[id],classDef:_e,We,Ym,Xe,eb,gearDrops:qi,translate:d,getSpecialHitUntil:enemy=>B2.get(enemy)??0,
+ stage:id=>pt[id],classDef:_e,We,Ym,Xe,eb,gearDrops:qi,gearRate:ry,dropEnemyGear:Is.prototype.dropEnemyGear,translate:d,getSpecialHitUntil:enemy=>B2.get(enemy)??0,
  cardName:jt,cardImage:Ca,socketCard:vb,settings:Be,
  setMode(fn){const previous=isStandaloneGame;isStandaloneGame=fn;return previous;}
 };`;
@@ -81,8 +82,8 @@ try {
   assert.equal(main.split(petRoll).length-1,1);
   // Deterministically exercise both RNG outcomes without changing production
   // randomness or writing any test controls into the shipped bundle.
-  const gearRoll="ge()<ry(gear.id,gear.rate,f)*i";
-  assert.equal(main.split(gearRoll).length-1,1);
+  const bossRoll = "ge() < bossChance", mobRoll = "ge() < ry(id, rate, false)", gearPick = "bP(ge(), weights)";
+  for (const roll of [bossRoll, mobRoll, gearPick]) assert.equal(main.split(roll).length-1,1);
   const cardRoll="o&&ge()<u&&";
   assert.equal(main.split(cardRoll).length-1,1);
   const curseRoll="if (ge() >= chance) return;";
@@ -95,7 +96,9 @@ try {
     .replace(cardRoll,"o&&(window.__roCardDropRoll??ge())<u&&")
     .replace(curseRoll,"if ((window.__roCurseRoll ?? ge()) >= chance) return;")
     .replace(gemRoll,"(window.__roExtraGemRoll??ge()) < chance ? E(M) : 0")
-    .replace(gearRoll,"(window.__roGearDropRoll??ge())<ry(gear.id,gear.rate,f)*i")
+    .replace(bossRoll, "(window.__roGearDropRoll ?? ge()) < bossChance")
+    .replace(mobRoll, "(window.__roGearDropRoll ?? ge()) < ry(id, rate, false)")
+    .replace(gearPick, "bP(window.__roGearPick ?? ge(), weights)")
     .replace(pullRoll,"const i=(window.__roPullRoll??ge())*Math.PI*2,r=(window.__roPullRoll??ge())*s*.18;");
   await page.route("**/build/main-B5fPZH1M.js", route => route.fulfill({ contentType: "text/javascript", body: instrumented + hook }));
   const ready = async () => {
@@ -110,6 +113,8 @@ try {
     throw error;
   }
 
+  report.gearDrops = await verifyGearDrops(page);
+  console.log("Gear drop tables:", report.gearDrops);
   if (process.env.RO_PACKING_BASELINE) {
     report.pyramidPacking = await verifyPyramidPacking(page, url, process.env.RO_PACKING_BASELINE);
     console.log("Pyramid packing:", JSON.stringify(report.pyramidPacking));

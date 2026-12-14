@@ -38,7 +38,8 @@ try {
   });
   const main = await readFile(new URL("ro-survivors-frontend-2026-12-02/build/main-B5fPZH1M.js", repo), "utf8");
   const rolls = [
-    ["ge()<ry(gear.id,gear.rate,f)*i", "(window.glastGearRoll??ge())<ry(gear.id,gear.rate,f)*i"],
+    ["ge() < bossChance", "(window.glastGearRoll ?? ge()) < bossChance"],
+    ["ge() < ry(id, rate, false)", "(window.glastGearRoll ?? ge()) < ry(id, rate, false)"],
     ["o&&ge()<u&&", "o&&(window.glastCardDropRoll??ge())<u&&"],
     ["chance <= 0 || ge() >= chance", "chance <= 0 || (window.glastMeteorRoll??ge()) >= chance"],
     ["t.stun&&ge()<(t.stunChance??1)", "t.stun&&(window.glastStunRoll??ge())<(t.stunChance??1)"],
