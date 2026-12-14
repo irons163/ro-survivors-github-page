@@ -84,6 +84,24 @@
     font: bold 11px Arial, sans-serif;
     text-align: center;
   }
+
+  #minimap[data-map="c_tower2"] .ro-title {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    padding-inline: 2px;
+    font: bold 10px Arial, sans-serif;
+  }
+
+  #minimap[data-map="c_tower2"] #minimap-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  #minimap[data-map="c_tower2"] #minimap-coords {
+    font-size: 9px;
+  }
 }
 
 /* A narrow tool strip beside the minimap, using the native HUD chrome. */

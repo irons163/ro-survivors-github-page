@@ -286,7 +286,14 @@
     "deviruchi": "sprites/geffen_dungeon/deviruchi.json",
     "marionette": "sprites/geffen_dungeon/marionette.json",
     "doppelganger": "sprites/geffen_dungeon/doppelganger.json",
-    "fx_biolab_aura": "sprites/biolab/fx_biolab_aura.json"
+    "fx_biolab_aura": "sprites/biolab/fx_biolab_aura.json",
+    "punk": "sprites/clock_tower/punk.json",
+    "rideword": "sprites/clock_tower/rideword.json",
+    "clock": "sprites/clock_tower/clock.json",
+    "alarm": "sprites/clock_tower/alarm.json",
+    "elder": "sprites/clock_tower/elder.json",
+    "c_tower_manager": "sprites/clock_tower/c_tower_manager.json",
+    "timeholder": "sprites/clock_tower/timeholder.json"
   },
   "icons": {
     "job_knight": "icons/job_knight.png",
@@ -2297,7 +2304,21 @@
     "geffen_dungeon_monster_clothes": "sounds/monster_clothes.wav",
     "geffen_dungeon_doppleganger_damage": "sounds/geffen_dungeon/geffen_dungeon_doppleganger_damage.wav",
     "geffen_dungeon_doppleganger_die": "sounds/doppleganger_die.wav",
-    "monk_fury": "sounds/monk_fury.wav"
+    "monk_fury": "sounds/monk_fury.wav",
+    "clock_tower_punk_attack": "sounds/clock_tower/clock_tower_punk_attack.wav",
+    "clock_tower_rideword_stand": "sounds/clock_tower/clock_tower_rideword_stand.wav",
+    "clock_tower_monster_book": "sounds/clock_tower/clock_tower_monster_book.wav",
+    "clock_tower_clock_stand": "sounds/clock_tower/clock_tower_clock_stand.wav",
+    "clock_tower_monster_woodenmail": "sounds/monster_woodenmail.wav",
+    "clock_tower_alarm_move": "sounds/clock_tower/clock_tower_alarm_move.wav",
+    "clock_tower_were_wolf_attack": "sounds/clock_tower/clock_tower_were_wolf_attack.wav",
+    "clock_tower_monster_mechanic": "sounds/clock_tower/clock_tower_monster_mechanic.wav",
+    "clock_tower_alarm_die": "sounds/clock_tower/clock_tower_alarm_die.wav",
+    "clock_tower_elder_attack": "sounds/clock_tower/clock_tower_elder_attack.wav",
+    "clock_tower_c_tower_manager_stand": "sounds/clock_tower/clock_tower_c_tower_manager_stand.wav",
+    "clock_tower_c_tower_manager_attack": "sounds/clock_tower/clock_tower_c_tower_manager_attack.wav",
+    "clock_tower_c_tower_manager_die": "sounds/clock_tower/clock_tower_c_tower_manager_die.wav",
+    "clock_tower_c_tower_manager_die2": "sounds/clock_tower/clock_tower_c_tower_manager_die2.wav"
   },
   "bgm": {
     "field": "bgm/field.mp3",
@@ -2318,7 +2339,8 @@
     "pyramid": "bgm/pyramid.mp3",
     "glast_heim": "bgm/glast_heim.mp3",
     "ant_hell": "bgm/ant_hell.mp3",
-    "geffen_dungeon": "bgm/geffen_dungeon.mp3"
+    "geffen_dungeon": "bgm/geffen_dungeon.mp3",
+    "clock_tower": "bgm/clock_tower.mp3"
   },
   "maps": {
     "prt_fild08": "maps/prt_fild08/map.json",
@@ -2345,7 +2367,8 @@
     "prt_maze02": "maps/prt_maze02/map.json",
     "gl_chyard": "maps/gl_chyard/map.json",
     "anthell02": "maps/anthell02/map.json",
-    "gef_dun01": "maps/gef_dun01/map.json"
+    "gef_dun01": "maps/gef_dun01/map.json",
+    "c_tower2": "maps/c_tower2/map.json"
   },
   "characters": {
     "bodies": {
