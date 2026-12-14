@@ -14430,6 +14430,110 @@
         "Compound on: Weapon",
         "Weight: 1"
       ]
+    },
+    "4313": {
+      "name": "Punk Card",
+      "image": "cards/4313.png",
+      "description": [
+        "Flee +3%.",
+        "Dodging an attack grants 20% movement speed for 2 seconds. Cooldown: 6 seconds.",
+        "Does not stack with another copy of this card.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Garment",
+        "Weight: 1"
+      ]
+    },
+    "4185": {
+      "name": "Rideword Card",
+      "image": "cards/4185.png",
+      "description": [
+        "INT +2.",
+        "Acolyte classes gain an additional 1 INT and 1 Armor.",
+        "Does not stack with another copy of this card.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Headgear",
+        "Weight: 1"
+      ]
+    },
+    "4299": {
+      "name": "Clock Card",
+      "image": "cards/4299.png",
+      "description": [
+        "Reduces a hit that would cost at least 20% of max HP by 40% after defense and shields.",
+        "Subject to the damage reduction cap. Does not affect pure damage. Cooldown: 8 seconds.",
+        "Does not stack with another copy of this card.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Armor",
+        "Weight: 1"
+      ]
+    },
+    "4244": {
+      "name": "Alarm Card",
+      "image": "cards/4244.png",
+      "description": [
+        "VIT +1.",
+        "Max HP +5%.",
+        "Does not stack with another copy of this card.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Shoes",
+        "Weight: 1"
+      ]
+    },
+    "4251": {
+      "name": "Elder Card",
+      "image": "cards/4251.png",
+      "description": [
+        "Magic damage against minibosses and MVPs +15%.",
+        "Does not stack with another copy of this card.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Weapon",
+        "Weight: 1"
+      ]
+    },
+    "4626": {
+      "name": "Angry Clock Card",
+      "image": "cards/4626.png",
+      "description": [
+        "Physical damage against normal and elite monsters +15%.",
+        "Excludes minibosses and MVPs.",
+        "Does not stack with another copy of this card.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Weapon",
+        "Weight: 1"
+      ]
+    },
+    "4229": {
+      "name": "Clock Tower Manager Card",
+      "image": "cards/4229.png",
+      "description": [
+        "INT +3.",
+        "Cast speed +5.",
+        "Does not stack with another copy of this card.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Headgear",
+        "Weight: 1"
+      ]
+    },
+    "4625": {
+      "name": "Timeholder Card",
+      "image": "cards/4625.png",
+      "description": [
+        "MATK +15%.",
+        "Direct magic hits stop normal and elite monsters within 160 units of impact for 1.5 seconds. Cooldown: 10 seconds.",
+        "Cannot stop bosses or players. Damage over time and reflected damage do not trigger this effect.",
+        "Does not stack with another copy of this card.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Weapon",
+        "Weight: 1"
+      ]
     }
   },
   "equipment": {

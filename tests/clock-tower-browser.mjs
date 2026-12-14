@@ -4,6 +4,7 @@ import { existsSync } from "node:fs";
 import { mkdir, readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
+import { verifyClockTowerCards } from "./clock-tower-cards-browser.mjs";
 
 await mkdir("test-results", {recursive:true});
 const server = spawn("python3", ["serve_local.py", "--no-browser", "--port", "0"], {
@@ -37,10 +38,13 @@ try {
     if (response.status() >= 400 && path.includes("/assets/")) errors.push(path);
   });
   const source = await readFile(new URL("../ro-survivors-frontend-2026-12-02/build/main-B5fPZH1M.js", import.meta.url), "utf8");
+  const cardRoll = "o&&ge()<u&&";
+  assert.equal(source.split(cardRoll).length,2);
   await page.route("**/build/main-B5fPZH1M.js", route => route.fulfill({
-    contentType: "text/javascript", body: source + `
+    contentType: "text/javascript", body: source.replace(cardRoll,"o&&(window.clockCardRoll??ge())<u&&") + `
       window.clockTest = { We, EG, Ff, PARTY_STAGES, d, OI, II, io, st, Zi, An, cl, hide:()=>Gt.hide(),
-        world:()=>W, qi, Ae, YG, H, re, Ec };
+        world:()=>W, qi, Ae, YG, H, re, Ec, Zt, dg, wn, Rw, Pt, Lh, ig, yg, hl, K5,
+        cardName:jt, cardImage:Ca, socketCard:vb };
     `,
   }));
   await page.goto(url, { waitUntil: "domcontentloaded" });
@@ -386,8 +390,9 @@ try {
   assert.deepEqual(sweeps.map(s=>s.hits), [[450],[450],[],[],[240]]);
   assert.deepEqual(sweeps.map(s=>s.cd), [6,6,6,6,8]);
   for(const sweep of sweeps)assert.deepEqual(sweep.size,[250,40]);
+  const cards = await verifyClockTowerCards(page);
   assert.deepEqual(errors, []);
-  console.log(JSON.stringify({start,combat,ending,stop}, null, 2));
+  console.log(JSON.stringify({start,combat,ending,stop,cards}, null, 2));
 } finally {
   await browser?.close();
   server.kill();

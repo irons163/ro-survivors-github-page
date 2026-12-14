@@ -10,6 +10,10 @@ import {
   TIME_STOP, startTimeStop, updateClockCast, releaseTimeStop, captureTimeStop, restoreTimeStop,
 } from "../ro-survivors-frontend-2026-12-02/standalone-time-stop.js";
 import { bossAttackRate } from "../ro-survivors-frontend-2026-12-02/standalone-boss-fury.js";
+import {
+  triggerPunk, clockGuardDamage, clockCardDamage, triggerTimeholder,
+  captureClockCardTimers, restoreClockCardTimers,
+} from "../ro-survivors-frontend-2026-12-02/standalone-clock-tower-cards.js";
 
 const assets = new URL("../ro-survivors-frontend-2026-12-02/assets/", import.meta.url);
 const read = path => readFileSync(new URL(path, assets));
@@ -19,6 +23,67 @@ const folder = "maps/c_tower2/";
 const manifest = json("manifest.json");
 const map = json(folder + "map.json");
 const provenance = json(folder + "import-provenance.json");
+
+test("Clock guard checks damage after shields and respects the remaining reduction cap", () => {
+  const game={time:0,stats:{maxHp:1000,ext:{clockGuard:.4}}};
+  assert.equal(clockGuardDamage(game,199,0,.75),199);
+  assert.equal(clockGuardDamage(game,300,.75,.75),300);
+  assert.equal(game.clockReadyAt,undefined);
+  assert.equal(clockGuardDamage(game,300,.7,.75),250);
+  assert.equal(game.clockReadyAt,8);
+  game.time=7.99;
+  assert.equal(clockGuardDamage(game,300,0,.75),300);
+  game.time=8;
+  assert.equal(clockGuardDamage(game,300,0,.75),180);
+});
+
+test("Punk does not refresh on repeated dodges and cooldowns survive pause and resume", () => {
+  const game={time:100,stats:{ext:{punkSpeed:.2}}};
+  assert.ok(triggerPunk(game));
+  game.time=101;
+  assert.equal(triggerPunk(game),false);
+  const snapshot=captureClockCardTimers(game);
+  assert.deepEqual(snapshot,{clockCardTimers:{punkUntil:1,punkReadyAt:5}});
+  const resumed={time:225,stats:game.stats};
+  restoreClockCardTimers(resumed,{...snapshot.clockCardTimers,clockReadyAt:Infinity,timeholderReadyAt:99});
+  assert.equal(resumed.punkUntil,226);
+  assert.equal(resumed.clockReadyAt,undefined);
+  assert.equal(resumed.timeholderReadyAt,235);
+  resumed.time=230;
+  assert.ok(triggerPunk(resumed));
+});
+
+test("Elder and Angry Clock have mutually exclusive damage targets",()=>{
+  const ext={magicBossDamage:.15,physicalMobDamage:.15};
+  for (const def of monsters) {
+    assert.equal(clockCardDamage(ext,{def},["physical"]),def.boss?1:1.15);
+    assert.equal(clockCardDamage(ext,{def},["magic"]),def.boss?1.15:1);
+    assert.equal(clockCardDamage(ext,{def},undefined),1);
+  }
+});
+
+test("only a direct magic hit with living nearby mobs spends the Timeholder cooldown",()=>{
+  const unit=(x,def={})=>({x,y:100,hp:100,view:{},def});
+  const boss=unit(0,{boss:"mvp"}), elite={...unit(160),elite:true}, outside=unit(161);
+  const game={time:11,stats:{ext:{timeholderMatk:.15}},player:{},enemies:[boss,unit(5,{boss:"mini"}),outside,{...unit(42),hp:0}]};
+  const cast=(hit={},tags=["magic"])=>triggerTimeholder(game,boss,hit,tags);
+  assert.equal(cast(),false);
+  game.enemies.push(elite);
+  for (const hit of [{dot:true},{reflect:true},{reflected:true}]) assert.equal(cast(hit),false);
+  assert.equal(cast({},["physical"]),false);
+  assert.equal(cast({},["magic","ground","persistent"]),false);
+  assert.equal(game.timeholderReadyAt,undefined);
+  assert.ok(cast());
+  assert.equal(elite.clockStopUntil,12.5);
+  assert.equal(game.timeholderReadyAt,21);
+  assert.equal(game.enemies.filter(m=>m.view.timeStopped).length,1);
+  outside.x=1;
+  game.time=20.99;
+  assert.equal(cast(),false);
+  game.time=21;
+  assert.ok(cast());
+  assert.equal(outside.clockStopUntil,22.5);
+});
 
 function castFixture(fury=false) {
   const boss = { def:{id:"timeholder"}, tierFury:fury, x:0,y:0,castLockUntil:0,face(){},setState(){} };

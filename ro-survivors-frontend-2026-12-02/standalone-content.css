@@ -78,6 +78,15 @@
   background: linear-gradient(var(--ro-blue-2), var(--ro-blue-3));
 }
 
+/* Timeholder's wide ground halo takes up most of the idle frame. */
+#stg-detail .stg-banner-mvp[data-mvp="timeholder"] {
+  right: 4px;
+}
+
+#stg-list .stg-face[data-mvp="timeholder"] img {
+  transform: translateY(5%) scale(1.48);
+}
+
 @media (max-width: 720px), (max-height: 500px) {
   #minimap[data-map="gef_dun01"] .ro-title {
     padding-inline: 3px;
