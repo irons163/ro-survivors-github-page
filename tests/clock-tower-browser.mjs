@@ -40,7 +40,7 @@ try {
   await page.route("**/build/main-B5fPZH1M.js", route => route.fulfill({
     contentType: "text/javascript", body: source + `
       window.clockTest = { We, EG, Ff, PARTY_STAGES, d, OI, II, io, st, Zi, An, cl, hide:()=>Gt.hide(),
-        world:()=>W, qi, Ae, YG, H, re };
+        world:()=>W, qi, Ae, YG, H, re, Ec };
     `,
   }));
   await page.goto(url, { waitUntil: "domcontentloaded" });
@@ -297,14 +297,18 @@ try {
     if(![...w.world3d.stoneBatches.values()].some(batch=>batch.count>0))throw Error("No stone sprite");
   });
   await page.screenshot({path:"test-results/time-stop-hit.png"});
-  const stop = await page.evaluate(async()=>{
+  await page.evaluate(()=>{
     const t=window.clockTest,game=t.world();
     t.step(game,38);
-    const save=JSON.parse(JSON.stringify(game.snapshot()));
+    t.stopSave=JSON.parse(JSON.stringify(game.snapshot()));
+  });
+  await page.screenshot({path:"test-results/clock-tower-pendulum.png"});
+  const stop = await page.evaluate(async()=>{
+    const t=window.clockTest,game=t.world(),save=t.stopSave;
     if(Math.abs(save.timeStop.left-2)>.0001)throw Error("Wrong remaining stop time");
     t.step(game,78);
-    if(t.normalHits.length!==2 || game.hp>=t.startHp || !game.player.sprite.timeStopped) {
-      throw Error("Both pendulum hits should land during Time Stop: "+JSON.stringify(t.normalHits));
+    if(t.normalHits.length!==1 || game.hp>=t.startHp || !game.player.sprite.timeStopped) {
+      throw Error("The sweep should hit once during Time Stop: "+JSON.stringify(t.normalHits));
     }
     t.cl();
     const w=await t.enter(save,0), p=w.player, boss=w.bosses[0], brain=w.bossBrains.get(boss);
@@ -342,6 +346,46 @@ try {
     if(!w.clockCast)throw Error("Expected Time Stop after five seconds");
     return {normalRemaining:save.timeStop.left, furyDuration:duration, pendulum:t.normalHits, chime:furyHits};
   });
+  const sweeps = await page.evaluate(()=>{
+    const t=window.clockTest, w=t.world();
+    function probe(id, fury, direction, distance, interrupt=false) {
+      const skill=t.Ec[id][0], {x,y}=w.player;
+      const boss={def:{id},x,y,tierFury:fury,damage:100,setState(){}};
+      const hits=[], zones=[], rate=fury?2:1;
+      const test=Object.create(w);
+      test.player={x:x-distance,y};
+      test.hurtPlayer=amount=>hits.push(amount);
+      test.zoneDecal=(kind,...args)=>{
+        const decal=w.zoneDecal(kind,...args);
+        zones.push({kind,decal});
+        return decal;
+      };
+      // Aim east, then test a player standing due west, behind the boss.
+      skill.run(test,boss,{aim:()=>({x:x+100,y}),rnd:()=>direction});
+      const rect=zones.find(z=>z.kind==="rect").decal;
+      w.updateFxList(799/rate);
+      if(rect.rotation!==0 || hits.length)throw Error("Damage during wind-up");
+      if(interrupt)boss.tierFury=true;
+      w.updateFxList(1/rate);
+      for(let i=0;i<52;i++){
+        w.updateFxList(25/rate);
+        if(!interrupt && Math.abs(rect.rotation-(direction<.5?-1:1)*(i+1)*Math.PI/26)>1e-6) {
+          throw Error("Wrong sweep direction or speed");
+        }
+        if(i===25 && distance===160 && !interrupt && hits.length!==1)throw Error("Missed target behind boss");
+      }
+      if(zones.some(z=>!z.decal.disposed))throw Error("Leaked sweep telegraph");
+      return {cd:skill.cd, size:[rect.w,rect.h], hits};
+    }
+    return [
+      probe("timeholder",false,0,160), probe("timeholder",true,1,160),
+      probe("timeholder",false,1,300), probe("timeholder",false,0,160,true),
+      probe("goblin_leader",false,1,160),
+    ];
+  });
+  assert.deepEqual(sweeps.map(s=>s.hits), [[450],[450],[],[],[240]]);
+  assert.deepEqual(sweeps.map(s=>s.cd), [6,6,6,6,8]);
+  for(const sweep of sweeps)assert.deepEqual(sweep.size,[250,40]);
   assert.deepEqual(errors, []);
   console.log(JSON.stringify({start,combat,ending,stop}, null, 2));
 } finally {
