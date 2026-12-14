@@ -1,7 +1,7 @@
 // All durations use combat time. Fury speeds up the dial and recharge,
 // but never shortens petrification or the player's escape window afterwards.
 export const TIME_STOP = Object.freeze({
-  name: "Detener el tiempo", cooldown: 14, range: 680, radius: 128,
+  name: "Detener el tiempo", cooldown: 10, range: 680, radius: 128,
   warning: 2.4, duration: 3, recovery: .5,
 });
 

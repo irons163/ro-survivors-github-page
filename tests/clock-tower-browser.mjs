@@ -200,12 +200,26 @@ try {
   assert.deepEqual(combat.skills, ["鐘擺連擊","時間暫停","整點鐘聲","午夜十二刻"]);
   assert.ok(Math.abs(combat.deadline - 720) < .1);
   const ending = await page.evaluate(() => {
-    const w = window.clockTest.world();
+    const t = window.clockTest, w = t.world();
     w.state="playing";
     const boss=w.bosses[0];
+    t.castStop=(world,enemy)=>{
+      const brain=world.bossBrains.get(enemy);
+      const index=brain.skills.findIndex(skill=>skill.name==="Detener el tiempo");
+      enemy.x=world.player.x-300;
+      enemy.y=world.player.y;
+      brain.ready.fill(120);
+      brain.ready[index]=brain.gcd=0;
+      brain.update(world,0);
+      if (!world.clockCast || brain.ready[index]!==10) throw Error("Expected ten seconds of cooldown");
+    };
+    t.castStop(w,boss);
     w.damageEnemy(boss,boss.maxHp*2,{src:"bash",final:true});
     if (!boss.tierFury || boss.dead) throw Error("Missing Timeholder fury");
     for(let i=0;i<14;i++) w.tick(.05);
+    t.castStop(w,boss);
+    for(let i=0;i<10;i++) w.tick(.05);
+    if(Math.abs(w.bossBrains.get(boss).ready[1]-9)>.001) throw Error("Stronger Time Stop cooldown");
     w.damageEnemy(boss,boss.maxHp*2,{src:"bash",final:true});
     w.tick(.05);
     return w.snapshot().mvpsKilled;
@@ -225,7 +239,7 @@ try {
     const p=w.player;
     boss.x=p.x-300; boss.y=p.y;
     const index=brain.skills.findIndex(skill=>skill.name==="Detener el tiempo");
-    if (index<0 || brain.skills[index].cd!==14) throw Error("Missing Time Stop");
+    if (index<0 || brain.skills[index].cd!==10) throw Error("Missing Time Stop");
     t.step=(world,count)=>{
       world.state="playing";
       for(let i=0;i<count;i++)world.tick(1/60);
@@ -233,9 +247,9 @@ try {
       world.state="paused";
     };
     w.pickShieldUntil=0;
-    brain.ready.fill(120);
-    brain.cast(w,index,{pos:()=>p});
+    t.castStop(w,boss);
     t.step(w,72);
+    if(Math.abs(brain.ready[index]-8.8)>.001) throw Error("Normal Time Stop cooldown");
     if (Math.abs(w.clockCast.dial.progress-.5)>.01) throw Error("Clock speed");
   });
   await page.screenshot({path:"test-results/time-stop-warning.png"});
@@ -293,7 +307,7 @@ try {
     t.step(w,40);
     if(!boss.tierFury)throw Error("Missing fury");
     w.pickShieldUntil=0;
-    brain.cast(w,1,{pos:()=>p});
+    t.castStop(w,boss);
     t.step(w,71);
     if(p.sprite.timeStopped)throw Error("Early fury hit");
     t.step(w,1);
@@ -301,6 +315,11 @@ try {
     if(!p.sprite.timeStopped || Math.abs(duration-3)>.001)throw Error("Fury did not use three seconds");
     t.step(w,180);
     if(p.sprite.timeStopped)throw Error("Still petrified");
+    if(Math.abs(brain.ready[1]-1.6)>.001)throw Error("Fury Time Stop cooldown");
+    t.step(w,47);
+    if(w.clockCast)throw Error("Early Time Stop recast");
+    t.step(w,2);
+    if(!w.clockCast)throw Error("Expected Time Stop after five seconds");
     return {normalRemaining:save.timeStop.left, furyDuration:duration};
   });
   assert.deepEqual(errors, []);
