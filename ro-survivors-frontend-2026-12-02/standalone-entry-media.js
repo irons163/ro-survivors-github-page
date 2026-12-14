@@ -1,4 +1,4 @@
-import { assetDeadline } from "./standalone-asset-timeout.js";
+import { fetchAsset } from "./standalone-asset-timeout.js";
 
 // Optional, content-addressed media. Originals still work on older clients,
 // stale deployments and hosts without native gzip decompression.
@@ -14,8 +14,8 @@ export function createEntryMedia(index, base, fetcher) {
   }
   async function load(pack) {
     try {
-      const response = await fetcher(url(pack), {
-        signal: assetDeadline(90000), cache: failed.has(pack) ? "reload" : "default",
+      const response = await fetchAsset(fetcher, url(pack), {
+        cache: failed.has(pack) ? "reload" : "default",
       });
       if (!response.ok) throw Error("Entry media unavailable");
       const bytes = await response.arrayBuffer();

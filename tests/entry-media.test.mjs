@@ -133,3 +133,32 @@ test("only three scene chunks can run at once, and each gets a fresh download de
   assert.equal(signals.size,packs.length);
   assert.ok(values.every(value=>value===null));
 });
+
+test("assets can stream longer than the idle limit, while a stalled download aborts",async t=>{
+  const {fetchAsset}=await import("../ro-survivors-frontend-2026-12-02/standalone-asset-timeout.js");
+  t.mock.timers.enable({apis:["setTimeout"]});
+  let stream,signal;
+  const fetcher=async (url, options)=>{
+    signal=options.signal;
+    return new Response(new ReadableStream({start(output){
+      stream=output;
+      signal.addEventListener("abort",()=>output.error(signal.reason),{once:true});
+    }}));
+  };
+  const response=await fetchAsset(fetcher,"map.bin",{},1000);
+  const reader=response.body.getReader();
+  for(let i=0;i<4;i++){
+    t.mock.timers.tick(750);
+    assert.equal(signal.aborted,false);
+    stream.enqueue(Uint8Array.of(i));
+    assert.deepEqual((await reader.read()).value,Uint8Array.of(i));
+  }
+  stream.close();
+  assert.equal((await reader.read()).done,true);
+  t.mock.timers.tick(2000);
+  assert.equal(signal.aborted,false);
+  const stalled=await fetchAsset(fetcher,"map.bin",{},1000);
+  const rejected=assert.rejects(stalled.arrayBuffer(),{name:"AbortError"});
+  t.mock.timers.tick(1000);
+  await rejected;
+});

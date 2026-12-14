@@ -8,7 +8,7 @@ const source=(await readFile(new URL("../qa-pages/network-only-sw.js",import.met
   .replaceAll("__QA_COLLISION_HASH__", createHash("sha256").update("valid").digest("hex"))
   .replaceAll("__QA_NORMAL_ASSETS__","ro-assets-test").replaceAll("__QA_NORMAL_SHELL__","ro-shell-test");
 const scope="https://qa.test/game/qa/",asset=name=>new Request(`https://qa.test/game/assets/${name}`);
-function worker(fetcher,packs={},signals=AbortSignal){
+function worker(fetcher,packs={},controller=AbortController){
   const handlers={},stores=new Map(),messages=[];let offset=0;
   const caches={
     async open(name){if(!stores.has(name))stores.set(name,new Map());return {
@@ -23,7 +23,7 @@ function worker(fetcher,packs={},signals=AbortSignal){
     {url:scope,postMessage:message=>messages.push(message)},
     {url:"https://qa.test/game/",postMessage:()=>assert.fail("normal page received QA message")},
   ]},addEventListener:(type,handler)=>{handlers[type]=handler;}};
-  vm.runInNewContext(source.replaceAll("__QA_ASSET_PACKS__",JSON.stringify(packs)),{self,caches,fetch:fetcher,URL,Request,Response,AbortSignal:signals,Date:Clock,setTimeout,clearTimeout,Map,Promise,atob,Uint8Array,crypto});
+  vm.runInNewContext(source.replaceAll("__QA_ASSET_PACKS__",JSON.stringify(packs)),{self,caches,fetch:fetcher,URL,Request,Response,AbortSignal,AbortController:controller,Date:Clock,setTimeout,clearTimeout,Map,Promise,atob,Uint8Array,crypto});
   return {stores,caches,messages,advance:ms=>{offset+=ms;},
     request(req){let result;handlers.fetch({request:req,respondWith:promise=>{result=promise;}});return result;},
     activate(){let result;handlers.activate({waitUntil:promise=>{result=promise;}});return result;},
@@ -200,14 +200,11 @@ test("geometry takes the next dispatch slot, with no download timeout spent in t
   const order=[], deadlines=[];
   const w = worker(async (request, opts)=>{
     order.push(new URL(request.url).pathname);
-    assert.equal(opts.signal,deadlines.at(-1));
+    assert.equal(opts.signal.aborted,false);
     return new Response("ok");
-  }, {}, { timeout(ms) {
-    assert.equal(ms,90000);
-    const signal = new AbortController().signal;
-    deadlines.push(signal);
-    return signal;
-  }});
+  }, {}, class extends AbortController {
+    constructor(){super();deadlines.push(this.signal);}
+  });
   await w.request(asset("cards/1.png"));
   const slow = w.request(asset("packs/entry-prontera_plaza-test.bin"));
   await new Promise(resolve=>setImmediate(resolve));
@@ -216,4 +213,29 @@ test("geometry takes the next dispatch slot, with no download timeout spent in t
   await Promise.all([slow, model]);
   assert.equal(deadlines.length,3);
   assert.equal(order[1],"/game/assets/maps/prontera_plaza/models.bin");
+});
+
+test("the worker keeps a slow but progressing map download alive", async t=>{
+  t.mock.timers.enable({apis:["setTimeout"]});
+  let stream,signal;
+  const w=worker(async (_,opts)=>{
+    signal=opts.signal;
+    return new Response(new ReadableStream({start(output) {
+      stream=output;
+      signal.addEventListener("abort",()=>output.error(signal.reason),{once:true});
+    }}));
+  });
+  const ready=w.request(asset("maps/test/models.bin"));
+  const settle=()=>new Promise(resolve=>setImmediate(resolve));
+  await settle();
+  for(let i=0;i<4;i++){
+    t.mock.timers.tick(50000);
+    assert.equal(signal.aborted,false);
+    stream.enqueue(Uint8Array.of(i));
+    await settle();
+  }
+  stream.close();
+  assert.deepEqual(new Uint8Array(await (await ready).arrayBuffer()),Uint8Array.of(0,1,2,3));
+  t.mock.timers.tick(100000);
+  assert.equal(signal.aborted,false);
 });

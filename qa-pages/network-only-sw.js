@@ -31,7 +31,15 @@ function drain() {
   const path = new URL(request.url).pathname;
   const timed = !stream && (path === collisionPath || path.startsWith(root.pathname + "assets/") ||
     path.startsWith(scope.pathname + "asset-pack-") || path.startsWith(scope.pathname + "map-"));
-  const deadline = timed ? AbortSignal.timeout?.(90000) : undefined;
+  const controller = timed ? new AbortController() : null;
+  const deadline = controller?.signal;
+  let idleTimer;
+  function progress() {
+    if (!controller) return;
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => controller.abort(), 90000);
+  }
+  progress();
   const signal = deadline && AbortSignal.any && request.signal
     ? AbortSignal.any([request.signal, deadline]) : deadline;
   fetch(request, signal ? { signal } : undefined).then(async response => {
@@ -43,10 +51,14 @@ function drain() {
         if (client.url.startsWith(scope.href)) client.postMessage({ type: "qa-rate-limited", retryAt: coolingUntil });
       }
     } else if (response.body && !stream) {
-      await response.clone().arrayBuffer(); // Keep a slot until the body arrives.
+      // Keep the queue slot until the complete response is available. A
+      // slow but active transfer must not trigger hundreds of smaller files.
+      const reader = response.clone().body.getReader();
+      progress();
+      while (!(await reader.read()).done) progress();
     }
     return response;
-  }).then(resolve, reject).finally(() => { active--; drain(); });
+  }).then(resolve, reject).finally(() => { clearTimeout(idleTimer); active--; drain(); });
   drain();
 }
 function network(request) {

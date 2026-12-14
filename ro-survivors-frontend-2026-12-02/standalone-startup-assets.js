@@ -1,5 +1,5 @@
 import { createEntryMedia } from "./standalone-entry-media.js";
-import { assetDeadline } from "./standalone-asset-timeout.js";
+import { fetchAsset } from "./standalone-asset-timeout.js";
 
 // Only these HUD / pickup icons are used by the renderer. DOM images retain
 // their original URLs and the browser fetches them as they become visible.
@@ -31,7 +31,7 @@ async function forEachLimited(items, limit, run) {
 
 function reader(fetcher, timeout) {
   return async (url, cache = "default") => {
-    const response = await fetcher(url, { cache, signal: assetDeadline(timeout), priority: "high" });
+    const response = await fetchAsset(fetcher, url, { cache, priority: "high" }, timeout);
     if (!response.ok) throw Error(`Startup asset HTTP ${response.status}`);
     return response;
   };
