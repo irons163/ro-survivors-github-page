@@ -4,6 +4,7 @@ import http from "node:http";
 import {createPvpMatch} from "./pvp-match.mjs";
 import {createPvpQueue} from "./pvp-queue.mjs";
 import {PVP_LIMIT,PVP_TRIP,PVP_TEAM_SIZES,PVP_RULES,PVP_RULES_VERSION,PVP_CAPABILITY,pvpRules,pvpTeamSize,pvpRoomLimit} from "../ro-survivors-frontend-2026-12-02/standalone-pvp-protocol.js";
+import {partyClientAddress} from "./party-address.mjs";
 import {createWorldBoss} from "./world-boss.mjs";
 import {validWorldBossRequest,WORLD_BOSS_STREAM_SECS} from "../ro-survivors-frontend-2026-12-02/standalone-world-boss-protocol.js";
 import { randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
@@ -43,11 +44,12 @@ export const anonymousWorldBossIdentity = ask => ask.kind==="anon" ? `anon:${ask
 export const WORLD_BOSS_STREAM_LIMIT = 5000, WORLD_BOSS_STREAM_PER_IP = 12;
 const streamState = view => view && JSON.stringify({now:view.now,active:view.active,next:view.next,event:view.event&&(({top,feed,...event})=>event)(view.event)});
 
-export function createPartyServer({worldBoss=null,worldBossIdentity=anonymousWorldBossIdentity,origins=[],allowLocal=true,maxRooms=32,reconnectMs=30000,runReconnectMs=180000,roomLifetimeMs=6*60*60*1000,now=Date.now,rateNow=now,log=()=>{}}={}) {
+export function createPartyServer({worldBoss=null,worldBossIdentity=anonymousWorldBossIdentity,trustedProxies=[],origins=[],allowLocal=true,maxRooms=32,reconnectMs=30000,runReconnectMs=180000,roomLifetimeMs=6*60*60*1000,now=Date.now,rateNow=now,log=()=>{}}={}) {
   if(!Number.isInteger(maxRooms)||maxRooms<1||maxRooms>1024)throw new RangeError("MAX_ROOMS must be an integer between 1 and 1024");
   if(!allowLocal&&!origins.length)throw new Error("ALLOWED_ORIGINS is required in production");
   const rooms = new Map(), limits = new Map(), redirects = new Map(), cancelledQuick = new Map(), listed = partyOriginMatcher(origins);
   const townStreams = new Map();
+  const clientAddress = partyClientAddress(trustedProxies,log);
   const allowedOrigin = origin => listed(origin) || allowLocal && /^http:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?$/.test(origin ?? "");
   const opaque = () => randomBytes(24).toString("base64url");
   // A battle holds a dropped member's slot longer: coming back from a reload
@@ -123,7 +125,7 @@ export function createPartyServer({worldBoss=null,worldBossIdentity=anonymousWor
     const time=rateNow(), old=limits.get(key);
     const entry=old && time-old.at<windowMs ? old : {at:time,count:0};
     entry.count+=amount;limits.set(key,entry);
-    return entry.count>maximum;
+    return entry.count>maximum ? entry.at+windowMs-time : 0;
   }
   function credentials(room, member) { return {v:room.version,code:room.code,mid:member.mid,token:member.token,room:view(room)}; }
   function add(room, profile) {
@@ -223,7 +225,7 @@ export function createPartyServer({worldBoss=null,worldBossIdentity=anonymousWor
     // and may carry a report of hunt points (server/world-boss.mjs).
     if(path==="/world-boss/stream"){
       if(!worldBoss||request.method!=="GET"){json(404,{error:"missing"});return;}
-      const ip=request.socket.remoteAddress;
+      const ip=clientAddress(request);
       if(wbStreams.size>=WORLD_BOSS_STREAM_LIMIT||[...wbStreams].filter(stream=>stream.ip===ip).length>=WORLD_BOSS_STREAM_PER_IP){json(503,{error:"capacity"});return;}
       // Spread reconnects after a restart over 3–8 s.
       response.writeHead(200,{"Content-Type":"text/event-stream","Connection":"keep-alive","X-Accel-Buffering":"no"});
@@ -239,7 +241,12 @@ export function createPartyServer({worldBoss=null,worldBossIdentity=anonymousWor
         if(!worldBoss)fail("missing");
         if(request.method==="GET"){json(200,worldBoss.view());return;}
         if(request.method!=="POST")fail("missing");
-        if(limited(`wb:${request.socket.remoteAddress}`,1,600,60000))fail("rate");
+        const wait=limited(`wb:${clientAddress(request)}`,1,600,60000);
+        if(wait){
+          response.setHeader("Retry-After",Math.ceil(wait/1000));
+          response.setHeader("Access-Control-Expose-Headers","Retry-After");
+          fail("rate");
+        }
         const ask=validWorldBossRequest(await body(request));if(!ask)fail("bad_request");
         const key=await worldBossIdentity(ask,request);if(!key)fail("unauthorized");
         const result=ask.run?worldBoss.report({...ask,key}):null;
@@ -249,7 +256,7 @@ export function createPartyServer({worldBoss=null,worldBossIdentity=anonymousWor
     }
     try{
       if(request.method!=="POST")fail("missing");
-      if(limited(`http:${request.socket.remoteAddress}`,1,60,60000))fail("rate");
+      if(limited(`http:${clientAddress(request)}`,1,60,60000))fail("rate");
       const value=await body(request),profile=validatePartyProfile(value.profile);
       const version=value.v??1;
       if(![1,PARTY_VERSION].includes(version))fail("upgrade_required");
@@ -528,7 +535,8 @@ if(process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url))
     minutes:env.WORLD_BOSS_MINUTES?Number(env.WORLD_BOSS_MINUTES):undefined,
     firstPool:env.WORLD_BOSS_FIRST_POOL?Number(env.WORLD_BOSS_FIRST_POOL):undefined,
     file:env.WORLD_BOSS_FILE||null,log:message=>console.log(message)});
-  const app=createPartyServer({worldBoss,origins:(process.env.ALLOWED_ORIGINS??"").split(",").map(origin=>origin.trim()).filter(Boolean),allowLocal:process.env.NODE_ENV!=="production",maxRooms:Number(process.env.MAX_ROOMS??32),log:message=>console.log(message)});
+  const trustedProxies=(env.PARTY_TRUSTED_PROXIES??"").split(",").map(ip=>ip.trim()).filter(Boolean);
+  const app=createPartyServer({worldBoss,trustedProxies,origins:(process.env.ALLOWED_ORIGINS??"").split(",").map(origin=>origin.trim()).filter(Boolean),allowLocal:process.env.NODE_ENV!=="production",maxRooms:Number(process.env.MAX_ROOMS??32),log:message=>console.log(message)});
   const address=await app.listen(Number(process.env.PORT??8787),process.env.HOST??"127.0.0.1");console.log(`Party room service listening at ${address}`);
   for(const signal of ["SIGTERM","SIGINT"])process.once(signal,()=>app.close().then(()=>process.exit(0)));
 }

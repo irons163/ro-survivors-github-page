@@ -138,15 +138,17 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
     if (!event || at < event.startsAt || (eventId && event.id !== eventId))
       return { accepted: 0, pooled: 0, reason: "closed" };
     key = resolve(key);
-    if (event.result) {
-      // Only a retry of the exact winning report can recover its receipt.
-      // This private tuple never appears in a public state, notice or feed.
-      const hit = event.winningReport;
-      if (hit && resolve(hit.key) === key && hit.run === runId && hit.seq === seq)
-        return { accepted: 0, pooled: 0, reason: "duplicate", lastHitReward: event.lastHit.reward };
-      return { accepted: 0, pooled: 0, reason: "closed" };
-    }
     let player = event.players.get(key);
+    let run = player?.runs.get(runId);
+    // The browser has at most one outstanding batch. A replay must recover
+    // its receipt (including a partial acceptance) without spending twice.
+    const hit = event.winningReport;
+    const won = hit && resolve(hit.key) === key && hit.run === runId && hit.seq === seq;
+    if (won || (run?.seq === seq && run.lastAccepted != null && (event.result || player.active === runId))) {
+      return { accepted: 0, pooled: 0, reason: "duplicate", previousAccepted: run?.lastAccepted,
+        ...won ? { lastHitReward: event.lastHit.reward } : {} };
+    }
+    if (event.result) return { accepted: 0, pooled: 0, reason: "closed" };
     if (!player) {
       if (event.players.size >= 100000) return { accepted: 0, pooled: 0, reason: "full" };
       player = { key, ids: [key], name, job, points: 0, pooled: 0, firstAt: at,
@@ -156,20 +158,20 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
       say("join", at, player);
     }
     player.name = name; player.job = job;
-    let run = player.runs.get(runId);
     if (!run) {
       if (player.runs.size >= 500) return { accepted: 0, pooled: 0, reason: "runs" };
       run = { seq: 0, points: 0 };
       player.runs.set(runId, run);
       player.active = runId;
     }
+    if (player.active !== runId) return { accepted: 0, pooled: 0, reason: "replaced" };
     if (seq <= run.seq) return { accepted: 0, pooled: 0, reason: "duplicate" };
     run.seq = seq;
     dirty = true;
-    if (player.active !== runId) return { accepted: 0, pooled: 0, reason: "replaced" };
     player.tokens = Math.min(WORLD_BOSS_RESERVE, player.tokens + (at - player.refilledAt) / 1000 * WORLD_BOSS_MAX_POINTS_PER_SEC);
     player.refilledAt = at;
     const accepted = Math.max(0, Math.min(points, player.tokens));
+    run.lastAccepted = accepted;
     // Every accepted point deals one damage. Only overkill counts toward rank alone.
     const pooled = Math.min(accepted, event.left);
     const phase = worldBossPhase(worldBossShare(event.left, event.max));

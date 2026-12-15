@@ -72,6 +72,36 @@ try {
   await page.waitForFunction(() => window.__wbTest && !document.querySelector("#sp-play").disabled, undefined, { timeout: 120000 });
   await page.evaluate(() => { window.__wbTest.app.ticker.stop(); window.__wbTest.hideSplash(); });
 
+  const sync = await page.evaluate(async () => {
+    const { createWorldBossRun, mountWorldBossHud } = await import("/standalone-world-boss.js");
+    const view = { active:true, now:Date.now(), event:{id:"hunt", endsAt:Date.now()+60000, share:1}, me:{points:0} };
+    const replies = [
+      () => { throw new TypeError("network"); },
+      () => { throw new DOMException("timeout","TimeoutError"); },
+      () => new Response(null,{status:503}),
+      () => new Response(null,{status:429,headers:{"Retry-After":"10"}}),
+      () => Response.json({...view, report:{accepted:70,reason:"capped"}}),
+      () => Response.json({...view, report:{accepted:30,reason:"ok"}})
+    ];
+    const run = createWorldBossRun({endpoint:"local",pid:"test-world-boss-id",name:"甲",view,fetchImpl:async()=>replies.shift()()});
+    const hud = mountWorldBossHud(run, (es,en,zh)=>zh);
+    try {
+      run.add(100);
+      const messages = [];
+      for (let i=0; i<6; i++) {
+        if (i===4) run.retryAt=0;
+        await run.flush();
+        messages.push(document.querySelector("#wb-hud .wb-off")?.textContent ?? "");
+      }
+      return messages;
+    } finally { hud.remove(); }
+  });
+  assert.match(sync[0], /連線中斷/);
+  assert.match(sync[1], /請求逾時/);
+  assert.match(sync[2], /世界王服務暫時無法使用/);
+  assert.match(sync[3], /伺服器限流.*0:10.*重試/);
+  assert.deepEqual(sync.slice(4), ["討伐點待補送 30", ""]);
+
   // The single-player fountain plaza opens the Special Dungeon without a party
   // getter. No mode choice, local practice launch, or service request.
   const fountain = await page.evaluate(async () => {

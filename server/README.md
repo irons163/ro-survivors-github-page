@@ -52,6 +52,8 @@ python3 serve_local.py --port 0 --party-server http://127.0.0.1:8787
 - `WORLD_BOSS_FILE`：狀態快照，每 10 秒與關閉時寫入；Compose 使用 `world-boss` volume。
 - 關閉世界王（`WORLD_BOSS=off`）時，路由回傳 404，螞蟻地獄暫停開放。組隊出發時服務會再檢查活動是否開放，已結束則回傳 `world_boss_closed`，隊伍留在大廳。
 
+`POST /world-boss` 的查詢和回報合計每個 IP 每分鐘 600 次。超額時伺服器回 HTTP 429，透過 `Retry-After` 告知還需等待幾秒。收到 HTTP 200 但 `report.reason` 為 `capped` 時，前端保留未計入的差額，下一批使用新序號。回應遺失時沿用原序號重試。伺服器保留每場最近一批的收據，重試回應的 `accepted` 為 0，`previousAccepted` 才是之前已入帳的點數。更新時請先部署後端，舊版後端缺少收據，前端無法確認該批差額。
+
 下一場的全服血量依上一場結果調整（時限一半內擊敗 ×1.25；沒打完依剩餘比例下修，最多 ×0.8，沒人參加不下修；下限 50,000）。舊版存檔的血量在載入時乘 50 一次。本機試玩可用 `WORLD_BOSS_TIMES=always WORLD_BOSS_MINUTES=60 npm run party:server` 讓每場接續開放，再用 `python3 serve_local.py --port 0 --party-server http://127.0.0.1:8787` 開遊戲。
 
 ## 測試
@@ -72,6 +74,16 @@ docker compose --env-file server/.env -f server/compose.yml up -d --build
 ```
 
 在 `server/.env` 中設定實際遊戲來源的 `ALLOWED_ORIGINS`；來源只有協定、主機與連接埠，沒有路徑。`MAX_ROOMS` 是房間數硬上限，預設 32 不是吞吐保證，上線前仍需在實際 Oracle 機器壓測。
+
+### Caddy 與玩家 IP
+
+世界王回報、世界王公告串流和組隊 HTTP 請求共用同一套 IP 判定。只有直接連線來源列在 `PARTY_TRUSTED_PROXIES` 時，服務才讀取 `X-Forwarded-For` 最右側的 IP。標頭缺漏或末項無效時使用直接連線的 IP。這套設定假設玩家直接連到一層 [Caddy 反向代理](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy#defaults)，沿用 Caddy 預設轉送行為。
+
+- 使用本專案的 Compose 和主機上的 Caddy 時，保留連接埠的 `127.0.0.1` 綁定。Compose 預設信任 `127.0.0.1,::1,docker-gateway`。容器啟動時會從 Linux 路由表找出該容器的預設 IPv4 閘道，不信任整段內網。若啟動日誌顯示找不到閘道，請將環境變數設成後端實際看到的代理 IP。
+- 直接啟動 Node 預設不信任轉送標頭。若 Caddy 在同一台主機直接連 Node，可設定 `PARTY_TRUSTED_PROXIES=127.0.0.1,::1`。若玩家直連服務，請留空。其他部署方式請列出代理的確切 IP，以逗號分隔。
+- 同一對外 IP 下的玩家仍共用 HTTP 與串流限制。討伐點額度另按玩家身分計算。
+
+### 更新服務
 
 更新 `standalone-party-protocol.js` 等共用協定檔後，戰鬥服務也要重建容器，否則舊服務仍以舊規則驗證封包（例如拒絕新開放的地圖或難度）。
 

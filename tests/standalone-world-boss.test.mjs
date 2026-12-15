@@ -10,7 +10,7 @@ import {
   worldBossPhase, worldBossPoints, nextWorldBossPool, validWorldBossRequest,
 } from "../ro-survivors-frontend-2026-12-02/standalone-world-boss-protocol.js";
 import {
-  createWorldBossRun, worldBossPlayerId, worldBossPanelHtml, armWorldBossRun, disarmWorldBossRun, claimWorldBossRun,
+  askWorldBoss, createWorldBossRun, worldBossPlayerId, worldBossPanelHtml, armWorldBossRun, disarmWorldBossRun, claimWorldBossRun,
   worldBossFeedReader, worldBossFeedText, worldBossResultHtml, mayaRankReward, mayaPrizesHtml,
 } from "../ro-survivors-frontend-2026-12-02/standalone-world-boss.js";
 
@@ -711,6 +711,8 @@ test("only the winning batch can recover the same reward after a lost response a
     assert.equal(draws, 1);
     assert.equal(run.eventId,eventId);
     assert.equal(run.lastHitReward,2235);
+    assert.equal(run.sent,500);
+    assert.equal(run.outstanding,0);
     assert.match(worldBossResultHtml(run, (es,en,zh)=>zh), /最後一擊獎勵.*王冠/);
   } finally { rmSync(folder, { recursive:true, force:true }); }
 });
@@ -743,4 +745,177 @@ test("settlement drains a failed in-flight batch before sending any remaining da
   assert.equal(run.finished,true);
   await run.settle();
   assert.deepEqual(sent,[1,1,2]);
+});
+
+test("24 hunters behind Caddy can each report every two seconds, with 600 POSTs per IP per minute", async t => {
+  let at = NOON;
+  const now = () => at, boss = createWorldBoss({ now });
+  const app = createPartyServer({ worldBoss: boss, now, trustedProxies: ["127.0.0.1"] });
+  const base = await app.listen();
+  t.after(() => app.close());
+  const post = async (i, seq) => {
+    const headers = { "x-forwarded-for": "192.0.2." + i, origin: "http://127.0.0.1:8765", "content-type": "application/json" };
+    const body = JSON.stringify(ask("player-number-000" + i, "run-0001", seq, 1));
+    const response = await fetch(base + "/world-boss", { method: "POST", headers, body });
+    await response.text();
+    return response;
+  };
+  for (let seq = 1; seq <= 30; seq++) {
+    at = NOON + (seq - 1) * 2000;
+    const replies = await Promise.all(Array.from({length:24}, (_, i) => post(i + 1, seq)));
+    assert.ok(replies.every(response => response.status === 200));
+  }
+  assert.equal(boss.view().event.left, 90000 - 720);
+  for (let i = 31; i <= 600; i++) assert.equal((await post(1, i)).status, 200);
+  const blocked = await post(1, 601);
+  assert.equal(blocked.status, 429);
+  assert.equal(blocked.headers.get("retry-after"), "2");
+  assert.equal(blocked.headers.get("access-control-expose-headers"), "Retry-After");
+  assert.equal((await post(2, 31)).status, 200);
+  at += 2000;
+  assert.equal((await post(1, 601)).status, 200);
+});
+
+test("HTTP throttling backs off without dropping the batch or later points", async t => {
+  t.mock.timers.enable({ apis: ["Date"], now: NOON });
+  const boss = createWorldBoss({ now: () => Date.now() }), sent = [];
+  const run = createWorldBossRun({ endpoint: "local", pid: PID, name: "甲", view: boss.view(KEY),
+    fetchImpl: async (_, {body}) => {
+      const request = validWorldBossRequest(JSON.parse(body));
+      sent.push([request.seq, request.points, request.burrows]);
+      if (sent.length === 1) return new Response(null, {status:429,headers:{"Retry-After":"12"}});
+      const report = boss.report({...request,key:KEY});
+      return Response.json({...boss.view(KEY),report});
+    }});
+  run.add(300); run.burrow();
+  await run.flush();
+  assert.equal(run.error, "rate");
+  assert.equal(run.retryAt, NOON + 12000);
+  run.add(1600);
+  for (let i = 0; i < 5; i++) { t.mock.timers.tick(2000); await run.flush(); }
+  assert.equal(sent.length, 1);
+  assert.equal(run.outstanding, 1900);
+  t.mock.timers.tick(2000);
+  await run.flush();
+  assert.equal(run.error, null);
+  for (let i = 0; i < 4; i++) { t.mock.timers.tick(2000); await run.flush(); }
+  assert.deepEqual(sent, [[1,300,1], [1,300,1], [2,1000,0], [3,660,0], [4,420,0], [5,180,0]]);
+  assert.equal(run.sent, 1900);
+  assert.equal(run.outstanding, 0);
+  assert.equal(boss.view(KEY).me.points, 1900);
+  assert.equal(boss.view().event.feed.filter(entry => entry.type === "burrow").length, 1);
+});
+
+test("a lost partial receipt survives restart and only the unpaid remainder gets a new sequence", async () => {
+  const folder = mkdtempSync(join(tmpdir(), "wb-receipt-"));
+  try {
+    let at = NOON;
+    const options = { file:join(folder,"state.json"),now:()=>at };
+    let boss = createWorldBoss(options);
+    const sent = [];
+    const run = createWorldBossRun({ endpoint:"local",pid:PID,name:"甲",view:boss.view(KEY),
+      fetchImpl:async (_, {body})=>{
+        const request = validWorldBossRequest(JSON.parse(body));
+        sent.push([request.seq,request.points]);
+        const report = boss.report({...request,key:KEY});
+        if (sent.length === 2) {
+          assert.equal(report.accepted,200);
+          boss.save(); boss = createWorldBoss(options);
+          throw Error("lost response");
+        }
+        return Response.json({...boss.view(KEY),report});
+      }});
+    run.add(800); await run.flush();
+    run.add(500); await run.flush();
+    assert.equal(run.error, "network");
+    run.add(40);
+    at += 4000;
+    await run.flush();
+    assert.equal(run.sent, 1000);
+    assert.equal(run.outstanding, 340);
+    assert.equal(run.deferred, 300);
+    await run.flush();
+    assert.deepEqual(sent, [[1,800],[2,500],[2,500],[3,340]]);
+    assert.equal(run.sent, run.earned);
+    assert.equal(run.sent, 1340);
+    assert.equal(boss.view().event.left, 90000 - 1340);
+    assert.doesNotMatch(JSON.stringify(boss.view()), /lastAccepted|previousAccepted/);
+  } finally { rmSync(folder, {recursive:true,force:true}); }
+});
+
+test("a failed response distinguishes service, network, timeout and rate errors", async () => {
+  const ask = impl => askWorldBoss("local", {}, impl);
+  assert.equal((await ask(async () => new Response(null,{status:503}))).error, "server");
+  assert.equal((await ask(async () => {throw new TypeError("offline");})).error, "network");
+  assert.equal((await ask(async () => {throw new DOMException("timeout","TimeoutError");})).error, "timeout");
+  assert.equal((await ask(async () => new Response(null,{status:400}))).error, "rejected");
+  assert.deepEqual(await ask(async () => new Response(null,{status:429})), {error:"rate",retryAfter:2});
+});
+
+test("settlement gives a short throttle and a capped final batch time to clear", async t => {
+  t.mock.timers.enable({apis:["Date","setTimeout"], now:NOON});
+  const boss = createWorldBoss({now:()=>Date.now()});
+  const sent = [];
+  const run = createWorldBossRun({endpoint:"local",pid:PID,name:"甲",view:boss.view(KEY),
+    fetchImpl:async (_, {body})=>{
+      const request = validWorldBossRequest(JSON.parse(body));
+      sent.push([request.seq,request.points]);
+      if (sent.length === 1) return new Response(null, {status:429,headers:{"Retry-After":"1"}});
+      return Response.json({report:boss.report({...request,key:KEY}),...boss.view(KEY)});
+    }});
+  run.add(1240);
+  const settling = run.settle();
+  const step = async ms => { t.mock.timers.tick(ms); await new Promise(resolve=>setImmediate(resolve)); };
+  await step(0);
+  assert.equal(run.error,"rate");
+  await step(1000);
+  assert.equal(run.sent,1000);
+  await step(2000);
+  await settling;
+  assert.equal(run.sent,1240);
+  assert.deepEqual(sent, [[1,1000],[1,1000],[2,240]]);
+  assert.equal(run.outstanding,0);
+  assert.equal(run.failures,0);
+});
+
+test("a long throttle at settlement reports the unconfirmed points without retrying beyond the deadline", async () => {
+  const boss = createWorldBoss({now:()=>NOON});
+  let calls = 0;
+  const run = createWorldBossRun({ endpoint:"local",pid:PID,name:"甲",view:boss.view(KEY),
+    fetchImpl:async () => { calls++; return new Response(null,{status:429,headers:{"Retry-After":"25"}}); }});
+  run.add(100);
+  await run.flush();
+  await run.settle();
+  await run.flush();
+  assert.equal(calls,1);
+  assert.equal(run.outstanding,100);
+  const html = worldBossResultHtml(run, (es,en,zh) => zh);
+  assert.match(html,/伺服器限流.*未能確認/);
+  assert.doesNotMatch(html,/連線中斷|正在重試/);
+});
+
+test("a zero-credit receipt can be retried, but a replaced run never resends its backlog", async () => {
+  let at = NOON;
+  const boss = createWorldBoss({now:()=>at}), submitted = [];
+  const run = createWorldBossRun({endpoint:"local",pid:PID,name:"甲",view:boss.view(KEY),
+    fetchImpl:async (_, {body})=>{
+      const request = validWorldBossRequest(JSON.parse(body));
+      const report = request.run && boss.report({...request,key:KEY});
+      if (request.run) submitted.push([request.seq,request.points,report.reason]);
+      return Response.json({...boss.view(KEY), report});
+    }});
+  run.add(1000); await run.flush();
+  run.add(500); await run.flush();
+  assert.equal(run.outstanding, 500);
+  at += 2000;
+  await run.flush();
+  assert.equal(run.outstanding,260);
+  boss.report(report(PID,"other-tab",1,1));
+  at += 3000;
+  await run.flush();
+  assert.equal(run.replaced,true);
+  run.add(250); await run.flush();
+  await run.settle();
+  assert.deepEqual(submitted, [[1,1000,"ok"],[2,500,"capped"],[3,500,"capped"],[4,260,"replaced"]]);
+  assert.equal(boss.view(KEY).me.points,1240);
 });
