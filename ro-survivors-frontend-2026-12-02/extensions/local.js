@@ -1,3 +1,8 @@
-// Import trusted, same-site ES modules here and list them in the array.
-// See docs/extensions.md. No optional mods are enabled in the stock game.
-export const localExtensions = [];
+// Register reviewed, same-site MODs here. See docs/extensions.md.
+import { p2p } from "./p2p/index.js";
+
+const mods = [p2p];
+const query = new URLSearchParams(globalThis.location?.search);
+const disabled = new Set(query.getAll("nomod"));
+if (query.has("nop2p")) disabled.add("p2p");
+export const localExtensions = mods.filter(mod => !disabled.has(mod.id));

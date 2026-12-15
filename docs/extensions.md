@@ -4,17 +4,20 @@
 
 ## 試跑範例
 
-1. 在遊戲目錄的 `extensions/local.js` 匯入範例並加入清單。
+1. 在遊戲目錄的 [extensions/local.js](../ro-survivors-frontend-2026-12-02/extensions/local.js) 加入範例的匯入，並更新 `mods` 陣列。保留後面的停用設定與 `localExtensions` 匯出。
 2. 用本機伺服器開啟遊戲，建議使用獨立的瀏覽器設定檔測試。若舊頁面已由 Service Worker 接管，可關閉舊分頁後重新進入，或使用新的本機連接埠。
 3. 以單人模式進入普隆德拉原野。第一波怪物池會多出「觀察用果凍」，沿用現有圖集與掉落。左下角顯示擊倒數，離場後自動清除。
-4. 還原空清單即可停用範例。測試中途存檔時，續玩前應保留相同的模組及素材，遊戲不會把模組原始碼寫入角色存檔。
+4. 移除範例的匯入與清單項目即可停用範例。測試中途存檔時，續玩前應保留相同的模組及素材，遊戲不會把模組原始碼寫入角色存檔。
 
 ```js
+import { p2p } from "./p2p/index.js";
 import { fieldStudy } from "./examples/field-study.js";
-export const localExtensions = [fieldStudy];
+const mods = [p2p, fieldStudy];
 ```
 
-完整實作見 [field-study.js](../ro-survivors-frontend-2026-12-02/extensions/examples/field-study.js)。預設清單為空。建立新模組時可複製這個檔案，使用自己的 ID，按需要保留資料或掛鉤。只需要介面的插件可以只提供 `id`、`apiVersion` 與 `hooks`。
+完整實作見 [field-study.js](../ro-survivors-frontend-2026-12-02/extensions/examples/field-study.js)。預設只註冊 `p2p`。網址參數 `?nomod=p2p&nomod=field-study` 可暫時略過指定 ID 的註冊，`?nop2p=1` 也可單獨停用私人廣場。靜態匯入仍會執行，因此模組頂層應避免副作用。若要完全移除程式碼，請同時刪除匯入及清單項目，再移除模組目錄。
+
+建議每個 MOD 使用自己的 `extensions/<id>/` 目錄，入口只需匯出含有 `id`、`apiVersion` 與 `hooks` 的物件。重型功能可等玩家操作後再以相對路徑動態匯入。離線清單會自動包含目錄中的 JS、CSS、JSON。請避免從查詢參數讀取模組路徑或執行遠端程式碼。
 
 ## API 第 1 版
 
@@ -33,12 +36,25 @@ export const localExtensions = [fieldStudy];
 | 掛鉤 | 可讀資料與時機 |
 | --- | --- |
 | `ready` | 首頁就緒後收到 `language`，頁面結束時清理。 |
-| `town` | 地圖就緒後收到 `map`、`language`。噴泉廣場為 `prontera_plaza`，南門為 `prt_fild08`。 |
+| `town` | 地圖就緒後收到 `map`、`language`。噴泉廣場為 `prontera_plaza`，南門為 `prt_fild08`。一般角色在噴泉廣場另有選用的 `usePlaza`。 |
 | `battle` | 戰鬥建立後收到 `stage`、`job`、`party`、`resumed`、`language` 與 `stats()`。一般戰鬥讀檔與無盡之塔續玩都會將 `resumed` 設為真。呼叫 `stats()` 取得當下的 `time`、`kills`、`level` 快照。 |
 
 掛鉤參數與戰鬥快照皆為唯讀。離開場景時依註冊的反向順序執行清理函式，適合移除 DOM、監聽器及計時器。若掛鉤要啟動非同步工作，請同步回傳可取消該工作的清理函式。掛鉤拋出的例外與被拒絕的 Promise 會寫到主控台，其他掛鉤繼續運作。模組載入與註冊階段則會直接回報缺少依賴、循環、版本與名稱衝突等錯誤，發布前需排除。
 
 [內建清單](../ro-survivors-frontend-2026-12-02/extensions/builtins.js) 管理金字塔、獸人村、迷宮森林、吉芬地下密穴及螞蟻地獄的擴充資料。吉芬的掉落依賴迷宮森林，提供跨模組範例。引擎的兩個既有建置檔仍負責串接遊戲狀態與繪圖，不需要為上述擴充點修改它們。
+
+## 私人廣場連線
+
+[P2P MOD 入口](../ro-survivors-frontend-2026-12-02/extensions/p2p/index.js) 在 `ready` 加入首頁按鈕，按下後才載入介面和通訊程式。它使用現有的組隊驗證規則、玩家選單、遠征隊長及戰鬥引擎。操作步驟見 [P2P 私人廣場](../README.md#p2p-私人廣場)。
+
+- `town` 掛鉤可在遊戲建立廣場連線前，同步呼叫一次 `usePlaza(Network)`。只在已有私人連線時註冊。每次進場只允許一個連線模組，依註冊順序生效。南門不提供此介面。
+- 遊戲建立 `new Network(presence, on, lobbyId)`。透過 `presence()` 取得名稱、外觀、座標和朝向。連線物件提供 `online`、`send(action)`、`close()`。在建構完成後再通知 `on.welcome` 等事件。離場會呼叫 `close()`，房間本身可保留到玩家結束房間或關閉分頁。
+- `usePlaza` 回傳 `blocked(trip)` 及 `start(client, room)`。先檢查地圖、難度、進度及單人存檔，再由隊員確認行程。戰鬥只接受合作遠征，透過 `client.createRunLink` 傳送同步資料。結束時返回噴泉廣場，不寫入南門的重連資料。
+- [client.js](../ro-survivors-frontend-2026-12-02/extensions/p2p/client.js) 只轉送允許的動作及欄位。[room.js](../ro-survivors-frontend-2026-12-02/extensions/p2p/room.js) 由房主分配連線身分，處理組隊、出發確認與戰鬥轉送。連線中斷即釋放席位。玩家仍須信任房主，尤其是戰鬥狀態與掉落判定。
+- [signal.js](../ro-survivors-frontend-2026-12-02/extensions/p2p/signal.js) 只接受 `RO3-` 連線碼，使用有限長度的 WebRTC 欄位重建資料通道。校驗碼協助發現複製錯誤，請透過已確認對方身分的私訊交換。直連需雙方同意，使用 Google STUN。中繼模式只接受 TURN 候選位址，帳密不寫入網站檔案、邀請碼或本機儲存。
+- [transport.js](../ro-survivors-frontend-2026-12-02/extensions/p2p/transport.js) 限制訊息長度、頻率與佇列大小。[panel.js](../ro-survivors-frontend-2026-12-02/extensions/p2p/panel.js) 追蹤建立中和已連線的通道。取消、逾時、離開及結束房間時會關閉相對應的通道與連線。
+
+執行 `npm run test:p2p` 驗證訊息過濾、邀請碼、席位、出發授權、通道清理與雙瀏覽器流程。瀏覽器測試使用本機 ICE，阻擋外部請求。實際跨網路的 NAT 環境與 TURN 服務須另行驗證。執行 `npm run test:party` 可檢查原有南門組隊。
 
 ## 載入錯誤與重試
 
