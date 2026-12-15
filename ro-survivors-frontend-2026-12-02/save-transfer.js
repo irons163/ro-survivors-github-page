@@ -2,6 +2,8 @@ import {maxFileBytes} from "./save-code.js";
 import {showCopyCode, showPasteCode} from "./save-code-ui.js";
 import {saveHistory} from "./save-history.js";
 
+import {installCloudSave} from "./cloud-save.js";
+
 const format = "ro-survivors-save";
 const version = 1;
 const charactersKey = "ro-survivors.characters.v1";
@@ -170,6 +172,45 @@ export function installSaveTransfer({translate, dialog, describeCharacter, descr
     "無法讀寫存檔紀錄，請檢查瀏覽器的儲存權限及剩餘空間。", "Histórico indisponível. Verifique o armazenamento.", "履歴にアクセスできません。空き容量と権限を確認してください。");
   let backupUrl, writing = false;
 
+  const canManage = () => isSelecting() || document.body.classList.contains("sp-on")
+    && !document.getElementById("splash").classList.contains("menu");
+
+  function summarize(save) {
+    const characters = save.data[charactersKey];
+    const runs = characters.filter(character => save.data[runPrefix + character.id]).length;
+    const summary = document.createDocumentFragment();
+    const count = document.createElement("p");
+    const counts = [
+      [translate("Personajes", "Characters", "角色", "Personagens", "キャラクター"), characters.length],
+      [translate("Partidas en curso", "Suspended runs", "未完成的關卡", "Partidas em andamento", "中断中のプレイ"), runs],
+    ];
+    count.textContent = counts.map(([label, total]) => `${label} ${total}`).join(" · ");
+    summary.appendChild(count);
+    if (characters.length) {
+      const list = document.createElement("ul");
+      const sorted = [...characters].sort((left, right) => left.slot - right.slot);
+      for (const character of sorted) {
+        const row = document.createElement("li");
+        row.textContent = `${character.name} · ${describeCharacter(character)} · Lv ${character.level ?? 1}`;
+        list.appendChild(row);
+      }
+      summary.appendChild(list);
+    }
+    return summary;
+  }
+
+  function applySave(save, previous, record, isCurrent, offerBackup) {
+    const current = readProgress(localStorage);
+    if (!isCurrent() || current.size !== previous.size || [...previous].some(([key, value]) => current.get(key) !== value)) {
+      throw new Error("Progress or active screen changed while saving");
+    }
+    if (backupUrl) URL.revokeObjectURL(backupUrl);
+    const file = backupFile(record);
+    backupUrl = file.url;
+    offerBackup(file.link);
+    replaceProgress(localStorage, previous, save.data);
+  }
+
   function openPanel(title) {
     dialog(title, "", [{label: translate("Cerrar", "Close", "關閉", "Fechar", "閉じる")}]);
     const panel = document.createElement("div");
@@ -319,15 +360,7 @@ export function installSaveTransfer({translate, dialog, describeCharacter, descr
       document.getElementById("npc-text").textContent = translate("Guardando copia…", "Backing up…", "正在備份目前進度…", "Fazendo backup…", "バックアップ中…");
       await saveHistory(record);
       committed = true;
-      const current = readProgress(localStorage);
-      if (!isSelecting() || current.size !== previous.size || [...previous].some(([key, value]) => current.get(key) !== value)) {
-        throw new Error("Progress changed while saving");
-      }
-      if (backupUrl) URL.revokeObjectURL(backupUrl);
-      const file = backupFile(record);
-      backupUrl = file.url;
-      backup = file.link;
-      replaceProgress(localStorage, previous, save.data);
+      applySave(save, previous, record, isSelecting, link => { backup = link; });
     } catch (error) {
       console.error("Save transfer", error);
       const reason = committed ? translate("No se pudo cambiar la partida.", "Could not replace the save. Check your history.",
@@ -472,6 +505,29 @@ export function installSaveTransfer({translate, dialog, describeCharacter, descr
   updateLabels();
   window.addEventListener("ro-lang", updateLabels);
   actions.classList.remove("hidden");
+  void installCloudSave({
+    translate,
+    canManage,
+    readLocal: () => readProgress(localStorage),
+    snapshot: entries => {
+      const save = makeSave(entries);
+      return save.data[charactersKey].length || [...entries.keys()].some(key => key !== charactersKey) ? save : null;
+    },
+    validate: save => checkedSave(JSON.stringify(save)),
+    summarize,
+    restore: async (save, previous, isCurrent, offerBackup) => {
+      if (writing) throw new Error("A save transfer is already running");
+      writing = true;
+      try {
+        const record = snapshot(previous, "restore");
+        await saveHistory(record);
+        applySave(save, previous, record, isCurrent, offerBackup);
+        refresh();
+      } finally {
+        writing = false;
+      }
+    },
+  });
   const codeActions = document.getElementById("save-code-actions");
   codeActions.classList.remove("hidden");
   // The character selector also binds Enter to start the game.
