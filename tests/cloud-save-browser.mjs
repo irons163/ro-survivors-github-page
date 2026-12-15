@@ -16,6 +16,7 @@ const charactersKey = "ro-survivors.characters.v1";
 const errors = [];
 let browser;
 let row;
+let raceOnWrite = false;
 
 function character(id, name) {
   return {id, name, job: "swordsman", slot: 0, level: 12, jobLevel: 6, record: {},
@@ -23,7 +24,6 @@ function character(id, name) {
 }
 
 const oldCharacter = character("old-device", "OriginalHero");
-const newCharacter = character("new-device", "LocalHero");
 
 async function startDevice(base, viewport, seed, enabled = true) {
   const context = await browser.newContext({viewport, locale: "zh-TW", reducedMotion: "reduce", serviceWorkers: "block"});
@@ -88,6 +88,11 @@ async function startDevice(base, viewport, seed, enabled = true) {
       } else {
         assert.equal(method, "PATCH");
         assert.equal(url.searchParams.get("owner_id"), "eq." + owner);
+        if (raceOnWrite) {
+          raceOnWrite = false;
+          row = {...row, revision: randomUUID(), updated_at: new Date().toISOString()};
+          row.save.data[charactersKey][0].name = "RemoteRaceHero";
+        }
         if (url.searchParams.get("revision") !== "eq." + row.revision) return route.fulfill({json: []});
       }
       const metadata = {revision: randomUUID(), updated_at: new Date().toISOString()};
@@ -123,9 +128,21 @@ async function login(page, {tryWrongCode = false} = {}) {
   return dialog;
 }
 
-const backUp = /備份這台裝置|Back up this device|Subir progreso/;
-const replace = /覆蓋雲端備份|Replace cloud backup|Reemplazar respaldo/;
+const synced = /進度已同步|Progress synced|Partida sincronizada/;
+const conflict = /本機和雲端進度不同|Local and cloud progress differ|La partida local y la de la nube/;
 const fetchBackup = /還原雲端備份|Restore backup|Restaurar respaldo/;
+
+function setName(page, name) {
+  return page.evaluate(({charactersKey, name}) => {
+    const characters = JSON.parse(localStorage.getItem(charactersKey));
+    characters[0].name = name;
+    localStorage.setItem(charactersKey, JSON.stringify(characters));
+  }, {charactersKey, name});
+}
+
+function storedName(page) {
+  return page.evaluate(key => JSON.parse(localStorage.getItem(key) ?? "[]")[0]?.name, charactersKey);
+}
 
 try {
   const base = await new Promise((resolve, reject) => {
@@ -151,51 +168,72 @@ try {
   assert.equal(await guest.locator("#save-cloud").isHidden(), true);
   await guest.context().close();
 
-  console.log("Backing up from the desktop browser");
+  console.log("Automatically backing up after signing in");
   const origin = await startDevice(base, {width: 1280, height: 900}, oldCharacter);
-  const upload = await login(origin, {tryWrongCode: true});
-  await upload.getByRole("button", {name: backUp}).click();
-  await upload.getByText(/OriginalHero/).waitFor();
-  await upload.getByRole("button", {name: backUp}).click();
-  await upload.getByText(/已儲存雲端備份|Cloud backup saved|Respaldo en la nube guardado/).waitFor();
+  const sourceDialog = await login(origin, {tryWrongCode: true});
+  await sourceDialog.getByText(synced).waitFor();
   assert.equal(row.save.data[charactersKey][0].name, oldCharacter.name);
+  await sourceDialog.locator("#cloud-save-close").click();
 
-  console.log("Restoring in an independent mobile viewport");
-  const destination = await startDevice(base, {width: 390, height: 640}, newCharacter);
+  console.log("Automatically restoring on a fresh browser");
+  const destination = await startDevice(base, {width: 390, height: 640}, null);
   const restore = await login(destination);
+  await restore.getByText(synced).waitFor();
+  assert.equal(await storedName(destination), oldCharacter.name);
+  await restore.locator("#cloud-save-close").click();
+
+  console.log("Protecting divergent progress after an offline device reconnects");
+  await destination.context().setOffline(true);
+  await setName(destination, "OfflineHero");
+  const originalRevision = row.revision;
+  const updated = origin.waitForResponse(response => response.request().method() === "PATCH"
+    && response.url().includes("/ro_cloud_saves") && response.ok());
+  await setName(origin, "DesktopHero");
+  await updated;
+  assert.notEqual(row.revision, originalRevision);
+  assert.equal(row.save.data[charactersKey][0].name, "DesktopHero");
+  const cloudRevision = row.revision;
+
+  await destination.context().setOffline(false);
+  await destination.locator("#sp-cloud").click();
+  await restore.getByText(conflict).waitFor();
+  assert.equal(await storedName(destination), "OfflineHero");
+  assert.equal(row.revision, cloudRevision);
   await restore.getByRole("button", {name: fetchBackup}).click();
-  await restore.getByText(/OriginalHero/).waitFor();
+  await restore.getByText(/DesktopHero/).waitFor();
   await restore.getByRole("button", {name: /取消|^Cancel$|^Cancelar$/}).click();
-  assert.equal(await destination.evaluate(key => JSON.parse(localStorage.getItem(key))[0].name, charactersKey), newCharacter.name);
+  assert.equal(await storedName(destination), "OfflineHero");
   await restore.getByRole("button", {name: fetchBackup}).click();
-  await restore.getByText(/OriginalHero/).waitFor();
+  await restore.getByText(/DesktopHero/).waitFor();
   await restore.getByRole("button", {name: /備份並還原|Back up and restore|Respaldar y restaurar/}).click();
   await restore.getByText(/已在這個瀏覽器還原存檔|Save restored in this browser|Partida restaurada/).waitFor();
   const savedFile = destination.waitForEvent("download");
   await restore.getByRole("link", {name: /下載還原前的存檔|Download previous save|Descargar copia anterior/}).click();
   const localBackup = JSON.parse(await readFile(await (await savedFile).path(), "utf8"));
-  assert.equal(localBackup.data[charactersKey][0].name, newCharacter.name);
-  assert.equal(await destination.evaluate(key => JSON.parse(localStorage.getItem(key))[0].name, charactersKey), oldCharacter.name);
+  assert.equal(localBackup.data[charactersKey][0].name, "OfflineHero");
   await restore.locator("#cloud-save-close").click();
-  await destination.locator("#sp-play").click();
-  await destination.locator("#slots").getByText(/OriginalHero/).waitFor();
-  await destination.locator("#save-cloud").click();
-  await restore.getByText(email, {exact: true}).waitFor();
-  await restore.getByRole("button", {name: backUp}).click();
 
-  console.log("Checking that a stale overwrite preserves the newer backup");
-  await upload.getByRole("button", {name: backUp}).click();
-  const before = row.revision;
-  await upload.getByRole("button", {name: replace}).click();
-  await upload.getByText(/已儲存雲端備份|Cloud backup saved|Respaldo en la nube guardado/).waitFor();
-  assert.notEqual(row.revision, before);
-  const newRevision = row.revision;
-  await restore.getByRole("button", {name: replace}).click();
-  await restore.getByText(/另一台裝置已更新備份|Another device updated the backup|El respaldo cambió en otro dispositivo/).waitFor();
-  assert.equal(row.revision, newRevision);
+  console.log("Loading new cloud progress with a previously saved login session");
+  const latest = origin.waitForResponse(response => response.request().method() === "PATCH"
+    && response.url().includes("/ro_cloud_saves") && response.ok());
+  await setName(origin, "LatestHero");
+  await latest;
+  await destination.reload({waitUntil: "domcontentloaded"});
+  await destination.waitForFunction(key => JSON.parse(localStorage.getItem(key) ?? "[]")[0]?.name === "LatestHero",
+    charactersKey, {timeout: 25000});
+  await destination.locator("#sp-play").click({timeout: 120000});
+  await destination.locator("#slots").getByText(/LatestHero/).waitFor();
+  await destination.locator("#save-cloud").click();
   await restore.getByRole("button", {name: /登出|Sign out|Cerrar sesión/}).click();
   await restore.locator('input[type="email"]').waitFor();
-  assert.equal(await destination.evaluate(key => JSON.parse(localStorage.getItem(key))[0].name, charactersKey), oldCharacter.name);
+  assert.equal(await storedName(destination), "LatestHero");
+
+  console.log("Rejecting a cloud update that loses a revision race");
+  raceOnWrite = true;
+  await setName(origin, "ConcurrentHero");
+  await origin.locator("#sp-cloud + .cloud-sync-status").getByText(conflict).waitFor();
+  assert.equal(row.save.data[charactersKey][0].name, "RemoteRaceHero");
+  assert.equal(await storedName(origin), "ConcurrentHero");
   assert.deepEqual(errors, []);
   console.log("Cloud save verified in independent desktop and mobile browser contexts");
 } finally {

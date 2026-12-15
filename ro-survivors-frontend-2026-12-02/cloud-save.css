@@ -1,5 +1,16 @@
-#sp-cloud {
+#sp-cloud, .sp-start-actions .cloud-sync-status {
   grid-column: 1 / -1;
+}
+
+.cloud-sync-status {
+  align-self: center;
+  color: var(--ro-blue-3);
+  font-size: var(--fs-md);
+  line-height: 1.4;
+}
+
+.cloud-sync-status[data-error] {
+  color: #942b25;
 }
 
 #sp-cloud[hidden], #save-cloud[hidden] {

@@ -3,6 +3,7 @@ import {showCopyCode, showPasteCode} from "./save-code-ui.js";
 import {saveHistory} from "./save-history.js";
 
 import {installCloudSave} from "./cloud-save.js";
+import {sameProgress} from "./cloud-save-sync.js";
 
 const format = "ro-survivors-save";
 const version = 1;
@@ -27,6 +28,12 @@ function readProgress(storage) {
     if (isProgressKey(key)) entries.set(key, storage.getItem(key));
   }
   return entries;
+}
+
+// A fresh character selector can write empty account containers before sign-in.
+function hasProgress(value) {
+  if (value && typeof value === "object") return Object.values(value).some(hasProgress);
+  return Boolean(value);
 }
 
 function makeSave(entries, exportedAt = new Date().toISOString()) {
@@ -172,8 +179,10 @@ export function installSaveTransfer({translate, dialog, describeCharacter, descr
     "無法讀寫存檔紀錄，請檢查瀏覽器的儲存權限及剩餘空間。", "Histórico indisponível. Verifique o armazenamento.", "履歴にアクセスできません。空き容量と権限を確認してください。");
   let backupUrl, writing = false;
 
-  const canManage = () => isSelecting() || document.body.classList.contains("sp-on")
-    && !document.getElementById("splash").classList.contains("menu");
+  const canManage = () => isSelecting()
+    || !document.getElementById("splash").matches(".hidden, .menu, .leaving");
+  const canRestore = () => canManage() && document.getElementById("npc-dialog").classList.contains("hidden")
+    && document.getElementById("charcreate").classList.contains("hidden");
 
   function summarize(save) {
     const characters = save.data[charactersKey];
@@ -201,13 +210,15 @@ export function installSaveTransfer({translate, dialog, describeCharacter, descr
 
   function applySave(save, previous, record, isCurrent, offerBackup) {
     const current = readProgress(localStorage);
-    if (!isCurrent() || current.size !== previous.size || [...previous].some(([key, value]) => current.get(key) !== value)) {
+    if (!isCurrent() || !sameProgress(current, previous)) {
       throw new Error("Progress or active screen changed while saving");
     }
     if (backupUrl) URL.revokeObjectURL(backupUrl);
-    const file = backupFile(record);
-    backupUrl = file.url;
-    offerBackup(file.link);
+    if (offerBackup) {
+      const file = backupFile(record);
+      backupUrl = file.url;
+      offerBackup(file.link);
+    }
     replaceProgress(localStorage, previous, save.data);
   }
 
@@ -508,11 +519,10 @@ export function installSaveTransfer({translate, dialog, describeCharacter, descr
   void installCloudSave({
     translate,
     canManage,
+    canRestore,
     readLocal: () => readProgress(localStorage),
-    snapshot: entries => {
-      const save = makeSave(entries);
-      return save.data[charactersKey].length || [...entries.keys()].some(key => key !== charactersKey) ? save : null;
-    },
+    snapshot: makeSave,
+    hasLocal: save => hasProgress(save.data),
     validate: save => checkedSave(JSON.stringify(save)),
     summarize,
     restore: async (save, previous, isCurrent, offerBackup) => {

@@ -1,3 +1,5 @@
+import {progressDigest, reconcileProgress, sameProgress} from "./cloud-save-sync.js";
+
 const copy = {
   title: ["Partida en la nube", "Cloud save", "雲端存檔", "Save na nuvem", "クラウドセーブ"],
   close: ["Cerrar", "Close", "關閉", "Fechar", "閉じる"],
@@ -14,7 +16,13 @@ const copy = {
   refresh: ["Actualizar", "Refresh", "重新整理", "Atualizar", "更新"],
   noBackup: ["Aún no hay un respaldo en la nube.", "No cloud backup yet.", "目前沒有雲端備份。", "Ainda não há backup na nuvem.", "クラウドにバックアップはまだありません。"],
   latest: ["Respaldo en la nube · {date}", "Cloud backup · {date}", "雲端備份時間 · {date}", "Backup na nuvem · {date}", "クラウドバックアップ · {date}"],
-  manual: ["Sube un respaldo antes de cambiar de dispositivo.", "Back up here before switching devices.", "換裝置前請先上傳最新進度。", "Faça um backup antes de trocar de dispositivo.", "端末を替える前にここでバックアップしてください。"],
+  automatic: ["Sincronización automática activa.", "Automatic sync is on.", "已開啟自動同步。", "Sincronização automática ativa.", "自動同期が有効です。"],
+  syncBusy: ["Sincronizando…", "Syncing…", "同步中…", "Sincronizando…", "同期中…"],
+  synced: ["Partida sincronizada.", "Progress synced.", "進度已同步。", "Progresso sincronizado.", "進捗を同期しました。"],
+  syncPending: ["Se restaurará al volver al menú.", "The cloud save will load when you return to the menu.", "回到首頁或角色選擇後會載入雲端進度。", "O save da nuvem será carregado ao voltar ao menu.", "メニューに戻るとクラウドセーブを読み込みます。"],
+  syncTab: ["Cierra las otras pestañas del juego para restaurar.", "Close other game tabs to load cloud progress.", "關閉其他遊戲分頁後，會載入雲端進度。", "Feche as outras abas do jogo para carregar o progresso na nuvem.", "他のゲームタブを閉じるとクラウドの進捗を読み込みます。"],
+  syncConflict: ["La partida local y la de la nube son distintas. Elige cuál conservar.", "Local and cloud progress differ. Choose which save to keep.", "本機和雲端進度不同，請選擇要保留的存檔。", "O save local e o da nuvem são diferentes. Escolha qual manter.", "端末とクラウドの進捗が異なります。残すセーブを選んでください。"],
+  syncOffline: ["Sin conexión. La partida se sincronizará al reconectar.", "Offline. Progress will sync when you reconnect.", "目前離線，重新連線後會再同步。", "Offline. O progresso será sincronizado ao reconectar.", "オフラインです。再接続時に同期します。"],
   upload: ["Subir progreso", "Back up this device", "備份這台裝置", "Fazer backup deste dispositivo", "この端末をバックアップ"],
   restore: ["Restaurar respaldo", "Restore backup", "還原雲端備份", "Restaurar backup", "バックアップを復元"],
   replaceCloud: ["Reemplazar respaldo", "Replace cloud backup", "覆蓋雲端備份", "Substituir backup", "クラウドのバックアップを上書き"],
@@ -42,7 +50,7 @@ const configUrl = new URL("./cloud-save-config.json", import.meta.url);
 
 async function loadConfig() {
   try {
-    const response = await fetch(configUrl);
+    const response = await fetch(configUrl, {signal: AbortSignal.timeout(8000)});
     if (!response.ok) return null;
     const {supabaseUrl, publishableKey, emailSender, allowedOrigins} = await response.json();
     const local = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
@@ -77,7 +85,7 @@ async function writeBackup(client, owner, revision, save) {
     .select(metadata).maybeSingle());
 }
 
-export async function installCloudSave({translate, canManage, readLocal, snapshot, validate, summarize, restore}) {
+export async function installCloudSave({translate, canManage, canRestore, readLocal, snapshot, hasLocal, validate, summarize, restore}) {
   const dialog = document.getElementById("cloud-save");
   if (!dialog) return;
   const config = await loadConfig();
@@ -86,6 +94,14 @@ export async function installCloudSave({translate, canManage, readLocal, snapsho
   document.body.classList.add("cloud-save-enabled");
   document.querySelector('#splash [data-sp-tab="guest"]').click();
   const openers = [document.getElementById("sp-cloud"), document.getElementById("save-cloud")];
+  const syncLabels = [...document.querySelectorAll(".cloud-sync-status")];
+  const storageKey = `ro-survivors.cloud-auth.v1:${config.url}:${new URL(".", document.baseURI).pathname}`;
+  const baseKey = `${storageKey}:progress`;
+  const syncInterval = 4000;
+  const remoteInterval = 20000;
+  let syncPromise, syncState, lastLocal;
+  let lastSync = 0;
+  let authGeneration = 0;
   const title = dialog.querySelector("h2");
   const close = document.getElementById("cloud-save-close");
   const content = document.getElementById("cloud-save-content");
@@ -122,13 +138,20 @@ export async function installCloudSave({translate, canManage, readLocal, snapsho
     title.textContent = label("title");
     close.textContent = label("close");
     for (const button of openers) button.textContent = label("title");
+    const syncText = user && syncState ? label(syncState.key) : "";
+    for (const indicator of syncLabels) {
+      indicator.hidden = !syncText;
+      if (indicator.textContent !== syncText) indicator.textContent = syncText;
+      indicator.toggleAttribute("data-error", Boolean(syncState?.error));
+    }
     if (!dialog.open) return;
     const focus = dialog.contains(document.activeElement) && ![title, close].includes(document.activeElement);
     content.replaceChildren();
     actions.replaceChildren();
     download.replaceChildren();
-    status.textContent = busy ? label("busy") : notice ? label(notice.key) : "";
-    status.toggleAttribute("data-error", !busy && Boolean(notice?.error));
+    const message = notice ?? syncState;
+    status.textContent = busy ? label("busy") : message ? label(message.key) : "";
+    status.toggleAttribute("data-error", !busy && Boolean(message?.error));
 
     if (!client) {
       action("refresh", () => run(connect));
@@ -200,9 +223,9 @@ export async function installCloudSave({translate, canManage, readLocal, snapsho
     content.append(identity);
     if (remote) paragraph("latest", {date: cloudDate(remote)});
     if (remote === null) paragraph("noBackup");
-    paragraph("manual");
+    paragraph("automatic");
     action("signOut", () => run(signOut));
-    action("refresh", () => run(() => loadRemote(user.id)));
+    action("refresh", () => run(() => synchronize(true)));
     if (remote) action("restore", () => run(previewRestore));
     if (remote !== undefined) action("upload", () => run(previewUpload, "invalidSave"), {primary: true});
   }
@@ -227,6 +250,7 @@ export async function installCloudSave({translate, canManage, readLocal, snapsho
     notice = undefined;
     render();
     try {
+      if (syncPromise) await syncPromise;
       await work();
     } catch (error) {
       result(error?.status === 429 ? "rateLimit" : fallback, true);
@@ -238,6 +262,10 @@ export async function installCloudSave({translate, canManage, readLocal, snapsho
 
   function setUser(next) {
     if (user?.id !== next?.id) {
+      authGeneration++;
+      lastSync = 0;
+      lastLocal = undefined;
+      syncState = undefined;
       remote = undefined;
       preview = undefined;
       pendingEmail = undefined;
@@ -250,19 +278,27 @@ export async function installCloudSave({translate, canManage, readLocal, snapsho
   async function connect() {
     if (!client) {
       const {createClient} = await import("./vendor/supabase-client.js");
-      const storageKey = `ro-survivors.cloud-auth.v1:${config.url}:${new URL(".", document.baseURI).pathname}`;
       client = createClient(config.url, config.publishableKey, {
         auth: {storageKey, detectSessionInUrl: false, flowType: "pkce"},
+        global: {fetch: (url, init) => {
+          const timeout = AbortSignal.timeout(10000);
+          const signal = init?.signal && AbortSignal.any ? AbortSignal.any([init.signal, timeout]) : timeout;
+          return fetch(url, {...init, signal});
+        }},
       });
       client.auth.onAuthStateChange((_, session) => {
         const changed = user?.id !== session?.user?.id;
         setUser(session?.user);
-        if (changed && !busy) render();
+        if (changed && !busy) {
+          render();
+          // Supabase Auth callbacks must return before starting another SDK request.
+          setTimeout(scheduleSync, 0);
+        }
       });
     }
     const {session} = check(await client.auth.getSession());
     setUser(session?.user);
-    if (user) await loadRemote(user.id);
+    if (user) await synchronize(true);
   }
 
   async function sendCode() {
@@ -277,11 +313,7 @@ export async function installCloudSave({translate, canManage, readLocal, snapsho
     setUser(signedIn.session?.user);
     if (!user) throw new Error("Missing session");
     address = "";
-    try {
-      await loadRemote(user.id);
-    } catch {
-      result("connection", true);
-    }
+    await synchronize(true);
   }
 
   async function signOut() {
@@ -299,9 +331,152 @@ export async function installCloudSave({translate, canManage, readLocal, snapsho
     if (user?.id === owner) remote = row;
   }
 
+  function readBase() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(baseKey) ?? "null");
+      return typeof saved?.owner === "string" && typeof saved.revision === "string"
+        && /^[a-f0-9]{64}$/.test(saved.digest) ? saved : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function remember(owner, row, digest) {
+    const record = JSON.stringify({owner, revision: row.revision, digest});
+    if (localStorage.getItem(baseKey) !== record) localStorage.setItem(baseKey, record);
+    remote = row;
+    syncState = {key: "synced"};
+  }
+
+  function synchronize(force = false) {
+    if (syncPromise) return syncPromise;
+    if (!user) return;
+    if (!navigator.onLine) {
+      if (syncState?.key !== "syncOffline") {
+        syncState = {key: "syncOffline"};
+        render();
+      }
+      return;
+    }
+
+    const owner = user.id;
+    const auth = authGeneration;
+    const current = () => user?.id === owner && authGeneration === auth;
+    let checked = false;
+    const work = async () => {
+      const entries = readLocal();
+      if (!force && lastLocal && sameProgress(entries, lastLocal) && Date.now() - lastSync < remoteInterval) return;
+      checked = true;
+      lastLocal = entries;
+      lastSync = Date.now();
+      syncState = {key: "syncBusy"};
+      render();
+
+      const local = snapshot(entries);
+      const digest = await progressDigest(local.data);
+      const base = readBase();
+      let row = check(await readRemote(owner));
+      if (!current()) return;
+
+      let cloudSave, cloudDigest;
+      if (row && base?.owner === owner && row.revision === base.revision) {
+        cloudDigest = base.digest;
+      } else if (row) {
+        const full = check(await readRemote(owner, metadata + ",save"));
+        if (!current()) return;
+        if (full) {
+          const {save, ...info} = full;
+          row = info;
+          cloudSave = validateForSync(save);
+          if (!cloudSave) return;
+          cloudDigest = await progressDigest(cloudSave.data);
+        } else {
+          row = null;
+        }
+      }
+
+      if (!current() || !sameProgress(entries, readLocal())) {
+        lastSync = 0;
+        return;
+      }
+      remote = row;
+      const decision = reconcileProgress({owner, base, local: digest,
+        cloud: row && {...row, digest: cloudDigest},
+        // An explicit deletion of the last character on an already synced device
+        // is progress too. A fresh browser can have only default-valued save keys.
+        hasLocal: hasLocal(local) || Boolean(base?.owner === owner && entries.size)});
+      if (decision === "conflict") {
+        syncState = {key: "syncConflict", error: true};
+      } else if (decision === "adopt") {
+        remember(owner, row, digest);
+      } else if (decision === "upload") {
+        const valid = validateForSync(local);
+        if (!valid) return;
+        const written = await writeBackup(client, owner, row?.revision, valid);
+        if (!current()) return;
+        if (written) remember(owner, written, digest);
+        else {
+          lastSync = 0;
+          syncState = {key: "syncConflict", error: true};
+        }
+      } else if (decision === "restore") {
+        if (!canRestore() || document.visibilityState !== "visible") {
+          syncState = {key: "syncPending"};
+          return;
+        }
+        const mayApply = () => current() && canRestore() && document.visibilityState === "visible";
+        const peers = navigator.locks ? (await navigator.locks.query()).held.filter(lock => lock.name === `${baseKey}:tab`) : [];
+        if (!mayApply() || peers.length > 1) {
+          syncState = {key: peers.length > 1 ? "syncTab" : "syncPending"};
+          return;
+        }
+        if (!cloudSave) {
+          const full = check(await readRemote(owner, metadata + ",save"));
+          if (full?.revision !== row.revision || !mayApply()) {
+            lastSync = 0;
+            return;
+          }
+          cloudSave = validateForSync(full.save);
+          if (!cloudSave) return;
+        }
+        await restore(cloudSave, entries, mayApply);
+        if (current()) remember(owner, row, cloudDigest);
+      } else {
+        syncState = undefined;
+      }
+    };
+
+    syncPromise = Promise.resolve().then(() => navigator.locks
+      ? navigator.locks.request(`${baseKey}:sync`, {ifAvailable: true}, lock => lock && work())
+      : work()
+    ).catch(() => {
+      if (current()) syncState = {key: navigator.onLine ? "connection" : "syncOffline", error: navigator.onLine};
+    }).finally(() => {
+      syncPromise = undefined;
+      if (checked) render();
+    });
+    return syncPromise;
+  }
+
+  function validateForSync(save) {
+    try {
+      return validate(save);
+    } catch {
+      syncState = {key: "invalidSave", error: true};
+      return null;
+    }
+  }
+
+  function scheduleSync(event) {
+    if (!busy && !preview && (document.visibilityState === "visible" || event?.type === "visibilitychange")) {
+      const returnedToMenu = syncState?.key === "syncPending" && canRestore();
+      void synchronize(returnedToMenu || event?.type === "online" || event?.type === "visibilitychange");
+    }
+  }
+
   function previewUpload() {
     const save = snapshot(readLocal());
-    if (!save) {
+    if (!hasLocal(save)) {
       result("emptyLocal", true);
       return;
     }
@@ -333,21 +508,23 @@ export async function installCloudSave({translate, canManage, readLocal, snapsho
     preview = undefined;
     if (selected.mode === "restore") {
       const current = readLocal();
-      if (current.size !== selected.previous.size ||
-          [...current].some(([key, value]) => selected.previous.get(key) !== value)) {
+      if (!sameProgress(current, selected.previous)) {
         result("localChanged", true);
         return;
       }
       const generation = dialogGeneration;
       const isCurrent = () => dialog.open && dialogGeneration === generation && user?.id === selected.owner && canManage();
+      const digest = await progressDigest(selected.save.data);
       await restore(selected.save, current, isCurrent, link => { backupLink = link; });
+      if (user?.id === selected.owner) remember(selected.owner, selected.row, digest);
       if (isCurrent()) result("completeRestore");
       return;
     }
+    const digest = await progressDigest(selected.save.data);
     const row = await writeBackup(client, selected.owner, selected.row?.revision, selected.save);
     if (user?.id !== selected.owner) return;
     if (row) {
-      remote = row;
+      remember(selected.owner, row, digest);
       result("completeUpload");
     } else {
       remote = undefined;
@@ -381,5 +558,36 @@ export async function installCloudSave({translate, canManage, readLocal, snapsho
     };
   }
   window.addEventListener("ro-lang", render);
+  window.addEventListener("online", scheduleSync);
+  window.addEventListener("ro-local-save-imported", scheduleSync);
+  document.addEventListener("visibilitychange", scheduleSync);
+  window.setInterval(scheduleSync, syncInterval);
+  if (navigator.locks) {
+    let tabLock;
+    const registerTab = () => {
+      tabLock = new AbortController();
+      const {signal} = tabLock;
+      const hold = () => new Promise(resolve => signal.addEventListener("abort", resolve, {once: true}));
+      void navigator.locks.request(`${baseKey}:tab`, {mode: "shared", signal}, hold).catch(() => {});
+    };
+    registerTab();
+    window.addEventListener("pageshow", event => { if (event.persisted) registerTab(); });
+    window.addEventListener("pagehide", () => tabLock.abort());
+  }
   render();
+
+  // Reuse the existing account session even if the player never opens the cloud dialog.
+  if (localStorage.getItem(storageKey)) {
+    const start = [...document.querySelectorAll("#sp-play, #sp-town")];
+    let queued;
+    const deferPlay = event => {
+      event.stopImmediatePropagation();
+      queued = event.currentTarget;
+    };
+    for (const button of start) button.addEventListener("click", deferPlay, true);
+    void run(connect).finally(() => {
+      for (const button of start) button.removeEventListener("click", deferPlay, true);
+      if (!dialog.open) queued?.click();
+    });
+  }
 }
