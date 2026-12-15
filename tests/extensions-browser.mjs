@@ -31,6 +31,30 @@ export async function verifyExtensions(browser, url, index) {
   const main = await readFile(new URL("build/main-B5fPZH1M.js", game), "utf8");
   await page.route("**/build/main-B5fPZH1M.js", route => route.fulfill({ contentType: "text/javascript", body: main + `
     window.extensionTest = {
+      menuReady() {
+        const media = re.entryMedia;
+        return media?.portraitImage("maya") && media.portraitImage("maya_pet") &&
+          media.thumbnail("assets/items/9009.png").startsWith("data:") &&
+          Object.values(re.manifest.cards).every(c => media.thumbnail("assets/" + c.image).startsWith("data:"));
+      },
+      openNest() {
+        openSpecialDungeons("mod-test");
+        document.querySelector('#sd-list [data-stage="ant_nest"]').click();
+      },
+      async special() {
+        const images = [...document.querySelectorAll("#sd-list img, #sd-detail img")];
+        await Promise.all(images.map(image => image.decode()));
+        return {
+          portraits: images.every(image => image.currentSrc.startsWith("data:") && image.naturalWidth > 1),
+          banner: document.querySelector("#sd-detail .stg-banner").style.getPropertyValue("--art").includes("data:image/webp"),
+          rewards: [...document.querySelectorAll("#sd-detail [data-prize] img")].map(image => image.naturalWidth),
+          cardArt: Ca(4146),
+        };
+      },
+      expedition() {
+        document.querySelector("#sd-close").click();
+        EG(st("mod-test"), () => {});
+      },
       async portrait(id) {
         const img = new Image();
         img.src = Tt(id);
@@ -75,8 +99,33 @@ export async function verifyExtensions(browser, url, index) {
   try {
     await page.goto(url);
     await page.waitForFunction(() => window.extensionTest && document.getElementById("sp-play")?.disabled === false);
+    const menu = [index.media.portraits, index.media.rewards, ...index.media.morePortraits, index.media.items, index.media.banners, ...index.media.cards];
+    const menuRequests = () => requests.filter(path => menu.some(pack => path.endsWith(pack.file)));
+    assert.deepEqual(menuRequests(), [], "the title should not start the plaza downloads");
+    let releaseRewards;
+    const held = new Promise(resolve => { releaseRewards = resolve; });
+    await page.route("**/assets/"+index.media.rewards.file, async route => { await held; await route.continue(); });
     await page.evaluate(() => window.extensionTest.create());
     await page.waitForFunction(() => historyOfScenes.some(name => name.startsWith("town:")));
+    await page.evaluate(() => extensionTest.openNest());
+    releaseRewards();
+    await page.waitForFunction(() => extensionTest.menuReady());
+    assert.deepEqual(menuRequests().sort(),menu.map(pack=>"/assets/"+pack.file).sort());
+    const special = await page.evaluate(() => extensionTest.special());
+    assert.ok(special.portraits, "Maya and all Ant Hell portraits should already be available");
+    assert.ok(special.banner, "Ant Hell should display a compact menu background");
+    assert.deepEqual(special.rewards,[24,24,24,24,96]);
+    assert.ok(special.cardArt.endsWith("cards/4146.png"), "full-resolution art stays available");
+    assert.ok(!requests.some(path=>/\/(?:cards\/4146|items\/(?:9009|2234|2235|2615))\.png$/.test(path)));
+    await page.evaluate(() => extensionTest.expedition());
+    // The previous plaza prefetch timer fired at four seconds.
+    await page.waitForTimeout(4200);
+    await page.locator("#stg-close").click();
+    assert.ok(!requests.some(p=>p.includes("/assets/maps/") && !p.includes("/maps/prontera_plaza/")));
+    assert.ok(!requests.some(p=>p.includes("/entry-prt_fild08-") || p.endsWith("collision.wasm")));
+    assert.ok(!requests.some(p=>/\/stages\/(ant_hell|prontera)\.jpg$/.test(p)));
+    assert.ok(!requests.some(p=>p.includes("/sprites/") && p.endsWith(".png") && !p.includes("/fx_")),
+      "the stage list must not fetch any combat sheets");
     const [width,height,frameWidth,frameHeight] = await page.evaluate(() => extensionTest.portrait("eddga"));
     assert.deepEqual([width,height],[frameWidth,frameHeight]);
     assert.ok(!requests.some(path=>path.endsWith("/sprites/eddga.png")), "a picker portrait must not load the animation sheet");
@@ -95,6 +144,9 @@ export async function verifyExtensions(browser, url, index) {
       assert.equal(result.hud, "擊倒 0");
       assert.ok(await page.evaluate(() => window.extensionTest.exit()));
       assert.equal(battleRequests().length, index.battle.packs.length, "load battle packs once per page");
+      assert.equal(requests.filter(p=>p.endsWith(index.media.items.file)).length,1);
+      assert.ok(requests.some(p=>p.endsWith("/maps/prt_fild08/map.json")));
+      assert.ok(requests.some(p=>p.endsWith("/sprites/poring.png")));
     }
     const scenes = await page.evaluate(() => historyOfScenes);
     assert.deepEqual(scenes, ["ready", "town:prontera_plaza", "leave:town:prontera_plaza",

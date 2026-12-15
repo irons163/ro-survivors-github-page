@@ -221,14 +221,14 @@ export async function saveMayaRewards(run, random, save) {
 
 // The three gear options are shared by burrows, participation, rank and last hit.
 // List each item once and distinguish ground pickups from settlement rewards.
-export function mayaPrizesHtml(text) {
+export function mayaPrizesHtml(text, thumbnail = url => url) {
   const gear = 'T' + MAYA_WORLD_LOOT_TIER;
   const rate = Math.round(WORLD_BOSS_BURROW_LOOT_CHANCE * 100) + '%';
   const items = [9149, ...MAYA_WORLD_LOOT.map(item => item.id), MAYA_CARD];
   const icons = items.map(id => {
     const card = id === MAYA_CARD;
     const name = worldBossRewardName(id, text);
-    return `<li data-prize="${id}" tabindex="0"><span class="stg-loot${card ? " card" : ""}"><img src="${worldBossRewardIcon(id)}" alt=""></span>${name}</li>`;
+    return `<li data-prize="${id}" tabindex="0"><span class="stg-loot${card ? " card" : ""}"><img src="${thumbnail(worldBossRewardIcon(id))}" alt=""></span>${name}</li>`;
   }).join("");
   const rows = [
     [text("Al esconderse", "Burrow", "鑽地掉落", "Ao se esconder", "潜伏時"),

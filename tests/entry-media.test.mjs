@@ -1,3 +1,4 @@
+import { paradeRoster, profilePortraits } from "../ro-survivors-frontend-2026-12-02/standalone-parade.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -27,7 +28,7 @@ test("HTML preloads exactly the current startup packs, never the combat or map p
 });
 
 test("all optional media match the shipped index, use independent keys and reduce map transfer", async () => {
-  for (const [id, list] of Object.entries({ faces:[index.media.portraits], ...index.media.maps })) {
+  for (const [id, list] of Object.entries({ faces:[index.media.portraits,...index.media.morePortraits], ...index.media.maps })) {
     const used = new Set();
     let original = 0, packed = 0;
     for (const pack of list) {
@@ -54,7 +55,12 @@ test("all optional media match the shipped index, use independent keys and reduc
         }
       }
     }
-    if(id==="faces") assert.ok(used.has("eddga") && used.has("timeholder") && packed < 75000);
+    if(id==="faces") {
+      const expected=Object.keys(manifest.sprites).filter(key=>!/^(fx|ui|chest)_/.test(key));
+      assert.deepEqual([...used].sort(),expected.sort());
+      assert.ok(index.media.portraits.keys.includes("maya"));
+      assert.ok(packed < 400000);
+    }
     else assert.ok(packed < original * 0.85 && list.length < used.size / 5);
   }
 });
@@ -161,4 +167,128 @@ test("assets can stream longer than the idle limit, while a stalled download abo
   const rejected=assert.rejects(stalled.arrayBuffer(),{name:"AbortError"});
   t.mock.timers.tick(1000);
   await rejected;
+});
+
+test("each icon and 96x128 card thumbnail ships once outside the combat packs", async () => {
+  const { rewards, items, cards } = index.media;
+  const originals = new Set(Object.values(manifest.items).map(item => item.icon));
+  const art = new Set(Object.values(manifest.cards).map(card => card.image));
+  let size = 0;
+  for (const pack of [rewards, items, ...cards]) {
+    const bytes = await read(pack.file);
+    size += bytes.length;
+    assert.equal(createHash("sha256").update(bytes).digest("hex"), pack.sha256);
+    const data = JSON.parse(gunzipSync(bytes));
+    assert.deepEqual(Object.keys(data), pack.keys);
+    for (const key of pack.keys) {
+      const image = Buffer.from(data[key],"base64");
+      if (originals.delete(key)) assert.deepEqual(image, await read(key));
+      else {
+        assert.ok(art.delete(key), key);
+        assert.equal(image.toString("ascii",12,16), "VP8 ");
+        assert.equal(image.readUInt16LE(26) & 16383, 96);
+        assert.equal(image.readUInt16LE(28) & 16383, 128);
+      }
+    }
+  }
+  assert.equal(originals.size + art.size, 0);
+  assert.ok(size < 850000);
+  for (const pack of index.battle.packs) {
+    const data = JSON.parse(gunzipSync(await read(pack.file)));
+    assert.ok(Object.keys(data).every(key => !key.startsWith("items/")));
+  }
+});
+
+test("plaza loads share in-flight requests, pause on exit and resume without repeating packs", async () => {
+  const calls = [], release = [];
+  let active = 0, peak = 0;
+  const media = createEntryMedia(index.media, base, async (url, opts) => {
+    calls.push([url, opts.priority]);
+    peak = Math.max(peak, ++active);
+    if (calls.length <= 2) await new Promise(resolve => release.push(resolve));
+    const data = await body(url);
+    active--;
+    return new Response(data);
+  });
+  assert.equal(calls.length, 0);
+  const warm = media.warmMenu();
+  const maya = media.portrait("maya");
+  assert.equal(media.warmMenu(), warm);
+  const { portraits, rewards, items, banners, morePortraits, cards } = index.media;
+  assert.deepEqual(calls.map(([url]) => url), [portraits, rewards].map(p => base+"assets/"+p.file));
+  media.pauseMenu();
+  release.forEach(fn => fn());
+  await warm;
+  assert.ok((await maya).startsWith("data:image/webp;base64,"));
+  assert.equal(calls.length, 2);
+  for (const id of ["items/9009.png","items/2234.png","items/2235.png","items/2615.png","cards/4146.png"]) {
+    assert.ok(media.thumbnail("assets/"+id).startsWith("data:image/"));
+  }
+  await media.warmMenu();
+  await media.warmMenu();
+  await media.loadItems();
+  assert.equal(peak, 2);
+  const packs = [portraits, rewards, items, banners, ...morePortraits, ...cards];
+  assert.deepEqual(banners.keys, ["stages/prontera.jpg","stages/ant_hell.jpg"]);
+  assert.ok((await read(banners.file)).length < 105000);
+  for (const key of banners.keys) assert.match(media.thumbnail("assets/"+key), /^data:image\/webp/);
+  assert.equal(media.thumbnail("assets/stages/geffen.jpg"), "assets/stages/geffen.jpg");
+  assert.deepEqual(calls.map(([url]) => url).sort(), packs.map(p => base+"assets/"+p.file).sort());
+  assert.ok(calls.every(([,priority]) => priority === "low"));
+  assert.equal(media.thumbnail("assets/mod/foo.png"), "assets/mod/foo.png");
+});
+
+test("an early card picker requests its queued pack once and falls back if unavailable", async t => {
+  const original = Object.getOwnPropertyDescriptor(globalThis,"document");
+  const images = [];
+  Object.defineProperty(globalThis,"document",{configurable:true,value:{images}});
+  t.after(() => {
+    if (original) Object.defineProperty(globalThis,"document",original);
+    else delete globalThis.document;
+  });
+  const card = index.media.cards.at(-1), path = "assets/" + card.keys[0];
+  for (const ok of [true,false]) {
+    let release;
+    const held = new Promise(resolve => { release = resolve; });
+    const calls = [];
+    const media = createEntryMedia(index.media, base, async url => {
+      calls.push(url);
+      if (!url.endsWith(card.file)) await held;
+      else if (!ok) return new Response(null, { status: 503 });
+      return new Response(await body(url));
+    });
+    const warm = media.warmMenu();
+    let finish;
+    const done = new Promise(resolve => { finish = resolve; });
+    const placeholder = media.menuImage(path);
+    assert.match(placeholder, /^data:image\/svg/);
+    assert.equal(media.menuImage(path), placeholder);
+    assert.equal(calls.length,3);
+    assert.equal(calls.at(-1),base + "assets/" + card.file);
+    images.push({ getAttribute: () => placeholder, set src(value) { finish(value); } });
+    const src = await done;
+    if (ok) assert.match(src, /^data:image\/webp/);
+    else assert.equal(src, path);
+    assert.equal(media.menuImage(path), src);
+    images.pop();
+    media.pauseMenu();
+    release();
+    await warm;
+    assert.equal(calls.length,3);
+  }
+});
+
+test("title artwork uses only the visible walk direction and profile frames", async () => {
+  for (const id of new Set([...paradeRoster.map(m => m.id), ...profilePortraits])) {
+    const source = JSON.parse(await read(manifest.sprites[id]));
+    const title = JSON.parse(await read("parade/"+id+".json"));
+    assert.equal(title.frames.length, title.images.length);
+    assert.ok(title.frames.length < source.frames.length, id);
+    if (title.actions.walk) {
+      const walk = source.actions.walk ?? source.actions.idle;
+      const dir = walk.dirs[id==="poring" ? 0 : 6 % walk.dirs.length];
+      assert.deepEqual(title.actions.walk.dirs[0].map(i => title.frames[i].slice(2)), dir.map(i => source.frames[i].slice(2)));
+    }
+    if (profilePortraits.includes(id)) assert.equal(title.actions.idle.dirs[0].length, 1);
+  }
 });

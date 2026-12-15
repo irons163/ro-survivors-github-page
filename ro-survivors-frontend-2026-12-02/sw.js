@@ -80,42 +80,11 @@ self.addEventListener('activate', (e) => {
   );
 });
 
-// precarga desde la plaza (prefetch.ts): la página manda los archivos de los mapas de sus stages y aquí se bajan y
-// guardan de uno en uno, sin pasar por la página (en el iPhone, la memoria de la página es la que cierra Safari).
-// 'warm-stop' (al salir de la plaza) la corta para dejar la red a la partida.
-let warmGen = 0;
-let warmAbort = null;
-async function warm(gen, urls) {
-  const cache = await openCache(ASSETS);
-  if (!cache) return;
-  const abort = (warmAbort = new AbortController());
-  for (const u of urls) {
-    if (gen !== warmGen) return;
-    try {
-      if (await cached(cache, u, { ignoreVary: true })) continue;
-      const net = new URL(u);
-      net.searchParams.set('v', ASSETS);
-      const res = await fetch(net.href, { signal: abort.signal, priority: 'low' });
-      if (res.ok && res.status === 200 && gen === warmGen) await cache.put(u, res).catch(() => {});
-    } catch {
-      // cortada o sin red: lo que falte se bajará al jugar
-    }
-  }
-}
-
 // la página manda 'skip-waiting' cuando el jugador acepta la versión nueva
 self.addEventListener('message', (e) => {
   const d = e.data;
   if (d === 'skip-waiting') self.skipWaiting();
   else if (d && d.t === 'release?') e.ports[0]?.postMessage({ t: 'release', release: RELEASE });
-  else if (d && (d.t === 'warm' || d.t === 'warm-stop')) {
-    warmGen++;
-    warmAbort?.abort();
-    warmAbort = null;
-    if (d.t !== 'warm' || !Array.isArray(d.urls)) return;
-    const urls = d.urls.filter((u) => typeof u === 'string' && u.startsWith(SCOPE.origin + SCOPE.pathname + 'assets/'));
-    e.waitUntil(warm(warmGen, urls));
-  }
 });
 
 // ignoreVary: el servidor puede mandar "Vary: Origin" y los módulos JS/CSS se piden con cabecera Origin

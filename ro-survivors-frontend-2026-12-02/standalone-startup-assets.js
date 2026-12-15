@@ -133,21 +133,21 @@ export async function prepareAssets(scene, { manifestUrl, loadTexture, createShe
     progress?.(++completed / sprites.length);
   });
 
-  // V1 already included battle textures. Reuse those on older deployments.
+  // Only start battle preparation at launch. The item icon pack may already
+  // be available from the plaza, or still in flight on a quick departure.
   const legacy = index?.version === 1 ? catalog : null;
   const verified = new Map();
   let pending, battleCatalog;
-  scene.warmBattle = () => {
+  const battleAssets = () => {
     if (legacy) return Promise.resolve(legacy);
     if (!battleCatalog) {
       battleCatalog = loadStartupAssets(manifest, { base, fetcher, index, phase: "battle", verified });
     }
     return battleCatalog;
   };
-  return () => pending ??= prepareBattle(scene, loadTexture).then(() => {
+  return () => pending ??= prepareBattle(scene, loadTexture, battleAssets()).then(() => {
     verified.clear();
     battleCatalog = null;
-    scene.warmBattle = () => pending;
   }).catch(error => {
     battleCatalog = null;
     pending = null;
@@ -155,9 +155,9 @@ export async function prepareAssets(scene, { manifestUrl, loadTexture, createShe
   });
 }
 
-async function prepareBattle(scene, loadTexture) {
+async function prepareBattle(scene, loadTexture, assets) {
   const manifest = scene.manifest;
-  const catalog = await scene.warmBattle();
+  const [catalog] = await Promise.all([assets, scene.entryMedia?.loadItems()]);
   const textures = [
     ...battleIcons.map(id => [scene.iconTextures, id, manifest.icons[id]]),
     ...Object.entries(manifest.items ?? {}).map(([id, item]) => [scene.itemTextures, Number(id), item.icon]),
@@ -165,7 +165,9 @@ async function prepareBattle(scene, loadTexture) {
   ];
   await forEachLimited(textures, 8, async ([target, id, file]) => {
     if (target.has(id)) return;
-    const texture = await loadTexture(catalog.image("assets/" + file));
+    const url = "assets/" + file;
+    const source = scene.entryMedia?.thumbnail(url) ?? url;
+    const texture = await loadTexture(source === url ? catalog.image(url) : source);
     if (target !== scene.fxTextures) texture.source.scaleMode = "nearest";
     target.set(id, texture);
   });

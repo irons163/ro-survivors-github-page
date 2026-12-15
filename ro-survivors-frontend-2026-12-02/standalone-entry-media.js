@@ -12,10 +12,10 @@ export function createEntryMedia(index, base, fetcher) {
       && /^[0-9a-f]{64}$/.test(pack.sha256) && pack.file.endsWith(pack.sha256.slice(0, 16) + ".bin")
       && Array.isArray(pack.keys) && pack.keys.every(key => typeof key === "string");
   }
-  async function load(pack) {
+  async function load(pack, priority = "auto") {
     try {
       const response = await fetchAsset(fetcher, url(pack), {
-        cache: failed.has(pack) ? "reload" : "default",
+        cache: failed.has(pack) ? "reload" : "default", priority,
       });
       if (!response.ok) throw Error("Entry media unavailable");
       const bytes = await response.arrayBuffer();
@@ -36,13 +36,104 @@ export function createEntryMedia(index, base, fetcher) {
     const list = index.maps?.[id];
     return Array.isArray(list) ? list.filter(valid) : [];
   }
-  let portraits;
+  // The first face pack includes Maya and the other special dungeon bosses.
+  // Store only compact image URLs, never the animated textures, in the menu.
+  const faces = [index.portraits, ...(Array.isArray(index.morePortraits) ? index.morePortraits : [])].filter(valid);
+  const rewards = valid(index.rewards) ? index.rewards : null;
+  const banners = valid(index.banners) ? index.banners : null;
+  const items = valid(index.items) ? index.items : null;
+  const cards = Array.isArray(index.cards) ? index.cards.filter(valid) : [];
+  const menu = [faces[0], rewards, items, banners, ...faces.slice(1), ...cards].filter(Boolean);
+  const byKey = new Map(), ready = new Map(), pending = new Map(), decoded = new Map();
+  for (const pack of menu) for (const key of pack.keys) byKey.set(key, pack);
+
+  function ensure(pack, priority = "auto") {
+    if (!pack) return Promise.resolve(false);
+    if (pending.has(pack)) return pending.get(pack);
+    const task = load(pack, priority).then(data => {
+      if (!data || !pack.keys.every(key => typeof data[key] === "string")) {
+        pending.delete(pack);
+        return false;
+      }
+      for (const key of pack.keys) {
+        const type = key.startsWith("items/") ? "png" : "webp";
+        ready.set(key, "data:image/" + type + ";base64," + data[key]);
+      }
+      return true;
+    });
+    pending.set(pack, task);
+    return task;
+  }
+  let warming, paused = true, complete = false;
+  const waitingImages = new Map();
+  async function warm() {
+    let next = 0;
+    async function worker() {
+      while (!paused && next < menu.length) {
+        const pack = menu[next++];
+        if (!await ensure(pack, "low") || typeof Image === "undefined") continue;
+        // Decode a few at a time, yielding to the lobby between batches.
+        for (let i = 0; !paused && i < pack.keys.length; i += 12) {
+          await Promise.all(pack.keys.slice(i, i + 12).map(async key => {
+            if (decoded.has(key)) return;
+            const image = new Image();
+            image.src = ready.get(key);
+            try {
+              if (typeof image.decode !== "function") return;
+              await image.decode();
+              decoded.set(key, image);
+            } catch { ready.delete(key); }
+          }));
+          await new Promise(resolve => setTimeout(resolve, 0));
+        }
+      }
+    }
+    await Promise.all([worker(), worker()]);
+    complete = !paused && ready.size === byKey.size;
+  }
   return {
+    warmMenu() {
+      paused = false;
+      if (complete) return Promise.resolve();
+      return warming ??= warm().finally(() => { warming = null; });
+    },
+    pauseMenu() { paused = true; },
+    loadItems() { return Promise.all([ensure(rewards), ensure(items)]); },
+    thumbnail(url) {
+      return url?.startsWith("assets/") ? ready.get(url.slice(7)) ?? url : url;
+    },
+    // Reuse in-flight packs. An opened menu can also ask for a thumbnail
+    // ahead of the background queue without downloading full card artwork.
+    menuImage(url) {
+      const key = url?.startsWith("assets/") && url.slice(7);
+      const pack = byKey.get(key);
+      if (paused || ready.has(key) || !pack || failed.has(pack) || typeof document === "undefined") return ready.get(key) ?? url;
+      if (waitingImages.has(key)) return waitingImages.get(key);
+      const task = ensure(pack);
+      const placeholder = "data:image/svg+xml," + encodeURIComponent(
+        `<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"><desc>${key}</desc></svg>`);
+      waitingImages.set(key, placeholder);
+      task.then(() => {
+        waitingImages.delete(key);
+        const source = ready.get(key) ?? url;
+        if (pack === banners) {
+          for (const banner of document.querySelectorAll(".stg-banner")) {
+            if (banner.style.getPropertyValue("--art").includes(placeholder)) {
+              banner.style.setProperty("--art", `url("${source}")`);
+            }
+          }
+          return;
+        }
+        for (const image of Array.from(document.images)) {
+          if (image.getAttribute("src") === placeholder) image.src = source;
+        }
+      });
+      return placeholder;
+    },
+    portraitImage(id) { return decoded.get(id); },
     async portrait(id) {
-      const pack = index.portraits;
-      if (!valid(pack) || !pack.keys.includes(id)) return null;
-      const data = await (portraits ??= load(pack));
-      return typeof data?.[id] === "string" ? "data:image/webp;base64," + data[id] : null;
+      if (!ready.has(id)) await ensure(byKey.get(id));
+      return ready.get(id) ?? null;
     },
     // Share the same chunk across all textures in one map load. The renderer
     // tracks the actual URLs to release them when the map is discarded.
@@ -74,10 +165,6 @@ export function createEntryMedia(index, base, fetcher) {
         // Keep their renderer cache keys independent across unloads.
         return "data:image/" + item.replace(":", ";base64,") + "#" + encodeURIComponent(id + "/" + file);
       };
-    },
-    prefetch(id, folder, files) {
-      const packs = groups(id), packed = new Set(packs.flatMap(pack => pack.keys));
-      return [...packs.map(url), ...files.filter(file => !packed.has(file)).map(file => folder + file)];
     },
   };
 }

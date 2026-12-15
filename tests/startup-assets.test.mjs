@@ -49,7 +49,8 @@ test('real scene loads all sheets first and shares a single retriable battle loa
   let fail = false;
   const load = await prepareAssets(scene, {
     base: 'https://game.test/fork/', manifestUrl: 'assets/manifest.json',
-    fetcher: async url => {
+    fetcher: async input => {
+      const url = new URL(input);
       assert.ok(url.href.startsWith('https://game.test/fork/assets/'));
       const file = url.pathname.slice('/fork/assets/'.length);
       requests.push(file);
@@ -73,16 +74,19 @@ test('real scene loads all sheets first and shares a single retriable battle loa
   assert.equal(scene.itemTextures.size + scene.iconTextures.size + scene.strs.size + scene.fxTextures.size, 0);
 
   fail = true;
-  const warm = scene.warmBattle();
-  assert.equal(scene.warmBattle(), warm);
+  const warm = scene.entryMedia.warmMenu();
+  assert.equal(scene.entryMedia.warmMenu(), warm);
+  await warm;
+  assert.equal(requests.filter(url=>index.battle.packs.some(pack=>pack.file===url)).length,0);
   await assert.rejects(load(), /decode failure/);
   fail = false;
   const retry = load();
   assert.equal(load(), retry);
   await retry;
   await load();
-  await scene.warmBattle();
-  assert.equal(requests.length, 2 + index.startup.packs.length + index.battle.packs.length);
+  assert.equal(requests.length, 2 + index.startup.packs.length + index.battle.packs.length +
+    4 + index.media.morePortraits.length + index.media.cards.length);
+  assert.equal(requests.filter(url=>url===index.media.items.file).length,1);
   assert.deepEqual([...scene.iconTextures.keys()].sort(), [...battleIcons].sort());
   assert.equal(scene.itemTextures.size, Object.keys(scene.manifest.items).length);
   assert.equal(scene.strs.size, Object.keys(scene.manifest.str).length);

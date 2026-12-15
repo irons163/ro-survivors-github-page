@@ -45,7 +45,6 @@ export async function startupEntries(root = game) {
   }
   const battle = new Set([
     ...battleIcons.map(id => manifest.icons[id]),
-    ...Object.values(manifest.items ?? {}).map(item => item.icon),
     ...Object.values(manifest.fxTextures ?? {}),
     ...Object.values(manifest.str ?? {}),
   ]);
