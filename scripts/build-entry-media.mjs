@@ -6,6 +6,7 @@ import { readFile, writeFile, readdir, mkdir, rm } from 'node:fs/promises';
 import { gzipSync } from 'node:zlib';
 import path from 'node:path';
 import { paradeRoster, profilePortraits } from '../ro-survivors-frontend-2026-12-02/standalone-parade.js';
+import { buildCharacterPreviews } from './build-character-previews.mjs';
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 
 // Keep the first menu pack small. Other monster, NPC and pet portraits are
@@ -131,6 +132,7 @@ export async function buildEntryMedia(game) {
       path.join(assets,key),'-o','-']).toString('base64');
   }
   data.banners = await emit('banners',banners);
+  data.selection = await buildCharacterPreviews(assets,emit);
   for (const id of ['prontera_plaza','prt_fild08']) {
     const dir = path.dirname(path.join(assets,manifest.maps[id]));
     const map = JSON.parse(await readFile(path.join(dir,'map.json')));

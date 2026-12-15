@@ -22,11 +22,19 @@ window.__qaPagesVerify={
  ready(){Es.ticker.stop();Gt.hide();},
  make(id){const job='swordsman',c={...OI(job),id,name:'QA boundary',slot:0,job,look:{gender:'m',hair:1,hairColor:0,cloth:0},record:II(),createdAt:Date.now(),level:60,jobLevel:50};io(c);return st(id);},
  character:st,
+ makeRoster(){
+   ["ninja","crusader","gunslinger","ninja","priest","knight","assassin","wizard"].forEach((job,slot)=>{
+     const look={gender:slot%2?"f":"m",hair:slot+1,hairColor:slot%3,cloth:0};
+     io({...OI(job),id:"qa-slot-"+slot,name:"Slot "+slot,slot,job,look,record:II(),createdAt:Date.now(),level:30,jobLevel:20});
+   });
+ },
+ appearances:()=>Tn().map(({id,job,look,level,slot})=>({id,job,look,level,slot})),
  async start(id){await Zi(st(id),undefined,{...An,bank:1,pace:3},'prontera');await W.world3d.whenReady();},
  frame(){const w=W,advance=w.advance;let elapsed;w.advance=(value,pace=1)=>{elapsed=value*pace;};try{Es.ticker.update(Es.ticker.lastTime+50);}finally{w.advance=advance;}return elapsed;}
 };`;
 const mime={".js":"text/javascript",".mjs":"text/javascript",".html":"text/html",".css":"text/css",".json":"application/json",".png":"image/png",".jpg":"image/jpeg",".webp":"image/webp",".svg":"image/svg+xml",".wasm":"application/wasm",".ogg":"audio/ogg",".mp3":"audio/mpeg"};
 let browser,server,external;
+let holdMotion;
 const requests=new Map();
 try{
   await stagePages({output,repository:QA_REPOSITORY,branch:"dev",qa:true});
@@ -44,6 +52,7 @@ try{
       let pathname=decodeURIComponent(parsed.pathname);
       if(!pathname.startsWith(prefix)){res.writeHead(404).end();return;}
       requests.set(pathname,(requests.get(pathname)??0)+1);
+      if (holdMotion && pathname.startsWith(prefix+"assets/packs/entry-pose-")) await holdMotion;
       if(pathname===prefix+"qa/worker-upgrade.html"){
         res.writeHead(200,{"Content-Type":"text/html"}).end("<!doctype html><title>Legacy QA worker fixture</title>");return;
       }
@@ -148,6 +157,45 @@ try{
   // Inspection seams are added only after the production artifact passed its
   // real UI and request-volume checks, in a new isolated browser context.
   await buildQaPages({gameRoot,output:path.join(output,"qa"),repository:QA_REPOSITORY,testHook:hook});
+  // Reproduce a returning player with eight occupied slots on the real QA worker.
+  // Hold selected-character motion until every slot has painted actual pixels.
+  const returning = await browser.newContext({viewport:{width:1600,height:950},locale:"zh-TW"});
+  let releaseMotion;
+  holdMotion = new Promise(resolve => { releaseMotion=resolve; });
+  try {
+    await returning.route(/^https?:\/\/(?!127\.0\.0\.1(?::|\/))/,route=>route.abort("blockedbyclient"));
+    const page=await returning.newPage(), failures=[];
+    page.on("pageerror",error=>failures.push(error.message));
+    const ready=()=>page.waitForFunction(()=>window.__qaPagesVerify&&!document.querySelector("#sp-play").disabled,null,{timeout:90000});
+    const count = pattern => [...requests].reduce((n,[path,total])=>n+(pattern.test(path)?total:0),0);
+    const fullParts=/\/assets\/parts\/|\/qa\/asset-pack-parts-/;
+    const originalParts=count(fullParts);
+    await page.goto(new URL("qa/",url).href,{waitUntil:"domcontentloaded"});
+    await ready();
+    assert.equal(count(/\/entry-roster-/),0);
+    const saved=await page.evaluate(()=>{
+      window.__qaPagesVerify.makeRoster();
+      return window.__qaPagesVerify.appearances();
+    });
+    assert.equal(saved.length,8);
+    await page.reload({waitUntil:"domcontentloaded"});
+    await ready();
+    await page.locator("#sp-play").click();
+    await page.waitForFunction(()=>{
+      const slots=[...document.querySelectorAll("#slots canvas")];
+      return slots.length===8 && slots.every(c=>c.dataset.pose==="idle" &&
+        c.getContext("2d").getImageData(0,0,c.width,c.height).data.some((v,i)=>i%4===3 && v>0));
+    },null,{timeout:20000});
+    assert.equal(count(/\/entry-roster-/),1);
+    await page.locator("#slots .slot").nth(1).click();
+    releaseMotion();
+    await page.waitForFunction(()=>["ready","walk"].includes(document.querySelector('#slots [data-i="1"] canvas')?.dataset.pose));
+    assert.equal(await page.locator('#slots canvas[data-pose="idle"]').count(),7);
+    assert.deepEqual(await page.evaluate(()=>window.__qaPagesVerify.appearances()),saved);
+    assert.equal(count(fullParts),originalParts,"character selection fetched a full combat part");
+    assert.deepEqual(failures,[]);
+    console.log("QA selection: eight occupied slots visible before motion, selection changed safely, no full character parts.");
+  } finally { releaseMotion(); holdMotion=null; await returning.close(); }
   const context=await browser.newContext({viewport:{width:1280,height:900}});
   // No live backend calls are needed to test either entry.
   await context.route(/^https?:\/\/(?!127\.0\.0\.1(?::|\/))/,route=>route.abort("blockedbyclient"));

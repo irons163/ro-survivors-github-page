@@ -213,3 +213,14 @@
     position: fixed;
   }
 }
+
+/* Give occupied slots an explicit loading state on a cold connection. */
+#slots .slot canvas[aria-busy="true"] {
+  background: radial-gradient(circle, #839dcf 2px, transparent 3px) center / 10px 10px no-repeat,
+              radial-gradient(circle, #b2c5e7 2px, transparent 3px) calc(50% - 10px) center / 10px 10px no-repeat,
+              radial-gradient(circle, #6283bb 2px, transparent 3px) calc(50% + 10px) center / 10px 10px no-repeat;
+}
+#slots .slot canvas[data-pose="unavailable"] {
+  background: linear-gradient(45deg, transparent 45%, #839dcf 46% 54%, transparent 55%) center / 16px 16px no-repeat,
+              linear-gradient(-45deg, transparent 45%, #839dcf 46% 54%, transparent 55%) center / 16px 16px no-repeat;
+}

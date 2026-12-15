@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import { verifyStartupRecovery } from "./startup-recovery-browser.mjs";
 import { verifyExtensions } from "./extensions-browser.mjs";
+import { verifyCharacterPreviews } from "./character-previews-browser.mjs";
 
 const root = new URL("../", import.meta.url);
 const index = JSON.parse(await readFile(new URL("ro-survivors-frontend-2026-12-02/assets/startup-packs.json", root)));
@@ -68,6 +69,7 @@ try {
   await mkdir(new URL("test-results/", root), { recursive: true });
   await writeFile(new URL("test-results/startup.json", root), JSON.stringify(samples, null, 2));
   await verifyExtensions(browser, url, index);
+  await verifyCharacterPreviews(browser, url);
   await verifyStartupRecovery(browser, url, index);
 } finally {
   server.kill();

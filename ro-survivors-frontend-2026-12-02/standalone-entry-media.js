@@ -1,4 +1,5 @@
 import { fetchAsset } from "./standalone-asset-timeout.js";
+import { createCharacterPreviews } from "./standalone-character-previews.js";
 
 // Optional, content-addressed media. Originals still work on older clients,
 // stale deployments and hosts without native gzip decompression.
@@ -92,6 +93,7 @@ export function createEntryMedia(index, base, fetcher) {
     complete = !paused && ready.size === byKey.size;
   }
   return {
+    selection: createCharacterPreviews(index.selection, valid, load),
     warmMenu() {
       paused = false;
       if (complete) return Promise.resolve();
