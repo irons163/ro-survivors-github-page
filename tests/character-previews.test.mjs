@@ -22,6 +22,18 @@ test("front-facing selection packs cover the manifest without full attack or com
     for (const [path,part] of Object.entries(parts)) {
       assert.ok(part.frames.length && part.rows > 0);
       assert.ok(Object.values(part.actions).every(action=>action.dirs.length===1));
+      if (path.startsWith("parts/body_")) {
+        const body = JSON.parse(await read(path));
+        for (const [name, action] of Object.entries(part.actions)) {
+          const expected = body.actions[name].dirs[0].slice(0, pack === roster ? 1 : undefined);
+          // The preview repacks frames, but must keep body origins and head attachments.
+          assert.deepEqual(
+            action.dirs[0].map(([id,x,y]) => [...part.frames[id].slice(0,4),x,y]),
+            expected.map(([id,x,y]) => [...body.frames[id].slice(2,6),x,y]),
+            `${path} ${name} – run npm run build:startup`,
+          );
+        }
+      }
       if (pack === roster) {
         assert.equal(part.frames.length,1);
         assert.ok(!/\/equip\/(wpn|sh)_/.test(path));
