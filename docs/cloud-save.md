@@ -17,7 +17,7 @@
 3. 在 [cloud-save-config.json](../ro-survivors-frontend-2026-12-02/cloud-save-config.json) 填入網站的 Supabase HTTPS URL 和 publishable key，或舊版 anon key。此檔隨 GitHub Pages 發布，僅填寫公開用的 key。[Supabase API Keys](https://supabase.com/docs/guides/api/api-keys)
 4. 發布後以測試信箱從首頁登入，在第一個裝置建立角色並等待「進度已同步」。另一個瀏覽器設定檔以同一信箱登入後，確認角色自動出現在角色選擇畫面。
 
-正式站共用 `xai-dating-prod` 的 Supabase Auth 與寄信服務。遊戲以 `emailRedirectTo` 標識驗證請求，確認註冊與免密碼登入範本依 `.RedirectTo` 選用 [RO Survivors 驗證信](../server/auth-email/ro-survivors-code.html)，主旨為「RO Survivors 登入驗證碼」。寄件者由共用 SMTP 設定，顯示為 xAI Dating。兩個服務共用 Email 登入身分，登入後的遊戲備份寫入專用的 `ro_cloud_saves` 表。套用資料表後若 PostgREST 尚未讀到它，可執行 `notify pgrst, 'reload schema';`。
+正式站共用 `xai-dating-prod` 的 Supabase Auth 與寄信服務。遊戲以 `emailRedirectTo` 標識驗證請求，確認註冊與免密碼登入範本依 `.RedirectTo` 選用 [RO Survivors 驗證信](../server/auth-email/ro-survivors-code.html)，主旨為「RO Survivors 登入驗證碼」。寄件者顯示為 RO Survivors，寄件地址使用既有已驗證網域。共用登入服務的 SMTP 轉送方式見 [寄件者設定](../server/auth-email/README.md)。兩個服務共用 Email 登入身分，登入後的遊戲備份寫入專用的 `ro_cloud_saves` 表。套用資料表後若 PostgREST 尚未讀到它，可執行 `notify pgrst, 'reload schema';`。
 
 `allowedOrigins` 用來控制哪些遊戲網頁顯示雲端存檔入口，本機開發網址和未設定這個欄位的自架站可以直接啟用。各自架站可填自己的 Supabase URL 和公開金鑰，並將 `emailSender` 設為該站實際使用的寄件者名稱。如果與另一項服務共用密碼，可填入 `sharedAccountService`，在密碼畫面提示玩家。清空 URL 和公開金鑰後，網站只提供本機存檔及 JSON 匯出、匯入。
 

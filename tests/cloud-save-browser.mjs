@@ -53,7 +53,7 @@ async function startDevice(base, viewport, seed, enabled = true) {
   await page.route("**/cloud-save-config.json", route => route.fulfill({json: enabled ? {
     supabaseUrl: new URL("cloud-test/", base).href,
     publishableKey: "sb_publishable_local_fixture",
-    emailSender: "xAI Dating",
+    emailSender: "RO Survivors",
     sharedAccountService: "xAI Dating",
     emailRedirectTo: gameEmailRedirect,
     emailSubject: gameEmailSubject,
@@ -144,7 +144,7 @@ async function login(page, {tryWrongCode = false} = {}) {
   await page.locator("#sp-cloud").click();
   const dialog = page.locator("#cloud-save");
   await dialog.getByRole("button", {name: /驗證碼登入／註冊|Email code or sign up/}).click();
-  await dialog.getByText(/xAI Dating/).waitFor();
+  await dialog.getByText(/寄件者會顯示為 RO Survivors|verification email comes from RO Survivors/).waitFor();
   await dialog.locator('input[type="email"]').fill(email);
   await dialog.locator('input[type="email"]').press("Enter");
   const code = dialog.locator('input[autocomplete="one-time-code"]');
