@@ -43,7 +43,7 @@ const chrome = process.env.CHROME_PATH ?? "/Applications/Google Chrome.app/Conte
 let browser;
 const report = { errors: [] };
 async function participant(name, mobile = false, gender = "m", skew = 0, jitter = false, fromSplash = false) {
-  const context = await browser.newContext({ viewport: mobile ? { width: 390, height: 844 } : { width: 1280, height: 900 }, isMobile: mobile, hasTouch: mobile, serviceWorkers: "block" });
+  const context = await browser.newContext({ locale: "zh-TW", viewport: mobile ? { width: 390, height: 844 } : { width: 1280, height: 900 }, isMobile: mobile, hasTouch: mobile, serviceWorkers: "block" });
   if (skew) await context.addInitScript(offset => { const clock = Date.now.bind(Date); Date.now = () => clock() + offset; }, skew);
   const page = await context.newPage();
   if (jitter) {
@@ -119,6 +119,10 @@ try {
     assert.equal(await person.page.locator("#chat-tabs .general.on").count(),1,"enter town on General by default");
     assert.equal(await person.page.locator("#chat-tabs .whisper").textContent(),"密語");
   }
+  await alice.page.locator("#town-friends").click();
+  await alice.page.locator("#game-friends").getByText("登入後即可加好友。",{exact:true}).waitFor();
+  await alice.page.locator("#friends-close").click();
+  report.friendEntry = true;
   report.nativeChatReused = true;
   const petOwnerId=await bob.page.evaluate(()=>window.__townHarness.lobby().myId);
   const assertPet=async(page,petId)=>page.waitForFunction(({ownerId,petId})=>{
@@ -228,11 +232,11 @@ try {
     await panelPage.waitForTimeout(300);
     const geometry=await panelPage.evaluate(()=>{
       const box=s=>{const r=document.querySelector(s).getBoundingClientRect();return {x:r.x,right:r.right,y:r.y,bottom:r.bottom};};
-      return {heading:box('.town-heading'),actions:box('.town-actions'),character:box('#town-character'),exit:box('#town-exit'),map:box('.town-minimap'),inHeading:!!document.querySelector('.town-heading .town-actions')};
+      return {heading:box('.town-heading'),actions:box('.town-actions'),character:box('#town-character'),friends:box('#town-friends'),exit:box('#town-exit'),map:box('.town-minimap'),inHeading:!!document.querySelector('.town-heading .town-actions')};
     });
     if(geometry.inHeading){
       // Phones: the actions join the heading's own row and 離開 sits in its title bar.
-      for(const control of [geometry.character,geometry.exit])assert.ok(control.x>=geometry.heading.x&&control.right<=geometry.heading.right&&control.y>=geometry.heading.y&&control.bottom<=geometry.heading.bottom,'phone town actions sit inside the place heading');
+      for(const control of [geometry.character,geometry.friends,geometry.exit])assert.ok(control.x>=geometry.heading.x&&control.right<=geometry.heading.right&&control.y>=geometry.heading.y&&control.bottom<=geometry.heading.bottom,'phone town actions sit inside the place heading');
       assert.ok(geometry.heading.right+4<=geometry.map.x,'the place heading clears the minimap');
     }else{
       assert.ok(geometry.actions.x>=geometry.heading.right+4||geometry.actions.y>=geometry.heading.bottom+4,'town character actions do not cover the place heading');

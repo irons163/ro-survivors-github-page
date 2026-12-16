@@ -70,14 +70,19 @@
 }
 
 @media (max-width: 600px) {
-  .town-heading { top: max(8px, env(safe-area-inset-top)); left: max(8px, env(safe-area-inset-left)); min-width: 174px; }
+  .town-heading {
+    top: max(8px, env(safe-area-inset-top));
+    left: max(8px, env(safe-area-inset-left));
+    min-width: 174px;
+    max-width: calc(100% - var(--town-map-width) - max(8px, env(safe-area-inset-left)) - max(8px, env(safe-area-inset-right)) - 4px);
+  }
   .town-place-body { gap: 1px; padding: 6px 10px; }
   .town-actions { top: max(8px, env(safe-area-inset-top)); right: max(8px, env(safe-area-inset-right)); }
   .town-actions .ro-btn { min-height: 42px; padding-inline: 10px; font-size: 13px; }
   .town-actions .desktop-only { display: none; }
   /* standalone-town.js moves 人物/組隊 into the heading row and 離開 into its title bar. */
   #south-gate-town .town-long { display: none; }
-  .town-heading-tools { margin-top: 4px; }
+  .town-heading-tools { flex-wrap: wrap; margin-top: 4px; }
   .town-heading-tools .town-actions { display: contents; }
   #south-gate-town .town-heading-tools .ro-btn { min-height: 30px; padding: 2px 8px; font-size: 12px; line-height: 1.2; }
   .town-heading > .ro-title { padding-right: 52px; }
