@@ -7,5 +7,7 @@
     "https://unknown-ai-game.github.io",
     "https://irons163.github.io"
   ],
-  "sharedAccountService": "xAI Dating"
+  "sharedAccountService": "xAI Dating",
+  "emailRedirectTo": "https://xaidating.com/auth/callback?client=ro-survivors",
+  "emailSubject": "RO Survivors 登入驗證碼"
 }

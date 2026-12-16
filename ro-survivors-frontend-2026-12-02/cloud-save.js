@@ -38,6 +38,7 @@ const copy = {
   signOut: ["Cerrar sesión", "Sign out", "登出", "Sair", "ログアウト"],
   loginHint: ["Usa el mismo correo en cada dispositivo.", "Use the same email on each device.", "請在每台裝置使用同一個信箱登入。", "Use o mesmo e-mail em cada dispositivo.", "各端末で同じメールアドレスを使ってください。"],
   sender: ["El correo llegará de {sender}.", "The verification email comes from {sender}.", "驗證信的寄件者會顯示為 {sender}。", "O e-mail chegará de {sender}.", "確認メールの差出人は {sender} です。"],
+  emailSubject: ["Busca el mensaje con el asunto «{subject}».", "Look for the email titled “{subject}”.", "請找主旨為「{subject}」的信件。", "Procure o e-mail com o assunto “{subject}”.", "件名「{subject}」のメールを確認してください。"],
   sent: ["Código enviado a {email}.", "Code sent to {email}.", "驗證碼已寄到 {email}。", "Código enviado para {email}.", "{email} に確認コードを送信しました。"],
   refresh: ["Actualizar", "Refresh", "重新整理", "Atualizar", "更新"],
   noBackup: ["Aún no hay un respaldo en la nube.", "No cloud backup yet.", "目前沒有雲端備份。", "Ainda não há backup na nuvem.", "クラウドにバックアップはまだありません。"],
@@ -80,7 +81,7 @@ async function loadConfig() {
   try {
     const response = await fetch(configUrl, {signal: AbortSignal.timeout(8000)});
     if (!response.ok) return null;
-    const {supabaseUrl, publishableKey, emailSender, sharedAccountService, allowedOrigins} = await response.json();
+    const {supabaseUrl, publishableKey, emailSender, sharedAccountService, emailRedirectTo, emailSubject, allowedOrigins} = await response.json();
     const local = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
     if (allowedOrigins !== undefined && !local &&
         (!Array.isArray(allowedOrigins) || !allowedOrigins.includes(location.origin))) return null;
@@ -92,7 +93,7 @@ async function loadConfig() {
     const key = publishableKey.startsWith("sb_publishable_")
       || /^[\w-]+\.[\w-]+\.[\w-]+$/.test(publishableKey)
       && JSON.parse(atob(publishableKey.split(".")[1].replaceAll("-", "+").replaceAll("_", "/"))).role === "anon";
-    return key ? {url: url.href.replace(/\/$/, ""), publishableKey, emailSender, sharedAccountService} : null;
+    return key ? {url: url.href.replace(/\/$/, ""), publishableKey, emailSender, sharedAccountService, emailRedirectTo, emailSubject} : null;
   } catch {
     return null;
   }
@@ -263,6 +264,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
     else if (verifyPassword || resetPassword && address) paragraph("checkEmail", {email: verifyPassword ? user.email : address});
     else paragraph("loginHint");
     if (typeof config.emailSender === "string" && config.emailSender) paragraph("sender", {sender: config.emailSender});
+    if (verifying && config.emailSubject) paragraph("emailSubject", {subject: config.emailSubject});
 
     const form = formFor("cloud-save-login", data => verifying
       ? run(() => verify(data.get("code")), "invalidCode")
@@ -443,7 +445,10 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
     const email = (pendingEmail ?? (verifyPassword ? user.email : address)).trim();
     const generation = dialogGeneration;
     const owner = user?.id;
-    check(await client.auth.signInWithOtp({email, options: {shouldCreateUser: accountView === "code"}}));
+    check(await client.auth.signInWithOtp({email, options: {
+      shouldCreateUser: accountView === "code",
+      emailRedirectTo: config.emailRedirectTo,
+    }}));
     if (dialog.open && dialogGeneration === generation && user?.id === owner) pendingEmail = email;
   }
 

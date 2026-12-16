@@ -19,6 +19,8 @@ const resetPassword = "fixture-recovered-456";
 let password;
 let claimedId;
 let lastOtpCreatesUser;
+const gameEmailRedirect = "https://xaidating.com/auth/callback?client=ro-survivors";
+const gameEmailSubject = "RO Survivors 登入驗證碼";
 const charactersKey = "ro-survivors.characters.v1";
 const errors = [];
 let browser;
@@ -53,6 +55,8 @@ async function startDevice(base, viewport, seed, enabled = true) {
     publishableKey: "sb_publishable_local_fixture",
     emailSender: "xAI Dating",
     sharedAccountService: "xAI Dating",
+    emailRedirectTo: gameEmailRedirect,
+    emailSubject: gameEmailSubject,
   } : {supabaseUrl: "", publishableKey: ""}}));
   if (enabled) {
     await page.route("**/cloud-test/**", async route => {
@@ -62,6 +66,7 @@ async function startDevice(base, viewport, seed, enabled = true) {
       const method = request.method();
       if (url.pathname.endsWith("/otp")) {
         assert.equal(payload.email, email);
+        assert.equal(url.searchParams.get("redirect_to"), gameEmailRedirect);
         lastOtpCreatesUser = payload.create_user;
         return route.fulfill({json: {}});
       }
@@ -143,6 +148,7 @@ async function login(page, {tryWrongCode = false} = {}) {
   await dialog.locator('input[type="email"]').fill(email);
   await dialog.locator('input[type="email"]').press("Enter");
   const code = dialog.locator('input[autocomplete="one-time-code"]');
+  await dialog.getByText(new RegExp(gameEmailSubject)).waitFor();
   if (tryWrongCode) {
     await code.fill("000000");
     await code.press("Enter");
