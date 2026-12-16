@@ -16,14 +16,9 @@ export function createPanel(entry) {
     '<header class="ro-title"><strong id="p2p-title">P2P 私人廣場</strong><button type="button" aria-label="關閉" id="p2p-close">×</button></header>',
     '<section><p id="p2p-status" role="status"></p>',
     '<div id="p2p-form">',
-    '<p>房主與每位朋友各交換一次連線碼。請用私人訊息傳送，只和信任的朋友遊玩。</p>',
-    '<label>連線方式<select id="p2p-mode"><option value="direct">WebRTC 直連</option><option value="relay">只用 TURN 中繼</option></select></label>',
-    '<label id="p2p-warning"><input type="checkbox" id="p2p-consent">我同意透過 Google STUN 取得連線位址，並讓對方知道我的 IP。連線碼也可能包含 IP。</label>',
-    '<div id="p2p-turn" hidden><p>雙方都要選擇中繼。請使用自己的短效憑證，僅供這次連線使用。</p>',
-    '<input aria-label="TURN 位址" placeholder="turns:relay.example.org:5349" autocomplete="off">',
-    '<input aria-label="TURN 帳號" placeholder="帳號" autocomplete="off">',
-    '<input aria-label="TURN 短效密碼" type="password" placeholder="短效密碼" autocomplete="off"></div>',
-    '<div class="actions"><button id="p2p-host" class="ro-btn primary">產生邀請碼</button><button id="p2p-join" class="ro-btn">加入朋友房間</button></div>',
+    '<p>房主與每位朋友透過私訊交換一次連線碼。</p>',
+    '<small id="p2p-warning">⚠️ P2P 直連可能讓對方取得你的 IP，請只與信任的朋友連線。</small>',
+    '<div class="actions"><button id="p2p-host" class="ro-btn primary" aria-describedby="p2p-warning">產生邀請碼</button><button id="p2p-join" class="ro-btn" aria-describedby="p2p-warning">加入朋友房間</button></div>',
     '</div>',
     '<div id="p2p-exchange" hidden>',
     '<label id="p2p-output">將這串代碼傳給朋友<textarea id="p2p-code" readonly rows="3"></textarea><button class="ro-btn small" id="p2p-copy">複製連線碼</button></label>',
@@ -35,7 +30,6 @@ export function createPanel(entry) {
   ].join("");
   document.body.append(dialog);
   const get = key => dialog.querySelector("#p2p-" + key);
-  const fields = [...get("turn").querySelectorAll("input")];
   let room, client, pending, joining, plazaButton, disposed = false;
   const peers = new Set();
   const note = text => { get("note").textContent = text; };
@@ -46,7 +40,7 @@ export function createPanel(entry) {
     if (plazaButton) plazaButton.textContent = client ? (room ? "管理房間" : "離開房間") : "房間已關閉";
     const hint = plazaButton ? "點選朋友即可邀請組隊。" : "按「完成」，再從首頁開始遊戲，進入噴泉廣場。";
     get("status").textContent = client ? title + "。" + hint + "房主要保持分頁開啟。"
-      : plazaButton ? "私人廣場已中斷，請回首頁重新連線。" : "私人房間最多 8 人，每隊最多 3 人";
+      : plazaButton ? "私人廣場已中斷，請回首頁重新連線。" : `私人廣場最多 ${MAX_PLAYERS} 人（含房主）`;
     get("form").hidden = !!pending || !!joining || (client ? !room || peers.size >= MAX_PLAYERS - 1 : !!plazaButton);
     get("join").hidden = !!room;
     get("host").textContent = room ? "邀請下一位朋友" : "產生邀請碼";
@@ -57,8 +51,6 @@ export function createPanel(entry) {
   }
   function clear() {
     get("paste").value = get("code").value = "";
-    get("consent").checked = false;
-    fields.forEach(input => { input.value = ""; });
     joining = false;
   }
   function cancel() {
@@ -79,10 +71,6 @@ export function createPanel(entry) {
     previous?.close();
     update();
   }
-  function settings() {
-    const [url, username, password] = fields.map(input => input.value);
-    return { relay: get("mode").value === "relay", consent: get("consent").checked, url: url.trim(), username, password };
-  }
   function showExchange() {
     update();
     get("output").hidden = true;
@@ -97,7 +85,7 @@ export function createPanel(entry) {
     let transport;
     try {
       if (!globalThis.RTCPeerConnection || !crypto.subtle) throw Error("請使用支援 WebRTC 的瀏覽器，並透過 HTTPS 或本機開啟。");
-      transport = createTransport(settings(), {
+      transport = createTransport({
         open(send) {
           if (pending !== transport) return;
           pending = null;
@@ -132,7 +120,6 @@ export function createPanel(entry) {
         },
       });
       pending = transport;
-      fields.forEach(input => { input.value = ""; });
       showExchange();
       get("next").disabled = true;
       note("正在取得連線位址…");
@@ -150,14 +137,8 @@ export function createPanel(entry) {
       note(error.message);
     }
   }
-  get("mode").onchange = () => {
-    get("warning").hidden = get("mode").value === "relay";
-    get("turn").hidden = !get("warning").hidden;
-    get("consent").checked = false;
-  };
   get("host").onclick = () => generate(false);
   get("join").onclick = () => {
-    if (!settings().relay && !settings().consent) return note("請先確認直連的 IP 隱私提醒。");
     joining = true; note(""); showExchange(); get("paste").focus();
   };
   get("next").onclick = async () => {

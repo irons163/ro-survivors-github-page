@@ -23,7 +23,7 @@ try {
     page.on("console", m => {if (m.type()==="error" && !/resource|service worker|fonts.googleapis.com/i.test(m.text())) console.warn(m.text().slice(0,200));});
     page.on("websocket", socket => network.push(socket.url()));
     await page.route("https://**", route => route.abort());
-    // No STUN/TURN or external peers during this test. Use real local ICE and DTLS.
+    // Use only local ICE and DTLS during this test.
     await page.addInitScript(() => {
       window.originalFetch = fetch; window.originalWS = WebSocket;
       window.calls = [];
@@ -45,10 +45,11 @@ try {
     await page.waitForFunction(()=>window.testGame && !document.querySelector("#sp-play")?.disabled);
     assert.equal(await page.evaluate(()=>calls.length),0);
     await page.locator("#sp-p2p").click();
-    await page.locator("#p2p-consent").waitFor();
-    await page.click("#p2p-host");
+    const warning = page.locator("#p2p-warning");
+    await warning.waitFor();
+    assert.match(await warning.innerText(),/IP.*信任/);
+    assert.equal(await page.locator("#p2p-form select, #p2p-form input").count(),0);
     assert.equal(await page.evaluate(()=>calls.length),0);
-    await page.locator("#p2p-consent").check();
     return page;
   }
   const a = await person(), b = await person(true);
@@ -56,7 +57,6 @@ try {
   await a.click("#p2p-host");
   await a.click("#p2p-cancel");
   assert.ok(await a.evaluate(()=>calls.length===1 && calls[0].signalingState==="closed"));
-  await a.locator("#p2p-consent").check();
   await a.click("#p2p-host");
   const code = async p => {
     await p.waitForFunction(()=>document.querySelector("#p2p-code").value || !document.querySelector("#p2p-form").hidden);
@@ -67,6 +67,7 @@ try {
   const offer = await code(a);
   await b.click("#p2p-join");
   await b.fill("#p2p-paste",offer);
+  assert.equal(await b.evaluate(()=>calls.length),0);
   await b.click("#p2p-next");
   const answer = await code(b);
   await a.fill("#p2p-paste",answer);

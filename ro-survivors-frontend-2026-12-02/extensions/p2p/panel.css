@@ -19,16 +19,14 @@
 #ro-private-plaza section { padding: 14px 18px 18px; }
 #ro-private-plaza p { margin: 0 0 12px; }
 #ro-private-plaza label { display: block; margin: 10px 0; font-weight: 600; }
-#ro-private-plaza :is(textarea, select, input:not([type=checkbox])) {
+#ro-private-plaza textarea {
   display: block; width: 100%; box-sizing: border-box; border-radius: 6px;
   padding: 8px; margin: 5px 0; border: 1px solid #90a5c4; background: white; color: #1f345a;
-  font: 16px/1.4 system-ui, sans-serif; user-select: text;
+  font: 16px/1.4 monospace; user-select: text; resize: vertical; overflow-wrap: anywhere;
 }
-#ro-private-plaza textarea { font-family: monospace; resize: vertical; overflow-wrap: anywhere; }
 #ro-private-plaza .actions { display: flex; flex-wrap: wrap; gap: 8px; }
 #ro-private-plaza .actions button { flex: 1; margin: 0; white-space: nowrap; min-height: 42px; }
-#ro-private-plaza #p2p-warning { background: #fff4de; border-radius: 6px; padding: 10px; color: #774018; cursor: pointer; }
-#p2p-consent { width: 18px; height: 18px; vertical-align: middle; }
+#ro-private-plaza #p2p-warning { display: block; margin-bottom: 12px; font-size: 13px; color: #774018; }
 #ro-private-plaza #p2p-note:not(:empty) { margin: 12px 0; color: #355984; font-weight: 600; }
 #ro-private-plaza #p2p-note:empty { display: none; }
 #lobby-place #p2p-room { pointer-events: auto; margin: 4px 0 0; }

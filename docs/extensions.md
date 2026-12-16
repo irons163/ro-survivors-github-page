@@ -51,10 +51,10 @@ const mods = [p2p, fieldStudy];
 - 遊戲建立 `new Network(presence, on, lobbyId)`。透過 `presence()` 取得名稱、外觀、座標和朝向。連線物件提供 `online`、`send(action)`、`close()`。在建構完成後再通知 `on.welcome` 等事件。離場會呼叫 `close()`，房間本身可保留到玩家結束房間或關閉分頁。
 - `usePlaza` 回傳 `blocked(trip)` 及 `start(client, room)`。先檢查地圖、難度、進度及單人存檔，再由隊員確認行程。戰鬥只接受合作遠征，透過 `client.createRunLink` 傳送同步資料。結束時返回噴泉廣場，不寫入南門的重連資料。
 - [client.js](../ro-survivors-frontend-2026-12-02/extensions/p2p/client.js) 只轉送允許的動作及欄位。[room.js](../ro-survivors-frontend-2026-12-02/extensions/p2p/room.js) 由房主分配連線身分，處理組隊、出發確認與戰鬥轉送。連線中斷即釋放席位。玩家仍須信任房主，尤其是戰鬥狀態與掉落判定。
-- [signal.js](../ro-survivors-frontend-2026-12-02/extensions/p2p/signal.js) 只接受 `RO3-` 連線碼，使用有限長度的 WebRTC 欄位重建資料通道。校驗碼協助發現複製錯誤，請透過已確認對方身分的私訊交換。直連需雙方同意，使用 Google STUN。中繼模式只接受 TURN 候選位址，帳密不寫入網站檔案、邀請碼或本機儲存。
+- [signal.js](../ro-survivors-frontend-2026-12-02/extensions/p2p/signal.js) 只接受 `RO3-` 直連碼，使用有限長度的 WebRTC 欄位重建資料通道。只允許 `host` 和 `srflx` 兩種 UDP 候選位址。校驗碼協助發現複製錯誤，請透過已確認對方身分的私訊交換。介面會顯示 IP 隱私提醒，玩家按「產生邀請碼」或「產生回應碼」後，瀏覽器才會建立 WebRTC 連線並使用 Google STUN。
 - [transport.js](../ro-survivors-frontend-2026-12-02/extensions/p2p/transport.js) 限制訊息長度、頻率與佇列大小。[panel.js](../ro-survivors-frontend-2026-12-02/extensions/p2p/panel.js) 追蹤建立中和已連線的通道。取消、逾時、離開及結束房間時會關閉相對應的通道與連線。
 
-執行 `npm run test:p2p` 驗證訊息過濾、邀請碼、席位、出發授權、通道清理與雙瀏覽器流程。瀏覽器測試使用本機 ICE，阻擋外部請求。實際跨網路的 NAT 環境與 TURN 服務須另行驗證。執行 `npm run test:party` 可檢查原有南門組隊。
+執行 `npm run test:p2p` 驗證訊息過濾、邀請碼、席位、出發授權、通道清理與雙瀏覽器流程。瀏覽器測試使用本機 ICE，阻擋外部請求。跨網路直連須在實際的 NAT 環境另行驗證。執行 `npm run test:party` 可檢查原有南門組隊。
 
 ## 載入錯誤與重試
 

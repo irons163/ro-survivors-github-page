@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { PARTY_DEFAULT_TRIP as trip } from "../ro-survivors-frontend-2026-12-02/standalone-party-protocol.js";
 import { createRoom, battleData } from "../ro-survivors-frontend-2026-12-02/extensions/p2p/room.js";
 import { command, createClient } from "../ro-survivors-frontend-2026-12-02/extensions/p2p/client.js";
-import { transportConfig, encode, decode } from "../ro-survivors-frontend-2026-12-02/extensions/p2p/signal.js";
+import { encode, decode } from "../ro-survivors-frontend-2026-12-02/extensions/p2p/signal.js";
 import { wire, createTransport } from "../ro-survivors-frontend-2026-12-02/extensions/p2p/transport.js";
 
 const avatar = name => ({ name, look:{job:"swordsman", gender:"m"}, x:1, y:2, f:0 });
@@ -15,31 +15,28 @@ const offer = [
   "a=candidate:3 1 udp 1 198.51.100.1 3333 typ relay raddr 192.0.2.1 rport 1111",
 ].join("\r\n");
 
-test("P2P: direct ICE needs consent, relay mode never emits direct candidates or related addresses", async () => {
-  assert.throws(()=>transportConfig({relay:false}),/IP/);
-  assert.throws(()=>transportConfig({relay:true,consent:true}),/TURN/);
-  const options = transportConfig({relay:true,url:"turns:relay.example.org:5349",username:"one",password:"two"});
-  assert.equal(options.iceTransportPolicy,"relay");
-  assert.equal(options.iceServers.length,1);
-  const {code} = await encode(offer,true);
-  const {description} = await decode(code,true);
-  assert.match(description.sdp,/198\.51\.100\.1 3333 typ relay/);
-  assert.doesNotMatch(description.sdp,/192\.0\.2\.1|2001:db8|raddr|typ host/);
-  await assert.rejects(decode(code,false));
-  await assert.rejects(encode(offer.split("a=candidate:3")[0],true),/中繼/);
+test("P2P: direct connections use only the built-in STUN server", () => {
+  const configs = [];
+  class FakePeer {
+    constructor(options) { configs.push(options); }
+    close() {}
+  }
+  createTransport({open:assert.fail,close(){}},FakePeer).stop();
+  assert.deepEqual(configs,[{iceServers:[{urls:"stun:stun.l.google.com:19302"}]}]);
 });
 
 test("P2P: bounded data-only invitation codes, no legacy raw SDP, response tied to offer", async () => {
-  const {code,tag} = await encode(offer,false);
-  const decoded = await decode(code,false);
+  const {code,tag} = await encode(offer);
+  const decoded = await decode(code);
   assert.match(decoded.description.sdp,/2001:db8::1/);
   assert.match(decoded.description.sdp,/192\.0\.2\.1/);
-  assert.doesNotMatch(decoded.description.sdp,/typ relay/);
-  const answer = await encode(offer.replace("actpass","active"),false,decoded.tag);
-  assert.equal((await decode(answer.code,false,tag)).description.type,"answer");
-  await assert.rejects(decode(answer.code,false,Uint8Array.from([1,2,3,4])));
+  assert.doesNotMatch(decoded.description.sdp,/typ relay|198\.51\.100\.1/);
+  await assert.rejects(encode(offer.replace(/^a=candidate:[12] .*$/gm,"")),/直連位址/);
+  const answer = await encode(offer.replace("actpass","active"),decoded.tag);
+  assert.equal((await decode(answer.code,tag)).description.type,"answer");
+  await assert.rejects(decode(answer.code,Uint8Array.from([1,2,3,4])));
   for (const invalid of [code.replace("RO3","RO1"),code + "A",code.slice(0,56),"RO3-"+"A".repeat(2000),answer.code])
-    await assert.rejects(decode(invalid,false));
+    await assert.rejects(decode(invalid));
 });
 
 test("P2P: the plaza has no capability to transmit account fields, full inventory or links", () => {
@@ -140,7 +137,7 @@ test("P2P: cancellation closes pending channels and peer connections exactly onc
     async setLocalDescription() {}
     close(){peers++;}
   }
-  const transport = createTransport({consent:true,relay:false},{open:assert.fail,close(){stops++;}},FakePeer);
+  const transport = createTransport({open:assert.fail,close(){stops++;}},FakePeer);
   const generating = transport.generate();
   await Promise.resolve();
   transport.stop(); transport.stop();

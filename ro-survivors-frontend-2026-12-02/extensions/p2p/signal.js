@@ -4,8 +4,8 @@ const ascii = new TextEncoder();
 const read = new TextDecoder("utf-8", { fatal: true });
 const digest = async bytes => new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)).slice(0, 4);
 const hex = bytes => [...bytes].map(v => v.toString(16).padStart(2, "0")).join(":").toUpperCase();
-const kinds = ["host", "srflx", "relay"];
-const requireCode = ok => { if (!ok) throw Error("連線碼無效、模式不同或已損毀，請重新複製完整的 RO3 連線碼。"); };
+const kinds = ["host", "srflx"];
+const requireCode = ok => { if (!ok) throw Error("連線碼無效，請重新複製完整的 RO3 直連碼。"); };
 const credential = s => /^[a-zA-Z0-9+/]{4,64}$/.test(s);
 function address(s) {
   if (/^[a-f0-9-]{36}\.local$/i.test(s)) return true;
@@ -15,17 +15,7 @@ function address(s) {
   return /^\d{1,3}(\.\d{1,3}){3}$/.test(s) && s.split(".").every(n => Number(n) <= 255);
 }
 
-export function transportConfig({ relay, consent, url, username, password }) {
-  if (!relay) {
-    if (!consent) throw Error("請先確認直連會讓對方取得你的 IP 位址。");
-    return { iceServers: [{ urls: "stun:stun.l.google.com:19302" }], iceTransportPolicy: "all" };
-  }
-  if (!/^turns?:[a-z0-9.-]+(:\d{1,5})?(\?transport=(udp|tcp))?$/i.test(url) || !username || !password)
-    throw Error("請填入可信任的 TURN 伺服器位址、帳號及短效密碼。");
-  return { iceServers: [{ urls: url, username, credential: password }], iceTransportPolicy: "relay" };
-}
-
-export async function encode(sdp, relay, replyTo = null) {
+export async function encode(sdp, replyTo = null) {
   const rows = sdp.split(/\r?\n/);
   const get = tag => rows.find(line => line.startsWith(tag))?.slice(tag.length) ?? "";
   const user = get("a=ice-ufrag:"), password = get("a=ice-pwd:");
@@ -33,27 +23,27 @@ export async function encode(sdp, relay, replyTo = null) {
   const setup = ["actpass", "active", "passive"].indexOf(get("a=setup:"));
   requireCode(credential(user) && credential(password) && password.length >= 22 &&
     /^([\da-f]{2}:){31}[\da-f]{2}$/i.test(fp) && setup >= 0 && !!replyTo === (setup !== 0));
-  const bytes = [setup | (relay ? 4 : 0), ...(replyTo ?? []), user.length, ...ascii.encode(user),
+  const bytes = [setup, ...(replyTo ?? []), user.length, ...ascii.encode(user),
     password.length, ...ascii.encode(password), ...fp.split(":").map(x => parseInt(x,16))];
   let count = 0;
   for (const row of rows) {
     if (!row.startsWith("a=candidate:")) continue;
     const [, component, proto,, host, port,, kind] = row.split(" ");
     const type = kinds.indexOf(kind);
-    if (component !== "1" || proto.toLowerCase() !== "udp" || type < 0 || (type === 2) !== relay ||
+    if (component !== "1" || proto.toLowerCase() !== "udp" || type < 0 ||
         !address(host) || !(+port > 0 && +port <= 65535)) continue;
     const ipv4 = /^\d+\./.test(host);
     const ip = ipv4 ? host.split(".").map(Number) : ascii.encode(host);
     bytes.push(type, +port >> 8, +port & 255, ipv4 ? 0 : ip.length, ...ip);
     if (++count >= 12) break;
   }
-  if (!count) throw Error(relay ? "無法取得中繼位址，請檢查 TURN 設定。未改用直連。" : "找不到可用的網路位址。");
+  if (!count) throw Error("找不到可用的直連位址，請換個網路再試。");
   const tag = await digest(Uint8Array.from(bytes));
   const base64 = btoa(String.fromCharCode(...bytes, ...tag)).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
   return { code: "RO3-" + base64, tag };
 }
 
-export async function decode(code, relay, replyTo = null) {
+export async function decode(code, replyTo = null) {
   const value = code.trim();
   requireCode(/^RO3-[a-zA-Z0-9_-]{80,1500}$/.test(value));
   const raw = Uint8Array.from(atob(value.slice(4).replaceAll("-", "+").replaceAll("_", "/")), c => c.charCodeAt(0));
@@ -66,8 +56,8 @@ export async function decode(code, relay, replyTo = null) {
     i += n;
     return part;
   }
-  const flags = bytes[i++], setup = flags & 3;
-  requireCode(flags < 7 && setup < 3 && !!(flags & 4) === relay && !!replyTo === (setup !== 0));
+  const setup = bytes[i++];
+  requireCode(setup < 3 && !!replyTo === (setup !== 0));
   if (replyTo) requireCode(hex(take(4)) === hex(replyTo));
   const u = read.decode(take(bytes[i++])), pwd = read.decode(take(bytes[i++]));
   requireCode(credential(u) && credential(pwd) && pwd.length >= 22);
@@ -76,8 +66,8 @@ export async function decode(code, relay, replyTo = null) {
   while (i < bytes.length) {
     const [type, hi, lo, size] = take(4), port = hi * 256 + lo;
     const host = size ? read.decode(take(size)) : take(4).join(".");
-    requireCode(type < 3 && (type === 2) === relay && port > 0 && address(host) && candidates.length < 12);
-    const n = candidates.length + 1, priority = [126,100,0][type] * 2**24 + (65535 - n)*256 + 255;
+    requireCode(type < kinds.length && port > 0 && address(host) && candidates.length < 12);
+    const n = candidates.length + 1, priority = [126,100][type] * 2**24 + (65535 - n)*256 + 255;
     candidates.push("a=candidate:" + n + " 1 udp " + priority + " " + host + " " + port + " typ " + kinds[type]);
   }
   requireCode(candidates.length > 0);

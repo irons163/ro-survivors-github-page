@@ -1,5 +1,5 @@
 import { PARTY_MAX_PACKET } from "../../standalone-party-protocol.js";
-import { encode, decode, transportConfig } from "./signal.js";
+import { encode, decode } from "./signal.js";
 
 // A reliable ordered channel needs only one partial message per peer.
 const CHUNK = 16384;
@@ -40,9 +40,8 @@ export function wire(channel, receive, stop) {
   };
 }
 
-export function createTransport(settings, { open, close }, Peer = RTCPeerConnection) {
-  const pc = new Peer(transportConfig(settings));
-  const relay = settings.relay;
+export function createTransport({ open, close }, Peer = RTCPeerConnection) {
+  const pc = new Peer({ iceServers: [{ urls: "stun:stun.l.google.com:19302" }] });
   let dc, peer, tag, stopped = false, wait, failure;
   const expires = setTimeout(() => stop("連線碼逾時，請重新產生。"), 120000);
   function stop(reason = "連線已結束。") {
@@ -76,7 +75,7 @@ export function createTransport(settings, { open, close }, Peer = RTCPeerConnect
   pc.ondatachannel = e => bind(e.channel);
   pc.onconnectionstatechange = () => {
     clearTimeout(failure);
-    if (["failed", "closed"].includes(pc.connectionState)) stop("連線失敗，請確認雙方網路與模式。");
+    if (["failed", "closed"].includes(pc.connectionState)) stop("直連失敗，請檢查雙方的網路，或換個網路再試。");
     if (pc.connectionState === "disconnected") failure = setTimeout(() => stop("連線中斷。"), 10000);
   };
   function gathered() {
@@ -96,20 +95,20 @@ export function createTransport(settings, { open, close }, Peer = RTCPeerConnect
     async generate(offer) {
       if (offer === undefined) bind(pc.createDataChannel("ro3", { ordered: true }));
       else {
-        const remote = await decode(offer, relay);
+        const remote = await decode(offer);
         tag = remote.tag;
         await pc.setRemoteDescription(remote.description);
       }
       await pc.setLocalDescription();
       await gathered();
       if (stopped) throw Error("連線已取消。");
-      const result = await encode(pc.localDescription.sdp, relay, tag);
+      const result = await encode(pc.localDescription.sdp, tag);
       tag = result.tag;
       return result.code;
     },
     async accept(answer) {
       if (!tag || pc.signalingState !== "have-local-offer") throw Error("請重新產生邀請碼。");
-      const remote = await decode(answer, relay, tag);
+      const remote = await decode(answer, tag);
       await pc.setRemoteDescription(remote.description);
     },
   };
