@@ -6,13 +6,13 @@
 
 ## 帳號設定
 
-首次使用可選「驗證碼登入／註冊」。用原本的 Email 登入後，在「雲端存檔」按「設定／更改密碼」。忘記密碼時可先用 Email 驗證碼確認身分，再設定新密碼。正式站與 xAI Dating 共用帳號密碼。
+新玩家可在首頁按「註冊帳號」，輸入 Email 和密碼，再輸入信件中的驗證碼。已有帳號可用原本的 Email 和密碼或驗證碼登入。忘記密碼時可先驗證 Email，再設定新密碼。正式站與 xAI Dating 共用帳號密碼。
 
 在「雲端存檔」可以另外認領唯一的玩家 ID。好友邀請與名單用 Supabase 帳號 UUID 對應玩家。登入後可搜尋完整的玩家 ID、送出邀請、接受或拒絕邀請，以及移除好友。玩家 ID 資料表只儲存 ID 和帳號 UUID，現有的資料庫權限只允許玩家讀取自己的資料。
 
 ## 啟用
 
-1. 準備一個由網站維運者管理的 Supabase 專案。啟用 Email 登入和新帳號註冊，在 **Magic link or OTP** 及 **Confirm sign up** 兩個範本放入 `{{ .Token }}`，正式站設定可寄給玩家的 SMTP。玩家用信裡的驗證碼登入，第一次驗證會建立帳號。[Email OTP 設定](https://supabase.com/docs/guides/auth/auth-email-passwordless) · [SMTP 設定](https://supabase.com/docs/guides/auth/auth-smtp)
+1. 準備一個由網站維運者管理的 Supabase 專案。啟用 Email 登入、新帳號註冊和信箱確認，在 **Magic link or OTP** 及 **Confirm sign up** 兩個範本放入 `{{ .Token }}`，正式站設定可寄給玩家的 SMTP。註冊以信件中的驗證碼完成。登入驗證碼只適用於既有帳號。[Email OTP 設定](https://supabase.com/docs/guides/auth/auth-email-passwordless) · [SMTP 設定](https://supabase.com/docs/guides/auth/auth-smtp)
 2. 在該專案執行 [cloud-save.sql](../server/cloud-save.sql) 和 [player-profiles.sql](../server/player-profiles.sql)。存檔與玩家 ID 都用原本的登入帳號識別。[Supabase Row Level Security](https://supabase.com/docs/guides/database/postgres/row-level-security)
 3. 在 [cloud-save-config.json](../ro-survivors-frontend-2026-12-02/cloud-save-config.json) 填入網站的 Supabase HTTPS URL 和 publishable key，或舊版 anon key。此檔隨 GitHub Pages 發布，僅填寫公開用的 key。[Supabase API Keys](https://supabase.com/docs/guides/api/api-keys)
 4. 發布後以測試信箱從首頁登入，在第一個裝置建立角色並等待「進度已同步」。另一個瀏覽器設定檔以同一信箱登入後，確認角色自動出現在角色選擇畫面。

@@ -1,5 +1,6 @@
-#sp-cloud, .sp-start-actions .cloud-sync-status {
+#sp-account-entry .cloud-sync-status {
   grid-column: 1 / -1;
+  padding-inline: 6px;
 }
 
 .cloud-sync-status {
@@ -13,12 +14,33 @@
   color: #942b25;
 }
 
-#sp-cloud[hidden], #save-cloud[hidden], #save-friends[hidden] {
+#sp-account-entry[hidden], #sp-create-account[hidden], #save-cloud[hidden], #save-friends[hidden] {
   display: none;
 }
 
-.cloud-save-enabled :is(#splash .sp-tabs, #pb-register, [data-legacy-account-copy]) {
+.cloud-save-enabled :is(#splash .sp-tabs:not(#sp-account-entry), #pb-register, [data-legacy-account-copy]) {
   display: none;
+}
+
+#sp-account-entry {
+  grid-auto-flow: row;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+#sp-account-entry:has(#sp-create-account[hidden]) > #sp-cloud {
+  grid-column: 1 / -1;
+}
+
+#sp-account-entry button {
+  min-height: 44px;
+  background: white;
+  color: var(--ro-blue-3);
+  white-space: normal;
+}
+
+#sp-account-entry button:focus-visible {
+  outline: 2px solid var(--ro-blue-2);
+  outline-offset: -2px;
 }
 
 :is(#cloud-save, #game-friends) {

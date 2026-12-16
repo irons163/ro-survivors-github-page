@@ -17,6 +17,9 @@ const authResponse = {access_token: testToken, refresh_token: "test-refresh-toke
 const firstPassword = "fixture-password-123";
 const resetPassword = "fixture-recovered-456";
 let password;
+let pendingSignup;
+let signupRequests = 0;
+let signupResends = 0;
 let claimedId;
 let lastOtpCreatesUser;
 const gameEmailRedirect = "https://xaidating.com/auth/callback?client=ro-survivors";
@@ -64,10 +67,28 @@ async function startDevice(base, viewport, seed, enabled = true) {
       const url = new URL(request.url());
       const payload = request.postDataJSON();
       const method = request.method();
+      if (url.pathname.endsWith("/signup")) {
+        assert.equal(payload.email, email);
+        assert.equal(url.searchParams.get("redirect_to"), gameEmailRedirect);
+        signupRequests++;
+        if (!password) pendingSignup = payload.password;
+        return route.fulfill({json: authUser});
+      }
+      if (url.pathname.endsWith("/resend")) {
+        assert.equal(payload.type, "signup");
+        assert.equal(payload.email, email);
+        assert.equal(payload.password, undefined);
+        assert.equal(url.searchParams.get("redirect_to"), gameEmailRedirect);
+        signupResends++;
+        return route.fulfill({json: {}});
+      }
       if (url.pathname.endsWith("/otp")) {
         assert.equal(payload.email, email);
         assert.equal(url.searchParams.get("redirect_to"), gameEmailRedirect);
         lastOtpCreatesUser = payload.create_user;
+        if (!password) {
+          return route.fulfill({status: 422, json: {code: "otp_disabled", msg: "Signups not allowed for OTP"}});
+        }
         return route.fulfill({json: {}});
       }
       if (url.pathname.endsWith("/verify")) {
@@ -75,6 +96,10 @@ async function startDevice(base, viewport, seed, enabled = true) {
         assert.equal(payload.type, "email");
         if (payload.token !== "083912") {
           return route.fulfill({status: 403, json: {code: "otp_expired", msg: "Invalid test code"}});
+        }
+        if (pendingSignup) {
+          password = pendingSignup;
+          pendingSignup = undefined;
         }
         return route.fulfill({json: authResponse});
       }
@@ -143,7 +168,7 @@ async function startDevice(base, viewport, seed, enabled = true) {
 async function login(page, {tryWrongCode = false} = {}) {
   await page.locator("#sp-cloud").click();
   const dialog = page.locator("#cloud-save");
-  await dialog.getByRole("button", {name: /驗證碼登入／註冊|Email code or sign up/}).click();
+  await dialog.getByRole("button", {name: /使用驗證碼登入|Sign in with a code/}).click();
   await dialog.getByText(/寄件者會顯示為 RO Survivors|verification email comes from RO Survivors/).waitFor();
   await dialog.locator('input[type="email"]').fill(email);
   await dialog.locator('input[type="email"]').press("Enter");
@@ -154,7 +179,7 @@ async function login(page, {tryWrongCode = false} = {}) {
     await code.press("Enter");
     await dialog.locator("#cloud-save-status[data-error]").waitFor();
   }
-  assert.equal(lastOtpCreatesUser, true);
+  assert.equal(lastOtpCreatesUser, false);
   await code.fill("083912");
   await code.press("Enter");
   await dialog.getByText(email, {exact: true}).waitFor();
@@ -219,18 +244,57 @@ try {
   console.log("Checking guest mode with cloud saves disabled");
   const guest = await startDevice(base, {width: 1280, height: 900}, null, false);
   assert.equal(await guest.locator("#sp-cloud").isHidden(), true);
+  assert.equal(await guest.locator("#sp-create-account").isHidden(), true);
   await guest.locator("#sp-play").click();
   await guest.locator("#save-export").waitFor();
   assert.equal(await guest.locator("#save-cloud").isHidden(), true);
   await guest.context().close();
 
-  console.log("Automatically backing up after signing in");
-  const origin = await startDevice(base, {width: 1280, height: 900}, oldCharacter);
+  console.log("Checking explicit signup and verifying the new account on a narrow screen");
+  const origin = await startDevice(base, {width: 360, height: 640}, oldCharacter);
+  assert.equal(await origin.locator("#sp-play").isVisible(), true);
+  await origin.locator("#sp-cloud").click();
+  const account = origin.locator("#cloud-save");
+  await account.getByRole("button", {name: "使用驗證碼登入"}).click();
+  await account.locator('input[name="email"]').fill(email);
+  await account.getByRole("button", {name: "寄送驗證碼"}).click();
+  await account.locator("#cloud-save-status[data-error]").waitFor();
+  assert.equal(lastOtpCreatesUser, false);
+  assert.equal(signupRequests, 0);
+  await account.locator("#cloud-save-close").click();
+  await origin.locator("#sp-create-account").click();
+  await account.getByRole("heading", {name: "註冊帳號"}).waitFor();
+  await account.locator('input[name="email"]').fill(email);
+  await account.locator('input[name="password"]').fill(firstPassword);
+  await account.locator('input[name="confirmPassword"]').fill(resetPassword);
+  await account.getByRole("button", {name: "註冊帳號", exact: true}).click();
+  await account.getByText("兩次輸入的密碼不同。").waitFor();
+  assert.equal(signupRequests, 0);
+  await account.locator('input[name="confirmPassword"]').fill(firstPassword);
+  await account.getByRole("button", {name: "註冊帳號", exact: true}).click();
+  const registrationCode = account.locator('input[autocomplete="one-time-code"]');
+  await registrationCode.waitFor();
+  assert.equal(signupRequests, 1);
+  assert.equal(password, undefined);
+  await account.getByRole("button", {name: "寄送驗證碼"}).click();
+  await registrationCode.fill("083912");
+  assert.equal(signupResends, 1);
+  await account.getByRole("button", {name: "驗證並註冊"}).click();
+  await account.getByText(synced).waitFor();
+  assert.equal(password, firstPassword);
+  assert.equal(row.save.data[charactersKey][0].name, oldCharacter.name);
+  assert.equal(await origin.locator("#sp-create-account").isHidden(), true);
+  await account.getByRole("button", {name: "登出"}).click();
+  await account.locator('input[autocomplete="current-password"]').waitFor();
+  await account.locator("#cloud-save-close").click();
+  await origin.setViewportSize({width: 1280, height: 900});
+
+  console.log("Automatically backing up after signing in with a code");
   const sourceDialog = await login(origin, {tryWrongCode: true});
   await sourceDialog.getByText(synced).waitFor();
   assert.equal(row.save.data[charactersKey][0].name, oldCharacter.name);
 
-  console.log("Adding an account password and a unique player ID after email verification");
+  console.log("Changing an account password and adding a unique player ID after email verification");
   await sourceDialog.getByRole("button", {name: /設定／更改密碼|Set or change password/}).click();
   await sourceDialog.getByText(/共用的帳號密碼|shared xAI Dating account/).waitFor();
   await saveNewPassword(sourceDialog, firstPassword);
@@ -320,7 +384,7 @@ try {
   console.log("Rejecting a cloud update that loses a revision race");
   raceOnWrite = true;
   await setName(origin, "ConcurrentHero");
-  await origin.locator("#sp-cloud + .cloud-sync-status").getByText(conflict).waitFor();
+  await origin.locator("#sp-account-entry .cloud-sync-status").getByText(conflict).waitFor();
   assert.equal(row.save.data[charactersKey][0].name, "RemoteRaceHero");
   assert.equal(await storedName(origin), "ConcurrentHero");
   assert.deepEqual(errors, []);

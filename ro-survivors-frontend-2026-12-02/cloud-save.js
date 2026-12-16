@@ -3,6 +3,10 @@ import {installGameFriends} from "./standalone-friends.js";
 
 const copy = {
   title: ["Partida en la nube", "Cloud save", "雲端存檔", "Save na nuvem", "クラウドセーブ"],
+  register: ["Crear cuenta", "Create account", "註冊帳號", "Criar conta", "新規登録"],
+  registerCode: ["Confirmar registro", "Confirm registration", "驗證並註冊", "Confirmar cadastro", "登録を確認"],
+  registerSent: ["Si puedes registrarte con {email}, recibirás un código. Si ya tienes una cuenta, inicia sesión.", "If you can register with {email}, you’ll receive a code. If you already have an account, sign in.", "若 {email} 可以註冊，你會收到驗證碼。已有帳號的玩家請直接登入。", "Se for possível se cadastrar com {email}, você receberá um código. Se já tiver conta, entre.", "{email} で登録できる場合は確認コードが届きます。アカウントをお持ちの場合はログインしてください。"],
+  registerError: ["No se pudo iniciar el registro. Comprueba tus datos o inicia sesión si ya tienes cuenta.", "Couldn't start registration. Check your details or sign in if you already have an account.", "無法開始註冊。請檢查輸入資料，已有帳號則可直接登入。", "Não foi possível iniciar o cadastro. Confira seus dados ou entre se já tiver conta.", "登録を開始できませんでした。入力内容を確認するか、既存のアカウントでログインしてください。"],
   loginEntry: ["Entrar / Partida en la nube", "Sign in / Cloud save", "登入／雲端存檔", "Entrar / Save na nuvem", "ログイン／クラウドセーブ"],
   close: ["Cerrar", "Close", "關閉", "Fechar", "閉じる"],
   friends: ["Amigos", "Friends", "好友", "Amigos", "フレンド"],
@@ -13,13 +17,14 @@ const copy = {
   verify: ["Entrar", "Sign in", "登入", "Entrar", "ログイン"],
   password: ["Contraseña", "Password", "密碼", "Senha", "パスワード"],
   confirmPassword: ["Repite la contraseña", "Confirm password", "再次輸入密碼", "Confirme a senha", "パスワードを再入力"],
-  useCode: ["Código por correo o registro", "Email code or sign up", "驗證碼登入／註冊", "Código por e-mail ou cadastro", "メールコード・新規登録"],
+  useCode: ["Entrar con código", "Sign in with a code", "使用驗證碼登入", "Entrar com código", "確認コードでログイン"],
   usePassword: ["Entrar con contraseña", "Sign in with password", "使用密碼登入", "Entrar com senha", "パスワードでログイン"],
   forgotPassword: ["Olvidé mi contraseña", "Forgot password", "忘記密碼", "Esqueci minha senha", "パスワードを忘れた場合"],
   passwordSettings: ["Configurar contraseña", "Set or change password", "設定／更改密碼", "Definir ou alterar senha", "パスワードの設定・変更"],
   savePassword: ["Guardar contraseña", "Save password", "儲存密碼", "Salvar senha", "パスワードを保存"],
   checkEmail: ["Verifica {email} para cambiar la contraseña.", "Verify {email} to set or change your password.", "請驗證 {email}，再設定或更改密碼。", "Verifique {email} para definir ou alterar a senha.", "パスワードの設定・変更には {email} の確認が必要です。"],
   sharedPassword: ["La contraseña se aplica a la cuenta compartida con {service}.", "This password also applies to your shared {service} account.", "更改密碼會一併更新與 {service} 共用的帳號密碼。", "Esta senha também vale para sua conta compartilhada com {service}.", "このパスワードは {service} と共有するアカウントにも適用されます。"],
+  sharedRegistration: ["La cuenta también se puede usar en {service}.", "You can also use this account on {service}.", "此帳號可在 RO Survivors 和 {service} 使用。", "Esta conta também pode ser usada no {service}.", "このアカウントは {service} でも使用できます。"],
   passwordRule: ["Usa al menos 12 caracteres.", "Use at least 12 characters.", "密碼請至少輸入 12 個字元。", "Use pelo menos 12 caracteres.", "パスワードは12文字以上にしてください。"],
   passwordTooLong: ["La contraseña no puede superar 72 bytes.", "Use a password of at most 72 bytes.", "密碼最多 72 位元組。", "A senha pode ter no máximo 72 bytes.", "パスワードは72バイト以下にしてください。"],
   passwordMismatch: ["Las contraseñas no coinciden.", "The passwords do not match.", "兩次輸入的密碼不同。", "As senhas não coincidem.", "パスワードが一致しません。"],
@@ -124,7 +129,11 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
 
   document.body.classList.add("cloud-save-enabled");
   document.querySelector('#splash [data-sp-tab="guest"]').click();
-  const openers = [document.getElementById("sp-cloud"), document.getElementById("save-cloud")];
+  const splashAccount = document.getElementById("sp-account-entry");
+  const splashLogin = document.getElementById("sp-cloud");
+  const splashRegister = document.getElementById("sp-create-account");
+  const selectAccount = document.getElementById("save-cloud");
+  const openers = [splashLogin, selectAccount];
   const syncLabels = [...document.querySelectorAll(".cloud-sync-status")];
   const storageKey = `ro-survivors.cloud-auth.v1:${config.url}:${new URL(".", document.baseURI).pathname}`;
   const baseKey = `${storageKey}:progress`;
@@ -176,9 +185,13 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
   }
 
   function render() {
-    title.textContent = label("title");
+    title.textContent = label(user ? "title" : accountView === "register" ? "register" : "verify");
     close.textContent = label("close");
-    for (const button of openers) button.textContent = label(user ? "title" : "loginEntry");
+    splashLogin.textContent = label(user ? "title" : "verify");
+    splashRegister.textContent = label("register");
+    splashRegister.hidden = Boolean(user);
+    selectAccount.textContent = label(user ? "title" : "loginEntry");
+    splashLogin.disabled = splashRegister.disabled = selectAccount.disabled = busy;
     const syncText = user && syncState ? label(syncState.key) : "";
     for (const indicator of syncLabels) {
       indicator.hidden = !syncText;
@@ -262,14 +275,20 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
       field(form, "password", {type: "password", autocomplete: "current-password"});
       action("useCode", () => showAccountView("code"));
       action("forgotPassword", () => showAccountView("resetPassword"));
+      action("register", () => showAccountView("register"));
       action("verify", null, {primary: true, form});
       return;
     }
 
     const verifying = Boolean(pendingEmail);
+    const registering = accountView === "register";
+    if (registering && !verifying) {
+      renderRegistration();
+      return;
+    }
     const verifyPassword = accountView === "verifyPassword";
     const resetPassword = accountView === "resetPassword";
-    if (verifying) paragraph("sent", {email: pendingEmail});
+    if (verifying) paragraph(registering ? "registerSent" : "sent", {email: pendingEmail});
     else if (verifyPassword || resetPassword && address) paragraph("checkEmail", {email: verifyPassword ? user.email : address});
     else paragraph("loginHint");
     if (typeof config.emailSender === "string" && config.emailSender) paragraph("sender", {sender: config.emailSender});
@@ -289,7 +308,35 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
       if (!verifyPassword) action("changeEmail", () => showAccountView(accountView));
       action("send", () => run(sendCode, "emailError"));
     }
-    action(verifying ? "verify" : "send", null, {primary: true, form});
+    action(registering ? "registerCode" : verifying ? "verify" : "send", null, {primary: true, form});
+  }
+
+  function newPassword(data) {
+    const password = data.get("password");
+    if (password !== data.get("confirmPassword")) result("passwordMismatch", true);
+    else if (Array.from(password).length < 12) result("passwordRule", true);
+    else if (new TextEncoder().encode(password).length > 72) result("passwordTooLong", true);
+    else return password;
+    status.textContent = label(notice.key);
+    status.setAttribute("data-error", "");
+  }
+
+  function newPasswordFields(form) {
+    field(form, "password", {type: "password", autocomplete: "new-password"});
+    field(form, "confirmPassword", {type: "password", autocomplete: "new-password"});
+  }
+
+  function renderRegistration() {
+    if (config.sharedAccountService) paragraph("sharedRegistration", {service: config.sharedAccountService});
+    paragraph("passwordRule");
+    const form = formFor("cloud-save-registration", data => {
+      const password = newPassword(data);
+      if (password) void run(() => registerAccount(address.trim(), password), "registerError");
+    });
+    emailField(form);
+    newPasswordFields(form);
+    action("usePassword", () => showAccountView("password"));
+    action("register", null, {primary: true, form});
   }
 
   function hasPasswordProof() {
@@ -300,19 +347,8 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
     if (config.sharedAccountService) paragraph("sharedPassword", {service: config.sharedAccountService});
     paragraph("passwordRule");
     const form = formFor("cloud-save-password", data => {
-      const password = data.get("password");
-      if (password !== data.get("confirmPassword")) {
-        result("passwordMismatch", true);
-      } else if (Array.from(password).length < 12) {
-        result("passwordRule", true);
-      } else if (new TextEncoder().encode(password).length > 72) {
-        result("passwordTooLong", true);
-      } else {
-        void run(() => savePassword(password), "passwordSaveError");
-        return;
-      }
-      status.textContent = label(notice.key);
-      status.setAttribute("data-error", "");
+      const password = newPassword(data);
+      if (password) void run(() => savePassword(password), "passwordSaveError");
     });
     const username = document.createElement("input");
     username.type = "email";
@@ -321,8 +357,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
     username.value = user.email;
     username.hidden = true;
     form.append(username);
-    field(form, "password", {type: "password", autocomplete: "new-password"});
-    field(form, "confirmPassword", {type: "password", autocomplete: "new-password"});
+    newPasswordFields(form);
     action("cancel", () => showAccountView("account"));
     action("savePassword", null, {primary: true, form});
   }
@@ -451,15 +486,31 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
     await onSignedIn();
   }
 
+  async function registerAccount(email, password) {
+    const generation = dialogGeneration;
+    const {session} = check(await client.auth.signUp({email, password, options: {
+      emailRedirectTo: config.emailRedirectTo,
+    }}));
+    if (session?.user) {
+      setUser(session.user);
+      address = "";
+      await onSignedIn();
+    } else if (dialog.open && dialogGeneration === generation && !user) {
+      pendingEmail = email;
+    }
+  }
+
   async function sendCode() {
     const verifyPassword = accountView === "verifyPassword";
     const email = (pendingEmail ?? (verifyPassword ? user.email : address)).trim();
     const generation = dialogGeneration;
     const owner = user?.id;
-    check(await client.auth.signInWithOtp({email, options: {
-      shouldCreateUser: accountView === "code",
-      emailRedirectTo: config.emailRedirectTo,
-    }}));
+    const emailRedirectTo = config.emailRedirectTo;
+    if (accountView === "register") {
+      check(await client.auth.resend({type: "signup", email, options: {emailRedirectTo}}));
+    } else {
+      check(await client.auth.signInWithOtp({email, options: {shouldCreateUser: false, emailRedirectTo}}));
+    }
     if (dialog.open && dialogGeneration === generation && user?.id === owner) pendingEmail = email;
   }
 
@@ -745,16 +796,19 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
     address = "";
     notice = undefined;
   });
-  for (const button of openers) {
-    button.hidden = false;
+  function openAccount(view) {
+    if (!canManage() || dialog.open || busy) return;
+    accountView = user ? "account" : view;
+    dialog.showModal();
+    title.focus();
+    render();
+    void run(connect);
+  }
+  splashAccount.hidden = false;
+  selectAccount.hidden = false;
+  for (const button of [...openers, splashRegister]) {
     button.onkeydown = event => event.stopPropagation();
-    button.onclick = () => {
-      if (!canManage() || dialog.open) return;
-      dialog.showModal();
-      title.focus();
-      render();
-      void run(connect);
-    };
+    button.onclick = () => openAccount(button === splashRegister ? "register" : "password");
   }
   window.addEventListener("ro-lang", render);
   window.addEventListener("online", scheduleSync);
