@@ -1,19 +1,25 @@
 # 自架雲端存檔
 
-用 Email 驗證碼登入後，遊戲會自動上傳已儲存的進度。新裝置用同一信箱登入後，會在首頁或角色選擇畫面載入雲端備份。還原前會將原有進度存入「存檔紀錄」。
+用 Email 和密碼或一次性驗證碼登入後，遊戲會自動上傳已儲存的進度。新裝置用同一信箱登入後，會在首頁或角色選擇畫面載入雲端備份。還原前會將原有進度存入「存檔紀錄」。
 
 兩台裝置各自修改了同一份存檔，或這個瀏覽器已有來源不同的進度時，遊戲會暫停自動同步。在「雲端存檔」可先預覽，再選擇保留本機進度或載入雲端進度。離線時照常儲存在瀏覽器，重新連線後會再同步。登出後，已套用的進度仍可在這個瀏覽器遊玩。
+
+## 帳號設定
+
+首次使用可選「驗證碼登入／註冊」。用原本的 Email 登入後，在「雲端存檔」按「設定／更改密碼」。忘記密碼時可先用 Email 驗證碼確認身分，再設定新密碼。正式站與 xAI Dating 共用帳號密碼。
+
+在「雲端存檔」可以另外認領唯一的玩家 ID。好友與公會資料可用 Supabase 帳號 UUID 對應玩家。玩家 ID 資料表只儲存 ID 和帳號 UUID，現有的資料庫權限只允許玩家讀取自己的資料。
 
 ## 啟用
 
 1. 準備一個由網站維運者管理的 Supabase 專案。啟用 Email 登入和新帳號註冊，在 **Magic link or OTP** 及 **Confirm sign up** 兩個範本放入 `{{ .Token }}`，正式站設定可寄給玩家的 SMTP。玩家用信裡的驗證碼登入，第一次驗證會建立帳號。[Email OTP 設定](https://supabase.com/docs/guides/auth/auth-email-passwordless) · [SMTP 設定](https://supabase.com/docs/guides/auth/auth-smtp)
-2. 在該專案執行 [cloud-save.sql](../server/cloud-save.sql)。它會建立存檔資料表，並以登入帳號的 ID 控制每筆備份的存取。[Supabase Row Level Security](https://supabase.com/docs/guides/database/postgres/row-level-security)
+2. 在該專案執行 [cloud-save.sql](../server/cloud-save.sql) 和 [player-profiles.sql](../server/player-profiles.sql)。存檔與玩家 ID 都用原本的登入帳號識別。[Supabase Row Level Security](https://supabase.com/docs/guides/database/postgres/row-level-security)
 3. 在 [cloud-save-config.json](../ro-survivors-frontend-2026-12-02/cloud-save-config.json) 填入網站的 Supabase HTTPS URL 和 publishable key，或舊版 anon key。此檔隨 GitHub Pages 發布，僅填寫公開用的 key。[Supabase API Keys](https://supabase.com/docs/guides/api/api-keys)
 4. 發布後以測試信箱從首頁登入，在第一個裝置建立角色並等待「進度已同步」。另一個瀏覽器設定檔以同一信箱登入後，確認角色自動出現在角色選擇畫面。
 
 正式站沿用 `xai-dating-prod` 上的 Supabase Auth 與驗證信，寄件者顯示為 xAI Dating。兩個服務共用 Email 登入身分，登入後的遊戲備份寫入專用的 `ro_cloud_saves` 表。套用資料表後若 PostgREST 尚未讀到它，可執行 `notify pgrst, 'reload schema';`。
 
-`allowedOrigins` 用來控制哪些遊戲網頁顯示雲端存檔入口，本機開發網址和未設定這個欄位的自架站可以直接啟用。各自架站可填自己的 Supabase URL 和公開金鑰，並將 `emailSender` 設為該站實際使用的寄件者名稱。清空 URL 和公開金鑰後，網站只提供本機存檔及 JSON 匯出、匯入。
+`allowedOrigins` 用來控制哪些遊戲網頁顯示雲端存檔入口，本機開發網址和未設定這個欄位的自架站可以直接啟用。各自架站可填自己的 Supabase URL 和公開金鑰，並將 `emailSender` 設為該站實際使用的寄件者名稱。如果與另一項服務共用密碼，可填入 `sharedAccountService`，在密碼畫面提示玩家。清空 URL 和公開金鑰後，網站只提供本機存檔及 JSON 匯出、匯入。
 
 ## 本機驗證
 

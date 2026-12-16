@@ -2,12 +2,38 @@ import {progressDigest, reconcileProgress, sameProgress} from "./cloud-save-sync
 
 const copy = {
   title: ["Partida en la nube", "Cloud save", "雲端存檔", "Save na nuvem", "クラウドセーブ"],
+  loginEntry: ["Entrar / Partida en la nube", "Sign in / Cloud save", "登入／雲端存檔", "Entrar / Save na nuvem", "ログイン／クラウドセーブ"],
   close: ["Cerrar", "Close", "關閉", "Fechar", "閉じる"],
   cancel: ["Cancelar", "Cancel", "取消", "Cancelar", "キャンセル"],
   email: ["Correo electrónico", "Email", "電子郵件", "E-mail", "メールアドレス"],
   code: ["Código de verificación", "Verification code", "驗證碼", "Código de verificação", "確認コード"],
   send: ["Enviar código", "Send code", "寄送驗證碼", "Enviar código", "コードを送信"],
   verify: ["Entrar", "Sign in", "登入", "Entrar", "ログイン"],
+  password: ["Contraseña", "Password", "密碼", "Senha", "パスワード"],
+  confirmPassword: ["Repite la contraseña", "Confirm password", "再次輸入密碼", "Confirme a senha", "パスワードを再入力"],
+  useCode: ["Código por correo o registro", "Email code or sign up", "驗證碼登入／註冊", "Código por e-mail ou cadastro", "メールコード・新規登録"],
+  usePassword: ["Entrar con contraseña", "Sign in with password", "使用密碼登入", "Entrar com senha", "パスワードでログイン"],
+  forgotPassword: ["Olvidé mi contraseña", "Forgot password", "忘記密碼", "Esqueci minha senha", "パスワードを忘れた場合"],
+  passwordSettings: ["Configurar contraseña", "Set or change password", "設定／更改密碼", "Definir ou alterar senha", "パスワードの設定・変更"],
+  savePassword: ["Guardar contraseña", "Save password", "儲存密碼", "Salvar senha", "パスワードを保存"],
+  checkEmail: ["Verifica {email} para cambiar la contraseña.", "Verify {email} to set or change your password.", "請驗證 {email}，再設定或更改密碼。", "Verifique {email} para definir ou alterar a senha.", "パスワードの設定・変更には {email} の確認が必要です。"],
+  sharedPassword: ["La contraseña se aplica a la cuenta compartida con {service}.", "This password also applies to your shared {service} account.", "更改密碼會一併更新與 {service} 共用的帳號密碼。", "Esta senha também vale para sua conta compartilhada com {service}.", "このパスワードは {service} と共有するアカウントにも適用されます。"],
+  passwordRule: ["Usa al menos 12 caracteres.", "Use at least 12 characters.", "密碼請至少輸入 12 個字元。", "Use pelo menos 12 caracteres.", "パスワードは12文字以上にしてください。"],
+  passwordTooLong: ["La contraseña no puede superar 72 bytes.", "Use a password of at most 72 bytes.", "密碼最多 72 位元組。", "A senha pode ter no máximo 72 bytes.", "パスワードは72バイト以下にしてください。"],
+  passwordMismatch: ["Las contraseñas no coinciden.", "The passwords do not match.", "兩次輸入的密碼不同。", "As senhas não coincidem.", "パスワードが一致しません。"],
+  passwordExpired: ["Verifica tu correo de nuevo.", "Verify your email again.", "請重新驗證信箱。", "Verifique seu e-mail novamente.", "メールアドレスをもう一度確認してください。"],
+  passwordSaved: ["Contraseña guardada.", "Password saved.", "密碼已儲存。", "Senha salva.", "パスワードを保存しました。"],
+  passwordSaveError: ["No se pudo guardar la contraseña.", "Could not save the password.", "無法儲存密碼。", "Falha ao salvar a senha.", "パスワードを保存できませんでした。"],
+  passwordLoginError: ["Revisa tu correo y contraseña o usa un código.", "Check your email and password or use an email code.", "請檢查 Email 和密碼，或改用驗證碼登入。", "Confira o e-mail e a senha ou use um código.", "メールアドレスとパスワードを確認するか、メールコードを使ってください。"],
+  playerId: ["ID de jugador", "Player ID", "玩家 ID", "ID de jogador", "プレイヤーID"],
+  playerIdentity: ["ID de jugador · {handle}", "Player ID · {handle}", "玩家 ID · {handle}", "ID de jogador · {handle}", "プレイヤーID · {handle}"],
+  choosePlayerId: ["Elegir ID de jugador", "Choose player ID", "設定玩家 ID", "Escolher ID de jogador", "プレイヤーIDを設定"],
+  playerIdRule: ["Elige de 3 a 20 letras de la a a la z, números o guiones bajos. El ID es fijo.", "Use 3–20 letters a–z, digits or underscores. Your ID is permanent.", "可用 3–20 個英文字母、數字或底線，儲存後固定。", "Use de 3 a 20 letras a–z, dígitos ou sublinhados. O ID é permanente.", "英小文字、数字、アンダースコアを3〜20文字で入力してください。IDは固定です。"],
+  playerIdTaken: ["Ese ID ya está en uso.", "That player ID is already taken.", "這個玩家 ID 已有人使用。", "Esse ID já está em uso.", "このプレイヤーIDは使用されています。"],
+  savePlayerId: ["Guardar ID de jugador", "Save player ID", "儲存玩家 ID", "Salvar ID de jogador", "プレイヤーIDを保存"],
+  playerIdSaved: ["ID de jugador guardado.", "Player ID saved.", "玩家 ID 已儲存。", "ID de jogador salvo.", "プレイヤーIDを保存しました。"],
+  playerIdError: ["No se pudo guardar el ID de jugador.", "Could not save the player ID.", "無法儲存玩家 ID。", "Falha ao salvar o ID de jogador.", "プレイヤーIDを保存できませんでした。"],
+  reloadPlayerId: ["Volver a cargar el ID de jugador", "Reload player ID", "重新讀取玩家 ID", "Recarregar ID de jogador", "プレイヤーIDを再読み込み"],
   changeEmail: ["Cambiar correo", "Change email", "更換信箱", "Alterar e-mail", "メールアドレスを変更"],
   signOut: ["Cerrar sesión", "Sign out", "登出", "Sair", "ログアウト"],
   loginHint: ["Usa el mismo correo en cada dispositivo.", "Use the same email on each device.", "請在每台裝置使用同一個信箱登入。", "Use o mesmo e-mail em cada dispositivo.", "各端末で同じメールアドレスを使ってください。"],
@@ -45,6 +71,8 @@ const copy = {
 };
 
 const table = "ro_cloud_saves";
+const profiles = "ro_player_profiles";
+const passwordProofMs = 10 * 60 * 1000;
 const metadata = "revision,updated_at";
 const configUrl = new URL("./cloud-save-config.json", import.meta.url);
 
@@ -52,7 +80,7 @@ async function loadConfig() {
   try {
     const response = await fetch(configUrl, {signal: AbortSignal.timeout(8000)});
     if (!response.ok) return null;
-    const {supabaseUrl, publishableKey, emailSender, allowedOrigins} = await response.json();
+    const {supabaseUrl, publishableKey, emailSender, sharedAccountService, allowedOrigins} = await response.json();
     const local = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
     if (allowedOrigins !== undefined && !local &&
         (!Array.isArray(allowedOrigins) || !allowedOrigins.includes(location.origin))) return null;
@@ -64,7 +92,7 @@ async function loadConfig() {
     const key = publishableKey.startsWith("sb_publishable_")
       || /^[\w-]+\.[\w-]+\.[\w-]+$/.test(publishableKey)
       && JSON.parse(atob(publishableKey.split(".")[1].replaceAll("-", "+").replaceAll("_", "/"))).role === "anon";
-    return key ? {url: url.href.replace(/\/$/, ""), publishableKey, emailSender} : null;
+    return key ? {url: url.href.replace(/\/$/, ""), publishableKey, emailSender, sharedAccountService} : null;
   } catch {
     return null;
   }
@@ -110,6 +138,9 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
   const download = document.getElementById("cloud-save-download");
   let client, user, remote, preview, pendingEmail, backupLink, notice;
   let address = "";
+  let accountView = "password";
+  let playerId;
+  let passwordProof;
   let busy = false;
   let dialogGeneration = 0;
 
@@ -137,7 +168,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
   function render() {
     title.textContent = label("title");
     close.textContent = label("close");
-    for (const button of openers) button.textContent = label("title");
+    for (const button of openers) button.textContent = label(user ? "title" : "loginEntry");
     const syncText = user && syncState ? label(syncState.key) : "";
     for (const indicator of syncLabels) {
       indicator.hidden = !syncText;
@@ -155,7 +186,11 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
 
     if (!client) {
       action("refresh", () => run(connect));
-    } else if (!user) {
+    } else if (accountView === "setPassword" && user) {
+      renderPasswordSettings();
+    } else if (accountView === "playerId" && user) {
+      renderPlayerIdSettings();
+    } else if (!user || accountView === "verifyPassword") {
       renderLogin();
     } else if (preview) {
       renderPreview();
@@ -171,46 +206,122 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
     }
   }
 
-  function renderLogin() {
-    const verifying = Boolean(pendingEmail);
-    paragraph(verifying ? "sent" : "loginHint", {email: pendingEmail});
-    if (typeof config.emailSender === "string" && config.emailSender) {
-      paragraph("sender", {sender: config.emailSender});
-    }
+  function showAccountView(view) {
+    accountView = view;
+    pendingEmail = undefined;
+    notice = undefined;
+    render();
+  }
+
+  function formFor(id, submit) {
     const form = document.createElement("form");
-    form.id = "cloud-save-login";
-    const field = document.createElement("label");
-    field.textContent = label(verifying ? "code" : "email");
+    form.id = id;
+    form.onsubmit = event => {
+      event.preventDefault();
+      if (!busy) submit(new FormData(form));
+    };
+    content.append(form);
+    return form;
+  }
+
+  function field(form, key, attributes = {}) {
+    const labelElement = document.createElement("label");
     const input = document.createElement("input");
+    labelElement.textContent = label(key);
+    input.name = key;
     input.required = true;
     input.disabled = busy;
     input.spellcheck = false;
-    if (verifying) {
-      input.inputMode = "numeric";
-      input.autocomplete = "one-time-code";
-      input.pattern = "[0-9]{6,10}";
-      input.maxLength = 10;
-    } else {
-      input.type = "email";
-      input.autocomplete = "email";
-      input.value = address;
-      input.oninput = () => { address = input.value; };
+    for (const [name, value] of Object.entries(attributes)) input.setAttribute(name, value);
+    labelElement.append(input);
+    form.append(labelElement);
+    return input;
+  }
+
+  function emailField(form) {
+    const input = field(form, "email", {type: "email", autocomplete: "username"});
+    input.value = address;
+    input.oninput = () => { address = input.value; };
+  }
+
+  function renderLogin() {
+    if (accountView === "password") {
+      paragraph("loginHint");
+      const form = formFor("cloud-save-login", data => run(() => loginWithPassword(address.trim(), data.get("password")), "passwordLoginError"));
+      emailField(form);
+      field(form, "password", {type: "password", autocomplete: "current-password"});
+      action("useCode", () => showAccountView("code"));
+      action("forgotPassword", () => showAccountView("resetPassword"));
+      action("verify", null, {primary: true, form});
+      return;
     }
-    field.append(input);
-    form.append(field);
-    content.append(form);
-    form.onsubmit = event => {
-      event.preventDefault();
-      if (!busy) {
-        if (verifying) void run(() => verify(input.value), "invalidCode");
-        else void run(sendCode, "emailError");
-      }
-    };
+
+    const verifying = Boolean(pendingEmail);
+    const verifyPassword = accountView === "verifyPassword";
+    const resetPassword = accountView === "resetPassword";
+    if (verifying) paragraph("sent", {email: pendingEmail});
+    else if (verifyPassword || resetPassword && address) paragraph("checkEmail", {email: verifyPassword ? user.email : address});
+    else paragraph("loginHint");
+    if (typeof config.emailSender === "string" && config.emailSender) paragraph("sender", {sender: config.emailSender});
+
+    const form = formFor("cloud-save-login", data => verifying
+      ? run(() => verify(data.get("code")), "invalidCode")
+      : run(sendCode, "emailError"));
     if (verifying) {
-      action("changeEmail", () => { pendingEmail = undefined; notice = undefined; render(); });
+      field(form, "code", {inputmode: "numeric", autocomplete: "one-time-code", pattern: "[0-9]{6,10}", maxlength: "10"});
+    } else if (!verifyPassword) {
+      emailField(form);
+    }
+
+    action(verifyPassword ? "cancel" : "usePassword", () => showAccountView(verifyPassword ? "account" : "password"));
+    if (verifying) {
+      if (!verifyPassword) action("changeEmail", () => showAccountView(accountView));
       action("send", () => run(sendCode, "emailError"));
     }
     action(verifying ? "verify" : "send", null, {primary: true, form});
+  }
+
+  function hasPasswordProof() {
+    return Boolean(user && passwordProof?.owner === user.id && Date.now() < passwordProof.expiresAt);
+  }
+
+  function renderPasswordSettings() {
+    if (config.sharedAccountService) paragraph("sharedPassword", {service: config.sharedAccountService});
+    paragraph("passwordRule");
+    const form = formFor("cloud-save-password", data => {
+      const password = data.get("password");
+      if (password !== data.get("confirmPassword")) {
+        result("passwordMismatch", true);
+      } else if (Array.from(password).length < 12) {
+        result("passwordRule", true);
+      } else if (new TextEncoder().encode(password).length > 72) {
+        result("passwordTooLong", true);
+      } else {
+        void run(() => savePassword(password), "passwordSaveError");
+        return;
+      }
+      status.textContent = label(notice.key);
+      status.setAttribute("data-error", "");
+    });
+    const username = document.createElement("input");
+    username.type = "email";
+    username.autocomplete = "username";
+    username.name = "email";
+    username.value = user.email;
+    username.hidden = true;
+    form.append(username);
+    field(form, "password", {type: "password", autocomplete: "new-password"});
+    field(form, "confirmPassword", {type: "password", autocomplete: "new-password"});
+    action("cancel", () => showAccountView("account"));
+    action("savePassword", null, {primary: true, form});
+  }
+
+  function renderPlayerIdSettings() {
+    paragraph("playerIdRule");
+    const form = formFor("cloud-save-player-id", data => run(() => choosePlayerId(data.get("playerId")), "playerIdError"));
+    field(form, "playerId", {pattern: "[A-Za-z0-9_]{3,20}", maxlength: "20", autocomplete: "off", autocapitalize: "none"});
+    action("cancel", () => showAccountView("account"));
+    action("savePlayerId", null, {primary: true, form});
   }
 
   function cloudDate(row) {
@@ -221,6 +332,13 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
     const identity = document.createElement("p");
     identity.textContent = user.email;
     content.append(identity);
+    if (playerId) paragraph("playerIdentity", {handle: playerId});
+    const accountActions = document.createElement("div");
+    accountActions.className = "cloud-account-actions";
+    action("passwordSettings", () => showAccountView(hasPasswordProof() ? "setPassword" : "verifyPassword"), {parent: accountActions});
+    if (playerId === null) action("choosePlayerId", () => showAccountView("playerId"), {parent: accountActions});
+    if (playerId === undefined) action("reloadPlayerId", () => run(loadPlayerId, "playerIdError"), {parent: accountActions});
+    content.append(accountActions);
     if (remote) paragraph("latest", {date: cloudDate(remote)});
     if (remote === null) paragraph("noBackup");
     paragraph("automatic");
@@ -269,6 +387,9 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
       remote = undefined;
       preview = undefined;
       pendingEmail = undefined;
+      accountView = next ? "account" : "password";
+      playerId = undefined;
+      passwordProof = undefined;
       notice = undefined;
       backupLink = undefined;
     }
@@ -298,22 +419,82 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
     }
     const {session} = check(await client.auth.getSession());
     setUser(session?.user);
-    if (user) await synchronize(true);
+    if (user) await onSignedIn();
+  }
+
+  async function onSignedIn() {
+    if (dialog.open) {
+      await Promise.all([synchronize(true), loadPlayerId().catch(() => {})]);
+    } else {
+      await synchronize(true);
+    }
+  }
+
+  async function loginWithPassword(email, password) {
+    const {session} = check(await client.auth.signInWithPassword({email, password}));
+    if (!session?.user) throw new Error("Missing session");
+    setUser(session.user);
+    address = "";
+    await onSignedIn();
   }
 
   async function sendCode() {
-    const email = (pendingEmail ?? address).trim();
+    const verifyPassword = accountView === "verifyPassword";
+    const email = (pendingEmail ?? (verifyPassword ? user.email : address)).trim();
     const generation = dialogGeneration;
-    check(await client.auth.signInWithOtp({email, options: {shouldCreateUser: true}}));
-    if (dialog.open && dialogGeneration === generation && !user) pendingEmail = email;
+    const owner = user?.id;
+    check(await client.auth.signInWithOtp({email, options: {shouldCreateUser: accountView === "code"}}));
+    if (dialog.open && dialogGeneration === generation && user?.id === owner) pendingEmail = email;
   }
 
   async function verify(token) {
+    const verifiedView = accountView;
+    const generation = dialogGeneration;
+    const owner = user?.id;
     const signedIn = check(await client.auth.verifyOtp({email: pendingEmail, token: token.trim(), type: "email"}));
-    setUser(signedIn.session?.user);
-    if (!user) throw new Error("Missing session");
+    const next = signedIn.session?.user;
+    if (!next || owner && next.id !== owner) throw new Error("Unexpected session");
+    setUser(next);
+    pendingEmail = undefined;
     address = "";
-    await synchronize(true);
+    passwordProof = {owner: next.id, expiresAt: Date.now() + passwordProofMs};
+    accountView = dialog.open && dialogGeneration === generation
+      && (verifiedView === "verifyPassword" || verifiedView === "resetPassword") ? "setPassword" : "account";
+    await onSignedIn();
+  }
+
+  async function savePassword(password) {
+    if (!hasPasswordProof()) {
+      accountView = "verifyPassword";
+      result("passwordExpired", true);
+      return;
+    }
+    check(await client.auth.updateUser({password}));
+    passwordProof = undefined;
+    accountView = "account";
+    result("passwordSaved");
+  }
+
+  async function loadPlayerId() {
+    const owner = user.id;
+    const row = check(await client.from(profiles).select("handle").eq("owner_id", owner).maybeSingle());
+    if (user?.id === owner) playerId = row?.handle ?? null;
+  }
+
+  async function choosePlayerId(value) {
+    const owner = user.id;
+    const handle = value.toLowerCase();
+    const response = await client.from(profiles).insert({handle}).select("handle").single();
+    if (user?.id !== owner) return;
+    if (response.error?.code === "23505") {
+      await loadPlayerId();
+      if (playerId) accountView = "account";
+      else result("playerIdTaken", true);
+      return;
+    }
+    playerId = check(response).handle;
+    accountView = "account";
+    result("playerIdSaved");
   }
 
   async function signOut() {
@@ -468,7 +649,8 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
   }
 
   function scheduleSync(event) {
-    if (!busy && !preview && (document.visibilityState === "visible" || event?.type === "visibilitychange")) {
+    if (!busy && !preview && (!dialog.open || accountView === "account")
+        && (document.visibilityState === "visible" || event?.type === "visibilitychange")) {
       const returnedToMenu = syncState?.key === "syncPending" && canRestore();
       void synchronize(returnedToMenu || event?.type === "online" || event?.type === "visibilitychange");
     }
@@ -542,6 +724,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
     dialogGeneration++;
     preview = undefined;
     pendingEmail = undefined;
+    accountView = user ? "account" : "password";
     backupLink = undefined;
     address = "";
     notice = undefined;

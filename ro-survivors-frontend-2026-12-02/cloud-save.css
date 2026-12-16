@@ -63,6 +63,21 @@
   margin: 0;
 }
 
+#cloud-save form, .cloud-account-actions {
+  display: grid;
+  gap: 10px;
+}
+
+.cloud-account-actions {
+  display: flex;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.cloud-account-actions .ro-btn {
+  margin: 0;
+}
+
 #cloud-save label {
   display: grid;
   gap: 4px;

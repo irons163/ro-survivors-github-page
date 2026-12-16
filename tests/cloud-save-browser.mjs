@@ -12,6 +12,13 @@ const chrome = process.env.CHROME_PATH ?? "/Applications/Google Chrome.app/Conte
 const email = "player@example.test";
 const owner = randomUUID();
 const testToken = "test-cloud-session";
+const authUser = {id: owner, email, aud: "authenticated", app_metadata: {}, user_metadata: {}};
+const authResponse = {access_token: testToken, refresh_token: "test-refresh-token", expires_in: 3600, user: authUser};
+const firstPassword = "fixture-password-123";
+const resetPassword = "fixture-recovered-456";
+let password;
+let claimedId;
+let lastOtpCreatesUser;
 const charactersKey = "ro-survivors.characters.v1";
 const errors = [];
 let browser;
@@ -45,6 +52,7 @@ async function startDevice(base, viewport, seed, enabled = true) {
     supabaseUrl: new URL("cloud-test/", base).href,
     publishableKey: "sb_publishable_local_fixture",
     emailSender: "xAI Dating",
+    sharedAccountService: "xAI Dating",
   } : {supabaseUrl: "", publishableKey: ""}}));
   if (enabled) {
     await page.route("**/cloud-test/**", async route => {
@@ -54,7 +62,7 @@ async function startDevice(base, viewport, seed, enabled = true) {
       const method = request.method();
       if (url.pathname.endsWith("/otp")) {
         assert.equal(payload.email, email);
-        assert.equal(payload.create_user, true);
+        lastOtpCreatesUser = payload.create_user;
         return route.fulfill({json: {}});
       }
       if (url.pathname.endsWith("/verify")) {
@@ -63,14 +71,31 @@ async function startDevice(base, viewport, seed, enabled = true) {
         if (payload.token !== "083912") {
           return route.fulfill({status: 403, json: {code: "otp_expired", msg: "Invalid test code"}});
         }
-        return route.fulfill({json: {
-          access_token: testToken,
-          refresh_token: "test-refresh-token",
-          expires_in: 3600,
-          user: {id: owner, email, aud: "authenticated", app_metadata: {}, user_metadata: {}},
-        }});
+        return route.fulfill({json: authResponse});
+      }
+      if (url.pathname.endsWith("/token") && url.searchParams.get("grant_type") === "password") {
+        if (payload.email !== email || payload.password !== password) {
+          return route.fulfill({status: 400, json: {code: "invalid_credentials", msg: "Invalid login credentials"}});
+        }
+        return route.fulfill({json: authResponse});
       }
       assert.equal((await request.allHeaders()).authorization, "Bearer " + testToken);
+      if (url.pathname.endsWith("/auth/v1/user") && method === "PUT") {
+        password = payload.password;
+        return route.fulfill({json: authUser});
+      }
+      if (url.pathname.endsWith("/rest/v1/ro_player_profiles")) {
+        if (method === "GET") {
+          assert.equal(url.searchParams.get("owner_id"), "eq." + owner);
+          return route.fulfill({json: claimedId ? [{handle: claimedId}] : []});
+        }
+        assert.deepEqual(Object.keys(payload), ["handle"]);
+        if (payload.handle === "reserved" || claimedId) {
+          return route.fulfill({status: 409, json: {code: "23505", message: "duplicate handle"}});
+        }
+        claimedId = payload.handle;
+        return route.fulfill({status: 201, json: {handle: claimedId}});
+      }
       if (url.pathname.endsWith("/logout")) {
         assert.equal(url.searchParams.get("scope"), "local");
         return route.fulfill({status: 204});
@@ -113,6 +138,7 @@ async function startDevice(base, viewport, seed, enabled = true) {
 async function login(page, {tryWrongCode = false} = {}) {
   await page.locator("#sp-cloud").click();
   const dialog = page.locator("#cloud-save");
+  await dialog.getByRole("button", {name: /驗證碼登入／註冊|Email code or sign up/}).click();
   await dialog.getByText(/xAI Dating/).waitFor();
   await dialog.locator('input[type="email"]').fill(email);
   await dialog.locator('input[type="email"]').press("Enter");
@@ -122,10 +148,34 @@ async function login(page, {tryWrongCode = false} = {}) {
     await code.press("Enter");
     await dialog.locator("#cloud-save-status[data-error]").waitFor();
   }
+  assert.equal(lastOtpCreatesUser, true);
   await code.fill("083912");
   await code.press("Enter");
   await dialog.getByText(email, {exact: true}).waitFor();
   return dialog;
+}
+
+async function passwordLogin(page, credential, wrongFirst = false) {
+  const dialog = page.locator("#cloud-save");
+  await page.locator("#sp-cloud").click();
+  const input = dialog.locator('input[autocomplete="current-password"]');
+  await dialog.locator('input[name="email"]').fill(email);
+  if (wrongFirst) {
+    await input.fill("wrong-fixture-password");
+    await input.press("Enter");
+    await dialog.locator("#cloud-save-status[data-error]").waitFor();
+  }
+  await input.fill(credential);
+  await input.press("Enter");
+  await dialog.getByText(email, {exact: true}).waitFor();
+  return dialog;
+}
+
+async function saveNewPassword(dialog, next) {
+  await dialog.locator('input[name="password"]').fill(next);
+  await dialog.locator('input[name="confirmPassword"]').fill(next);
+  await dialog.getByRole("button", {name: /儲存密碼|Save password/}).click();
+  await dialog.getByText(/密碼已儲存|Password saved/).waitFor();
 }
 
 const synced = /進度已同步|Progress synced|Partida sincronizada/;
@@ -173,12 +223,26 @@ try {
   const sourceDialog = await login(origin, {tryWrongCode: true});
   await sourceDialog.getByText(synced).waitFor();
   assert.equal(row.save.data[charactersKey][0].name, oldCharacter.name);
+
+  console.log("Adding an account password and a unique player ID after email verification");
+  await sourceDialog.getByRole("button", {name: /設定／更改密碼|Set or change password/}).click();
+  await sourceDialog.getByText(/共用的帳號密碼|shared xAI Dating account/).waitFor();
+  await saveNewPassword(sourceDialog, firstPassword);
+  await sourceDialog.getByRole("button", {name: /設定玩家 ID|Choose player ID/}).click();
+  await sourceDialog.locator('input[name="playerId"]').fill("Reserved");
+  await sourceDialog.getByRole("button", {name: /儲存玩家 ID|Save player ID/}).click();
+  await sourceDialog.getByText(/已有人使用|already taken/).waitFor();
+  await sourceDialog.locator('input[name="playerId"]').fill("Fixture_Player");
+  await sourceDialog.getByRole("button", {name: /儲存玩家 ID|Save player ID/}).click();
+  await sourceDialog.getByText(/玩家 ID · fixture_player|Player ID · fixture_player/).waitFor();
+  assert.equal(claimedId, "fixture_player");
   await sourceDialog.locator("#cloud-save-close").click();
 
   console.log("Automatically restoring on a fresh browser");
   const destination = await startDevice(base, {width: 390, height: 640}, null);
-  const restore = await login(destination);
+  const restore = await passwordLogin(destination, firstPassword, true);
   await restore.getByText(synced).waitFor();
+  await restore.getByText(/玩家 ID · fixture_player|Player ID · fixture_player/).waitFor();
   assert.equal(await storedName(destination), oldCharacter.name);
   await restore.locator("#cloud-save-close").click();
 
@@ -227,6 +291,25 @@ try {
   await restore.getByRole("button", {name: /登出|Sign out|Cerrar sesión/}).click();
   await restore.locator('input[type="email"]').waitFor();
   assert.equal(await storedName(destination), "LatestHero");
+
+  console.log("Recovering the password with a verification code on the same save account");
+  await restore.getByRole("button", {name: /忘記密碼|Forgot password/}).click();
+  await restore.locator('input[name="email"]').fill(email);
+  await restore.getByRole("button", {name: /寄送驗證碼|Send code/}).click();
+  const recoveryCode = restore.locator('input[autocomplete="one-time-code"]');
+  await recoveryCode.fill("083912");
+  assert.equal(lastOtpCreatesUser, false);
+  await recoveryCode.press("Enter");
+  await restore.getByText(/共用的帳號密碼|shared xAI Dating account/).waitFor();
+  await saveNewPassword(restore, resetPassword);
+  assert.equal(password, resetPassword);
+  assert.equal(await storedName(destination), "LatestHero");
+  await restore.getByText(/玩家 ID · fixture_player|Player ID · fixture_player/).waitFor();
+  await restore.getByRole("button", {name: /登出|Sign out|Cerrar sesión/}).click();
+  await restore.locator('input[name="email"]').fill(email);
+  await restore.locator('input[autocomplete="current-password"]').fill(resetPassword);
+  await restore.locator('input[autocomplete="current-password"]').press("Enter");
+  await restore.getByText(email, {exact: true}).waitFor();
 
   console.log("Rejecting a cloud update that loses a revision race");
   raceOnWrite = true;
