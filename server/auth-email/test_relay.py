@@ -1,3 +1,5 @@
+import io
+import json
 import smtplib
 import socket
 from pathlib import Path
@@ -6,13 +8,16 @@ import subprocess
 import tempfile
 import threading
 import unittest
+from unittest.mock import patch
+from urllib.error import HTTPError
 from email import policy
 from email.message import EmailMessage
 from email.parser import BytesParser
 
-from relay import GAME_HEADER, GAME_SUBJECT, brand_message, create_controller
+from relay import CloudflareEmail, GAME_HEADER, GAME_SUBJECT, brand_message, create_controller
 
 SENDER = "noreply@example.test"
+GAME_SENDER = "noreply@ro.example.test"
 RECIPIENT = "player@example.test"
 OTP = "012345"
 
@@ -33,11 +38,12 @@ class MailRelayTest(unittest.TestCase):
     def test_same_subject_without_template_marker_keeps_xai_message(self):
         for subject in ("xAI Dating sign-in link", GAME_SUBJECT):
             raw = message(subject)
-            self.assertEqual(brand_message(raw, SENDER), raw)
+            self.assertEqual(brand_message(raw, SENDER, GAME_SENDER), (raw, None))
 
     def test_template_marker_and_subject_only_replace_from(self):
         original = message(GAME_SUBJECT, marked=True)
-        branded = brand_message(original, SENDER)
+        branded, branded_sender = brand_message(original, SENDER)
+        self.assertEqual(branded_sender, SENDER)
         self.assertEqual(branded, original.replace(
             f"From: xAI Dating <{SENDER}>".encode(), f"From: RO Survivors <{SENDER}>".encode(), 1
         ))
@@ -48,19 +54,47 @@ class MailRelayTest(unittest.TestCase):
 
     def test_marker_under_another_subject_is_untouched(self):
         raw = message("xAI Dating sign-in link", marked=True)
-        self.assertEqual(brand_message(raw, SENDER), raw)
+        self.assertEqual(brand_message(raw, SENDER, GAME_SENDER), (raw, None))
 
     def test_branded_message_rejects_mismatched_from_address(self):
         raw = message(GAME_SUBJECT, marked=True).replace(SENDER.encode(), b"other@example.test", 1)
         with self.assertRaises(ValueError):
             brand_message(raw, SENDER)
 
+    def test_cloudflare_sends_the_game_code_with_the_game_address(self):
+        provider = CloudflareEmail("0123456789abcdef" * 2, "test-token")
+        branded, sender = brand_message(message(GAME_SUBJECT, marked=True), SENDER, GAME_SENDER)
+        reply = io.BytesIO(json.dumps({"success": True, "result": {"message_id": "test-id", "queued": [RECIPIENT]}}).encode())
+        with patch.object(provider.opener, "open", return_value=reply) as request:
+            provider.send(sender, [RECIPIENT], branded, [])
+        outgoing = request.call_args.args[0]
+        data = json.loads(outgoing.data)
+        self.assertEqual(outgoing.host, "api.cloudflare.com")
+        self.assertEqual(data["from"], {"address": GAME_SENDER, "name": "RO Survivors"})
+        self.assertEqual(data["to"], RECIPIENT)
+        self.assertEqual(data["subject"], GAME_SUBJECT)
+        self.assertIn(OTP, data["html"])
+        self.assertIn(OTP, data["text"])
+
+    def test_cloudflare_rate_limit_is_retryable(self):
+        provider = CloudflareEmail("0123456789abcdef" * 2, "test-token")
+        branded, sender = brand_message(message(GAME_SUBJECT, marked=True), SENDER, GAME_SENDER)
+        failure = HTTPError(provider.url, 429, "Rate limited", {}, None)
+        with patch.object(provider.opener, "open", side_effect=failure):
+            with self.assertRaises(smtplib.SMTPDataError) as error:
+                provider.send(sender, [RECIPIENT], branded, [])
+        self.assertEqual(error.exception.smtp_code, 451)
+
     def test_smtp_requires_auth_and_forwards_only_the_authorized_sender(self):
         delivered = []
         sent = threading.Event()
 
         def deliver(sender, recipients, raw, options):
-            delivered.append((sender, recipients, raw))
+            delivered.append(("shared", sender, recipients, raw))
+            sent.set()
+
+        def deliver_game(sender, recipients, raw, options):
+            delivered.append(("game", sender, recipients, raw))
             sent.set()
 
         with socket.socket() as reservation:
@@ -75,7 +109,8 @@ class MailRelayTest(unittest.TestCase):
             tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
             tls.load_cert_chain(certificate, key)
             client_tls = ssl.create_default_context(cafile=certificate)
-        controller = create_controller("127.0.0.1", port, "internal", "test-secret", SENDER, deliver, tls)
+        controller = create_controller("127.0.0.1", port, "internal", "test-secret", SENDER,
+                                       deliver, tls, GAME_SENDER, deliver_game)
         controller.start()
         self.addCleanup(controller.stop)
         xai = message("xAI Dating sign-in link")
@@ -99,9 +134,9 @@ class MailRelayTest(unittest.TestCase):
 
         self.assertTrue(sent.wait(1))
         self.assertEqual(len(delivered), 2)
-        self.assertEqual(delivered[0], (SENDER, [RECIPIENT], xai))
-        self.assertEqual(delivered[1][:2], (SENDER, [RECIPIENT]))
-        self.assertIn(f"From: RO Survivors <{SENDER}>".encode(), delivered[1][2])
+        self.assertEqual(delivered[0], ("shared", SENDER, [RECIPIENT], xai))
+        self.assertEqual(delivered[1][:3], ("game", GAME_SENDER, [RECIPIENT]))
+        self.assertIn(f"From: RO Survivors <{GAME_SENDER}>".encode(), delivered[1][3])
 
 
 if __name__ == "__main__":

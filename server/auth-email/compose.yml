@@ -26,6 +26,9 @@ services:
       UPSTREAM_SMTP_USER: ${SMTP_USER:?set the existing upstream SMTP username}
       UPSTREAM_SMTP_PASS: ${SMTP_PASS:?set the existing upstream SMTP password}
       UPSTREAM_SMTP_SENDER: ${SMTP_ADMIN_EMAIL:?set the existing verified sender address}
+      GAME_EMAIL_SENDER: ${RO_AUTH_MAIL_GAME_SENDER:-}
+      GAME_CF_ACCOUNT_ID: ${RO_AUTH_MAIL_GAME_CF_ACCOUNT_ID:-}
+      GAME_CF_API_TOKEN: ${RO_AUTH_MAIL_GAME_CF_API_TOKEN:-}
     volumes:
       - ${RO_AUTH_MAIL_TLS_DIR:?set the SMTP TLS directory}/server.pem:/tls/server.pem:ro
       - ${RO_AUTH_MAIL_TLS_DIR:?set the SMTP TLS directory}/server-key.pem:/tls/server-key.pem:ro
