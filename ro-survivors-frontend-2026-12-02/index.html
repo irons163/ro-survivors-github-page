@@ -79,6 +79,7 @@
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-duel.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-entry-media.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-falcon.js" />
+    <link data-startup-module rel="modulepreload" crossorigin href="./standalone-friends.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-gear-score.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-geffen-dungeon.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-glast-heim-story.js" />
@@ -321,6 +322,7 @@
           <button class="ro-btn small" type="button" id="save-history">Save history</button>
           <button class="ro-btn small" type="button" id="btn-pvp-build" lang="zh-Hant" disabled>PVP 配置</button>
           <button class="ro-btn small" type="button" id="save-cloud" hidden>Cloud save</button>
+          <button class="ro-btn small" type="button" id="save-friends" hidden>Friends</button>
           <small class="cloud-sync-status" role="status" hidden></small>
           <input type="file" id="save-import-file" accept=".json,application/json" hidden>
         </div>
@@ -985,6 +987,27 @@
         <ul class="sp-lang-list hidden" role="listbox"></ul>
       </div>
     </div>
+
+    <dialog id="game-friends" class="ro-window" aria-labelledby="game-friends-title">
+      <h2 class="ro-title" id="game-friends-title" tabindex="-1" autofocus>Friends</h2>
+      <div class="ro-body">
+        <p id="friends-owner-id" hidden></p>
+        <form autocomplete="off" hidden>
+          <label for="friends-player-id">Player ID</label>
+          <input id="friends-player-id" type="text" maxlength="20" pattern="[A-Za-z0-9_]{3,20}" enterkeyhint="search" required autocapitalize="none" spellcheck="false">
+          <button class="ro-btn primary" type="submit">Search</button>
+        </form>
+        <div id="friends-lookup"></div>
+        <p id="friends-status" role="status" aria-atomic="true"></p>
+        <div id="friends-lists"></div>
+      </div>
+      <div class="btn-row pad">
+        <button class="ro-btn" type="button" id="friends-close">Close</button>
+        <span class="spacer"></span>
+        <button class="ro-btn" type="button" id="friends-account" hidden>Open account</button>
+        <button class="ro-btn" type="button" id="friends-refresh" hidden>Refresh</button>
+      </div>
+    </dialog>
 
     <dialog id="cloud-save" class="ro-window" aria-labelledby="cloud-save-title">
       <h2 class="ro-title" id="cloud-save-title" tabindex="-1"></h2>

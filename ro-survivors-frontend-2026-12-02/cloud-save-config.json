@@ -9,5 +9,6 @@
   ],
   "sharedAccountService": "xAI Dating",
   "emailRedirectTo": "https://xaidating.com/auth/callback?client=ro-survivors",
-  "emailSubject": "RO Survivors 登入驗證碼"
+  "emailSubject": "RO Survivors 登入驗證碼",
+  "friendsEnabled": true
 }

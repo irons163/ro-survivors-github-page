@@ -1,9 +1,11 @@
 import {progressDigest, reconcileProgress, sameProgress} from "./cloud-save-sync.js";
+import {installGameFriends} from "./standalone-friends.js";
 
 const copy = {
   title: ["Partida en la nube", "Cloud save", "雲端存檔", "Save na nuvem", "クラウドセーブ"],
   loginEntry: ["Entrar / Partida en la nube", "Sign in / Cloud save", "登入／雲端存檔", "Entrar / Save na nuvem", "ログイン／クラウドセーブ"],
   close: ["Cerrar", "Close", "關閉", "Fechar", "閉じる"],
+  friends: ["Amigos", "Friends", "好友", "Amigos", "フレンド"],
   cancel: ["Cancelar", "Cancel", "取消", "Cancelar", "キャンセル"],
   email: ["Correo electrónico", "Email", "電子郵件", "E-mail", "メールアドレス"],
   code: ["Código de verificación", "Verification code", "驗證碼", "Código de verificação", "確認コード"],
@@ -81,7 +83,7 @@ async function loadConfig() {
   try {
     const response = await fetch(configUrl, {signal: AbortSignal.timeout(8000)});
     if (!response.ok) return null;
-    const {supabaseUrl, publishableKey, emailSender, sharedAccountService, emailRedirectTo, emailSubject, allowedOrigins} = await response.json();
+    const {supabaseUrl, publishableKey, emailSender, sharedAccountService, emailRedirectTo, emailSubject, allowedOrigins, friendsEnabled} = await response.json();
     const local = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
     if (allowedOrigins !== undefined && !local &&
         (!Array.isArray(allowedOrigins) || !allowedOrigins.includes(location.origin))) return null;
@@ -93,7 +95,7 @@ async function loadConfig() {
     const key = publishableKey.startsWith("sb_publishable_")
       || /^[\w-]+\.[\w-]+\.[\w-]+$/.test(publishableKey)
       && JSON.parse(atob(publishableKey.split(".")[1].replaceAll("-", "+").replaceAll("_", "/"))).role === "anon";
-    return key ? {url: url.href.replace(/\/$/, ""), publishableKey, emailSender, sharedAccountService, emailRedirectTo, emailSubject} : null;
+    return key ? {url: url.href.replace(/\/$/, ""), publishableKey, emailSender, sharedAccountService, emailRedirectTo, emailSubject, friendsEnabled: friendsEnabled === true} : null;
   } catch {
     return null;
   }
@@ -144,6 +146,13 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
   let passwordProof;
   let busy = false;
   let dialogGeneration = 0;
+  const friends = config.friendsEnabled ? installGameFriends({
+    translate,
+    getClient: () => client,
+    getOwner: () => user?.id,
+    canOpenAccount: canManage,
+    openAccount: () => openers.find(button => button.getClientRects().length)?.click(),
+  }) : null;
 
   function label(key, values = {}) {
     return translate(...copy[key]).replace(/\{(\w+)\}/g, (_, name) => values[name]);
@@ -340,6 +349,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
     action("passwordSettings", () => showAccountView(hasPasswordProof() ? "setPassword" : "verifyPassword"), {parent: accountActions});
     if (playerId === null) action("choosePlayerId", () => showAccountView("playerId"), {parent: accountActions});
     if (playerId === undefined) action("reloadPlayerId", () => run(loadPlayerId, "playerIdError"), {parent: accountActions});
+    if (friends) action("friends", () => { dialog.close(); friends.open(); }, {parent: accountActions});
     content.append(accountActions);
     if (remote) paragraph("latest", {date: cloudDate(remote)});
     if (remote === null) paragraph("noBackup");
@@ -382,6 +392,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
 
   function setUser(next) {
     if (user?.id !== next?.id) {
+      friends?.reset();
       authGeneration++;
       lastSync = 0;
       lastLocal = undefined;

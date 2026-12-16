@@ -8,7 +8,7 @@
 
 首次使用可選「驗證碼登入／註冊」。用原本的 Email 登入後，在「雲端存檔」按「設定／更改密碼」。忘記密碼時可先用 Email 驗證碼確認身分，再設定新密碼。正式站與 xAI Dating 共用帳號密碼。
 
-在「雲端存檔」可以另外認領唯一的玩家 ID。好友與公會資料可用 Supabase 帳號 UUID 對應玩家。玩家 ID 資料表只儲存 ID 和帳號 UUID，現有的資料庫權限只允許玩家讀取自己的資料。
+在「雲端存檔」可以另外認領唯一的玩家 ID。好友邀請與名單用 Supabase 帳號 UUID 對應玩家。登入後可搜尋完整的玩家 ID、送出邀請、接受或拒絕邀請，以及移除好友。玩家 ID 資料表只儲存 ID 和帳號 UUID，現有的資料庫權限只允許玩家讀取自己的資料。
 
 ## 啟用
 
@@ -20,6 +20,8 @@
 正式站共用 `xai-dating-prod` 的 Supabase Auth 與寄信服務。遊戲以 `emailRedirectTo` 標識驗證請求，確認註冊與免密碼登入範本依 `.RedirectTo` 選用 [RO Survivors 驗證信](../server/auth-email/ro-survivors-code.html)，主旨為「RO Survivors 登入驗證碼」。遊戲驗證信由 Cloudflare Email Sending 以 RO Survivors <noreply@ro.philforge.com> 寄出。xAI Dating 的信件沿用原本的 Resend 設定。共用登入服務的 SMTP 轉送方式見 [寄件者設定](../server/auth-email/README.md)。兩個服務共用 Email 登入身分，登入後的遊戲備份寫入專用的 `ro_cloud_saves` 表。套用資料表後若 PostgREST 尚未讀到它，可執行 `notify pgrst, 'reload schema';`。
 
 `allowedOrigins` 用來控制哪些遊戲網頁顯示雲端存檔入口，本機開發網址和未設定這個欄位的自架站可以直接啟用。各自架站可填自己的 Supabase URL 和公開金鑰，並將 `emailSender` 設為該站實際使用的寄件者名稱。如果與另一項服務共用密碼，可填入 `sharedAccountService`，在密碼畫面提示玩家。清空 URL 和公開金鑰後，網站只提供本機存檔及 JSON 匯出、匯入。
+
+自架站可在套用玩家 ID 資料表後執行 [friends.sql](../server/friends.sql)，並在雲端設定開啟 `friendsEnabled`。搜尋結果只顯示玩家 ID 和目前的好友關係，邀請只能由當事人處理。
 
 ## 本機驗證
 

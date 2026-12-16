@@ -13,7 +13,7 @@
   color: #942b25;
 }
 
-#sp-cloud[hidden], #save-cloud[hidden] {
+#sp-cloud[hidden], #save-cloud[hidden], #save-friends[hidden] {
   display: none;
 }
 
@@ -21,7 +21,7 @@
   display: none;
 }
 
-#cloud-save {
+:is(#cloud-save, #game-friends) {
   width: min(440px, calc(100% - 24px));
   max-height: calc(100% - 24px);
   padding: 0;
@@ -29,41 +29,41 @@
   font-size: var(--fs-lg);
 }
 
-#cloud-save[open] {
+:is(#cloud-save, #game-friends)[open] {
   display: flex;
   flex-direction: column;
 }
 
-#cloud-save::backdrop {
+:is(#cloud-save, #game-friends)::backdrop {
   background: rgb(12 20 44 / 62%);
 }
 
-#cloud-save > .ro-title {
+:is(#cloud-save, #game-friends) > .ro-title {
   flex: none;
   margin: 0;
   background: linear-gradient(#3c5d9b, #2a4483);
 }
 
-#cloud-save .ro-btn.primary {
+:is(#cloud-save, #game-friends) .ro-btn.primary {
   background: linear-gradient(#4767a9, #304c90);
 }
 
-#cloud-save > .ro-body {
+:is(#cloud-save, #game-friends) > .ro-body {
   overflow: auto;
   overflow-wrap: anywhere;
   padding: 16px;
   line-height: 1.5;
 }
 
-#cloud-save p {
+:is(#cloud-save, #game-friends) p {
   margin: 0 0 10px;
 }
 
-#cloud-save p:empty {
+:is(#cloud-save, #game-friends) p:empty {
   margin: 0;
 }
 
-#cloud-save form, .cloud-account-actions {
+:is(#cloud-save, #game-friends) form:not([hidden]), .cloud-account-actions {
   display: grid;
   gap: 10px;
 }
@@ -78,12 +78,12 @@
   margin: 0;
 }
 
-#cloud-save label {
+:is(#cloud-save, #game-friends) label {
   display: grid;
   gap: 4px;
 }
 
-#cloud-save input {
+:is(#cloud-save, #game-friends) input {
   width: 100%;
   padding: 8px 10px;
   color: var(--ro-text);
@@ -95,11 +95,11 @@
   user-select: text;
 }
 
-#cloud-save :is(input, button) {
+:is(#cloud-save, #game-friends) :is(input, button) {
   min-height: 44px;
 }
 
-#cloud-save :is(input, button, a):focus-visible {
+:is(#cloud-save, #game-friends) :is(input, button, a):focus-visible {
   outline: 2px solid var(--ro-blue-2);
   outline-offset: 2px;
 }
@@ -120,4 +120,57 @@
 
 #cloud-save-actions button {
   margin: 0;
+}
+
+body:not(.ro-game-friends-enabled) #town-friends {
+  display: none;
+}
+
+#game-friends form:not([hidden]) {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+
+#game-friends form > label {
+  grid-column: 1 / -1;
+}
+
+#game-friends :is(#friends-lookup, li) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+#game-friends #friends-lookup:not(:empty) {
+  margin: 8px 0;
+}
+
+#game-friends :is(#friends-lookup, li) > b {
+  flex: 1 1 12ch;
+  min-width: 0;
+}
+
+#game-friends input {
+  min-width: 0;
+}
+
+#game-friends h3 {
+  margin: 12px 0 4px;
+  font-size: var(--fs-md);
+}
+
+#game-friends ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+#game-friends li {
+  border-bottom: 1px solid var(--ro-line);
+  padding: 4px 0;
+}
+
+#game-friends #friends-status[data-error] {
+  color: #942b25;
 }
