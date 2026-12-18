@@ -4,6 +4,7 @@ import {join,resolve} from "node:path";
 import {fileURLToPath} from "node:url";
 import {actionsContext,writeOutputs,writeSummary} from "./actions-context.mjs";
 import {UPSTREAM_REPOSITORY} from "./ci-policy.mjs";
+import {QA_REPOSITORY} from "./qa-target.mjs";
 import {githubMergeUpstream,syncRelease,UPSTREAM_RELEASE_BRANCH,UPSTREAM_URL,VALIDATION_BRANCH} from "./sync-release.mjs";
 
 // .github/workflows/auto-sync.yml runs these commands in order:
@@ -14,7 +15,14 @@ import {githubMergeUpstream,syncRelease,UPSTREAM_RELEASE_BRANCH,UPSTREAM_URL,VAL
 // Steps share a small state file, so the workflow passes nothing but a token.
 
 export function syncBranchFor(context){
+  if(mirrorOnly(context))return "main";
   return context.ref===`refs/heads/${context.defaultBranch}`?context.defaultBranch:VALIDATION_BRANCH;
+}
+
+// The test site's default branch carries the isolated QA entry.
+// Keep upstream releases on the clean main mirror until explicitly integrated.
+function mirrorOnly(context){
+  return context.repository===QA_REPOSITORY && context.defaultBranch==="dev" && context.ref==="refs/heads/dev";
 }
 
 export async function autoSyncPlan(context,{latestRelease,compareFork}){
@@ -114,10 +122,12 @@ export async function runAutoSync(command,env=process.env){
   }
   if(command==="sync"){
     try{
+      const mirror=mirrorOnly(context);
+      if(mirror && state.syncBranch!=="main")throw Error("Refusing to sync the development site");
       const result=await syncRelease({
         branch:state.syncBranch,
-        defaultBranch:context.defaultBranch,
-        mergeUpstream:branch=>githubMergeUpstream(context.repository,branch),
+        defaultBranch:mirror?"main":context.defaultBranch,
+        mergeUpstream:mirror?null:branch=>githubMergeUpstream(context.repository,branch),
       });
       console.log(result.reason);
       saveState({...state,updated:result.updated},env);
@@ -130,7 +140,7 @@ export async function runAutoSync(command,env=process.env){
     return;
   }
   if(command==="finish"){
-    if(!shouldDeploy(state)){
+    if(mirrorOnly(context) || !shouldDeploy(state)){
       console.log("No Pages deployment needed.");
       return;
     }

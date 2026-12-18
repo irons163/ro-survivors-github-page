@@ -1,6 +1,7 @@
 import {fileURLToPath} from "node:url";
 import {resolve} from "node:path";
 import {actionsContext,inputEnabled,writeOutputs} from "./actions-context.mjs";
+import {qaTarget} from "./qa-target.mjs";
 import {ciPolicy,ciRouting,pullRequestFiles} from "./ci-policy.mjs";
 import {contentPlan,githubGet,localGameTree} from "./game-content.mjs";
 import {releaseReadiness} from "./publish-release.mjs";
@@ -49,12 +50,13 @@ if(process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url))
   try{
     const context=actionsContext();
     const result=await ciValidate(context,{
-      content:()=>contentPlan({get:githubGet,repository:context.repository,branch:null,entries:localGameTree()}),
+      content:()=>contentPlan({get:githubGet,repository:context.repository,branch:null,entries:localGameTree(),includeQa:qaTarget(context)}),
       readiness:()=>releaseReadiness({get:githubGet,repository:context.repository,sha:context.sha,defaultBranch:context.defaultBranch}),
       changedFiles:()=>pullRequestFiles(),
     });
     for(const line of result.log)console.log(line);
-    writeOutputs({full_tests:result.fullTests,deploy:result.deploy,game_changed:result.gameChanged??""});
+    const qa=qaTarget(context);
+    writeOutputs({full_tests:result.fullTests,deploy:result.deploy,game_changed:result.gameChanged??"",qa});
   }catch(error){
     console.error(error.message);
     process.exitCode=1;

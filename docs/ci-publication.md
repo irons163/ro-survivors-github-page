@@ -1,5 +1,11 @@
 # 主專案發布與下游同步
 
+## irons163 測試站
+
+`irons163/ro-survivors-github-page` 的預設分支是 `dev`。Auto Sync 只將 `main` 快轉至上游正式版。更新測試站時，以最新的上游 `dev` 為基底，只套用 QA 變更，執行 `npm ci`、`npm run test:ci` 和 `npm run test:qa:pages`。
+
+測試站由 `dev` 發布。部署流程先產生一般頁面，再由 `scripts/stage-qa.mjs` 加入獨立的 `/qa/` 入口。測試工具、快取與存檔都和一般遊戲分開。下列通用流程適用於上游及一般 fork。
+
 ## 分支角色
 
 | 分支 | 用途 |

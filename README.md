@@ -7,6 +7,10 @@ RO Survivors 是一款受《Ragnarok Online》啟發的生存動作遊戲。選�
 
 **[加入 Discord 討論區](https://discord.com/invite/gnExqbfnj)**
 
+## irons163 開發測試站
+
+這個 fork 的 `dev` 發布[一般入口](https://irons163.github.io/ro-survivors-github-page/)及 [QA 入口](https://irons163.github.io/ro-survivors-github-page/qa/)。QA 僅供單機測試，使用獨立的本機存檔。左下角可開啟鎖血與 5 倍速，重新載入後兩者預設關閉。
+
 ## 存檔
 
 - 首頁可切換「訪客」、「登入」和「註冊」分頁。新玩家以 Email、密碼和信件驗證碼註冊。登入後遊戲會自動同步進度，換裝置時用同一 Email 登入即可續玩。兩邊各自有新進度時，可先預覽並選擇保留哪一份。[雲端存檔說明](docs/cloud-save.md)
