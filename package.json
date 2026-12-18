@@ -66,7 +66,9 @@
     "test:pvp:quick": "node --test tests/standalone-pvp-quick.test.mjs && node tests/standalone-pvp-character-browser.mjs --quick --premade",
     "test:pvp:quick:1v1": "node --test tests/standalone-pvp-quick.test.mjs && node tests/standalone-pvp-character-browser.mjs --quick --duel",
     "test:pvp:challenge": "node --test tests/standalone-town-pvp.test.mjs && node tests/standalone-pvp-challenge-browser.mjs",
-    "test:pvp:challenge:1v1": "node tests/standalone-pvp-challenge-browser.mjs --duel"
+    "test:pvp:challenge:1v1": "node tests/standalone-pvp-challenge-browser.mjs --duel",
+    "test:xmas": "node --test tests/standalone-xmas-assets.test.mjs && node tests/standalone-xmas-browser.mjs",
+    "test:xmas:party": "node tests/standalone-xmas-party-browser.mjs"
   },
   "devDependencies": {
     "esbuild": "^0.28.2",
