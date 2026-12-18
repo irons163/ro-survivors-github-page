@@ -13,13 +13,14 @@ export function guildWarFromEnv(env){
     throw Error("Configure guild war with the HTTPS account service, publishable key and a persistent journal.");
   return {
     arena:createGuildWar({file:env.GUILD_WAR_FILE,log:console.error,
-      reportProgress:secret?async({guild,start,captures,kills})=>{
-        const response=await fetch(new URL("ro_guild_war_progress",url),{
+      reportProgress:secret?async({guild,start,captures,kills,settled,winner=false})=>{
+        const response=await fetch(new URL(settled?"ro_guild_war_settle":"ro_guild_war_progress",url),{
           method:"POST",redirect:"error",signal:AbortSignal.timeout(5000),
           headers:{"content-type":"application/json",apikey:key},
-          body:JSON.stringify({p_secret:secret,p_guild:guild,p_start:start,p_captures:captures,p_kills:kills}),
+          body:JSON.stringify({p_secret:secret,p_guild:guild,p_start:start,p_captures:captures,p_kills:kills,
+            ...(settled?{p_winner:winner}:{})}),
         });
-        if(!response.ok||await response.json()!=="ok")throw Error("Guild XP report not accepted");
+        if(!response.ok||await response.json()!=="ok")throw Error("Guild war progress report not accepted");
       }:undefined}),
     adminOrigin:env.RO_ADMIN_ORIGIN,
     async redeemAdmin(token){

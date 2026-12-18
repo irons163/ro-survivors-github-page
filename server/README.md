@@ -293,6 +293,14 @@ insert into ro_guard.guild_emblem_reviewers(owner_id) values (:'reviewer'::uuid)
 
 南門公會戰公告沿用 `GET /town/stream` 的 SSE 連線。每次攻佔與整點結算會送出 `guild-war` 事件，內容包含場次、攻佔順序、公會名稱、會徽、原城主標記、攻佔次數及擊殺數，結算時包含守城獎勵與分數，不包含參戰憑證、帳號或角色名稱。結算無城主時 `guild` 為 `null`。只通知當下連線的訪客，重連時不重播。先更新戰鬥服務再發布前端，舊服務會拒絕移除起始技能的配置。既有資料庫和本場已鎖定的配置可繼續使用。
 
+### 公會戰功
+
+先在已套用 `guild-levels.sql` 的帳號資料庫執行一次 [guild-war-merit.sql](guild-war-merit.sql)，再更新戰鬥服務與前端。沿用[公會經驗](#公會經驗)的 `GUILD_WAR_XP_SECRET` 與資料庫密鑰摘要。未設定回報密鑰的節點不會送出戰功。戰功從啟用後正常結算的場次開始累積，不回補歷史紀錄。
+
+場內回報 `ro_guild_war_progress` 照常累計公會經驗。結算後，戰鬥服務以 `ro_guild_war_settle` 送出每個公會的實際攻佔次數、玩家擊殺次數及是否成為城主（`p_winner`）。帳號服務在同一筆交易中補足該場尚未計入的經驗，並依攻佔 5 點、擊殺 1 點、城主額外 100 點計算戰功。城主獎勵只增加戰功，與守城排名加分 `hold` 分開設定。每個公會與開場時間只入帳一次，達到 Lv.6 仍可獲得戰功。回報沿用五秒傳送與失敗重試機制，請保留私有快照。
+
+公開戰況的 `meritRules` 和排名列的 `merit` 表示戰功規則與該場戰功。結算城主的 `merit` 已包含 `winnerMerit`。帳號資料庫自行按戰績計算入帳金額，調整戰功單價時須同步更新戰鬥服務與 SQL。只有會員的 `ro_guild_snapshot` 會回傳 `guild.war_merit`，包含公會識別碼、累積總額 `total` 和可用餘額 `available`。備份帳號資料庫時請保留 `ro_guard.guilds` 與逐場紀錄 `ro_guard.guild_war_merit`。
+
 ### 公會戰歷史戰績
 
 戰鬥節點使用 Node.js 24 內建的 SQLite。啟用公會戰後，歷史資料庫與現行快照同目錄，檔名為 `<GUILD_WAR_FILE>.history.sqlite`。Compose 預設位置是 `/data/guild-war.json.history.sqlite`。掛載既有持久磁碟即可，無須變更帳號資料庫。備份時請連同戰場快照一起保存，線上備份請使用 SQLite 備份機制。

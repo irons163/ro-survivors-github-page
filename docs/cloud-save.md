@@ -72,6 +72,8 @@
 
 可在裝有 PostgreSQL 16 工具、Node 及 Chrome 的開發機執行 `npm ci` 和 `npm run test:guilds`。測試會建立獨立的本機 PostgreSQL，在模擬 Auth 及 Realtime 環境套用實際遷移，驗證 [SQL 權限與會籍](../tests/guilds.sql)、最後一席的併發處理和雙人瀏覽器操作。測試結束會關閉並移除測試資料庫。
 
+公會共用戰功需在 `guild-levels.sql` 之後執行一次 [guild-war-merit.sql](../server/guild-war-merit.sql)，再依[公會戰功部署說明](../server/README.md#公會戰功)更新戰鬥服務。可用與累積戰功由帳號資料庫保存，匯入角色存檔不會改變餘額。
+
 ## 本機驗證
 
 在獨立測試資料庫套用上述遷移後，可執行 [存檔保護測試](../tests/cloud-save-protection.sql) 和 [裝置接管測試](../tests/cloud-handoff.sql) 驗證權限、併發接管、過期請求和歷史備份。測試結束會回滾測試用資料。

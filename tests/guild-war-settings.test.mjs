@@ -58,6 +58,24 @@ test("live edits keep health ratio, build, seat and capture sequence and update 
   assert.equal(arena.join(visitor,hero,build,HOUR,true).id,seat.id);
   assert.equal(arena.tick().maxMetal,state.maxMetal);
 });
+test("castle merit is independent of configurable opening and defense ranking points",async t=>{
+  let now=HOUR+100;
+  const reports=[];
+  const arena=createGuildWar({owner,now:()=>now,reportProgress:report=>reports.push(report)});
+  t.after(()=>arena.close());
+  for(const [opening,hold] of [[4,19],[1,0]]){
+    const {start,end}=change(arena,{opening,hold});
+    assert.equal(arena.rank()[0].merit,0);
+    now=end;
+    const done=arena.status().previous;
+    assert.equal(done.rows[0].score,opening+hold);
+    assert.equal(done.rows[0].merit,100);
+    assert.equal(done.rows[0].winnerMerit,100);
+    assert.equal(arena.rank()[0].merit,0);
+    await arena.flushProgress();
+    assert.deepEqual(reports.pop(),{guild:owner.id,start,captures:0,kills:0,settled:true,winner:true});
+  }
+});
 test("a manually scheduled battle pays XP only for real breaks regardless of live opening credits",async t=>{
   let now=HOUR+12345;
   const reports=[];
@@ -76,7 +94,11 @@ test("a manually scheduled battle pays XP only for real breaks regardless of liv
   arena.control(home.id,{t:"native",seq:1,life:1,hits:[[0,100,1]]});
   await arena.flushProgress();
   assert.equal(arena.rank().find(r=>r.id===owner.id).captures,10);
+  assert.equal(arena.rank().find(r=>r.id===owner.id).merit,5);
   assert.deepEqual(reports[1],{guild:"home",start,captures:1,kills:0});
+  change(arena,{enabled:false});
+  await arena.flushProgress();
+  assert.equal(reports.length,2,"cancelled battles do not settle merit");
 });
 test("cancel a live siege without awarding the holder, dropping the previous result or archiving the void round",t=>{
   const file=journal(t,()=>arena);

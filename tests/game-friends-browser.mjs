@@ -23,6 +23,7 @@ const war = process.argv.includes("--war") ? {
   pixels,
   arena:createGuildWar({
     owner:{id:"prior",name:"守城旅團",emblem:5,pixels},
+    reportProgress:report=>guildDB.reportProgress(report),
     now:()=>600000+Date.now()-warEpoch+warOffset,random:()=>war.potionFixture?0:((warSeed=warSeed*16807%2147483647)/2147483647),
   }),
   redeem(token){

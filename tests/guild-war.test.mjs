@@ -586,7 +586,13 @@ test("opening credit, eleven alternating breaks and the hourly result all use on
   const next=arena.status();
   assert.equal(next.previous.winner.id,"away");
   await arena.flushProgress();
-  assert.equal(reports.length,11,"no extra XP at settlement");
+  assert.equal(reports.filter(r=>!r.settled).length,11,"no extra live XP at settlement");
+  assert.deepEqual(reports.slice(11),[
+    {guild:"away",start:0,captures:6,kills:0,settled:true,winner:true},
+    {guild:"home",start:0,captures:5,kills:0,settled:true,winner:false},
+  ]);
+  assert.deepEqual(next.previous.rows.map(r=>r.merit),[130,25],"only the winner gets the extra 100 merit");
+  assert.equal(next.rows[0].merit,0);
   assert.deepEqual(counts(next.previous.rows),{home:6,away:6});
   assert.deepEqual(next.previous.rows.map(r=>[r.score,r.holdBonus]),[[11,5],[6,0]]);
   assert.deepEqual(counts(next.rows),{away:1});
@@ -594,7 +600,7 @@ test("opening credit, eleven alternating breaks and the hourly result all use on
   assert.equal(notices.length,12);
   assert.equal(notices.at(-1).kind,"result");
   assert.equal(notices.at(-1).captures,6);
-  assert.equal(warNoticeText(notices.at(-1)).detail,"攻佔 6 次 · 擊殺 0 人 · 守城 +5 · 結算 11 分");
+  assert.equal(warNoticeText(notices.at(-1)).detail,"攻佔 6 次 · 擊殺 0 人 · 守城 +5 · 結算 11 分 · 城主戰功 +100");
 });
 
 test("a legacy journal credits the original guild once, including when the prior winner changed",t=>{
@@ -1035,10 +1041,42 @@ test("war XP retries after restart without losing a kill while an older report i
   arena.tick();
   await arena.flushProgress();
   await arena.flushProgress();
-  assert.deepEqual(reports,[1,2].map(kills=>({guild:"a",start:0,captures:0,kills})));
+  assert.deepEqual(reports,[
+    {guild:"a",start:0,captures:0,kills:1},
+    {guild:"a",start:0,captures:0,kills:2,settled:true,winner:true},
+  ]);
+  assert.equal(arena.status().previous.rows.find(r=>r.id==="a").merit,102);
 });
 
-test("the XP sender reports only actual captures via the account RPC, never via public status",async t=>{
+test("a failed merit settlement survives restart and cannot be replaced by the next round's progress",async t=>{
+  const dir=mkdtempSync(join(tmpdir(),"war-merit-"));
+  let at=0;
+  const options={file:join(dir,"war.json"),now:()=>at,random:()=>0};
+  const reports=[];
+  let arena=createGuildWar({...options,reportProgress:report=>{reports.push(report);throw Error("offline");}});
+  t.after(()=>{arena.close();rmSync(dir,{recursive:true,force:true});});
+  const defeat=()=>{
+    const enter=(id,guild)=>arena.join(user(id,guild),hero,build(),arena.start);
+    const attacker=enter("a","party"),target=enter("b","other");
+    lethalHits(arena,attacker,target,ms=>at+=ms);
+    arena.tick();
+    arena.leave(attacker.id);
+  };
+  defeat();
+  at=HOUR;
+  arena.tick();
+  await arena.flushProgress();
+  arena.close();
+  arena=createGuildWar({...options,reportProgress:report=>reports.push(report)});
+  defeat();
+  await arena.flushProgress();
+  await arena.flushProgress();
+  const settled={guild:"party",start:0,captures:0,kills:1,settled:true,winner:true};
+  assert.deepEqual(reports,[settled,settled,{guild:"party",start:HOUR,captures:0,kills:1}]);
+  assert.ok(!JSON.stringify(arena.status()).includes("settled"));
+});
+
+test("the sender reports actual captures for live XP and final merit via separate account RPCs",async t=>{
   const {guildWarFromEnv}=await import("../server/guild-war-socket.mjs");
   const dir=mkdtempSync(join(tmpdir(),"war-sender-"));
   const secret="1".repeat(64);
@@ -1063,6 +1101,12 @@ test("the XP sender reports only actual captures via the account RPC, never via 
   await arena.flushProgress();
   assert.deepEqual(posts,[{url:"https://accounts.example/rest/v1/rpc/ro_guild_war_progress",redirect:"error",
     body:{p_secret:secret,p_start:HOUR,p_guild:"a",p_captures:1,p_kills:0}}]);
+  at=HOUR*2;
+  arena.tick();
+  await arena.flushProgress();
+  assert.equal(posts.length,2);
+  assert.deepEqual(posts[1],{...posts[0],body:{...posts[0].body,p_winner:true},
+    url:"https://accounts.example/rest/v1/rpc/ro_guild_war_settle"});
 });
 
 test("hourly deaths increase the wait up to 30s and do not reset on exit or server restart",t=>{
