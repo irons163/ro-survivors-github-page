@@ -99,11 +99,11 @@ export const XMAS_TEXTS = Object.freeze({
   "+{n} calcetín": { en: "+{n} stocking", "zh-TW": "許願襪 +{n}", "pt-BR": "+{n} meia", ja: "靴下 +{n}" },
   "Fragmentos: con ellos se hace un calcetín de los deseos": { en: "Fragments: they make a wish stocking", "zh-TW": "碎片：可以用來做許願襪",
     "pt-BR": "Fragmentos: com eles se faz uma meia dos desejos", ja: "かけら：願いの靴下の材料になります" },
-  "Cuelga el calcetín con el check de encima de Jugar: se gasta uno al entrar y Garm sale en el {p} de las partidas (sin calcetín, en el {q}).": {
-    en: "Hang the stocking with the check above Play: one is used when you enter and Garm shows up in {p} of runs ({q} without one).",
-    "zh-TW": "勾選「開始遊戲」上方的選項掛上許願襪：進場時消耗一雙，卡崙會在 {p} 的場次出現（沒掛時為 {q}）。",
-    "pt-BR": "Pendure a meia com o check acima de Jogar: gasta-se uma ao entrar e Garm aparece em {p} das partidas ({q} sem meia).",
-    ja: "「プレイ」の上のチェックで靴下を吊るすと、入場時に1つ使い、ガルムが {p} の確率で出現します（なしでは {q}）。" },
+  "Cuelga el calcetín con el check de encima de Jugar: se gasta uno al entrar y Garm sale en el {p} de las partidas (sin calcetín, en el {q}). En grupo no hace falta: Garm sale siempre y no se gasta calcetín.": {
+    en: "Hang the stocking with the check above Play: one is used when you enter and Garm shows up in {p} of runs ({q} without one). A party needs none: Garm always shows up and no stocking is used.",
+    "zh-TW": "勾選「開始遊戲」上方的選項即可掛上許願襪：進場時消耗一雙，卡崙出現的機率變為 {p}（不掛許願襪為 {q}）。組隊時不需要掛許願襪：卡崙一定會出現，也不會消耗許願襪。",
+    "pt-BR": "Pendure a meia com o check acima de Jogar: gasta-se uma ao entrar e Garm aparece em {p} das partidas ({q} sem meia). Em grupo não precisa: Garm sempre aparece e nenhuma meia é gasta.",
+    ja: "「プレイ」の上のチェックで靴下を吊るすと、入場時に1つ使い、ガルムが {p} の確率で出現します（なしでは {q}）。パーティーでは不要です：ガルムは必ず出現し、靴下も使いません。" },
   // Garm.
   "Aliento helado": { en: "Icy Breath", "zh-TW": "冰霜吐息", "pt-BR": "Sopro Congelante", ja: "凍てつく息" },
   "Mordisco del lobo": { en: "Wolf Bite", "zh-TW": "狼咬", "pt-BR": "Mordida do Lobo", ja: "狼の牙" },
@@ -183,7 +183,7 @@ export const XMAS_SCRIPT = {
   // replaces the Lantern Festival's own climb, so the stage sets no climb or hpClimb.
   mobCurve: { like: "payon_cave", mult: 1.3 * 1.15 * 1.1 * 1.12 ** 8, hpMult: 1.1 },
   // Garm may follow Stormy Knight, like Evil Snake Lord follows White Lady (more often with a wish stocking).
-  rare: { id: "garm", t: 846, chance: .125 },
+  rare: { id: "garm", t: 846, chance: .2 },
   // Solo HP before the standard 95% expedition adjustment and the Easy/Normal scale.
   bossHp: Object.fromEntries(["xmas_jakk", "ice_titan", "snowier", "antonio", "xmas_goblin", "xmas_orc", "knight_of_windstorm", "garm"]
     .map(id => [id, XMAS_MONSTERS.find(def => def.id === id).hp])),
@@ -387,8 +387,9 @@ export const XMAS_BALL_BOSSES = Object.freeze({
 });
 
 // The wish stocking (the Lantern Festival's incense): crafted from fragments at Santa's, hung before a
-// run, it makes Garm show up in half the runs instead of 12.5%. One per run; in a party one is enough.
-export const XMAS_STOCKING = Object.freeze({ item: 7219, costs: Object.freeze({ 3: 20, 4: 10, 5: 5 }), chance: .5 });
+// solo run, it makes Garm show up every time instead of in 20% of runs. One per run. A party needs
+// none: like Evil Snake Lord, Garm always shows up and nobody's stocking is used.
+export const XMAS_STOCKING = Object.freeze({ item: 7219, costs: Object.freeze({ 3: 20, 4: 10, 5: 5 }), chance: 1 });
 
 // Garm Baby pet. The original client has no such pet, so it is keyed by the monster that drops its
 // egg (only Garm, the stage's rare MVP, at the usual 1% boss rate times the loot multiplier) and drawn
@@ -486,12 +487,12 @@ export function extendFestivalTables({ items, fragments, names, cards, bosses })
 // Santa's panel: the Festival Host's gacha and collection, for the Christmas balls only.
 export const XMAS_PANEL = Object.freeze({
   balls: XMAS_BALL_IDS, stock: XMAS_STOCKING.item, costs: XMAS_STOCKING.costs,
-  stockChance: XMAS_STOCKING.chance, rareChance: .125,
+  stockChance: XMAS_STOCKING.chance, rareChance: XMAS_SCRIPT.rare.chance,
   title: "Festival de la Nieve", subtitle: "Temporada de Navidad · Lutie",
   hint: "Cada regalo da un cosmético de su colección. Un cosmético repetido da un fragmento de ese regalo, que sirve para hacer un calcetín de los deseos.",
   stockTab: "Calcetín", stockName: "Calcetín de los deseos", stockLight: "Colgar el calcetín",
   stockMade: "+{n} calcetín", fragments: "Fragmentos: con ellos se hace un calcetín de los deseos",
-  stockHint: "Cuelga el calcetín con el check de encima de Jugar: se gasta uno al entrar y Garm sale en el {p} de las partidas (sin calcetín, en el {q}).",
+  stockHint: "Cuelga el calcetín con el check de encima de Jugar: se gasta uno al entrar y Garm sale en el {p} de las partidas (sin calcetín, en el {q}). En grupo no hace falta: Garm sale siempre y no se gasta calcetín.",
 });
 
 // Snow blindness (Garm): lifts on its own, or at once beside a lit light (the star tree or a wreath).

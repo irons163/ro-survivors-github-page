@@ -293,9 +293,17 @@ test("the Christmas gifts extend the Lantern Festival's gacha without changing i
   assert.match(data, /registerXmasItemNames\(\{"zh-TW":JL,"pt-BR":YL,ja:XL\}\)/);
 });
 
-test("Garm follows Stormy Knight in a few runs, more often with a hung wish stocking", () => {
-  assert.deepEqual(XMAS_SCRIPT.rare, { id: "garm", t: 846, chance: .125 });
-  assert.equal(XMAS_STOCKING.chance, .5);
+test("Garm follows Stormy Knight like Evil Snake Lord: 20% of solo runs, every run with a stocking or in a party", () => {
+  // Same odds as the Lantern Festival's rare boss and incense.
+  const lanternRare = Number(data.match(/rare:\{id:"dark_snake_lord",t:846,chance:([.\d]+)\}/)[1]);
+  const incense = Number(main.match(/\$b=\{incense:\[20,10,5\],incenseChance:([.\d]+)\}/)[1]);
+  assert.deepEqual(XMAS_SCRIPT.rare, { id: "garm", t: 846, chance: lanternRare });
+  assert.equal(lanternRare, .2);
+  assert.equal(XMAS_STOCKING.chance, incense);
+  assert.equal(XMAS_STOCKING.chance, 1);
+  // A party always gets the rare boss of any seasonal stage, and no stocking is used.
+  assert.match(main, /partyRareRoll\(\)\{if\(!this\.standaloneParty\|\|!this\.localStageLoot\|\|!this\.script\.season\|\|!this\.script\.rare\|\|this\.rareId\)return;this\.addRareBoss\(\)\}/);
+  assert.match(XMAS_TEXTS[XMAS_PANEL.stockHint]["zh-TW"], /組隊時不需要掛許願襪：卡崙一定會出現，也不會消耗許願襪。/);
   assert.equal(XMAS_PANEL.rareChance, XMAS_SCRIPT.rare.chance);
   assert.equal(XMAS_PANEL.stockChance, XMAS_STOCKING.chance);
   assert.ok(XMAS_BOSS_IDS.includes("garm"));
@@ -323,4 +331,11 @@ test("the Snow Festival can be played in a party, and every member gets the boss
   assert.match(main, /function xmasTrip\(a\)\{const e=st\(a\);if\(e\)\{if\(ce!=null&&ce\.inParty\(\)\)return U1\(e,XMAS_STAGE\);/);
   // A boss killed by another player still drops its ball for this member (the Lantern Festival's too).
   assert.match(main, /netKill\(e\)\{e\.netDeadSent=!0,e\.dead\|\|\(this\.zenyPayout\(e\),this\.replicaDeath\(e\)\);if\(!e\.netPaid\)this\.seasonBall\(e\);this\.payKill\(e\)\}/);
+});
+
+test("Santa also stands at the south gate, beside the Lantern Festival host, with the same panel", () => {
+  assert.match(main, /const SOUTH_GATE_SERVICE_SHEETS = \[[^\]]*"npc_lantern_girl","npc_santa"\];/);
+  assert.equal(XMAS_NPC.sprite, "npc_santa");
+  assert.ok(main.includes('{ id:"xmas", sheet:XMAS_NPC.sprite, name:d(XMAS_NPC.name), action:d(XMAS_NPC.talk),'));
+  assert.ok(main.includes('x9(xmasFestivalControls, () => solo(d(XMAS_NPC.name), guard => launchSouthGateStage(characterId, onBack, guard, XMAS_STAGE, d(XMAS_NPC.name))), "gacha", XMAS_PANEL)'));
 });
