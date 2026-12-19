@@ -200,8 +200,9 @@ test("guild war uses the current Tower pools and all distinct monster cards, inc
     assert.ok(warBuild("swordsman",next),id);
     assert.ok(Object.values(warStats("swordsman",next)).every(Number.isFinite));
   }
-  for(const id of [4146,4147,4168,4128,4625])assert.ok(WAR_CARDS[id].mvp);
-  assert.equal(Object.keys(WAR_CARDS).length,147);
+  for(const id of [4146,4147,4168,4128,4625,4318,4324])assert.ok(WAR_CARDS[id].mvp);
+  // 147 before the 14 Snow Festival cards.
+  assert.equal(Object.keys(WAR_CARDS).length,161);
 });
 
 test("Tower starts empty and each class can choose its innate skill in any slot",()=>{
