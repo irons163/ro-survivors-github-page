@@ -15205,7 +15205,7 @@
       "name": "Stormy Knight Card",
       "image": "cards/4318.png",
       "description": [
-        "Damage +12%.",
+        "Damage +10%.",
         "3% chance on hit to cast Storm Gust on the target: deals 3x the higher of ATK and MATK to enemies within 140 and freezes normal and elite monsters for 2 seconds. Cooldown: 8 seconds.",
         "Does not stack with another copy of this card.",
         "_______________________",
@@ -15218,7 +15218,7 @@
       "name": "Garm Card",
       "image": "cards/4324.png",
       "description": [
-        "Max HP +10%, movement speed +5%.",
+        "Max HP +4%, movement speed +5%.",
         "When your HP drops below 30%, nearby normal and elite monsters freeze for 3 seconds and you take no damage for 2 seconds. Cooldown: 60 seconds.",
         "Does not stack with another copy of this card.",
         "_______________________",

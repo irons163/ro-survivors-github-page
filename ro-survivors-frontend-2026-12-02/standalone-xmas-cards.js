@@ -27,8 +27,8 @@ export const ICE_TITAN_GUARD = Object.freeze({ chance: .10, seconds: 2 });
 export const ANTONIO_GIFT = Object.freeze({ every: 20, heal: .05, distance: 70 });
 export const GOBLIN_SNOWBALL = Object.freeze({ chance: .05, seconds: 3 });
 export const ORC_RAGE = Object.freeze({ reduction: .10, damage: .05 });
-export const STORM_GUST = Object.freeze({ damage: .12, chance: .03, radius: 140, power: 3, freeze: 2, cooldown: 8, delay: .1 });
-export const GARM_HOWL = Object.freeze({ hp: .10, speed: .05, threshold: .30, radius: 300, freeze: 3, immune: 2, cooldown: 60 });
+export const STORM_GUST = Object.freeze({ damage: .10, chance: .03, radius: 140, power: 3, freeze: 2, cooldown: 8, delay: .1 });
+export const GARM_HOWL = Object.freeze({ hp: .04, speed: .05, threshold: .30, radius: 300, freeze: 3, immune: 2, cooldown: 60 });
 
 // The two MVP cards count once per character, like Timeholder.
 export const XMAS_UNIQUE_CARDS = Object.freeze([4318, 4324]);

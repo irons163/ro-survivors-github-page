@@ -78,8 +78,8 @@ test("14 cards: one per Snow Festival monster, original IDs except the two new f
   assert.equal(cards[4243].bonuses.xmasGiftHeal, .05);
   assert.deepEqual([cards[95102].bonuses.str, cards[95102].bonuses.armor, cards[95102].bonuses.lowHpDamage,
     cards[95102].bonuses.xmasLowHpGuard], [1, 1, .05, .1]);
-  assert.deepEqual([cards[4324].bonuses.maxHpPct, cards[4324].bonuses.speed], [.1, .05]);
-  assert.equal(cards[4318].bonuses.damage, .12);
+  assert.deepEqual([cards[4324].bonuses.maxHpPct, cards[4324].bonuses.speed], [.04, .05]);
+  assert.equal(cards[4318].bonuses.damage, .10);
   assert.match(cards[4323].bonuses.text, /對凍結或冰冷中的敵人傷害 \+25%/);
   assert.match(cards[4243].bonuses.text, /拾取回復最大 HP 的 5%/);
   assert.match(cards[95102].bonuses.text, /HP 低於 40% 時，受到的傷害 -10%/);

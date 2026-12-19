@@ -176,8 +176,12 @@ try {
   assert.equal(stats[95101].agi, 4); close(stats[95101].ext.xmasSnowball, .1, "goblin");
   assert.deepEqual([stats[95102].str, stats[95102].armor], [2, 2]);
   close(stats[95102].lowHp, .1, "orc damage"); close(stats[95102].ext.xmasLowHpGuard, .2, "orc guard");
-  close(stats[4318].ext.xmasStormGust, .03, "stormy once"); assert.ok(stats[4318].damage > 1.1, "stormy damage");
+  // Damage +10% counts once with two copies (the shared damage soft cap may trim it slightly).
+  close(stats[4318].ext.xmasStormGust, .03, "stormy once");
+  assert.ok(stats[4318].damage > 1.05 && stats[4318].damage <= 1.1 + 1e-9, `stormy damage ${stats[4318].damage}`);
   assert.equal(stats[4324].ext.xmasHowl, 1, "garm once"); close(stats[4324].speed, .05, "garm speed");
+  // Max HP +4% once (about 1.04 through the HP formula; two copies would be about 1.08).
+  assert.ok(stats[4324].hp > 1.03 && stats[4324].hp < 1.06, `garm hp ${stats[4324].hp}`);
 
   // Each effect through the real combat code.
   const combat = await page.evaluate(() => {
