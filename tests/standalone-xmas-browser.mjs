@@ -164,6 +164,12 @@ try {
         iced ||= w.xmasIceTemp.length > 0;
       }
       for (const phase of phases) {
+        // Tier 4 bosses hold at half HP until their fury burst ends, as damage would leave them.
+        if (phase.at < .5 && !boss.tierFury) {
+          boss.hp = Math.floor(boss.maxHp / 2);
+          for (let i = 0; i < 20 * 2; i++) { w.player.x = x - 120; w.player.y = y; tick(); }
+          if (!boss.tierFury) throw Error(id + " never entered its tier 4 fury");
+        }
         boss.hp = boss.maxHp * phase.at * .98;
         for (let i = 0; i < 20 * 20 && !casts.has(phase.name); i++) { w.player.x = x - 120; w.player.y = y; tick(); }
       }
@@ -287,6 +293,12 @@ try {
     }
     for (let i = 0; i < 20 * 3; i++) { garm.hp = garm.maxHp; tick(); iced ||= (w.xmasIceTemp ?? []).length > 0; blind ||= w.atmosphere.blind === true; }
     for (const phase of phases) {
+      // Tier 4: Garm holds at half HP until his fury burst ends.
+      if (phase.at < .5 && !garm.tierFury) {
+        garm.hp = Math.floor(garm.maxHp / 2);
+        for (let i = 0; i < 20 * 2; i++) { w.player.x = x - 120; w.player.y = y; tick(); }
+        if (!garm.tierFury) throw Error("Garm never entered his tier 4 fury");
+      }
       garm.hp = garm.maxHp * phase.at * .98;
       for (let i = 0; i < 20 * 20 && !casts.has(phase.name); i++) { w.player.x = x - 120; w.player.y = y; tick(); }
     }
