@@ -63,7 +63,7 @@ try {
     await t.start(c, undefined, { ...t.An, bank: 1 }, "xmas");
     const w = t.getWorld(); await w.world3d.whenReady(); w.god = true;
     if (w.map.name !== "xmas_fild01" || !w.walk) throw Error("Lutie Field did not load");
-    // This run checks the regular schedule; Garm (rolled in 12.5% of runs) has his own run below.
+    // This run checks the regular schedule; Garm (rolled in 20% of runs) has his own run below.
     if (w.rareId) { w.script = { ...w.script, bosses: w.script.bosses.filter(b => b.id !== w.rareId) }; w.rareId = null; }
     const [sx, sy] = w.script.start.map(cell => (cell + .5) * 32);
     if (Math.hypot(w.player.x - sx, w.player.y - sy) > 64) throw Error("The run did not start on the open snowfield");
@@ -262,7 +262,7 @@ try {
     if (t.Pt().materials[7219] !== 1 || t.Pt().materials[6098] !== 0) throw Error("Crafting a stocking went wrong");
     t.xmasControls.light(true);
     const random = Math.random;
-    Math.random = () => .3; // under the stocking's 50%, over the base 12.5%
+    Math.random = () => .3; // over the base 20%: only the stocking (always) brings Garm
     try { await t.start(c, undefined, { ...t.An, bank: 1 }, "xmas"); } finally { Math.random = random; }
     const w = t.getWorld(); await w.world3d.whenReady(); w.god = true;
     if (w.rareId !== "garm") throw Error("The stocking did not bring Garm");

@@ -8496,8 +8496,8 @@ function talkToPresetKafra(characterId) {
 }
 // The central plaza's shop and character NPCs, repeated at the south gate with
 // the same panels; standalone-town-services.js places them.
-const SOUTH_GATE_SERVICE_SHEETS = ["npc_vendor","npc_weapons","npc_smith","npc_jeweler","npc_minister","npc_petkeeper","npc_kafra","npc_stylist","npc_librarian","npc_lantern_girl"];
-// The festival host and Ms008 start their battle from here and come back here.
+const SOUTH_GATE_SERVICE_SHEETS = ["npc_vendor","npc_weapons","npc_smith","npc_jeweler","npc_minister","npc_petkeeper","npc_kafra","npc_stylist","npc_librarian","npc_lantern_girl","npc_santa"];
+// The festival host, Santa and Ms008 start their battle from here and come back here.
 function southGateServices(characterId, onBack, specialDungeonParts) {
   const refresh = () => void tc(characterId);
   return [
@@ -8513,6 +8513,8 @@ function southGateServices(characterId, onBack, specialDungeonParts) {
     { id:"librarian", sheet:"npc_librarian", name:d("Bibliotecario"), action:d("Hablar con el bibliotecario"), open:() => i3() },
     { id:"festival", sheet:"npc_lantern_girl", name:d("Anfitriona del Festival"), action:d("Hablar con la anfitriona"),
       open:({ solo }) => x9(localFestivalControls, () => solo(d("Anfitriona del Festival"), guard => launchSouthGateStage(characterId, onBack, guard, "louyang", d("Anfitriona del Festival")))) },
+    { id:"xmas", sheet:XMAS_NPC.sprite, name:d(XMAS_NPC.name), action:d(XMAS_NPC.talk),
+      open:({ solo }) => x9(xmasFestivalControls, () => solo(d(XMAS_NPC.name), guard => launchSouthGateStage(characterId, onBack, guard, XMAS_STAGE, d(XMAS_NPC.name))), "gacha", XMAS_PANEL) },
     { id:"event", avatar:{ classDef:_e(tV), parts:specialDungeonParts }, name:specialDungeonNpcName(), action:d("Hablar con {name}",{name:specialDungeonNpcName()}),
       open:({ solo, getParty }) => openSpecialDungeons(characterId, (_, stage = Ou) => solo(specialDungeonNpcName(), guard => launchSouthGateStage(characterId, onBack, guard, stage, specialDungeonNpcName())), getParty) },
   ];
