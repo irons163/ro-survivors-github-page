@@ -227,6 +227,7 @@
     "npc_lantern_girl": "sprites/npc_lantern_girl.json",
     "dark_snake_lord_pet": "sprites/dark_snake_lord_pet.json",
     "maya_pet": "sprites/maya_pet.json",
+    "garm_pet": "sprites/garm_pet.json",
     "kobold_2": "sprites/kobold_2.json",
     "kobold_3": "sprites/kobold_3.json",
     "kobold_archer": "sprites/kobold_archer.json",
@@ -11181,6 +11182,16 @@
       "icon": "items/9009.png",
       "description": [
         "Join a successful world boss hunt in Ant Hell to receive Maya’s egg at settlement if you do not own her yet.",
+        "Type: Monster Egg"
+      ]
+    },
+    "9150": {
+      "name": "Garm Baby Egg",
+      "slots": 0,
+      "icon": "items/9009.png",
+      "description": [
+        "An egg in which a Garm Baby rests. Garm drops it in the Snow Festival.",
+        "_______________________",
         "Type: Monster Egg"
       ]
     },

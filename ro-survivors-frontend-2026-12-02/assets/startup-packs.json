@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "manifestHash": "767c1847959568739888b98906c059b090c8bad0f64a0dbba46d8d9cf67ea2fb",
+  "manifestHash": "5e0d23fc3087aa13c931cb082880a9fc80981f2c9026808eb0574b155d73b3e0",
   "silentMaps": [
     "prt_fild08",
     "prontera",
@@ -383,8 +383,8 @@
     },
     "morePortraits": [
       {
-        "file": "packs/entry-faces-692177add15a8089.bin",
-        "sha256": "692177add15a80898f918b7b59f120bcb39051a1f334e34922652d3908504ed3",
+        "file": "packs/entry-faces-28bcc1a7cf976663.bin",
+        "sha256": "28bcc1a7cf9766630744b73b180e4d396413774c28083cae85eb76be9ef1e829",
         "keys": [
           "abysmal_knight",
           "alarm",
@@ -436,6 +436,7 @@
           "flora",
           "garm",
           "garm_baby",
+          "garm_pet",
           "ghostring",
           "ghoul",
           "goblin",
@@ -476,16 +477,16 @@
           "lab_priest",
           "lab_wizard",
           "leaf_cat",
-          "live_peach_tree",
-          "lunatic_acc",
-          "lunatic_pet",
-          "mantis"
+          "live_peach_tree"
         ]
       },
       {
-        "file": "packs/entry-faces-fa256605e3840ea6.bin",
-        "sha256": "fa256605e3840ea6de06aa15028142e7d201135137e9725a1aebafea7bff29c2",
+        "file": "packs/entry-faces-a9144a7fc2f3f216.bin",
+        "sha256": "a9144a7fc2f3f2165506efe3d6735400501ea2dc5ebe9f6b6f18107f4ce8532c",
         "keys": [
+          "lunatic_acc",
+          "lunatic_pet",
+          "mantis",
           "marin",
           "marina",
           "marine_sphere",
@@ -593,14 +594,14 @@
           "sohee",
           "sohee_acc",
           "sohee_pet",
-          "spore",
-          "spore_acc"
+          "spore"
         ]
       },
       {
-        "file": "packs/entry-faces-97f2737d12d051ba.bin",
-        "sha256": "97f2737d12d051bac51ced5a8e037ed551ef6ded8bfb7450c48ab78aee286d78",
+        "file": "packs/entry-faces-918e022e102ed4c0.bin",
+        "sha256": "918e022e102ed4c0fb8f55f6aca7a2c10d42ea9e512094fb0cd1f875b8d33d5a",
         "keys": [
+          "spore_acc",
           "spore_pet",
           "spring_rabbit",
           "steam_goblin",
@@ -1703,11 +1704,11 @@
     }
   },
   "startup": {
-    "entries": 366,
+    "entries": 367,
     "packs": [
       {
-        "file": "packs/startup-88ed85eece963d6d.bin",
-        "sha256": "88ed85eece963d6db12a7fb6c4e395bac482468df3e75b80d4bd776510290a2a"
+        "file": "packs/startup-28cd3f1b858665fd.bin",
+        "sha256": "28cd3f1b858665fd2c225d2fa45a4aeff65bf0d481e3a58114805d48a8a21a3e"
       },
       {
         "file": "packs/startup-c069968e1c920cc1.bin",
