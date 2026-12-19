@@ -390,6 +390,29 @@ export const XMAS_BALL_BOSSES = Object.freeze({
 // run, it makes Garm show up in half the runs instead of 12.5%. One per run; in a party one is enough.
 export const XMAS_STOCKING = Object.freeze({ item: 7219, costs: Object.freeze({ 3: 20, 4: 10, 5: 5 }), chance: .5 });
 
+// Garm Baby pet. The original client has no such pet, so it is keyed by the monster that drops its
+// egg (only Garm, the stage's rare MVP, at the usual 1% boss rate times the loot multiplier) and drawn
+// with the native Garm Baby monster sprite (sprites/garm_pet, scripts/build-garm-pet.py).
+export const XMAS_GARM_EGG = 9150;
+export const XMAS_GARM_PET = Object.freeze({
+  petName: "Garm Baby",
+  festivalStage: XMAS_STAGE,
+  // Garm Baby's 68 px frames at 80%: a little larger than the small pets, well below Maya.
+  scale: .8,
+  canDrop(game, enemy) {
+    return game.localStageLoot && game.stageId === XMAS_STAGE && enemy.def.id === "garm" && enemy.def.boss === "mvp";
+  },
+  hint(text) {
+    return text(
+      "Derrota a Garm en el Festival de la Nieve: un 1% de probabilidad base de que caiga el huevo de Garm Baby.",
+      "Defeat Garm in the Snow Festival for a 1% base chance to drop the Garm Baby egg.",
+      "在薑餅城雪夜祭擊敗卡崙，有 1% 基礎機率掉落卡崙寶寶寵物蛋。",
+      "Derrote Garm no Festival da Neve para ter 1% de chance base de obter o ovo de Garm Baby.",
+      "雪夜祭でガルムを倒すと、基本確率1%でGarm Babyの卵をドロップします。"
+    );
+  },
+});
+
 // Christmas headgear from the client (scripts/build_xmas_cosmetics.py), as appearance-only cosmetics.
 export const XMAS_COSMETICS = Object.freeze([
   ...[2236, 5381, 5382, 5384, 5738, 5742, 18671, 19413, 19955, 19686, 19976, 20222, 31132, 400232].map(id => ({ id, slot: "head_top", ball: 3 })),
@@ -433,6 +456,7 @@ export const XMAS_ITEM_NAMES = Object.freeze({
   "Garm's Fang": { "zh-TW": "卡崙之牙", "pt-BR": "Presa de Garm", ja: "ガルムの牙" },
   "Ice Fragment": { "zh-TW": "碎冰塊", "pt-BR": "Fragmento de Gelo Puro", ja: "氷のかけら" },
   "Wish Stocking": { "zh-TW": "許願襪", "pt-BR": "Meia dos Desejos", ja: "願いの靴下" },
+  "Garm Baby Egg": { "zh-TW": "卡崙寶寶寵物蛋", "pt-BR": "Ovo de Garm Baby", ja: "Garm Babyの卵" },
   "Christmas Gift": { "zh-TW": "聖誕節禮物", "pt-BR": "Presente de Natal", ja: "クリスマスプレゼント" },
   "Stormy Knight's Gift": { "zh-TW": "冰暴騎士的禮物", "pt-BR": "Presente do Stormy Knight", ja: "ストームナイトの贈り物" },
   "Snow Crystal": { "zh-TW": "雪的結晶", "pt-BR": "Cristal de Neve", ja: "雪の結晶" },
