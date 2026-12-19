@@ -1,30 +1,34 @@
 // Lutie Snow Festival (薑餅城雪夜祭): the Christmas seasonal stage that follows the
 // Lantern Festival. It plays on the native Lutie Field (xmas_fild01) with Lutie Field
-// and Toy Factory residents. Each regular takes over the combat budget of the Lantern
-// Festival role it replaces, so the stage keeps the Festival's difficulty curve.
+// and Toy Factory residents. It keeps the Lantern Festival's waves, boss schedule and
+// seasonal rules, but it is a tier 4 stage one step above the Biolab (Lv 68–72).
+import { BIOLAB_GEAR } from "./standalone-biolab.js";
+
 export const XMAS_STAGE = "xmas";
 
 export const XMAS_MONSTERS = Object.freeze([
-  { id: "cookie_xmas", name: "Christmas Cookie", level: 26, hp: 2500, speed: 135, damage: 27, exp: 15, radius: 15 },
-  { id: "marin", name: "Marin", level: 26, hp: 2650, speed: 130, damage: 28, exp: 15, radius: 15 },
-  { id: "garm_baby", name: "Garm Baby", level: 27, hp: 3300, speed: 130, damage: 30, exp: 16, radius: 17 },
-  { id: "cookie", name: "Cookie", level: 28, hp: 3300, speed: 120, damage: 32, exp: 17, radius: 16 },
-  { id: "cruiser", name: "Cruiser", level: 29, hp: 3000, speed: 55, damage: 30, exp: 17, radius: 18,
+  // Regulars keep their Lantern Festival roles' relative stats; XMAS_SCRIPT.mobCurve sets the level.
+  { id: "cookie_xmas", name: "Christmas Cookie", level: 68, hp: 2500, speed: 135, damage: 27, exp: 17, radius: 15 },
+  { id: "marin", name: "Marin", level: 68, hp: 2650, speed: 130, damage: 28, exp: 17, radius: 15 },
+  { id: "garm_baby", name: "Garm Baby", level: 69, hp: 3300, speed: 130, damage: 30, exp: 19, radius: 17 },
+  { id: "cookie", name: "Cookie", level: 70, hp: 3300, speed: 120, damage: 32, exp: 20, radius: 16 },
+  { id: "cruiser", name: "Cruiser", level: 71, hp: 3000, speed: 55, damage: 30, exp: 20, radius: 18,
     ranged: { range: 380, cd: 2.6, warn: 0, windup: .3, radius: 0, fx: "fx_arrow", arrow: 560 } },
-  { id: "mystcase", name: "Myst Case", level: 30, hp: 4300, speed: 100, damage: 36, exp: 19, radius: 18 },
-  // Bosses take the Lantern Festival boss in the same slot's budget. Stormy Knight is the
+  { id: "mystcase", name: "Myst Case", level: 72, hp: 4300, speed: 100, damage: 36, exp: 21, radius: 18 },
+  // Bosses sit one step (x1.12) above the Clock Tower and Biolab bosses. Stormy Knight is the
   // Toy Factory MVP; Ice Titan and Snowier live in the Ice Cave; the rest are the
   // client's Christmas event monsters.
-  { id: "xmas_jakk", name: "Christmas Jakk", level: 27, hp: 150000, speed: 125, damage: 48, exp: 500, radius: 36, boss: "mini", scale: 2 },
-  { id: "ice_titan", name: "Ice Titan", level: 28, hp: 162500, speed: 45, damage: 52, exp: 600, radius: 45, boss: "mini", scale: 2 },
-  { id: "snowier", name: "Snowier", level: 29, hp: 175000, speed: 145, damage: 62, exp: 700, radius: 36, boss: "mini", scale: 2 },
-  { id: "antonio", name: "Antonio", level: 30, hp: 187500, speed: 100, damage: 52, exp: 800, radius: 33, boss: "mini", scale: 2 },
-  { id: "xmas_goblin", name: "Christmas Goblin", level: 30, hp: 200000, speed: 130, damage: 56, exp: 450, radius: 33, boss: "mini", scale: 2.5, group: "xmas", aura: 0x3cb45a },
-  { id: "xmas_orc", name: "Christmas Orc", level: 30, hp: 200000, speed: 100, damage: 60, exp: 450, radius: 33, boss: "mini", scale: 2.5, group: "xmas", aura: 0xd23c3c },
-  { id: "knight_of_windstorm", name: "Stormy Knight", level: 30, hp: 1200000, speed: 115, damage: 75, exp: 1800, radius: 45, boss: "mvp", scale: 1.875 },
-  // Rare boss (Lutie Field's own MVP), with Evil Snake Lord's budget; its pups must be killed before they reach you.
-  { id: "garm", name: "Garm", level: 30, hp: 2500000, speed: 110, damage: 90, exp: 2600, radius: 48, boss: "mvp", scale: 1.6 },
-  { id: "garm_pup", name: "Garm Baby", level: 30, hp: 9000, speed: 160, damage: 70, exp: 0, radius: 16, scale: 1.5, sprite: "garm_baby",
+  { id: "xmas_jakk", name: "Christmas Jakk", level: 70, hp: 1800000, speed: 125, damage: 106, exp: 1100, radius: 36, boss: "mini", scale: 2 },
+  { id: "ice_titan", name: "Ice Titan", level: 70, hp: 2000000, speed: 45, damage: 114, exp: 1200, radius: 45, boss: "mini", scale: 2 },
+  { id: "snowier", name: "Snowier", level: 71, hp: 2200000, speed: 145, damage: 136, exp: 1300, radius: 36, boss: "mini", scale: 2 },
+  { id: "antonio", name: "Antonio", level: 71, hp: 2400000, speed: 100, damage: 114, exp: 1400, radius: 33, boss: "mini", scale: 2 },
+  { id: "xmas_goblin", name: "Christmas Goblin", level: 72, hp: 1800000, speed: 130, damage: 123, exp: 900, radius: 33, boss: "mini", scale: 2.5, group: "xmas", aura: 0x3cb45a },
+  { id: "xmas_orc", name: "Christmas Orc", level: 72, hp: 1800000, speed: 100, damage: 132, exp: 900, radius: 33, boss: "mini", scale: 2.5, group: "xmas", aura: 0xd23c3c },
+  { id: "knight_of_windstorm", name: "Stormy Knight", level: 72, hp: 5250000, speed: 115, damage: 165, exp: 4400, radius: 45, boss: "mvp", scale: 1.875 },
+  // Rare boss (Lutie Field's own MVP), about twice Stormy Knight like Evil Snake Lord after White Lady;
+  // its pups must be killed before they reach you.
+  { id: "garm", name: "Garm", level: 72, hp: 10500000, speed: 110, damage: 198, exp: 6000, radius: 48, boss: "mvp", scale: 1.6 },
+  { id: "garm_pup", name: "Garm Baby", level: 72, hp: 9000, speed: 160, damage: 70, exp: 0, radius: 16, scale: 1.5, sprite: "garm_baby",
     fuse: { secs: 7, m: 2.2, mult: .95, touch: true } },
 ].map(def => Object.freeze(def.ranged ? { ...def, ranged: Object.freeze(def.ranged) } : def)));
 
@@ -138,17 +142,17 @@ export function registerXmasTexts(dictionaries) {
   }
 }
 
-// Regulars keep the gear rewards of the Payon Cave role at the same level (the
-// Festival starts like Payon Cave), not the Lantern Festival's own gear. Cards are not aliased.
-export const XMAS_GEAR_SOURCES = Object.freeze({
-  cookie_xmas: "skeleton", marin: "zombie", garm_baby: "skel_soldier", cookie: "munak", cruiser: "skel_archer", mystcase: "sohee",
+// Tier 4 gear: each regular drops the Biolab first job's table (one defensive item and one
+// accessory) for the role closest to it. Cards are not aliased.
+export const XMAS_GEAR_ROLES = Object.freeze({
+  cookie_xmas: "whikebain", marin: "erend", garm_baby: "ygnizem", cookie: "armaia", cruiser: "kavac", mystcase: "rawrel",
 });
+export const XMAS_GEAR_DROPS = Object.freeze(Object.fromEntries(Object.entries(XMAS_GEAR_ROLES).map(([id, source]) =>
+  [id, Object.freeze(BIOLAB_GEAR[source].map(row => Object.freeze({ ...row })))])));
 
 export function registerXmasGearDrops(table) {
-  for (const [id, source] of Object.entries(XMAS_GEAR_SOURCES)) {
-    if (Object.hasOwn(table, id)) continue;
-    if (!Array.isArray(table[source])) throw new TypeError(`Missing Snow Festival gear source: ${source}`);
-    table[id] = table[source].map(entry => ({ ...entry }));
+  for (const [id, rows] of Object.entries(XMAS_GEAR_DROPS)) {
+    if (!Object.hasOwn(table, id)) table[id] = rows.map(row => ({ ...row }));
   }
 }
 
@@ -163,11 +167,10 @@ export const XMAS_WAVES = Object.freeze([
   { from: 720, to: 1020, pool: ["iron_fist", "chung_e", "kapha", "stone_shooter", "the_paper"], perSecond: 7.7, maxAlive: 358 },
 ].map(wave => Object.freeze({ ...wave, pool: Object.freeze(wave.pool.map(id => ROLES[id])) })));
 
-// Same timings, boss budget and fixed-difficulty season rules as the Lantern Festival.
-// No rare boss yet (Garm comes with the gacha phase), so no ball or egg rules either.
+// Same timings and fixed-difficulty season rules as the Lantern Festival, at tier 4 strength.
 // Kept mutable like the bundle's own stage scripts.
 export const XMAS_SCRIPT = {
-  map: "xmas_fild01", bgm: "xmas", waves: XMAS_WAVES, runLength: 1020, jobCap: 49, jobExp: 3, charExp: .02, season: true, climb: 3,
+  map: "xmas_fild01", bgm: "xmas", waves: XMAS_WAVES, runLength: 1020, jobCap: 49, jobExp: 3, charExp: .02, season: true,
   // The map centre is a dense pine wood; start on the open snowfield south-west of it.
   start: [103, 169],
   bosses: [
@@ -176,10 +179,14 @@ export const XMAS_SCRIPT = {
   ],
   bossLull: 15,
   ramp: { hp: .104, damage: .3, gems: .25, full: 450, early: { hp: .24, until: 60 } },
-  hpClimb: 1.75,
+  // Regulars follow Payon Cave's curve one step (x1.12) above the Biolab (Lv 64–68), i.e. Lv 68–72. The curve
+  // replaces the Lantern Festival's own climb, so the stage sets no climb or hpClimb.
+  mobCurve: { like: "payon_cave", mult: 1.3 * 1.15 * 1.1 * 1.12 ** 8, hpMult: 1.1 },
   // Garm may follow Stormy Knight, like Evil Snake Lord follows White Lady (more often with a wish stocking).
   rare: { id: "garm", t: 846, chance: .125 },
-  bossHp: { xmas_jakk: 262500, ice_titan: 284375, snowier: 306250, antonio: 328125, xmas_goblin: 350000, xmas_orc: 350000, knight_of_windstorm: 1500000, garm: 3125000 },
+  // Solo HP before the standard 95% expedition adjustment and the Easy/Normal scale.
+  bossHp: Object.fromEntries(["xmas_jakk", "ice_titan", "snowier", "antonio", "xmas_goblin", "xmas_orc", "knight_of_windstorm", "garm"]
+    .map(id => [id, XMAS_MONSTERS.find(def => def.id === id).hp])),
   mobDmg: .75, gemExp: .42,
 };
 
@@ -187,7 +194,8 @@ export const XMAS_SCRIPT = {
 export const XMAS_BOSS_IDS = Object.freeze([...XMAS_SCRIPT.bosses.map(boss => boss.id), XMAS_SCRIPT.rare.id]);
 
 // Stage list entry (main bundle's stage table), Spanish source strings like the rest.
-export const XMAS_STAGE_ENTRY = Object.freeze({ id: XMAS_STAGE, name: "Festival de la Nieve", place: "Lutie", levels: "26–30", tier: 2, gsMin: 0 });
+// Tier 4 and Lv 68–72: gear rolls tier 3+ quality at item level 72, bosses drop skill jewels and enrage at 50%.
+export const XMAS_STAGE_ENTRY = Object.freeze({ id: XMAS_STAGE, name: "Festival de la Nieve", place: "Lutie", levels: "68–72", tier: 4, gsMin: 0 });
 
 // Santa stands to the right of the Lantern Festival host, far enough that each keeps its own talk prompt.
 export const XMAS_NPC = Object.freeze({ id: "xmas", sprite: "npc_santa", name: "Papá Noel", talk: "Hablar con Papá Noel", x: 517, y: 150, dir: 0 });

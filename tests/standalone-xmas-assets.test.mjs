@@ -5,11 +5,12 @@ import { createHash } from "node:crypto";
 import { PARTY_STAGES, validatePartyTrip, PARTY_DEFAULT_TRIP, FESTIVAL_BALLS } from "../ro-survivors-frontend-2026-12-02/standalone-party-protocol.js";
 import { syncPartyFestivalBalls } from "../ro-survivors-frontend-2026-12-02/standalone-party-combat.js";
 import {
-  XMAS_MONSTERS, XMAS_WAVES, XMAS_SCRIPT, XMAS_BOSS_IDS, XMAS_GEAR_SOURCES, XMAS_NAMES_ZH, XMAS_TEXTS, XMAS_NPC,
+  XMAS_MONSTERS, XMAS_WAVES, XMAS_SCRIPT, XMAS_BOSS_IDS, XMAS_GEAR_ROLES, XMAS_GEAR_DROPS, XMAS_STAGE_ENTRY, XMAS_NAMES_ZH, XMAS_TEXTS, XMAS_NPC,
   XMAS_WEATHER, XMAS_ICE, XMAS_STOCKING, XMAS_BALLS, XMAS_BALL_IDS, XMAS_BALL_BOSSES, XMAS_COSMETICS, XMAS_ITEM_NAMES, XMAS_PANEL,
   extendFestivalTables, registerXmasItemNames, registerXmasGearDrops, registerXmasTexts, applyXmasWeather, xmasOnIce, xmasIceStep,
   xmasIceFriction, xmasWhiteout,
 } from "../ro-survivors-frontend-2026-12-02/standalone-xmas.js";
+import { BIOLAB_GEAR, BIOLAB_STAGE } from "../ro-survivors-frontend-2026-12-02/standalone-biolab.js";
 
 const assets = new URL("../ro-survivors-frontend-2026-12-02/assets/", import.meta.url);
 const read = path => readFileSync(new URL(path, assets));
@@ -21,6 +22,7 @@ const data = readFileSync(new URL("../build/soul_linker-JI7_ZzFw.js", assets), "
 const main = readFileSync(new URL("../build/main-B5fPZH1M.js", assets), "utf8");
 const sha = bytes => createHash("sha256").update(bytes).digest("hex");
 // Lutie Field / Toy Factory residents from the client's navi_mob_tw.lub.
+const builtins = readFileSync(new URL("../extensions/builtins.js", assets), "utf8");
 const NATIVE_REGULARS = ["cookie_xmas", "marin", "garm_baby", "cookie", "cruiser", "mystcase"];
 
 test("every shipped Lutie Field output is covered by the client import provenance", () => {
@@ -75,6 +77,28 @@ test("the Snow Festival keeps the Lantern Festival's seasonal rules and boss sch
   assert.match(main, /if\(s\.id==="louyang"\)for\(const o of Xl\)for\(const i of oR\[o\]\)/);
 });
 
+test("the Snow Festival is a Lv 68–72 tier 4 stage, one step above the Biolab", () => {
+  assert.equal(XMAS_STAGE_ENTRY.tier, 4);
+  assert.equal(XMAS_STAGE_ENTRY.levels, "68–72");
+  assert.equal(XMAS_STAGE_ENTRY.gsMin, 0);
+  // Regulars follow the shared Payon Cave curve one x1.12 step past the Biolab.
+  assert.equal(XMAS_SCRIPT.mobCurve.like, "payon_cave");
+  assert.ok(Math.abs(XMAS_SCRIPT.mobCurve.mult / BIOLAB_STAGE.mobCurve.mult - 1.12) < 1e-9);
+  assert.equal(XMAS_SCRIPT.mobCurve.hpMult, BIOLAB_STAGE.mobCurve.hpMult);
+  assert.equal(XMAS_SCRIPT.climb, undefined);
+  assert.equal(XMAS_SCRIPT.hpClimb, undefined);
+  const defs = new Map(XMAS_MONSTERS.map(monster => [monster.id, monster]));
+  for (const id of XMAS_BOSS_IDS) {
+    const boss = defs.get(id);
+    assert.ok(boss.level >= 70 && boss.level <= 72, id);
+    assert.equal(XMAS_SCRIPT.bossHp[id], boss.hp, id);
+    assert.ok(boss.damage >= 103, id);
+  }
+  for (const id of NATIVE_REGULARS) assert.ok(defs.get(id).level >= 68, id);
+  // Stormy Knight sits above the strongest earlier tier 4 MVP (Timeholder, 4.675M).
+  assert.ok(defs.get("knight_of_windstorm").hp > 4675000);
+});
+
 test("Snow Festival waves only spawn Lutie residents with client sprites", () => {
   const defined = new Map(XMAS_MONSTERS.map(monster => [monster.id, monster]));
   for (const monster of provenance.monsters) {
@@ -90,13 +114,15 @@ test("Snow Festival waves only spawn Lutie residents with client sprites", () =>
     assert.ok(XMAS_NAMES_ZH[defined.get(id).name], id);
   }
   assert.ok(manifest.sprites[XMAS_NPC.sprite]);
-  const table = Object.fromEntries(Object.values(XMAS_GEAR_SOURCES).map((source, i) => [source, [{ id: i, rate: 1 }]]));
+  // Tier 4 gear: every regular drops a Biolab first job's table, copied so neither can change the other.
+  assert.deepEqual(Object.keys(XMAS_GEAR_DROPS).sort(), [...NATIVE_REGULARS].sort());
+  const table = {};
   registerXmasGearDrops(table);
-  for (const [id, source] of Object.entries(XMAS_GEAR_SOURCES)) {
-    assert.deepEqual(table[id], table[source]);
-    assert.notEqual(table[id], table[source]);
+  for (const [id, source] of Object.entries(XMAS_GEAR_ROLES)) {
+    assert.deepEqual(table[id], BIOLAB_GEAR[source], id);
+    assert.notEqual(table[id], BIOLAB_GEAR[source]);
   }
-  for (const source of Object.values(XMAS_GEAR_SOURCES)) assert.ok(new RegExp(`\\b${source}:\\[`).test(data), source);
+  assert.match(builtins, /gearDrops: XMAS_GEAR_DROPS \}/);
 });
 
 test("Snow Festival texts translate every language without overriding the game's own", () => {
@@ -163,13 +189,14 @@ test("the icy patches sit on open snowfield and make the player slide", () => {
   assert.match(main, /p\.kx\*=xmasIceFriction\(this,p,o\),p\.ky\*=xmasIceFriction\(this,p,o\),/);
 });
 
-test("every Snow Festival boss has its own translated skills and Festival-strength damage", () => {
+test("every Snow Festival boss has its own translated skills and tier 4 damage", () => {
   const names = [];
   for (const id of XMAS_BOSS_IDS) {
     const list = main.match(new RegExp(`[,{]${id}:\\[(K\\(.*?)\\]\\s*[,}](?=[a-z_]+:\\[|Uy=)`))?.[1];
     assert.ok(list, id);
     names.push(...[...list.matchAll(/K\("([^"]+)"/g)].map(match => match[1]));
-    assert.match(main, new RegExp(`const lO=\\{[^}]*\\b${id}:1\\.5`), id);
+    // Tier 4 bosses hit with their own damage: no Festival skill bonus.
+    assert.doesNotMatch(main, new RegExp(`const lO=\\{[^}]*\\b${id}:`), id);
   }
   // Snow Festival phases close the HP phase table (before ZF).
   const phases = main.match(/QF=\{.*?(,garm:\[\{at:.*?)\]\},ZF=/)[1];
