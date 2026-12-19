@@ -28,7 +28,7 @@ const url = await new Promise((resolve, reject) => {
 // Test-only handles, added to the response in this isolated context only.
 const hook = `
 window.__roTest={OI,II,io,st,Pt,Yo,We,Ym,Xe,translate:d,phases:aA,festival:localFestivalControls,xmasControls:xmasFestivalControls,owned:Jv,cosmeticsOf:dx,openPanel:x9,xmasPanel,app:Es,getWorld:()=>W,close:cl,start:Zi,An,settle:Pc,
- hideGameover:()=>ve('gameover'),hideSplash:()=>Gt.hide(),stage:id=>pt[id],
+ hideGameover:()=>ve('gameover'),hideSplash:()=>Gt.hide(),stage:id=>pt[id],petTable:()=>$n,petEggs:()=>B5,petSave:Ln,petName:Aa,
  make(job,id='xmas-test'){
   const c={...OI(job),id,name:'聖誕測試',slot:0,job,look:{gender:'m',hair:1,hairColor:0,cloth:0},
    record:II(),createdAt:Date.now(),level:30,jobLevel:40};
@@ -313,13 +313,39 @@ try {
     tick();
     const cleared = !w.atmosphere.blind && !(w.xmasBlindUntil > w.time);
     const before = t.Pt().materials[7036] ?? 0;
+    // Garm's own egg (1% in real runs) is collected here so settlement can hatch Garm Baby.
+    w.collect({ kind: "egg", ref: 9150, quality: 0 }, undefined, true);
     garm.hp = 0; w.killEnemy(garm);
     const balls = [...w.runBalls];
     t.settle(true);
     const fangs = (t.Pt().materials[7036] ?? 0) - before;
     t.close(); t.hideGameover(); t.xmasControls.light(false);
-    return { skills: names.length, phases: phases.length, iced, blind, pups, stillBlind, cleared, balls, fangs, weather: w.atmosphere.weather };
+    const hatched = t.petSave().pets.garm ?? null;
+    return { skills: names.length, phases: phases.length, iced, blind, pups, stillBlind, cleared, balls, fangs, weather: w.atmosphere.weather, hatched };
   });
+  // Garm Baby follows a character into the next run with the native Garm Baby sprite.
+  report.garmBaby = await page.evaluate(async () => {
+    const t = window.__roTest;
+    const pet = t.petTable().garm;
+    const c = t.make("swordsman", "xmas-garm-baby");
+    t.io({ ...t.st(c.id), pet: "garm" });
+    await t.start(t.st(c.id), undefined, { ...t.An, bank: 1 }, "xmas");
+    const w = t.getWorld(); await w.world3d.whenReady();
+    for (let i = 0; i < 20; i++) { w.state = "playing"; w.tick(.05); }
+    const sprite = w.pet?.sprite, texture = sprite?.texture;
+    const result = { egg: pet?.egg, eggPet: t.petEggs()[9150], petName: t.petName("garm"), scale: sprite?.scale.x,
+      frame: texture ? [texture.width, texture.height] : null, follows: !!w.pet && Math.hypot(w.pet.x - w.player.x, w.pet.y - w.player.y) < 160 };
+    t.close(); t.hideGameover();
+    return result;
+  });
+  console.log("Garm Baby:", JSON.stringify(report.garmBaby));
+  assert.ok(report.garm.hatched && report.garm.hatched.intimacy === 250, JSON.stringify(report.garm.hatched));
+  assert.equal(report.garmBaby.egg, 9150);
+  assert.equal(report.garmBaby.eggPet, "garm");
+  assert.equal(report.garmBaby.petName, "卡崙寶寶");
+  assert.equal(report.garmBaby.scale, .8);
+  assert.ok(report.garmBaby.frame && report.garmBaby.frame[1] > 40, JSON.stringify(report.garmBaby));
+  assert.ok(report.garmBaby.follows, JSON.stringify(report.garmBaby));
   console.log("Garm:", JSON.stringify(report.garm));
   assert.ok(report.garm.iced && report.garm.blind && report.garm.pups > 0, JSON.stringify(report.garm));
   assert.ok(report.garm.stillBlind && report.garm.cleared, JSON.stringify(report.garm));
