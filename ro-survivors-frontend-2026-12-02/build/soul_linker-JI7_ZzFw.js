@@ -7,6 +7,7 @@ import { BIOLAB_AURA, updateBiolabAura, auraVertex, auraFragment } from "../stan
 import { FURY_SECONDS, bossAttackRate } from "../standalone-boss-fury.js";
 import { clockFaceFragment, stoneFragment } from "../standalone-time-stop.js";
 import { registerClockTowerCards, clockCardDamage } from "../standalone-clock-tower-cards.js";
+import { registerXmasCards, XMAS_UNIQUE_CARDS } from "../standalone-xmas-cards.js";
 import { BIOLAB_ID, BIOLAB_STORY_ID, BIOLAB_STAGE, BIOLAB_STORY, BIOLAB_MONSTERS, BIOLAB_GEAR, BIOLAB_NAME, biolabText } from "../standalone-biolab.js";
 import { CLOCK_TOWER_MONSTERS, CLOCK_TOWER_STAGE, CLOCK_TOWER_NAME, CLOCK_TOWER_GEAR, clockTowerText } from "../standalone-clock-tower.js";
 import { extensions } from "../extensions/index.js";
@@ -5112,6 +5113,20 @@ for (const [name, zh, pt, ja] of [
   ["Angry Clock Card", "憤怒古鐘魔卡片", "Carta Relógio Furioso", "怒りのクロックカード"],
   ["Clock Tower Manager Card", "鐘塔守護者卡片", "Carta Gerente da Torre", "時計塔管理者カード"],
   ["Timeholder Card", "時間支配者卡片", "Carta Guardião do Tempo", "タイムホルダーカード"],
+  ["Christmas Cookie Card", "甜餅人卡片", "Carta Christmas Cookie", "クリスマスクッキーカード"],
+  ["Marin Card", "冰波利卡片", "Carta Marin", "マリンカード"],
+  ["Garm Baby Card", "卡崙寶寶卡片", "Carta Garm Baby", "ガルムベビーカード"],
+  ["Cookie Card", "綠餅人卡片", "Carta Cookie", "クッキーカード"],
+  ["Cruiser Card", "玩具士兵卡片", "Carta Cruiser", "クルーザーカード"],
+  ["Myst Case Card", "邪惡禮盒卡片", "Carta Myst Case", "ミストケースカード"],
+  ["Christmas Jakk Card", "聖誕南瓜先生卡片", "Carta Christmas Jakk", "クリスマスジャックカード"],
+  ["Ice Titan Card", "冰巨人卡片", "Carta Ice Titan", "アイスタイタンカード"],
+  ["Snowier Card", "雪獸卡片", "Carta Snowier", "スノーアーカード"],
+  ["Antonio Card", "安東尼奧卡片", "Carta Antonio", "アントニオカード"],
+  ["Christmas Goblin Card", "聖誕哥布靈卡片", "Carta Christmas Goblin", "クリスマスゴブリンカード"],
+  ["Christmas Orc Card", "聖誕獸人卡片", "Carta Christmas Orc", "クリスマスオークカード"],
+  ["Stormy Knight Card", "冰暴騎士卡片", "Carta Stormy Knight", "ストームナイトカード"],
+  ["Garm Card", "卡崙卡片", "Carta Garm", "ガルムカード"],
   ["Marionette Card", "傀儡娃娃卡片", "Carta Marionete", "マリオネットカード"],
   ["Deviruchi Card", "小惡魔卡片", "Carta Deviruchi", "デビルチカード"],
   ["Nightmare Card", "夢魘卡片", "Carta Pesadelo", "ナイトメアカード"],
@@ -5141,6 +5156,13 @@ for (const [name, zh, pt, ja] of [
 registerClockTowerCards((id, monster, slot, bonuses) => {
   de(id, monster, slot, 4, bonuses);
 }, {int:im, vit:g1, flee:ca, cast:an, extra:lm, text:eX});
+
+// Snow Festival. Boss cards come from the Christmas balls (standalone-xmas.js), not from kills.
+registerXmasCards((id, monster, slot, bonuses) => {
+  de(id, monster, slot, 4, bonuses);
+}, {vit:g1, agi:rm, str:lc, armor:ra, flee:ca, crit:Me, speed:va, damage:X, reduction:na,
+  maxHpPct:Cs, zeny:wn, lowHpDamage:yi, extra:lm, text:eX});
+for (const id of XMAS_UNIQUE_CARDS) Df[id].uniquePerCharacter = true;
 Df[4625].uniquePerCharacter = true;
 
 // Geffen Dungeon. The two custom minibosses drop their RO counterparts.
