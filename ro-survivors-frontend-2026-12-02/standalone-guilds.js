@@ -213,6 +213,10 @@ export function installGuilds({getClient, getPublicClient, getOwner, ready, open
       if (dialog.open && (force || switched || changed)) {
         if (force || switched || !content.contains(document.activeElement) && !content.querySelector("[data-dirty]")) {
           render();
+        } else {
+          // A settlement can arrive while a guild form has unsaved edits.
+          const merit=content.querySelector(".guild-merit");
+          if(merit&&guild()?.war_merit)merit.replaceWith(meritInfo(guild().war_merit));
         }
       }
       indicators();
@@ -397,6 +401,7 @@ export function installGuilds({getClient, getPublicClient, getOwner, ready, open
       town?.stop();
       war = openGuildWar({
         profile:{name:character.name,look:game.war.appearance(character)}, guild:guild().name,member,
+        getMerit:()=>guild()?.war_merit,
         native:game.war, emblem, current:{talents:character.talents,spec:character.spec},
         getParty:()=>town?.busy()?null:town?.warParty(),
         takeParty:()=>town?.takeWarParty(),
@@ -467,11 +472,19 @@ export function installGuilds({getClient, getPublicClient, getOwner, ready, open
     }
     return box;
   }
+  function meritInfo({available,total}){
+    const merit=el("div",null,"guild-merit");
+    merit.append(el("strong","可用戰功 "+available.toLocaleString("zh-TW")),
+      el("small","累積戰功 "+total.toLocaleString("zh-TW")));
+    return merit;
+  }
   function renderInfo(g) {
-    const info = el("div");
+    const info = el("div",null,"guild-identity");
     const leader = g.members.find(m => m.rank===0);
-    info.append(el("h3",g.name), el("p","會長　"+leader.handle+"　·　"+g.members.length+" / 12 人"),
-      el("small","我的職位　"+rights().title+"　·　在線 "+g.members.filter(m => m.online).length+" 人"));
+    info.append(el("h3",g.name), el("p","會長　"+leader.handle,"guild-leader"),
+      el("span",g.members.length+" / 12 人","guild-count"),
+      el("small","我的職位　"+rights().title,"guild-title"),
+      el("small","在線 "+g.members.filter(m => m.online).length+" 人","guild-online-count"));
     const heading = row(emblem(g.emblem,g.pixels),info);
     heading.classList.add("guild-heading");
     content.append(heading);
@@ -479,9 +492,13 @@ export function installGuilds({getClient, getPublicClient, getOwner, ready, open
     if (game?.war) {
       // Warm the dialog modules while the player reads guild info.
       void import("./standalone-guild-war.js").catch(()=>{});
-      const entry=button("公會戰 · 普隆德拉",openWar,true);
+      const actions=el("div",null,"guild-war-entry");
+      if(g.war_merit)actions.append(meritInfo(g.war_merit));
+      const entry=button("公會戰",openWar,true);
       entry.id="guild-war-open";
-      heading.after(entry);
+      entry.title="公會戰 · 普隆德拉";
+      actions.append(entry);
+      heading.append(actions);
     }
     if (g.rank===0) {
       if (g.removal_reason) {

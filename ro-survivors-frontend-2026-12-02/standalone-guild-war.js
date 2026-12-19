@@ -59,7 +59,7 @@ function changeText(change){
 
 // Retain the display when leaving for town. Only the server can admit a seat.
 const respawnWaits=new Map();
-export function openGuildWar({profile,guild,member,native,current,emblem,ticket,onClose,suspend,resume,getParty=()=>undefined,takeParty}){
+export function openGuildWar({profile,guild,member,native,current,emblem,ticket,onClose,suspend,resume,getParty=()=>undefined,takeParty,getMerit}){
   const {gender}=profile.look, job=profile.look.promotion??profile.look.job, def=WAR_JOBS[job];
   if(!def)throw Error("job");
   const root=text("dialog",null,"ro-window");
@@ -108,6 +108,23 @@ export function openGuildWar({profile,guild,member,native,current,emblem,ticket,
   }
   const selectedCount=slot=>build.cards.filter(id=>WAR_CARDS[id].slot===slot).length;
   function notify(copy){status.textContent=copy;}
+  function showMerit(result){
+    const balance=getMerit?.();
+    const rules=round?.meritRules;
+    if(!balance||!rules)return;
+    const row=(result??round).rows.find(r=>r.id===balance.guild);
+    if(result&&row?.merit==null)return;
+    const summary=text("div",null,"war-merit-summary");
+    const current="本場 +"+(row?.merit??0).toLocaleString("zh-TW");
+    const bonus=row?.winnerMerit?"（含城主獎勵 +"+row.winnerMerit+"）":"";
+    const label=result?"公會戰功　"+current+bonus:"可用戰功 "+balance.available.toLocaleString("zh-TW")+
+      (round.open?"　"+current:"");
+    const winnerRule=rules.winner?"，結算城主 +"+rules.winner:"";
+    summary.append(text("strong",label,"war-merit"),text("span",result
+      ?"戰功由全體會員共用，入帳後可在公會情報查看。"
+      :`擊破華麗金屬 +${rules.capture}，擊殺敵方玩家 +${rules.kill}${winnerRule}。戰功跨場累積，全會共用。`));
+    content.prepend(summary);
+  }
   let records;
   function historyButton(back){
     return button("歷史戰績",()=>{
@@ -325,13 +342,14 @@ export function openGuildWar({profile,guild,member,native,current,emblem,ticket,
       renderRecords();
     }else{
       const rule=round?.rules;
+      showMerit();
       const regen=rule?.regenPercent??METAL_REGEN.percent;
       const opening=rule?.opening??1;
       const endLabel=hours(round)?"整點":"結算";
       content.append(text("p",`華麗金屬被擊破後，最後一擊的公會改為防守。${WAR_RESTART_MS/1000} 秒內可繼續戰鬥或主動離場，倒數結束後場內玩家回到戰前準備。金屬重生時回滿血，全場共用 ${rule?.protection??METAL_PROTECTION_MS/1000} 秒無敵時間。來自敵方玩家的傷害降至原本的 ${rule?.pvp??PVP_RATIO*100}%，同公會免傷。`),
         text("p",regen?`華麗金屬連續 ${rule?.regenDelay??METAL_REGEN.delayMs/1000} 秒未受傷後，每 ${rule?.regenInterval??METAL_REGEN.intervalMs/1000} 秒恢復最大生命值的 ${regen}%。再次受傷會中斷恢復並重新計時。`:"華麗金屬不會自動回血。"),
         text("p",round?.holdPoints
-          ? `👑 原城主開場已有 ${opening} 次攻佔。每次攻佔得 1 分，${endLabel}時的守方另得 ${round.holdPoints} 分。最高分獲勝，同分依序看原城主、擊殺數、先達成者。`
+          ? `👑 本場排名　原城主開場已有 ${opening} 次攻佔。每次攻佔得 1 分，${endLabel}時的守方另得 ${round.holdPoints} 分。最高分獲勝，同分依序看原城主、擊殺數、先達成者。`
           : `👑 原城主開場已有 ${opening} 次攻佔。攻佔最多者獲勝，並列時原城主優先，其餘先比擊殺數，再比達成順序。`));
       if(rule)content.append(text("p",`復活等待 ${rule.respawn} 秒，每次陣亡再增加 ${rule.respawnStep} 秒，最多 ${rule.respawnMax} 秒。`));
       if(round?.castles){
@@ -1048,8 +1066,11 @@ export function openGuildWar({profile,guild,member,native,current,emblem,ticket,
     nav.replaceChildren();
     head.replaceChildren(text("b",flagLabel(result?.castle)+(hours(result)?"整點結算":"本場結算")+"　·　"+(result?.winner ? result.winner.name+" 取得城池" : "本場無人取得城池")));
     content.replaceChildren(warRanking(result?.rows??[],emblem));
+    if(result)showMerit(result);
+    const winner=result?.rows?.find(row=>row.winnerMerit);
+    if(winner)content.append(text("p",winner.name+" 成為城主，額外獲得 "+winner.winnerMerit+" 點公會戰功。"));
     const defender=result?.rows?.find(row=>row.holdBonus);
-    if(defender)content.append(text("p",defender.name+" 守到最後，結算分數已含守城獎勵 "+defender.holdBonus+" 分。"));
+    if(defender)content.append(text("p",defender.name+" 守到最後，本場排名加 "+defender.holdBonus+" 分。"));
     if(content.querySelector(".war-crown"))content.append(text("p","👑 攻佔次數已含開場加分，原城主同分時優先。"));
     content.scrollTop=0;
     tools.replaceChildren(historyButton(()=>finish(result)),button("下一場",()=>{

@@ -39,6 +39,8 @@ function makeHud(game,session,emblem,quit){
   const list=group.querySelector(".war-list"),button=group.querySelector(".war-ranks");
   const details=document.createElement("div");
   details.className="war-progress-details";
+  const merit=document.createElement("strong");
+  merit.className="war-merit";
   const focus=group.querySelector(".war-focus");
   group.querySelector(".war-leave").onclick=quit;
   button.onclick=()=>{list.hidden=!list.hidden;button.setAttribute("aria-expanded",String(!list.hidden));};
@@ -68,16 +70,22 @@ function makeHud(game,session,emblem,quit){
   const bar=document.getElementById("boss-bar");
   let rows=session.rows;
   const name=id=>rows.find(r=>r.id===id)?.name??"無";
-  function rank(next,reuseEmblems=false){
+  function rank(next,reuseEmblems=false,guild){
     if (reuseEmblems) {
       const art=new Map(rows.map(r=>[r.id,r.pixels]));
       next=next.map(r=>art.has(r.id)?{...r,pixels:art.get(r.id)}:r);
     }
     rows=next;
     list.replaceChildren(details,warRanking(rows,emblem));
+    const points=guild&&rows.find(row=>row.id===guild)?.merit;
+    if(points!=null){
+      merit.textContent="本場公會戰功 +"+points.toLocaleString("zh-TW")+
+        (session.meritRules?.winner?"　結算城主另得 "+session.meritRules.winner+" 點":"");
+      list.prepend(merit);
+    }
     if(session.holdPoints){
       const note=document.createElement("small");
-      note.textContent=(session.end%3600000===0?"整點":"結算")+"時的守方另得 "+session.holdPoints+" 分，尚未計入。";
+      note.textContent="排名　結算時守方另得 "+session.holdPoints+" 分，尚未計入。";
       list.append(note);
     }
   }
@@ -276,11 +284,12 @@ export function mountNativeWar({game:g,session,build,native,emblem,send,quit,onR
     return target;
   }
   function roster(packet,events){
-    hud.rank(packet.rows,packet.reuseEmblems);
+    myGuild=packet.entities.find(row=>row.id===me)?.guild;
+    hud.rank(packet.rows,packet.reuseEmblems,myGuild);
     const present=new Set();
     for(const row of packet.entities){
       present.add(row.id);
-      if(row.id===me){myGuild=row.guild;continue;}
+      if(row.id===me)continue;
       const current=people.get(row.id);
       if(current){
         // A short leave keeps the same seat, even after a wardrobe change.

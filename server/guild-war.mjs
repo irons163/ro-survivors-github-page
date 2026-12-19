@@ -64,7 +64,12 @@ function pose(a){
   return row;
 }
 const MAX_HIT=3000;
-
+// Mirror the account service's award rates for display. Neither a ranking
+// score nor a guild's spendable balance is an input to this calculation.
+const meritRules=Object.freeze({capture:5,kill:1,winner:100});
+function warMerit(captures,kills,won){
+  return captures*meritRules.capture+kills*meritRules.kill+(won?meritRules.winner:0);
+}
 
 function captureFields(captures, openingOwner, holdBonus) {
   return {captures, openingOwner, score:captures+(holdBonus??0),
@@ -139,10 +144,14 @@ export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=
   const progress=new Map();
   let sending=false;
   const reportKey=row=>row.start+":"+row.guild;
-  function queueProgress(row){
+  const breaks=row=>row.captures-(row.id===round.owner?.id?rules.opening:0);
+  function queueProgress(row,won){
     if(!reportProgress)return;
-    const report={guild:row.id,start:round.start,kills:row.kills,
-      captures:row.captures-(row.id===round.owner?.id?rules.opening:0)};
+    const report={guild:row.id,start:round.start,kills:row.kills,captures:breaks(row)};
+    if(won!==undefined){
+      report.settled=true;
+      report.winner=won;
+    }
     progress.set(reportKey(report),report);
   }
   async function flushProgress(){
@@ -156,7 +165,7 @@ export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=
         }catch{
           // Retry at the back so one bad report cannot block other guilds.
           if(progress.get(key)===report){progress.delete(key);progress.set(key,report);}
-          log("Guild XP report failed. Retrying from the journal.");
+          log("Guild war progress report failed. Retrying from the journal.");
           break;
         }
       }
@@ -272,7 +281,11 @@ export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=
     if(events.length>=256&&!["capture","kill","revive","slain"].includes(kind))return;
     events.push({kind,...detail});
   }
-  const rank=()=>standings(round.rows,round.owner?.id);
+  function rank(){
+    const rows=standings(round.rows,round.owner?.id);
+    if(reportProgress)for(const row of rows)row.merit=warMerit(breaks(row),row.kills,false);
+    return rows;
+  }
   // Publish at the scoring boundary. A status read can roll the round over
   // before the next socket tick, even with no fighters left in the room.
   const town = new Set();
@@ -287,6 +300,7 @@ export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=
     if (row) Object.assign(notice, {
       ...crest(row), kills:row.kills, ...captureFields(row.captures,row.id===match.owner?.id,row.holdBonus),
     });
+    if(kind==="result" && row?.winnerMerit)notice.winnerMerit=row.winnerMerit;
     if(kind==="result" && match.holder && match.holder!==row?.id){
       const defender=match.rows.find(r=>r.id===match.holder);
       if(defender)notice.defender={name:defender.name,holdBonus:defender.holdBonus};
@@ -374,6 +388,15 @@ export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=
     const rows=standings(round.rows,round.owner?.id,round.holder,rules.hold);
     const top=rows[0];
     const winner=top && (top.score>0 || top.kills>(rows[1]?.kills??0) || top.openingOwner) ? identity(top) : null;
+    // Award the declared winner after all tiebreaks. The final holder's
+    // ranking bonus has already been applied and does not grant merit.
+    if(reportProgress)for(const row of rows){
+      const won=row.id===winner?.id;
+      row.merit=warMerit(breaks(row),row.kills,won);
+      if(won)row.winnerMerit=meritRules.winner;
+      // Replace pending XP with final event counts and the winner flag.
+      if(row.merit>0)queueProgress(row,won);
+    }
     const result={start:round.start,end:round.end,winner,rows};
     if(finished.castle){
       result.castle=finished.castle;
@@ -526,6 +549,7 @@ export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=
     const at=now();boundary(at);
     return {protocol:WAR_PROTOCOL,now:at,start:round.start,end:round.end,owner:round.owner,holder:round.holder,
       open:!round.idle,cancelledStart,...scheduleStatus(),rules,holdPoints:rules.hold,
+      ...(reportProgress?{meritRules}:{}),
       epoch:round.sequence,restartAt:round.restartAt,metalProtectedUntil:round.metalProtectedUntil,metal:round.hp,maxMetal:rules.hp,rows:rank(),previous:round.previous,paused:failed,
       level:round.level,exp:round.exp};
   }

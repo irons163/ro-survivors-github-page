@@ -52,10 +52,40 @@
 #guild-content :is(.guild-metal,.guild-heading,.guild-notice) {
   background:#e7eefb;padding:10px;border:1px solid #b7c9e1;border-radius:6px;
 }
-#guild-content .guild-heading { gap:14px; }
+#guild-content .guild-heading { gap:10px; }
 #guild-content .guild-heading .guild-crest { width:56px;height:56px; }
 #guild-content .guild-heading h3 { margin:0;font-size:19px; }
-#guild-content .guild-heading div { flex:1;min-width:0; }
+#guild-content .guild-identity {
+  flex:1 1 134px;min-width:0;display:grid;grid-template-columns:fit-content(100%) auto;
+  align-items:baseline;
+}
+#guild-content .guild-identity h3 { grid-column:1/-1; }
+#guild-content :is(.guild-count,.guild-online-count) { white-space:nowrap; }
+#guild-content :is(.guild-count,.guild-online-count)::before { content:"·";margin:0 10px; }
+#guild-content .guild-war-entry {
+  display:flex;flex-direction:column;gap:4px;margin-left:auto;
+  text-align:center;min-width:94px;max-width:100%;
+}
+#guild-content .guild-merit { display:grid;line-height:1.4;font-variant-numeric:tabular-nums; }
+#guild-content .guild-merit strong { color:#7b4609;font-size:14px; }
+#guild-content .guild-merit small { font-size:12px; }
+@media(min-width:381px) and (max-width:485px) {
+  #guild-content .guild-identity { grid-template-columns:auto 1fr;font-size:13px; }
+  #guild-content :is(.guild-leader,.guild-title) { grid-column:1/-1; }
+  #guild-content .guild-title { grid-row:3; }
+  #guild-content .guild-count { grid-row:4; }
+  #guild-content .guild-count::before { content:none; }
+  #guild-content .guild-online-count::before { margin:0 5px; }
+}
+@media(max-width:380px) {
+  #guild-content .guild-identity { grid-template-columns:minmax(0,1fr) auto;font-size:13px; }
+  #guild-content :is(.guild-count,.guild-online-count)::before { margin:0 4px; }
+  #guild-content .guild-war-entry {
+    flex:1 0 100%;flex-direction:row;align-items:center;justify-content:space-between;
+    border-top:1px solid #b7c9e1;padding-top:8px;text-align:left;
+  }
+  #guild-content #guild-war-open { min-width:94px;margin-left:auto; }
+}
 #guild-content .guild-progress {
   display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 12px;align-items:center;
   background:#f4f8ff;padding:10px 12px;border:1px solid #b7c9e1;border-radius:6px;

@@ -136,6 +136,11 @@ export async function verifyGuilds({url,device,alice,bob,novice,newcomer,recruit
     await click(a,"確認創立");
     await guild(a).getByText("星光旅團",{exact:true}).waitFor();
     await guild(a).getByText("公會 Lv.1",{exact:true}).waitFor();
+    await guild(a).locator(".guild-heading .guild-merit").getByText("可用戰功 0",{exact:true}).waitFor();
+    assert.ok(await guild(a).locator(".guild-heading").evaluate(node=>{
+      const box=key=>node.querySelector(key).getBoundingClientRect();
+      return box(".guild-identity").right<=box(".guild-war-entry").left&&box(".guild-merit").bottom<=box("#guild-war-open").top;
+    }));
     assert.equal(await guild(a).locator('input[type="file"]').count(),0);
     await screen(a,"guild");
     const help=guild(a).getByRole("button",{name:"公會經驗來源",exact:true});
@@ -180,8 +185,17 @@ export async function verifyGuilds({url,device,alice,bob,novice,newcomer,recruit
     // Exercise the picker at phone width, including a real decode, cropping,
     // a local draft, server round trip and another player's presence update.
     const viewport=a.viewportSize();
-    await a.setViewportSize({width:390,height:740});
+    await a.setViewportSize({width:320,height:640});
     await a.locator("#town-guild").click();
+    const header=guild(a).locator(".guild-heading");
+    await header.waitFor();
+    assert.ok(await header.evaluate(node=>{
+      const box=key=>node.querySelector(key).getBoundingClientRect();
+      return node.scrollWidth<=node.clientWidth+1&&box(".guild-identity").bottom<=box(".guild-war-entry").top&&
+        box(".guild-merit").right<=box("#guild-war-open").left;
+    }),"narrow guild headers keep the balance and war button together below the identity");
+    if(process.env.GUILD_SCREENSHOTS)await header.screenshot({path:process.env.GUILD_SCREENSHOTS+"/merit-heading-narrow.png"});
+    await a.setViewportSize({width:390,height:740});
     await click(a,"簽到 +5");
     await guild(a).getByText("5 / 50 EXP",{exact:true}).waitFor();
     assert.ok(await guild(a).getByRole("button",{name:"今日已簽到"}).isDisabled());
@@ -200,6 +214,7 @@ export async function verifyGuilds({url,device,alice,bob,novice,newcomer,recruit
     guildDB.warProgress(alice,4,5);
     await click(a,"重新整理");
     await guild(a).getByText("公會 Lv.2",{exact:true}).waitFor();
+    await guild(a).locator(".guild-heading").getByText("可用戰功 25",{exact:true}).waitFor();
     await guild(a).getByText("更換會徽").click();
     await screen(a,"level-2-mobile");
     const upload=guild(a).locator('input[type="file"]');

@@ -27,7 +27,7 @@ export function guildDatabase(accounts,channels,reviewer,warAdmin) {
     ctl("-o","-k "+folder+" -h ''","-l",folder+"/pg.log","start");
     started=true;
     pg("", "-f","tests/fixtures/guild-auth.sql");
-    for(const name of ["cloud-save","player-profiles","friends","cloud-save-protection","cloud-handoff","game-security","town-friends","guilds","guild-war","guild-emblems","guild-emblems-webp","guild-emblem-admin","guild-war-admin","guild-levels"]) {
+    for(const name of ["cloud-save","player-profiles","friends","cloud-save-protection","cloud-handoff","game-security","town-friends","guilds","guild-war","guild-emblems","guild-emblems-webp","guild-emblem-admin","guild-war-admin","guild-levels","guild-war-merit"]) {
       pg("","-f","server/"+name+".sql");
     }
     pg("","-f","tests/guilds.sql");
@@ -59,16 +59,17 @@ export function guildDatabase(accounts,channels,reviewer,warAdmin) {
     assert.ok(Object.hasOwn(calls,name));
     const json = pg("set role authenticated;set request.jwt.claims=:'claims';select coalesce(to_jsonb("+calls[name]+"),'null') from (select :'args'::jsonb j) x;",
       "-v","claims="+JSON.stringify(sessions.get(account)),"-v","args="+JSON.stringify(args??{}));
-    if(name==="ro_guild_action" || name==="ro_emblem_admin_action") {
-      const rows=pg("delete from realtime.messages where event='guild' returning to_jsonb(messages);");
-      for(const line of rows.split("\n").filter(Boolean)){
-        const notice = JSON.parse(line);
-        assert.equal(notice.private,true);
-        assert.deepEqual(Object.keys(notice.payload),["kind"]);
-        channels.get(notice.topic.slice("ro-play:".length))?.("broadcast",{type:"broadcast",event:"guild",payload:notice.payload});
-      }
-    }
+    if(name==="ro_guild_action" || name==="ro_emblem_admin_action")notifyGuilds();
     return JSON.parse(json);
+  }
+  function notifyGuilds(){
+    const rows=pg("delete from realtime.messages where event='guild' returning to_jsonb(messages);");
+    for(const line of rows.split("\n").filter(Boolean)){
+      const notice = JSON.parse(line);
+      assert.equal(notice.private,true);
+      assert.deepEqual(Object.keys(notice.payload),["kind"]);
+      channels.get(notice.topic.slice("ro-play:".length))?.("broadcast",{type:"broadcast",event:"guild",payload:notice.payload});
+    }
   }
   async function raceLastSeat() {
     // Use two independent backends. Keep the transaction that wins open long
@@ -101,13 +102,22 @@ export function guildDatabase(accounts,channels,reviewer,warAdmin) {
   }
   const redeem=token=>JSON.parse(pg("set role anon;select coalesce(ro_redeem_guild_war_pass(:'token'),'null'::jsonb);","-v","token="+token));
   const redeemAdmin=token=>pg("set role anon;select ro_redeem_war_admin_pass(:'token'::uuid);","-v","token="+token);
-  function warProgress(account,captures,kills){
+  function reportProgress({guild,start,captures,kills,settled,winner=false}){
+    // Synthetic NPC guilds in the browser fixture have no account records.
+    if(!/^[0-9a-f-]{36}$/.test(guild))return;
     const key=randomUUID().replaceAll("-","").repeat(2);
+    const fn=settled?"ro_guild_war_settle":"ro_guild_war_progress";
     const out=pg("insert into ro_guard.guild_war_sender(digest) values(sha256(convert_to(:'key','UTF8'))) "+
       "on conflict(singleton) do update set digest=excluded.digest;"+
-      "select public.ro_guild_war_progress(:'key',guild_id,0,:caps,:kills) from ro_guard.guild_members where owner_id=:'id';",
-      "-v","id="+account.id,"-v","key="+key,"-v","caps="+captures,"-v","kills="+kills);
+      "set role anon;select public."+fn+"(:'key',:'guild',:start,:caps,:kills"+(settled?",:winner":"")+");",
+      "-v","winner="+winner,
+      "-v","guild="+guild,"-v","key="+key,"-v","start="+start,"-v","caps="+captures,"-v","kills="+kills);
     assert.equal(out,"ok");
+    notifyGuilds();
   }
-  return {rpc,close,raceLastSeat,setHandle,redeem,redeemAdmin,warProgress};
+  function warProgress(account,captures,kills){
+    const {guild}=rpc("ro_guild_snapshot",account).guild.war_merit;
+    reportProgress({guild,start:0,captures,kills,settled:true});
+  }
+  return {rpc,close,raceLastSeat,setHandle,redeem,redeemAdmin,reportProgress,warProgress};
 }

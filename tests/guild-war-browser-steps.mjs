@@ -714,10 +714,45 @@ async function verifyWarParty({a,b,alice,bob,guildDB,war,click,guild,screen}){
   war.advance(6000);
   await bothSeeMetal(METAL_HP);
   console.log("Both clients received the first Emperium heal and the full HP cap.");
-  for(const p of [a,b]){
+  // Both characters see the same break. The guild is paid once even
+  // though both members leave before the cutoff.
+  const baseline=snapshot(alice).guild.war_merit;
+  assert.deepEqual(snapshot(bob).guild.war_merit,baseline);
+  const me=await a.evaluate(()=>window.__warGame().guildWar.me);
+  const life=war.arena.tick().entities.find(row=>row[0]===me)[6];
+  for(let seq=1;seq<=Math.ceil(METAL_HP/3000);seq++){
+    war.advance(2000);
+    war.arena.control(me,{t:"native",seq:1000000+seq,life,hits:[[0,3000,1]]});
+  }
+  await Promise.all([a,b].map(async p=>{
+    await p.locator("#guild-war-capture").waitFor();
+    await p.locator(".war-ranks").click();
+    await p.locator(".war-list .war-merit").filter({hasText:"本場公會戰功 +5　結算城主另得 100 點"}).waitFor();
     await p.locator(".war-leave").click();
     await p.locator("#guild-war-open").waitFor({timeout:50000});
     await p.locator("#town-party-window .pw-member:not(.offline)").nth(1).waitFor({state:"attached"});
+  }));
+  war.nextHour();
+  const completed=war.arena.status().previous;
+  assert.equal(completed.winner.id,baseline.guild);
+  const winner=completed.rows.find(r=>r.id===baseline.guild);
+  assert.deepEqual([winner.score,winner.winnerMerit,winner.merit],[6,100,105]);
+  await war.arena.flushProgress();
+  const expected=baseline.available+105;
+  for(const p of [a,b]){
+    const entry=guild(p).locator(".guild-heading .guild-war-entry");
+    await entry.getByText("可用戰功 "+expected,{exact:true}).waitFor();
+    assert.equal(await entry.locator("small").innerText(),"累積戰功 "+(baseline.total+105));
+    await screen(p,"merit-"+(p===a?"desktop":"mobile"));
+    if(process.env.GUILD_SCREENSHOTS)await guild(p).locator(".guild-heading").screenshot({
+      path:process.env.GUILD_SCREENSHOTS+"/merit-heading-"+(p===a?"desktop":"mobile")+".png"
+    });
+    await p.locator("#guild-war-open").click();
+    await p.locator('[data-war-tab="score"]').click();
+    const merit=p.locator("#guild-war .war-merit");
+    await merit.filter({hasText:"本場 +0"}).waitFor();
+    assert.ok((await merit.innerText()).includes("可用戰功 "+expected));
+    await p.locator("#guild-war .ro-title button").click();
   }
   console.log("Mixed guilds rejected, same-guild party entered adjacent cells and returned together.",[x,y],[u,v]);
 }
@@ -822,7 +857,7 @@ export async function verifyWar({a,b,alice,bob,guildDB,war,click,guild,screen}){
   await b.locator('.town-war-news[data-kind="result"]').getByText("遠征騎士團 佔領普隆德拉").waitFor({timeout:10000});
   await b.locator('.town-war-news[data-kind="result"] .guild-custom').waitFor();
   assert.equal(await b.locator(".town-war-news strong").textContent(),"遠征騎士團 佔領普隆德拉");
-  assert.equal(await b.locator(".town-war-news span").textContent(),"攻佔 1 次 · 擊殺 0 人 · 守城 +5 · 結算 6 分");
+  assert.equal(await b.locator(".town-war-news span").textContent(),"攻佔 1 次 · 擊殺 0 人 · 守城 +5 · 結算 6 分 · 城主戰功 +100");
   assert.equal(await b.locator("#chat-log").getByText(/遠征騎士團 攻佔華麗金屬/).count(),1);
   assert.equal(await b.locator("#chat-log").getByText(/遠征騎士團 佔領普隆德拉/).count(),1);
   if(process.env.GUILD_SCREENSHOTS)await b.screenshot({path:process.env.GUILD_SCREENSHOTS+"/result.png"});
@@ -851,6 +886,8 @@ export async function verifyWar({a,b,alice,bob,guildDB,war,click,guild,screen}){
     await dialog.locator('[data-war-tab="score"]').click();
     const tables=dialog.locator(".war-ranking");
     const status=war.arena.status();
+    await dialog.locator(".war-merit").filter({hasText:"可用戰功 0"}).waitFor();
+    assert.match(await dialog.locator(".war-merit-summary").innerText(),/擊破華麗金屬 \+5，擊殺敵方玩家 \+1，結算城主 \+100/);
     await checkRanking(tables.nth(0),status.rows);
     assert.equal(status.maxMetal,142000);
     assert.ok((await dialog.locator(".war-defense").innerText()).includes("/ "+METAL_HP));
@@ -1170,6 +1207,8 @@ export async function verifyWar({a,b,alice,bob,guildDB,war,click,guild,screen}){
   war.nextHour();
   for(const page of [a,b]){
     await page.locator("#guild-war").getByText(/整點結算/).waitFor({timeout:50000});
+    await page.locator("#guild-war .war-merit").filter({hasText:"本場 +"}).waitFor();
+    await page.locator("#guild-war").getByText(/成為城主，額外獲得 100 點公會戰功/).waitFor();
     await checkRanking(page.locator("#guild-war .war-ranking"),war.arena.status().previous.rows);
     if(process.env.GUILD_SCREENSHOTS)await page.screenshot({path:process.env.GUILD_SCREENSHOTS+"/settled-"+(page===a?"desktop":"mobile")+".png"});
     await page.locator("#guild-war").getByRole("button",{name:"歷史戰績"}).click();

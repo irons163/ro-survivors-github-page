@@ -242,6 +242,13 @@
 }
 #guild-war .war-defense { display:flex; justify-content:space-between; gap:4px 12px; flex-wrap:wrap; font-size:16px; }
 #guild-war .war-defense span:last-child { white-space:nowrap; }
+#guild-war .war-merit-summary {
+  display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 14px;
+  margin:2px 0 12px;padding:8px 10px;background:#fff4d9;border-left:3px solid #d4a144;
+}
+#guild-war .war-merit-summary span { font-size:13px;color:#554423; }
+:is(#guild-war,#guild-war-hud) .war-merit { color:#7b4609;font-variant-numeric:tabular-nums; }
+#guild-war-hud .war-merit { font-size:13px; }
 :is(#guild-war, #guild-war-hud) .war-ranking { width:100%;border-collapse:collapse;margin:12px 0; }
 :is(#guild-war, #guild-war-hud) .war-ranking :is(td,th) { text-align:center;border-bottom:1px solid #becce2;padding:6px 2px; }
 :is(#guild-war, #guild-war-hud) .war-ranking :is(td,th):first-child { text-align:left;overflow-wrap:anywhere;max-width:110px; }
@@ -339,6 +346,7 @@ html.phone-ui #hud #guild-war-hud {
 }
 html.phone-ui #hud:has(#guild-war-hud) #buffs { top:calc(var(--ph-top) + 200px); }
 html.phone-ui #hud #guild-war-hud .war-list { max-height:32dvh; }
+html.phone-ui #hud #guild-war-hud .war-list:has(.war-merit) { max-height:37dvh; }
 
 /* Keep the two timers distinct from the personal respawn prompt. */
 #guild-war .war-phase:not([hidden]), #guild-war-hud .war-metal-wait span {
