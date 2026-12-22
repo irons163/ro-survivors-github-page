@@ -59,6 +59,7 @@ jobs:
     outputs:
       deploy: ${{ steps.policy.outputs.deploy }}
       game_changed: ${{ steps.policy.outputs.game_changed }}
+      qa: ${{ steps.policy.outputs.qa }}
     steps:
       - name: Check out the repository
         uses: actions/checkout@v6
@@ -81,6 +82,9 @@ jobs:
         run: node scripts/ci-validate.mjs
       - name: Verify CI routing rules
         run: npm run test:ci
+      - name: Verify the development site and isolated QA build
+        if: steps.policy.outputs.qa == 'true'
+        uses: ./.github/actions/verify-dev
       - name: Run lightweight deployment checks
         run: npm run check:light
       # Step-level skipping keeps Validate successful on docs-only PRs and forks;
@@ -118,6 +122,9 @@ jobs:
         uses: actions/configure-pages@v5
       - name: Stage the game
         run: node scripts/stage-pages.mjs
+      - name: Add the isolated test entry to the staged site
+        if: needs.validate.outputs.qa == 'true'
+        run: npm run build:qa:pages
       - name: Upload the site
         uses: actions/upload-pages-artifact@v4
         with:

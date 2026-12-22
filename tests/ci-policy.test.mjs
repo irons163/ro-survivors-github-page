@@ -8,11 +8,24 @@ import {fileURLToPath} from "node:url";
 import {ciPolicy as decidePolicy,ciRouting,pullRequestFiles,UPSTREAM_REPOSITORY} from "../scripts/ci-policy.mjs";
 import {ciValidate,UNRELEASED_MAINTENANCE} from "../scripts/ci-validate.mjs";
 import {actionsContext} from "../scripts/actions-context.mjs";
+import {qaTarget,QA_REPOSITORY} from "../scripts/qa-target.mjs";
 
 // Existing publication fixtures assume a confirmed game-content change.
 const ciPolicy=input=>decidePolicy({gameChanged:true,...input});
 
 const upstreamPR={repository:UPSTREAM_REPOSITORY,eventName:"pull_request",ref:"refs/pull/12/merge"};
+
+test("only the development site stages QA, and its PRs validate without publishing",()=>{
+  const dev={repository:QA_REPOSITORY,defaultBranch:"dev",eventName:"push",ref:"refs/heads/dev"};
+  assert.ok(qaTarget(dev) && ciPolicy(dev).deploy);
+  const pr={...dev,eventName:"pull_request",ref:"refs/pull/12/merge",baseRef:"dev"};
+  assert.ok(qaTarget(pr) && !ciPolicy(pr).deploy);
+  for(const ref of ["refs/heads/main","refs/heads/published","refs/heads/preview"]){
+    const other={...dev,ref};
+    assert.ok(!qaTarget(other) && !ciPolicy(other).deploy);
+  }
+  assert.equal(qaTarget({...dev,repository:UPSTREAM_REPOSITORY}),false);
+});
 
 test("unchanged game content blocks deployment and full game tests on pushes and manual runs",()=>{
   for(const repository of [UPSTREAM_REPOSITORY,"a/fork"]){
@@ -93,7 +106,7 @@ test("a depth-two PR checkout detects earlier documentation commits, renames and
     const output=join(checkout,"outputs");
     const result=runScript("ci-validate.mjs",{cwd:checkout,output,eventName:"pull_request",ref:"refs/pull/12/merge",baseRef:"dev"});
     assert.equal(result.status,0,result.stderr);
-    assert.equal(readFileSync(output,"utf8"),"full_tests=false\ndeploy=false\ngame_changed=\n");
+    assert.equal(readFileSync(output,"utf8"),"full_tests=false\ndeploy=false\ngame_changed=\nqa=false\n");
   });
 });
 

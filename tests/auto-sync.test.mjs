@@ -24,6 +24,18 @@ test("scheduled runs and default-branch manual runs sync the default branch; oth
   assert.equal(syncBranchFor(context({eventName:"workflow_dispatch",ref:"refs/heads/feature"})),VALIDATION_BRANCH);
 });
 
+test("the development fork only compares the main mirror and never schedules a dev redeployment",async()=>{
+  for(const eventName of ["schedule","workflow_dispatch"]){
+    const fork=context({repository:"irons163/ro-survivors-github-page",defaultBranch:"dev",ref:"refs/heads/dev",eventName});
+    const {probes:checks,compared}=probes();
+    const plan=await autoSyncPlan(fork,checks);
+    assert.equal(plan.syncBranch,"main");
+    assert.deepEqual(compared,["main"]);
+    assert.equal(plan.redeploy,false);
+    assert.equal(syncBranchFor({...fork,ref:"refs/heads/work"}),VALIDATION_BRANCH);
+  }
+});
+
 test("a fork already at or ahead of the release downloads nothing",async()=>{
   const same=probes();
   const identical=await autoSyncPlan(context({sha:release}),same.probes);

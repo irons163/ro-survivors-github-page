@@ -1,0 +1,10 @@
+name: Verify the isolated QA entry
+description: Test the downstream QA build and storage isolation in Chromium.
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        npm ci
+        npx playwright install --with-deps chromium
+        npm run test:qa:pages

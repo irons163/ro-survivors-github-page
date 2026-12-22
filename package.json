@@ -12,6 +12,8 @@
     "test:knights-hall": "node --test tests/standalone-knights-hall.test.mjs && node tests/knights-hall-browser.mjs",
     "test:glast-prison": "node --test tests/standalone-glast-prison.test.mjs && node tests/glast-prison-browser.mjs",
     "test:taekwon": "node --test tests/standalone-weapon-drops.test.mjs tests/standalone-classes.test.mjs && node tests/taekwon-browser.mjs",
+    "build:qa:pages": "npm ci && node scripts/stage-qa.mjs",
+    "test:qa:pages": "node --test tests/qa-isolation.test.mjs tests/qa-pages.test.mjs tests/qa-request-cache.test.mjs && node tests/qa-pages-browser.mjs",
     "build:startup": "node scripts/build-startup-packs.mjs",
     "build:collision": "node scripts/build-collision.mjs",
     "test:collision": "node --test tests/collision.test.mjs && node tests/collision-browser.mjs",
