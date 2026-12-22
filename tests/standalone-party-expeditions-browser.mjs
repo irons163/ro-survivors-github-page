@@ -258,8 +258,8 @@ async function expedition(players,stage,map,mvp){
   }else{
     if(hall||prison){
       assert.equal(stats[2],prison?76:72);
-      await host.evaluate(()=>window.expedition.cast("Meteoros oscuros"));
-      await mate.waitForFunction(()=>window.expedition.hits.some(h=>h.magic));
+      await host.evaluate(name=>window.expedition.cast(name),prison?"Latigazo":"Meteoros oscuros");
+      await mate.waitForFunction(magic=>window.expedition.hits.some(h=>!!h.magic===magic&&!h.share),hall);
     }else{
       await host.evaluate(()=>window.expedition.cast("Furia"));
       await mate.waitForFunction(()=>window.expedition.boss().frenzyUntil>0);
@@ -271,15 +271,23 @@ async function expedition(players,stage,map,mvp){
       assert.deepEqual(phase,[Math.floor(stats[0]/2),stats[1]*2,hall||prison?2:4]);
     }
     await host.waitForFunction(()=>window.expedition.boss().furyUntil<=window.expedition.world().time);
-    if(prison)await mate.evaluate(()=>{window.expedition.hits=[];});
-    await host.evaluate(name=>window.expedition.cast(name),prison?"Danza de cadenas":hall?"Lanzas cruzadas":"Cruz espectral");
     if(prison){
-      await host.evaluate(()=>window.expedition.cast("Llamada a los presos"));
-      await mate.waitForFunction(()=>window.expedition.world().enemies.some(e=>e.def.id==="prison_cramp"));
+      // The boss blinks away and both clients agree on where it reappears.
+      const place=p=>p.evaluate(()=>{const b=window.expedition.boss();return [b.x,b.y];});
+      const before=await place(host);
+      await host.evaluate(()=>window.expedition.cast("Salto instantáneo"));
+      await host.waitForFunction(([x,y])=>{const b=window.expedition.boss();return Math.hypot(b.x-x,b.y-y)>40;},before);
+      const after=await place(host);
+      await mate.waitForFunction(([x,y])=>{const b=window.expedition.boss();return Math.hypot(b.x-x,b.y-y)<12&&b.sprite.alpha===1;},after);
+      // Chains meet at the boss, so standing on it is always a hit.
+      const spot=await mate.evaluate(()=>{window.expedition.hits=[];const {x,y}=window.expedition.world().player;return [x,y];});
+      await host.evaluate(([x,y])=>Object.assign(window.expedition.boss(),{x,y}),spot);
+      await mate.waitForFunction(([x,y])=>{const b=window.expedition.boss();return Math.hypot(b.x-x,b.y-y)<12;},spot);
     }
+    await host.evaluate(name=>window.expedition.cast(name),prison?"Danza de cadenas":hall?"Lanzas cruzadas":"Cruz espectral");
   }
-  // Zealotus deals ordinary magic damage; the other challenge skills take a share of max HP.
-  await mate.waitForFunction(prison=>window.expedition.hits.some(hit=>prison?hit.magic:hit.share),prison);
+  // Zealotus's chains deal ordinary physical damage; the other challenge skills take a share of max HP.
+  await mate.waitForFunction(prison=>window.expedition.hits.some(hit=>prison?!hit.magic&&!hit.share:hit.share),prison);
   if(stage==="geffen_dungeon")await host.evaluate(()=>{
     // The last pickup travels over the real room socket before the host sends
     // "over". Its echo cannot arrive until after this simulation tick returns.

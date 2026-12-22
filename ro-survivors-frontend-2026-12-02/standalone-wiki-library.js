@@ -164,7 +164,7 @@ export function createWikiLibrary(data) {
     biolab_b1:t("擊敗時間支配者即可進入單人劇情，免 GS。一般遠征每次同時出兩位 MVP。闇●祭司會治療自己與闇●騎士，優先處理。","Defeat Timeholder for the solo story with no GS gate. Normal expeditions spawn MVP pairs. Prioritize the Dark Priest who heals both the Priest and Knight."),
     [KNIGHTS_ID]:t("須在研究所的一般遠征擊敗闇●獵人，劇情不計。","Defeat the Dark Hunter on a normal Biolab expedition. The story clear does not count. ") +
       aliceNote + " " + wikiLink("pets",t("愛麗絲進化","Evolving Alice"),"alice-guide"),
-    [PRISON_ID]:t("須在古城騎士團 1 樓擊敗迷幻之王。艾斯恩魔女施放鎖鏈之舞時要持續移動，並預留空間躲隕石。","Defeat Dark Illusion in Glast Heim Chivalry 1F. Keep moving through Zealotus's Chain Dance and leave room to dodge the meteors."),
+    [PRISON_ID]:t("須在古城騎士團 1 樓擊敗迷幻之王。艾斯恩魔女揮鞭前先離開扇形警示區；施放鎖鏈之舞時，站到鎖鏈之間的空隙。","Defeat Dark Illusion in Glast Heim Chivalry 1F. Leave the wedge before Zealotus's whip crosses it, and stand between the chains of the Chain Dance."),
     louyang:t("向節慶主持人出發。擊敗白素貞後有機會遇到稀有頭目。","Depart with the Festival Host. A rare boss can appear after White Lady."),
     xmas:t("向聖誕老人出發。冰面會滑行，雪盲時靠近亮著的聖誕樹或花圈。","Depart with Santa. Watch for slippery ice. Approach lit trees or wreaths to clear snow blindness."),
   };

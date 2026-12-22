@@ -103,7 +103,7 @@ export const KNIGHTS_GEAR = {
 // and field sheets under separate combat IDs, so those stages keep their stats.
 export const PRISON_ID = "gl_prison1";
 export const PRISON_NAME = "Prisión subterránea de Glast Heim 2F";
-export const PRISON_HINT = "No te quedes quieto durante la danza de cadenas de Zealotus y guarda espacio para esquivar los meteoros.";
+export const PRISON_HINT = "Sal del cono antes del latigazo de Zealotus y colócate entre las cadenas que lanza a su alrededor.";
 
 export const PRISON_MONSTERS = [
   { id: "skel_prisoner", name: "Skeleton Prisoner", level: 72, hp: 4300, speed: 100, damage: 42, exp: 21, radius: 18, undead: true },
@@ -202,6 +202,25 @@ export function lanceFormation({ x, y }, cross) {
   return lanes;
 }
 
+// Zealotus's whip sweeps the 45 degrees ahead, clockwise or counterclockwise.
+export const WHIP = Object.freeze({ reach: 300, half: Math.PI / 8, warning: 1100, sweep: 350, damage: 15 });
+export function whipSwing(center, rnd) {
+  const turn = rnd() < .5 ? -1 : 1;
+  return { center, turn, at: step => center + turn * WHIP.half * (2 * step - 1) };
+}
+
+// Each chain takes its own eighth of the circle at random, so there is always
+// a gap to stand in. Stepping by three keeps consecutive chains apart.
+export const CHAINS = Object.freeze({ count: 8, reach: 620, width: 26, warning: 1250, interval: .08, damage: 10 });
+export function chainAngles(rnd) {
+  const slot = Math.PI * 2 / CHAINS.count, turn = rnd() * Math.PI * 2;
+  return Array.from({ length: CHAINS.count }, (_, i) => turn + (i * 3 % CHAINS.count + rnd() * .6) * slot);
+}
+
+export function darkWaveAngles(center) {
+  return [[0, -.6, .6], [-.3, .3]].map(fan => fan.map(offset => center + offset));
+}
+
 const names = {
   [KNIGHTS_NAME]: ["Glast Heim Chivalry 1F", "古城騎士團 1 樓", "Cavalaria de Glast Heim 1F", "グラストヘイム騎士団 1F"],
   "Salón sur": ["South Hall", "南側大廳", "Salão Sul", "南の大広間"],
@@ -230,10 +249,10 @@ const names = {
   [PRISON_NAME]: ["Glast Heim Underprison 2F", "古城監獄 2 樓", "Prisão Subterrânea de Glast Heim 2F", "グラストヘイム地下監獄 2F"],
   "Bloque de celdas": ["Cell Block", "牢房區", "Bloco de Celas", "監房区画"],
   [PRISON_HINT]: [
-    "Keep moving through Zealotus's Chain Dance, and leave room to dodge the meteors.",
-    "艾斯恩魔女施放鎖鏈之舞時不要停在原地，並預留空間躲開落下的隕石。",
-    "Não fique parado durante a Dança das Correntes de Zealotus e guarde espaço para desviar dos meteoros.",
-    "ジェルツシュの鎖の舞では立ち止まらず、隕石を避ける場所を残しておこう。",
+    "Leave the wedge before Zealotus's whip crosses it, and stand between the chains thrown around the boss.",
+    "艾斯恩魔女揮鞭前先離開扇形警示區；施放鎖鏈之舞時，站到鎖鏈之間的空隙。",
+    "Saia do cone antes da chicotada de Zealotus e fique entre as correntes lançadas ao redor.",
+    "ジェルツシュの鞭が届く前に扇形の警告から出て、鎖の舞では鎖と鎖の間に立とう。",
   ],
   "Skeleton Prisoner": ["Skeleton Prisoner", "邪骸戰俘", "Prisioneiro Esqueleto", "スケルプリズナー"],
   "Zombie Prisoner": ["Zombie Prisoner", "腐屍戰俘", "Prisioneiro Zumbi", "ゾンビプリズナー"],
@@ -245,11 +264,11 @@ const names = {
   Zealotus: ["Zealotus", "艾斯恩魔女", "Zealotus", "ジェルツシュ"],
   "Latigazo": ["Whip Lash", "鞭擊", "Chicotada", "鞭打ち"],
   "Danza de cadenas": ["Chain Dance", "鎖鏈之舞", "Dança das Correntes", "鎖の舞"],
-  "Llamada a los presos": ["Call the Inmates", "呼喚囚徒", "Chamado aos Presos", "囚人の呼び声"],
-  "Embestida de Rybio": ["Rybio Rush", "瑞比歐突進", "Investida de Rybio", "リビオの突進"],
+  "Salto instantáneo": ["Teleport", "瞬移", "Teleporte", "テレポート"],
+  "Golpe sónico": ["Sonic Blow", "音速投擲", "Lâminas Destruidoras", "ソニックブロー"],
   "Rugido de Rybio": ["Rybio Roar", "瑞比歐怒吼", "Rugido de Rybio", "リビオの咆哮"],
   "Pisotón infernal": ["Infernal Stomp", "地獄踐踏", "Pisão Infernal", "地獄の踏みつけ"],
-  "Carga encadenada": ["Chain Charge", "鎖鏈突進", "Investida Acorrentada", "鎖の突進"],
+  "Marea de oscuridad": ["Dark Wave", "暗黑波動", "Onda Sombria", "闇の波動"],
   "¡A sus celdas!": ["Back to Your Cells!", "回牢房去！", "Para as Celas!", "監房へ戻れ！"],
   "Grilletes": ["Shackles", "鐐銬", "Grilhões", "足枷"],
 };

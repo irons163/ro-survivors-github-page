@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import {
   PRISON_ID, PRISON_NAME, PRISON_HINT, PRISON_STAGE as stage, PRISON_MONSTERS as monsters,
   PRISON_GEAR as gear, PRISON_TRAITS as traits, linkPrisonDrops,
-  KNIGHTS_STAGE, KNIGHTS_MONSTERS, knightsText,
+  KNIGHTS_STAGE, KNIGHTS_MONSTERS, knightsText, WHIP, whipSwing, CHAINS, chainAngles, darkWaveAngles,
 } from "../ro-survivors-frontend-2026-12-02/standalone-glast-heim.js";
 import { usesSweptMovement } from "../ro-survivors-frontend-2026-12-02/standalone-pyramid.js";
 import { PARTY_STAGES } from "../ro-survivors-frontend-2026-12-02/standalone-party-protocol.js";
@@ -112,4 +112,28 @@ test("one step above the Chivalry hall, with local levels, traits, names and gea
     assert.equal(traits[id].length, 3, id);
     assert.ok(gear[id].length && gear[id].every(({ id, rate }) => manifest.items[id] && rate > 0), id);
   }
+});
+
+test("Zealotus's whip crosses the 45 degrees ahead in either direction", () => {
+  assert.equal(WHIP.damage, 15);
+  assert.equal(CHAINS.damage, 10);
+  for (const [roll, turn] of [[.2, -1], [.8, 1]]) {
+    const swing = whipSwing(1, () => roll);
+    assert.equal(swing.turn, turn);
+    assert.equal(swing.at(.5), 1);
+    assert.ok(Math.abs((swing.at(1) - swing.at(0)) * turn - Math.PI / 4) < 1e-9);
+  }
+});
+
+test("random chains surround Zealotus and always leave gaps; the second dark fan fills the first one's", () => {
+  for (const roll of [() => 0, () => .999, Math.random]) {
+    const angles = chainAngles(roll).map(a => a % (Math.PI * 2)).sort((a, b) => a - b);
+    assert.equal(angles.length, CHAINS.count);
+    angles.forEach((angle, i) => {
+      const gap = (angles[(i + 1) % angles.length] - angle + Math.PI * 2) % (Math.PI * 2);
+      assert.ok(gap > .3 && gap < 1.3, `gap ${gap}`);
+    });
+  }
+  const [first, second] = darkWaveAngles(0);
+  for (const angle of second) assert.ok(Math.min(...first.map(a => Math.abs(a - angle))) > .25);
 });

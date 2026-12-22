@@ -2451,7 +2451,9 @@
     "gl_prison1_injustice_die": "sounds/gl_prison1/gl_prison1_injustice_die.wav",
     "gl_prison1_libio_stand": "sounds/gl_prison1/gl_prison1_libio_stand.wav",
     "gl_prison1_libio_attack": "sounds/gl_prison1/gl_prison1_libio_attack.wav",
-    "gl_prison1_pendalk_stand": "sounds/gl_prison1/gl_prison1_pendalk_stand.wav"
+    "gl_prison1_pendalk_stand": "sounds/gl_prison1/gl_prison1_pendalk_stand.wav",
+    "gl_prison1_whip": "sounds/gl_prison1/gl_prison1_whip.wav",
+    "gl_prison1_chain": "sounds/gl_prison1/gl_prison1_chain.wav"
   },
   "bgm": {
     "field": "bgm/field.mp3",
@@ -21358,6 +21360,7 @@
     "tex_fury_super2": "fxtex/tex_fury_super2.png",
     "tex_fury_super3": "fxtex/tex_fury_super3.png",
     "tex_fury_super4": "fxtex/tex_fury_super4.png",
-    "tex_fury_super5": "fxtex/tex_fury_super5.png"
+    "tex_fury_super5": "fxtex/tex_fury_super5.png",
+    "tex_prison_chain": "fxtex/tex_prison_chain.png"
   }
 }

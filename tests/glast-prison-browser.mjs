@@ -33,7 +33,7 @@ try {
   await page.route("**/build/main-B5fPZH1M.js", route => route.fulfill({
     contentType: "text/javascript", body: source + `
       window.prison = {
-        We, Ff, EG, st, io, II, OI, YG, PARTY_STAGES, qi, Ae, d, cl, hide: () => Gt.hide(), world: () => W,
+        We, Ff, EG, st, io, II, OI, YG, PARTY_STAGES, qi, Ae, d, cl, Ec, hide: () => Gt.hide(), world: () => W,
         async enter(save) {
           await Zi(st("cells"), save, { ...An, bank: 1, bossUp: 1 }, PRISON_ID);
           await W.world3d.whenReady();
@@ -152,21 +152,90 @@ try {
 
   const skills = await page.evaluate(() => {
     const t = window.prison, w = t.world(), boss = w.bosses[0], player = w.player;
-    w.state = "paused";
-    boss.x = player.x - 255; boss.y = player.y + 95;
-    const before = w.enemies.filter(e => e.def.id === "prison_cramp" && !e.dead).length;
-    const skills = w.bossBrains.get(boss).skills;
-    const names = skills.map(skill => t.d(skill.name));
-    skills.find(skill => t.d(skill.name) === "呼喚囚徒").run(w, boss, { aim: () => player, rnd: Math.random });
-    const after = w.enemies.filter(e => e.def.id === "prison_cramp" && !e.dead).length;
-    skills.find(skill => t.d(skill.name) === "鎖鏈之舞").run(w, boss, { aim: () => player, rnd: Math.random });
-    for (let i = 0; i < 10; i++) w.updateFxList(50);
-    w.renderWorld();
-    return { names, summoned: after - before };
+    const names = w.bossBrains.get(boss).skills.map(skill => t.d(skill.name));
+    const table = [...w.bossBrains.get(boss).skills, ...t.Ec.rybio_boss, ...t.Ec.injustice_boss];
+    // Leave only Zealotus and the hero in the open yard, and cast by hand.
+    w.bossBrains.delete(boss);
+    boss.speedMult = 0;
+    w.spawnEnemy = () => null;
+    for (const mob of [...w.enemies]) if (mob !== boss) w.forceKill(mob);
+    for (const weapon of w.weapons) weapon.timer = 99999;
+    // Stand the boss where everything to its east is in sight.
+    const clear = (x, y, reach) => w.walk.walkable(x, y) && [-.6, -.3, 0, .3, .6]
+      .every(a => w.walk.lineClear(x, y, x + Math.cos(a) * reach, y + Math.sin(a) * reach));
+    let post, open = 0;
+    for (let x = w.bounds.x0; x < w.bounds.x1; x += 32) for (let y = w.bounds.y0; y < w.bounds.y1; y += 32) {
+      let reach = 0;
+      while (reach < 480 && clear(x, y, reach + 40)) reach += 40;
+      if (reach > open) { open = reach; post = { x, y }; }
+    }
+    const hits = [], hurt = w.hurtPlayer;
+    w.hurtPlayer = (amount, enemy, share, magic) => hits.push([+(amount / boss.damage).toFixed(2), !!share, !!magic]);
+    function cast(name, { distance = 150, roll = Math.random, stop, dodge = 0 }) {
+      hits.length = 0;
+      boss.x = post.x; boss.y = post.y;
+      const target = { x: post.x + distance, y: post.y };
+      const skill = table.find(skill => t.d(skill.name) === name);
+      const seconds = skill.run(w, boss, { aim: () => target, rnd: roll });
+      const hero = [post.x + Math.cos(dodge) * distance, post.y + Math.sin(dodge) * distance];
+      for (let at = 0; at < (stop ?? seconds + .8); at += .05) {
+        [player.x, player.y] = hero;
+        w.tick(.05);
+      }
+      w.renderWorld();
+      return hits.map(hit => [...hit]);
+    }
+    t.cast = cast;
+    const result = { names, open,
+      whip: [.1, .9].map(roll => cast("鞭擊", { roll: () => roll })),
+      edge: cast("鞭擊", { dodge: .37 }), outside: cast("鞭擊", { dodge: .6 }), far: cast("鞭擊", { distance: 330 }),
+      // roll 0 sends one chain straight at the hero and leaves 45 degree gaps.
+      chain: cast("鎖鏈之舞", { roll: () => 0 }), gap: cast("鎖鏈之舞", { roll: () => 0, dodge: Math.PI / 8 }),
+      close: cast("鎖鏈之舞", { roll: () => 0, distance: 10 }),
+      sonic: cast("音速投擲", {}), wave: cast("暗黑波動", {}), side: cast("暗黑波動", { dodge: .3 }),
+    };
+    result.jump = Array.from({ length: 8 }, () => {
+      const hit = cast("瞬移", { distance: 320 });
+      return { hit: hit.length, distance: Math.round(Math.hypot(boss.x - player.x, boss.y - player.y)),
+        reachable: w.walk.reachable(boss.x, boss.y), alpha: boss.sprite.alpha };
+    });
+    t.restore = () => { w.hurtPlayer = hurt; };
+    return result;
   });
-  assert.deepEqual(skills.names, ["鞭擊", "鎖鏈之舞", "隕石術", "呼喚囚徒"]);
-  assert.ok(skills.summoned >= 1, "Zealotus calls the inmates");
-  await page.screenshot({ path: output + "zealotus.png" });
+  assert.deepEqual(skills.names, ["鞭擊", "鎖鏈之舞", "瞬移"]);
+  assert.ok(skills.open >= 330, "open yard " + skills.open);
+  assert.deepEqual(skills.whip, [[[15, false, false]], [[15, false, false]]], "each swing hits once, either way");
+  assert.equal(skills.edge.length, 1);
+  assert.deepEqual([skills.outside, skills.far], [[], []]);
+  assert.deepEqual(skills.chain, [[10, false, false]]);
+  assert.deepEqual(skills.gap, []);
+  assert.equal(skills.close.length, 1, "chains that meet at the boss hit once");
+  assert.deepEqual(skills.sonic, Array(3).fill([1.2, false, false]));
+  assert.deepEqual(skills.wave, [[2, false, true]]);
+  assert.deepEqual(skills.side, [[2, false, true]], "the second fan covers the first one's gap");
+  for (const jump of skills.jump) {
+    assert.deepEqual([jump.hit, jump.reachable, jump.alpha], [0, true, 1]);
+    assert.ok(jump.distance >= 100 && jump.distance <= 170, JSON.stringify(jump));
+  }
+  for (const [file, name, options] of [
+    ["whip-warning", "鞭擊", { stop: .7, roll: "low" }], ["whip", "鞭擊", { stop: 1.3, roll: "low" }],
+    ["chains-warning", "鎖鏈之舞", { stop: 1.1 }], ["chains", "鎖鏈之舞", { stop: 1.75 }],
+    ["sonic-blow", "音速投擲", { stop: 1.1 }], ["dark-wave", "暗黑波動", { stop: 1.4 }],
+  ]) {
+    await page.evaluate(([name, { stop, roll }]) => {
+      const t = window.prison;
+      t.world().state = "playing";
+      t.cast(name, { stop, roll: roll ? () => .1 : Math.random });
+      t.world().state = "paused";
+    }, [name, options]);
+    await page.screenshot({ path: output + file + ".png" });
+    await page.evaluate(() => {
+      const w = window.prison.world();
+      w.state = "playing";
+      for (let i = 0; i < 60; i++) w.tick(.05);
+    });
+  }
+  await page.evaluate(() => window.prison.restore());
 
   const victory = await page.evaluate(() => {
     const t = window.prison, w = t.world(), boss = w.bosses[0];
