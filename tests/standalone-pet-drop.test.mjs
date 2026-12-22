@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import { ANT_NEST_STAGE, MAYA_PET } from "../ro-survivors-frontend-2026-12-02/standalone-ant-hell.js";
-import { ALICE_EGG, ALICE_PET, ALIZA_EGG, ALIZA_PET, KNIGHTS_ID, KNIGHTS_STAGE } from "../ro-survivors-frontend-2026-12-02/standalone-glast-heim.js";
+import { ALICE_EGG, ALICE_PET, ALIZA_EGG, ALIZA_PET, KNIGHTS_ID, KNIGHTS_STAGE, PRISON_ID, PRISON_STAGE, ZEALOTUS_EGG, ZEALOTUS_PET } from "../ro-survivors-frontend-2026-12-02/standalone-glast-heim.js";
 import { XMAS_STAGE, XMAS_GARM_EGG, XMAS_GARM_PET } from "../ro-survivors-frontend-2026-12-02/standalone-xmas.js";
 
 const bundle = readFileSync(new URL(
@@ -32,14 +32,14 @@ const implementations = [
     "for(const i of this.runEggs)", "const t=this.weapons.find",
   ) + "}",
 ].join("\n");
-const bonuses = Object.fromEntries("eg ar wh sg ag Zf dl Uv Gv Wv tg Hv Kv kL xL SL ML $L SE".split(" ")
+const bonuses = Object.fromEntries("eg ar wh sg ag Zf dl Uv Gv Wv tg Hv Kv kL xL SL ML $L SE gL".split(" ")
   .map(name => [name, value => value]));
 
 function fixture({ standalone = true, roll = 0, pets = {}, world = {} } = {}) {
   let state = { pets: structuredClone(pets) }, randomCalls = 0, writes = 0;
   const drops = [];
   const context = {
-    ...bonuses, MAYA_PET, ALICE_EGG, ALICE_PET, ALIZA_EGG, ALIZA_PET, XMAS_GARM_EGG, XMAS_GARM_PET, Fo: [{ id: "another_secret", egg: 9999, secret: true }],
+    ...bonuses, MAYA_PET, ALICE_EGG, ALICE_PET, ALIZA_EGG, ALIZA_PET, ZEALOTUS_EGG, ZEALOTUS_PET, XMAS_GARM_EGG, XMAS_GARM_PET, Fo: [{ id: "another_secret", egg: 9999, secret: true }],
     isStandaloneGame: () => standalone,
     ge: () => { randomCalls++; return roll; }, Gn: 0,
     awardStandaloneShadowDyeForKill: () => false,
@@ -129,6 +129,31 @@ test("Alice hatches once at settlement and never drops for an owner or after a c
   owner.kill("alice", { boss: null });
   assert.equal(owner.randomCalls(), 0);
   assert.deepEqual(owner.drops, []);
+});
+
+test("only the Prison MVP drops the Zealotus egg, at the shared 1% boss rate", () => {
+  assert.equal(ZEALOTUS_EGG, 9026);
+  const world = { stageId: PRISON_ID, script: PRISON_STAGE };
+  for (const multiplier of [1, 2]) {
+    const hit = fixture({ world, roll: .01 * multiplier - .000001 });
+    assert.equal(hit.eggMap[9026], "zealotus");
+    for (const { id } of PRISON_STAGE.bosses) if (id !== "zealotus") hit.kill(id, { multiplier });
+    hit.kill("zealotus", { blocked: true });
+    assert.equal(hit.randomCalls(), 0);
+    hit.kill("zealotus", { multiplier });
+    hit.kill("zealotus", { multiplier });
+    assert.deepEqual(hit.drops, [["egg", 24, 24, 0, 9026, 0]]);
+    assert.equal(hit.randomCalls(), 1);
+    hit.settle([9026]);
+    assert.equal(hit.state().pets.zealotus.intimacy, 250);
+    const miss = fixture({ world, roll: .01 * multiplier });
+    miss.kill("zealotus", { multiplier });
+    assert.deepEqual(miss.drops, []);
+    const owner = fixture({ world, pets: hit.state().pets });
+    owner.kill("zealotus", { multiplier });
+    assert.equal(owner.randomCalls(), 0);
+  }
+  assert.equal(fixture({ standalone: false }).eggMap[9026], undefined);
 });
 
 test("Maya's pet egg uses the 1% boss rate and the difficulty multiplier in solo practice", () => {

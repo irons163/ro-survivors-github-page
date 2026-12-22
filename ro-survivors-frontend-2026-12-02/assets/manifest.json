@@ -336,7 +336,8 @@
     "rybio": "sprites/gl_prison1/rybio.json",
     "phendark": "sprites/gl_prison1/phendark.json",
     "zealotus": "sprites/gl_prison1/zealotus.json",
-    "fx_sleep": "sprites/fx_sleep.json"
+    "fx_sleep": "sprites/fx_sleep.json",
+    "zealotus_pet": "sprites/zealotus_pet.json"
   },
   "icons": {
     "job_knight": "icons/job_knight.png",
@@ -13358,6 +13359,16 @@
       "art": "items/9027_art.png",
       "description": [
         "Aliza evolves from Alice at the Pet Keeper.",
+        "Type: Monster Egg"
+      ]
+    },
+    "9026": {
+      "name": "Zealotus Egg",
+      "slots": 0,
+      "icon": "items/9004.png",
+      "art": "items/9027_art.png",
+      "description": [
+        "Zealotus's egg hatches at the end of the expedition.",
         "Type: Monster Egg"
       ]
     }

@@ -19,7 +19,7 @@ import { BIOLAB_AURA } from "../standalone-biolab-aura.js";
 import { DOPPELGANGER_FRENZY, expireDoppelgangerFrenzy, activateBossFury, bossAttackRate, captureBossFury, restoreBossFury, limitFuryDamage, inFuryBurst } from "../standalone-boss-fury.js";
 import { TIME_STOP, startTimeStop, updateClockCast, releaseTimeStop, captureTimeStop, restoreTimeStop } from "../standalone-time-stop.js";
 import { BIOLAB_ID, BIOLAB_NAME, BIOLAB_PREREQUISITE, BIOLAB_STORY_ID, BIOLAB_TRAITS, createLabHeal, resumeBiolab, spawnBiolabPair } from "../standalone-biolab.js";
-import { PRISON_ID, PRISON_NAME, PRISON_TRAITS, PRISON_HINT, KNIGHTS_ID, KNIGHTS_NAME, KNIGHTS_TRAITS, KNIGHTS_HINT, ALICE_EGG, ALICE_PET, ALIZA_EGG, ALIZA_PET, lanceFormation, hallClearIds, hallChronicle, resumeKnightsHall, applyKnightsCardStats, prisonCardDamage, prisonCardHit, prisonCardCounter, variableCastFactor, aliceHitFactor, isMagicBurst, WHIP, whipSwing, CHAINS, chainAngles, darkWaveAngles } from "../standalone-glast-heim.js";
+import { PRISON_ID, PRISON_NAME, PRISON_TRAITS, PRISON_HINT, KNIGHTS_ID, KNIGHTS_NAME, KNIGHTS_TRAITS, KNIGHTS_HINT, ALICE_EGG, ALICE_PET, ALIZA_EGG, ALIZA_PET, ZEALOTUS_EGG, ZEALOTUS_PET, lanceFormation, hallClearIds, hallChronicle, resumeKnightsHall, applyKnightsCardStats, prisonCardDamage, prisonCardHit, prisonCardCounter, variableCastFactor, aliceHitFactor, isMagicBurst, WHIP, whipSwing, CHAINS, chainAngles, darkWaveAngles } from "../standalone-glast-heim.js";
 import { createBiolabStory } from "../standalone-biolab-story.js";
 import { CLOCK_TOWER_ID, CLOCK_TOWER_NAME, CLOCK_TOWER_TRAITS } from "../standalone-clock-tower.js";
 import { TIMEHOLDER, triggerTimeholder, triggerPunk, clockGuardDamage, applyRidewordBonus, captureClockCardTimers, restoreClockCardTimers } from "../standalone-clock-tower-cards.js";
@@ -284,6 +284,7 @@ if(isStandaloneGame()){
   };
   Ft("alice",ALICE_EGG,void 0,aliceBonuses,void 0,ALICE_PET);
   Ft("aliza",ALIZA_EGG,void 0,[...aliceBonuses,alizaHealing],"alice",ALIZA_PET);
+  Ft("zealotus",ZEALOTUS_EGG,void 0,[wh(.04),gL(.05)],void 0,ZEALOTUS_PET);
 }
 // Garm Baby: only Garm drops its egg, in the local Snow Festival (the pet is keyed by Garm).
 if(isStandaloneGame())Ft("garm",XMAS_GARM_EGG,void 0,[wh(.04),Uv(.03),SE(.04)],void 0,XMAS_GARM_PET);

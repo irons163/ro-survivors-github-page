@@ -47,6 +47,12 @@ export const ALIZA_PET = Object.freeze({
   scale: .7,
   loyaltyOnly: true,
 });
+// Only the MVP of Glast Heim Prison 2F drops it, at the shared 1% boss egg rate.
+export const ZEALOTUS_EGG = 9026;
+export const ZEALOTUS_PET = Object.freeze({
+  petName: "Zealotus",
+  scale: .7,
+});
 
 export const KNIGHTS_MONSTERS = [
   { id: "hall_rideword", name: "Hall Rideword", sprite: "rideword", level: 68, hp: 2770, speed: 148, damage: 36, exp: 18, radius: 15 },

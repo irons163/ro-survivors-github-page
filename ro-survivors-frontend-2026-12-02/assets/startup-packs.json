@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "manifestHash": "9c1149a7eb412dac3e5246fec0f2c1c1b04608c1d55df420028f245c5baf9efd",
+  "manifestHash": "9ccb6782d9befa16104e9e1c9a5a055674e9173368624ed07b76b5d0f490177e",
   "silentMaps": [
     "prt_fild08",
     "prontera",
@@ -591,8 +591,8 @@
         ]
       },
       {
-        "file": "packs/entry-faces-9590344a86b642d7.bin",
-        "sha256": "9590344a86b642d74a099d53aa657177344c80f70b8dd0fe31ba336d340446a2",
+        "file": "packs/entry-faces-431305e3a675a803.bin",
+        "sha256": "431305e3a675a8037f69f9e5503d8e2568310236a5fafe9578b71bb00060bea5",
         "keys": [
           "savage_babe_acc",
           "savage_babe_pet",
@@ -649,6 +649,7 @@
           "xmas_orc",
           "ygnizem",
           "zealotus",
+          "zealotus_pet",
           "zombie",
           "zombie_prisoner"
         ]
@@ -1740,7 +1741,7 @@
     }
   },
   "startup": {
-    "entries": 381,
+    "entries": 382,
     "packs": [
       {
         "file": "packs/startup-f37ada66db9f5fc6.bin",
@@ -1751,8 +1752,8 @@
         "sha256": "9018ae3bf207542e3cde5a5eec768dc3e62eac13b4715ddb3b3b02e2945c57e9"
       },
       {
-        "file": "packs/startup-91134885c0bc299a.bin",
-        "sha256": "91134885c0bc299ac7ef975ed38540aa0ac7ee8dba4c33e72906e0ca4a871963"
+        "file": "packs/startup-a5fa81448671c3fd.bin",
+        "sha256": "a5fa81448671c3fdc173210695a3328979c3c2773c1d2ce3fc8cf661fcd5c6c7"
       }
     ]
   },
