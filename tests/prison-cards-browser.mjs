@@ -47,7 +47,7 @@ export async function verifyPrisonCards(page, output) {
   assert.match(drops.texts[4194], /3% 機率.*昏眩 2 秒.*77 時提高為 9%/);
   assert.match(drops.texts[4222], /3% 機率.*睡眠 3 秒/);
   assert.match(drops.texts[4275], /不死系.*\+10%/);
-  assert.match(drops.texts[4329], /吸血 1%/);
+  assert.match(drops.texts[4329], /人類系魔物或玩家時，吸血 1%/);
 
   const result = await page.evaluate(async () => {
     const t = window.prison, hero = t.st("cells"), game = t.world();

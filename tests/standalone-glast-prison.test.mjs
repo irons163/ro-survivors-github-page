@@ -193,9 +193,15 @@ test("Injustice casts Sonic Blow on physical hits at most once a second; Phendar
   hit(["melee", "magic"], { race: "demihuman" });
   hit(["melee", "physical"], { race: "demihuman" });
   assert.deepEqual(healed, [2]);
+  // Team PvP still hunts monsters by race. In a duel the target is always a player.
   game.pvp = {};
+  hit(["melee", "physical"]);
   hit(["melee", "physical"], { race: "demihuman" });
-  assert.deepEqual(healed, [2]);
+  assert.deepEqual(healed, [2, 2]);
+  game.pvp = { duel: true };
+  hit(["melee", "physical"]);
+  hit(["physical"]);
+  assert.deepEqual(healed, [2, 2, 2]);
 });
 
 test("physical counters stun or put regular attackers to sleep, never bosses or players", () => {

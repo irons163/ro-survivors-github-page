@@ -15412,7 +15412,7 @@
       "name": "Phendark Card",
       "image": "cards/4329.png",
       "description": [
-        "Melee physical attacks absorb 1% of the damage dealt to Demi-Human monsters as HP.",
+        "Melee physical attacks absorb 1% of the damage dealt to Demi-Human monsters and players as HP.",
         "Shares the lifesteal cap.",
         "_______________________",
         "Type: Card",

@@ -23,7 +23,7 @@ CARDS = {
     4275: ("Zombie Prisoner", "Shoes", ["EXP from Undead monsters +10%."]),
     4277: ("Zealotus", "Shield", ["LUK +2.", "Arrow Vulcan and Dissonance damage +10%."]),
     4329: ("Phendark", "Weapon", [
-        "Melee physical attacks absorb 1% of the damage dealt to Demi-Human monsters as HP.",
+        "Melee physical attacks absorb 1% of the damage dealt to Demi-Human monsters and players as HP.",
         "Shares the lifesteal cap.",
     ]),
 }

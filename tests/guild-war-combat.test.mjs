@@ -207,6 +207,28 @@ test("two High Orc shields reflect exactly once, including when the attacker cla
   assert.ok(a.hp()<a.spawn[3]&&b.hp()<b.spawn[3]);
 });
 
+test("Phendark's card drains 1% of melee hits on players, not ranged hits or the Emperium",t=>{
+  function drain(card,skill,target){
+    const g=battle(t,{initial:{...defaults,pvp:50}}),build={...soldier(),cards:card?[4329]:[]};
+    const a=g.enter("a","swordsman",build),b=g.enter("b");
+    g.time(2500);
+    // The drain needs missing HP.
+    b.cast("bash",a);
+    g.tick();
+    if(target==="metal")a.send({actions:[{skill,target:0}]});
+    else a.cast(skill,b);
+    const events=g.tick().events;
+    const hurt=events.filter(e=>e.kind==="hurt"&&e.from===a.id).reduce((n,e)=>n+e.amount,0);
+    return {hurt,heals:events.filter(e=>e.src==="phendark").map(e=>[e.to===a.id,e.amount/hurt])};
+  }
+  const melee=drain(true,"bash");
+  assert.ok(melee.hurt>0);
+  assert.equal(melee.heals.length,1);
+  assert.ok(melee.heals[0][0]&&Math.abs(melee.heals[0][1]-.01)<.002,JSON.stringify(melee));
+  assert.deepEqual(drain(false,"bash").heals,[]);
+  assert.deepEqual(drain(true,"bash","metal").heals,[]);
+});
+
 test("a healing field uses server ticks and does not grant its effect to an enemy",t=>{
   const g=battle(t),a=g.enter("a"),b=g.enter("b");
   const ally=g.enter("c","acolyte",{...freshBuild("acolyte"),skills:["aqua_benedicta"]},"b");

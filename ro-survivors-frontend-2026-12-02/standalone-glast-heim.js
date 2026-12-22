@@ -219,11 +219,11 @@ export function registerPrisonCards(define, { luk, extra, text }) {
   ]);
   define(4329, "phendark", "weapon", [
     extra("humanDrain", amount => text(
-      `Los ataques físicos cuerpo a cuerpo absorben como HP el ${percent(amount)} del daño a monstruos semihumanos. Comparte el límite de robo de vida.`,
-      `Melee physical attacks absorb ${percent(amount)} of damage dealt to Demi-Human monsters as HP. Shares the lifesteal cap.`,
-      `近戰物理攻擊人類系魔物時，吸血 ${percent(amount)}，與其他吸血共用上限。`,
-      `Ataques físicos corpo a corpo absorvem como HP ${percent(amount)} do dano a monstros Humanoides. Compartilha o limite de roubo de vida.`,
-      `近接物理攻撃で人間形モンスターに与えたダメージの${percent(amount)}をHPとして吸収。吸血の上限を共有。`
+      `Los ataques físicos cuerpo a cuerpo absorben como HP el ${percent(amount)} del daño a monstruos semihumanos y jugadores. Comparte el límite de robo de vida.`,
+      `Melee physical attacks absorb ${percent(amount)} of damage dealt to Demi-Human monsters and players as HP. Shares the lifesteal cap.`,
+      `近戰物理攻擊人類系魔物或玩家時，吸血 ${percent(amount)}，與其他吸血共用上限。`,
+      `Ataques físicos corpo a corpo absorvem como HP ${percent(amount)} do dano a monstros Humanoides e jogadores. Compartilha o limite de roubo de vida.`,
+      `近接物理攻撃で人間形モンスターやプレイヤーに与えたダメージの${percent(amount)}をHPとして吸収。吸血の上限を共有。`
     ))(.01),
   ]);
 }
@@ -235,8 +235,8 @@ export function prisonCardDamage(ext, hit) {
 export function prisonCardHit(game, enemy, damage, hit, { tags, race, random, sonicBlow }) {
   if (damage <= 0 || game.guildWar || !tags?.includes("physical")) return;
   const { sonicBlowChance, humanDrain } = game.stats.ext;
-  // The race table lists monsters only. A duel uses a stand-in monster for the other player.
-  if (humanDrain && race === "demihuman" && !game.pvp && game.hp > 0 && tags.includes("melee")) game.stealLife(damage * humanDrain);
+  // Players are Demi-Human too. Guild wars resolve the same drain on the battle server.
+  if (humanDrain && (race === "demihuman" || game.pvp?.duel) && game.hp > 0 && tags.includes("melee")) game.stealLife(damage * humanDrain);
   if (!sonicBlowChance || hit.part || hit.final || enemy.hp <= 0 || game.sonicBlowReadyAt > game.time ||
       random() >= sonicBlowChance) return;
   game.sonicBlowReadyAt = game.time + SONIC_BLOW_ON_HIT.cooldown;

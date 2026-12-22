@@ -363,6 +363,8 @@ export function createWarCombat({players,targets,level,random,record,strike}){
         if(!dealt)continue;
         if(s.lifesteal)heal(p,dealt*s.lifesteal/hpScale(p),"lifesteal");
         if(s.hunterFlyChance&&random()<s.hunterFlyChance)heal(p,dealt*.1/hpScale(p),"hunter_fly");
+        // Players and the orc raiders are Demi-Human. The Emperium, guardians and skeletons are not.
+        if(s.humanDrain&&a.school==="melee"&&(q.id>0||q.kind?.startsWith("orc_")))heal(p,dealt*s.humanDrain/hpScale(p),"phendark");
         if(id==="advanced_soul_drain"&&q.hp<=0)heal(p,p.mhp*.03,id);
       }
       if(q.id===0||q.hp<=0)continue;
