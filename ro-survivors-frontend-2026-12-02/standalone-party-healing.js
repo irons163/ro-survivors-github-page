@@ -5,6 +5,12 @@ export const PARTY_HEAL_PULSE_ALLY_RATIO = 0.15;
 const potionReceipts = new WeakMap();
 const positive = value => Number.isFinite(value) && value > 0 && value <= 1e9;
 
+// Scale at the caster, before splitting into self healing, pulses and party
+// packets. Recipients always use the amount sent, even if they also have Aliza.
+export function skillHealing(game, amount) {
+  return amount * (game.stats.skillHealMult ?? 1);
+}
+
 function nearbyMates(game, range) {
   if (game.player.dead) return [];
   const team=game.guildWar ?? game.coop;

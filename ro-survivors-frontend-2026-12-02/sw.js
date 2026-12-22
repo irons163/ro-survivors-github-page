@@ -140,11 +140,11 @@ async function collisionModule(req) {
 // While another deployment installs, keep this worker's manifest paired with
 // its verified packs. An incomplete deployment must not poison offline reload.
 const MANIFEST_HASH = PRECACHE.find(([file]) => file === 'assets/manifest.json')?.[2];
-async function networkFirst(req, cacheName) {
+async function networkFirst(req, cacheName, valid) {
   const cache = await openCache(cacheName);
   try {
     const res = await fetch(req, { cache: 'no-store' });
-    if (res.status !== 200 || !await matchesHash(res, MANIFEST_HASH)) {
+    if (res.status !== 200 || !await valid(res)) {
       return (await cached(cache, req, { ignoreVary: true })) || res;
     }
     store(cache, req, res.clone());
@@ -184,7 +184,13 @@ self.addEventListener('fetch', (e) => {
     return;
   }
   if (url.pathname === SCOPE.pathname + 'assets/manifest.json') {
-    e.respondWith(networkFirst(req, ASSETS));
+    e.respondWith(networkFirst(req, ASSETS, res => matchesHash(res, MANIFEST_HASH)));
+    return;
+  }
+  // Public letters can arrive between game releases. Fall back to the last
+  // list when offline or when a host returns an HTML error page.
+  if (url.pathname === SCOPE.pathname + 'mail.json') {
+    e.respondWith(networkFirst(req, SHELL, async res => Array.isArray(await res.clone().json())));
     return;
   }
   if (url.pathname === SCOPE.pathname + COLLISION) {

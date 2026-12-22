@@ -203,12 +203,24 @@ try{
   await normal.route(new URL(bundleRelative,url).href,route=>route.fulfill({contentType:"text/javascript",body:original+hook}));
   await normal.goto(url,{waitUntil:"domcontentloaded"});
   await normal.waitForFunction(()=>window.__qaPagesVerify&&!document.querySelector("#sp-play").disabled,undefined,{timeout:120000});
-  const normalSaves=await normal.evaluate(()=>{
+  await normal.evaluate(()=>{
     const t=window.__qaPagesVerify;t.ready();t.make("normal-qa-boundary-character");
     localStorage.setItem("qa-boundary-marker","normal");
     sessionStorage.setItem("qa-boundary-session","normal");
-    return Object.fromEntries(Object.entries(localStorage).filter(([,value])=>value.includes("normal-qa-boundary-character")));
   });
+  // Progress lives in IndexedDB. Read what reached the disk, not the in-memory copy.
+  const readNormalSaves=()=>normal.evaluate(()=>new Promise((resolve,reject)=>{
+    const open=indexedDB.open("ro-survivors.progress.v1");
+    open.onerror=()=>reject(open.error);
+    open.onsuccess=()=>{
+      const db=open.result,store=db.transaction("progress").objectStore("progress"),keys=store.getAllKeys(),values=store.getAll();
+      values.onsuccess=()=>{db.close();resolve(Object.fromEntries(keys.result.map((key,i)=>[key,values.result[i]])
+        .filter(([,value])=>String(value).includes("normal-qa-boundary-character"))));};
+      values.onerror=()=>reject(values.error);
+    };
+  }));
+  let normalSaves={};
+  for(let i=0;i<50&&!Object.keys(normalSaves).length;i++){normalSaves=await readNormalSaves();await normal.waitForTimeout(100);}
   assert.ok(Object.keys(normalSaves).length);
   await normal.waitForFunction(()=>navigator.serviceWorker.controller?.scriptURL.endsWith("/sw.js"),undefined,{timeout:60000});
   await normal.evaluate(async()=>{const cache=await caches.open("ro-normal-qa-preserve");await cache.put("qa-boundary-sentinel",new Response("normal cache"));});
@@ -286,7 +298,7 @@ try{
   assert.equal(native.lost,10);assert.ok(Math.abs(native.elapsed-.15)<1e-8);
   assert.equal(await normal.evaluate(()=>localStorage.getItem("qa-boundary-marker")),"normal");
   assert.equal(await normal.evaluate(()=>sessionStorage.getItem("qa-boundary-session")),"normal");
-  assert.deepEqual(await normal.evaluate(keys=>Object.fromEntries(keys.map(key=>[key,localStorage.getItem(key)])),Object.keys(normalSaves)),normalSaves);
+  assert.deepEqual(await readNormalSaves(),normalSaves);
   assert.equal(await normal.evaluate(async()=>await (await (await caches.open("ro-normal-qa-preserve")).match("qa-boundary-sentinel")).text()),"normal cache");
   assert.equal(await normal.evaluate(()=>typeof window.__RO_QA__),"undefined");
 
@@ -329,13 +341,14 @@ try{
   assert.ok(await qa.evaluate(()=>window.__qaPagesVerify.character("pages-qa-character")));
   assert.equal(await qa.locator("#qa-speed").isChecked(),false);
   qa.once("dialog",dialog=>dialog.accept());
+  await qa.evaluate(()=>{window.__qaBeforeReset=true;});
   await qa.locator("#qa-reset").click();
-  await qa.waitForFunction(()=>window.__RO_QA__?.attached&&window.__qaPagesVerify&&localStorage.getItem("qa-boundary-marker")===null,undefined,{timeout:120000});
+  await qa.waitForFunction(()=>!window.__qaBeforeReset&&window.__RO_QA__?.attached&&window.__qaPagesVerify&&localStorage.getItem("qa-boundary-marker")===null,undefined,{timeout:120000});
   assert.equal(await qa.evaluate(()=>window.__qaPagesVerify.character("pages-qa-character")),undefined);
   assert.deepEqual(await history(qa), []);
   assert.deepEqual(await history(normal), ["normal-copy"]);
   assert.equal(await normal.evaluate(()=>localStorage.getItem("qa-boundary-marker")),"normal");
-  assert.deepEqual(await normal.evaluate(keys=>Object.fromEntries(keys.map(key=>[key,localStorage.getItem(key)])),Object.keys(normalSaves)),normalSaves);
+  assert.deepEqual(await readNormalSaves(),normalSaves);
   assert.equal(await qa.locator("#qa-normal").getAttribute("href"),url);
   await qa.locator("#qa-normal").click();
   await qa.waitForURL(url);

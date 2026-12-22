@@ -42,7 +42,7 @@ export async function auditAdvancedSkills(api, expected) {
     };
     const reset=(id,mastery=0,bossPrimary=false)=>{
       for(const w of game.weapons)w.destroy(game);game.weapons=[];game.slots=[];
-      game.buffs.clear();game.scheduled.length=0;game.dueNow.length=0;game.hiddenUntil=0;
+      game.buffs.clear();game.scheduled.length=0;game.dueNow.length=0;game.hiddenUntil=0;game.pendingReveal=undefined;
       for(const enemy of game.enemies){enemy.setState('dead');enemy.removed=true;}
       game.updateEnemies(0,0);game.time=100;game.state='playing';game.closeAt=-1;game.lootUntil=-1;
       game.keys.clear();game.touchMove={x:0,y:0};game.movePath=null;game.deterministic=false;
@@ -126,6 +126,7 @@ export async function auditAdvancedSkills(api, expected) {
         require(!mobs.primary.stopped(game.time)&&!mobs.primary.poisons.size,'Visual applied a status');
       });
       if(spec.base) {
+        const base=spec.base+500*(spec.damagePerHp??0);
         check('實際扣血、連擊次數、間隔與範圍',()=>{
           reset(id);if(spec.tarot){roll(value=>value<1/3);}
           const at=game.time;
@@ -137,18 +138,17 @@ export async function auditAdvancedSkills(api, expected) {
             let factor=i===spec.count-1&&spec.finisher?spec.finisher:spec.primaryFactor??1;
             if(spec.acid&&i>0)factor=.32;
             if(spec.tarot)factor=1.35;
-            let base=spec.base;if(spec.paidHp)base+=500;
             close(event.raw,base*factor,'Wrong primary damage');require(event.lost>0,'HP did not decrease');
             close(event.time-at,(spec.delay??0)+i*spec.interval,'Wrong hit timing',.052);
           }
           const secondary=direct(id,mobs.secondary);
           require(secondary.length===(spec.single?0:spec.count),'Wrong secondary hit count');
           if(!spec.single&&!spec.tarot&&!spec.acid){
-            close(secondary[0].raw,(spec.base+(spec.paidHp?500:0))*(spec.splash??1),'Wrong splash damage');
+            close(secondary[0].raw,base*(spec.splash??1),'Wrong splash damage');
           }
           require(!direct(id,mobs.side).length,'Hit an enemy outside the area');
           require(direct(id,mobs.far).length===(spec.line?1:0),'Wrong distant target behavior');
-          if(spec.paidHp)close(game.hp,4500,'Wrong HP cost');
+          if(spec.damagePerHp)close(game.hp,4500,'Wrong HP cost');
           return {primaryHits:events.length,primaryHpLost:events.reduce((sum,e)=>sum+e.lost,0),secondaryHits:secondary.length};
         });
         check('天賦與遠征升級會實際強化傷害及冷卻',()=>{
@@ -180,7 +180,7 @@ export async function auditAdvancedSkills(api, expected) {
           require(weapon.fire(game),'Boss cast failed');advance((spec.delay??0)+(spec.count-1)*spec.interval+.08);
           const events=direct(id,mobs.primary);require(events.length===spec.count,'Boss was not hit');
           let factor=spec.bossFactor??spec.primaryFactor??1;if(spec.acid)factor=1.5;if(spec.tarot)factor=1.35;
-          close(events[0].raw,(spec.base+(spec.paidHp?500:0))*factor,'Boss damage modifier');
+          close(events[0].raw,base*factor,'Boss damage modifier');
           require(!mobs.primary.stopped(game.time),'Boss was stunned or frozen');
           require(mobs.primary.blindUntil<=game.time,'Boss was blinded');
           if(spec.knock)close(mobs.primary.kx,0,'Boss was knocked back');
@@ -400,6 +400,69 @@ export async function auditAdvancedSkills(api, expected) {
             close(left(wp.id),0,'Upgrade persisted');
             close(probe(),before,'Damage persisted after all effects expired');
           }
+        });
+      }
+      if(id==='advanced_katar_mastery') {
+        const deadly='advanced_deadly_poison',enchant='enchant_poison',cloak='cloaking';
+        // One mastery point extends both advanced timers by 10%. Use only two
+        // specializations at once and include the on-cast talents of each branch.
+        const duration={[id]:8.8,[deadly]:6.6,[enchant]:12,[cloak]:6};
+        for(const [a,b] of [[id,deadly],[id,cloak],[id,enchant],[deadly,cloak],[enchant,cloak]]) {
+          check(`${api.weapons[a].name}與${api.weapons[b].name}依各自時間結束，施放順序不影響傷害`,()=>{
+            const pair=[a,b],spec=pair.includes(id)?0:1,secondarySpec=pair.includes(cloak)?2:1;
+            const talents={};
+            for(const branch of [spec,secondarySpec]){
+              const prefix='assassin.'+branch+'.';
+              for(let i=0;i<4;i++)talents[prefix+'p'+i]=5;
+              if(branch!==0)Object.assign(talents,{[prefix+'s1']:1,[prefix+'s1b1']:3,
+                [prefix+'s1b2']:3,[prefix+'s1b3']:2,[prefix+'s1bf']:1});
+            }
+            for(const skill of pair)if(skill.startsWith('advanced_'))talents[skill+'.mastery']=1;
+            for(const order of [pair,[b,a]]){
+              reset(id);
+              game.loadout=api.loadout({...hero,spec,secondarySpec,talents});
+              game.recomputeStats();
+              game.stats.critMult=1;
+              const before=probe(),start=game.time;
+              for(const skill of order)require(api.weapons[skill].create().release(game),'Cast failed '+skill);
+              for(const time of [0,4,6,6.6,8,8.8,12]){
+                game.time=start+time;
+                const active=skill=>pair.includes(skill)&&time<duration[skill];
+                const poisonTalent=active(enchant)&&time<8,hidden=active(cloak)&&time<4;
+                const damage=Math.max(hidden ? .35 : 0, active(deadly) ? .30 : 0,
+                  active(cloak) ? .20 : 0, active(id) ? .12 : 0, poisonTalent ? .06 : 0);
+                const crit=Math.max(active(id) ? .08 : 0, poisonTalent ? .06 : 0, active(cloak) ? .04 : 0);
+                const speed=hidden ? .20 : (active(cloak)||poisonTalent) ? .12 : 0;
+                const where=order.join(' -> ')+' at '+time+'s';
+                close(probe(),before*(1+damage),'Damage '+where,2);
+                close(game.buffValue('crit'),crit,'Crit '+where);
+                close(game.buffValue('speed'),speed,'Speed '+where);
+                close(game.buffValue(enchant),active(enchant)?1:0,'Poison on hit '+where);
+                const hud=game.activeBuffs();
+                for(const skill of pair){
+                  const icons=hud.filter(buff=>buff.skill===skill);
+                  require(icons.length===(active(skill)?1:0),'Wrong icons for '+skill+' '+where);
+                  if(icons.length)close(icons[0].left,duration[skill]-time,'Timer '+skill+' '+where);
+                }
+                if(active(deadly)&&hidden)require(hud.find(buff=>buff.skill===deadly).text.includes('35%'),
+                  'Tooltip must show the stronger Cloaking bonus');
+              }
+            }
+          });
+        }
+        check('偽裝續接期間保留拳刃爆擊，現身加成結束後恢復拳刃爆擊',()=>{
+          reset(id,5);
+          game.stats.ext.cloakCrit=.30;
+          const cloakSkill=api.weapons[cloak].create();
+          require(weapon.release(game)&&cloakSkill.release(game),'Katar or Cloaking failed');
+          advance(2,true);
+          require(cloakSkill.release(game),'Cloaking refresh failed');
+          advance(2.1,true);
+          close(game.buffValue('crit'),.08,'Crit triggered before reveal');
+          advance(2,true);
+          close(game.buffValue('crit'),.30,'Missing reveal crit');
+          advance(2,true);
+          close(game.buffValue('crit'),.08,'Katar crit lost after reveal bonus');
         });
       }
       if(spec.lowHp||spec.minHp)check('HP 觸發門檻',()=>{

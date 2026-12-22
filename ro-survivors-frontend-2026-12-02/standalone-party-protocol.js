@@ -40,6 +40,7 @@ export function validatePartyProfile(value) {
   }
   if (look.peco === true) result.look.peco = true;
   if (look.advancedOutfit === true) result.look.advancedOutfit = true;
+  if (look.hideShield === true) result.look.hideShield = true;
   if (look.pet !== undefined) {
     if (typeof look.pet !== "string" || !/^[a-z0-9_]{1,64}$/.test(look.pet)) return null;
     result.look.pet = look.pet;
@@ -57,10 +58,18 @@ export function validatePartyProfile(value) {
 // story stays in the solo picker, only its regular expedition is a party trip.
 // The Snow Festival (xmas) runs its boss skills, ice and weather through the same
 // replicated boss casts as the Lantern Festival.
-const extraExpeditions = ["pyramid","orc_village","labyrinth","glast_heim","geffen_dungeon"];
+const extraExpeditions = ["pyramid","orc_village","labyrinth","glast_heim","geffen_dungeon","gl_knt01","gl_prison1"];
 // Festival boss balls carried in party battle packets: the Lantern Festival's 0–2 and
 // the Snow Festival's 3–5 (standalone-xmas.js XMAS_BALL_IDS).
 export const FESTIVAL_BALLS = Object.freeze([0,1,2,3,4,5]);
+// Only green stat jewels drop in battle. Each row is one roll, including
+// identical rolls, and the original position of its personal pickup.
+export function validPartyJewels(rows) {
+  return Array.isArray(rows) && rows.length <= 32 && rows.every(row =>
+    Array.isArray(row) && row.length === 3 && typeof row[0] === "string"
+    && /^g\.(str|agi|vit|int|dex|luk)\.[0-4]$/.test(row[0])
+    && row.slice(1).every(n => Number.isSafeInteger(n) && Math.abs(n) <= 1000000));
+}
 export const PARTY_STAGES = Object.freeze(["prontera","sewer","sunken","byalan","payon","payon_cave","prt_castle","geffen","goblin_camp","goblin_throne","louyang","xmas",...extraExpeditions]);
 const partyStages = new Set(PARTY_STAGES);
 const challengeStages = new Set(["geffen","goblin_camp","goblin_throne",...extraExpeditions]);
@@ -134,15 +143,23 @@ export function validStemWormPct(value) {
   return Number.isInteger(value) && value >= 0 && value <= 40 && value % 10 === 0;
 }
 
+export function validPartyEggNeeds(value) {
+  return Array.isArray(value) && value.length <= 32
+    && value.every(id => Number.isSafeInteger(id) && id > 0 && id <= 9999999);
+}
+
 export function validateBattleData(value) {
   if (!record(value) || !kinds.has(value.k) || !boundedJSON(value)) return false;
-  if (["mobs","win","over"].includes(value.k) && value.balls !== undefined
-    && (!Array.isArray(value.balls) || value.balls.length > 32 || value.balls.some(ball => !FESTIVAL_BALLS.includes(ball)))) return false;
+  if (["mobs","win","over"].includes(value.k)) {
+    if (value.balls !== undefined && (!Array.isArray(value.balls) || value.balls.length > 32 || value.balls.some(ball => !FESTIVAL_BALLS.includes(ball)))) return false;
+    if (value.jewels !== undefined && !validPartyJewels(value.jewels)) return false;
+  }
   const lists = keys => keys.every(key => Array.isArray(value[key]));
   const rows = (key,min,max=16) => Array.isArray(value[key]) && value[key].every(row => Array.isArray(row) && row.length>=min && row.length<=max);
   const numbers = key => Array.isArray(value[key]) && value[key].every(finite);
   switch (value.k) {
     case "mobs": return rows("n",7) && value.n.every(row=>finite(row[0])&&typeof row[1]==="string"&&/^[a-z0-9_]{1,64}$/.test(row[1])&&row.slice(2).every(finite))
+      && (value.rareMobRolled===undefined || value.rareMobRolled===true)
       && rows("u",5) && value.u.every(row=>row.slice(0,5).every(finite)&&row.slice(5).every(n=>n===null||finite(n))) && numbers("d") && numbers("g")
       && (value.pn===undefined || rows("pn",7)) && (value.pg===undefined || numbers("pg")) && (value.e===undefined || numbers("e")&&value.e.length===7)
       && (value.ps===undefined || rows("ps",8,9)&&value.ps.every(row=>row.every(n=>finite(n)&&n>=0)&&Number.isSafeInteger(row[0])&&row[0]>0&&[0,1].includes(row[5])&&Number.isSafeInteger(row[6])&&Number.isSafeInteger(row[7])&&(row.length===8||row[8]>0)))
@@ -156,6 +173,7 @@ export function validateBattleData(value) {
       && (value.c===undefined || rows("c",7)) && (value.x===undefined || numbers("x")) && (value.z===undefined || rows("z",3));
     case "me": return ["x","y","f","hp","mhp"].every(key => finite(value[key])) && Math.abs(value.x)<=1000000 && Math.abs(value.y)<=1000000
       && (value.sw === undefined || validStemWormPct(value.sw))
+      && (value.needEggs === undefined || validPartyEggNeeds(value.needEggs))
       // A Mirror Image clone standing in for the sender.
       && (value.dc === undefined || numbers("dc") && value.dc.length === 2 && value.dc.every(n => Math.abs(n) <= 1000000));
     case "acts": return rows("a",3,3);

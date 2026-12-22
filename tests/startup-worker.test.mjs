@@ -153,3 +153,32 @@ test("a damaged optional module is discarded and only the deployed bytes may rep
   assert.equal((await load("reload")).type, "error", "offline must never serve damaged bytes");
   assert.equal(stored, null);
 });
+
+test("new public letters arrive without a worker update and survive an offline visit", async () => {
+  const source = (await readFile(new URL("../ro-survivors-frontend-2026-12-02/sw.js", import.meta.url), "utf8"))
+    .replace("JSON.parse(atob('__PRECACHE__'))", "[]");
+  const scope = "https://game.test/fork/";
+  const self = {registration:{scope}, addEventListener(name, handler) { this[name] = handler; }};
+  let cached = "[]", response = '[{"id":"event"}]';
+  vm.runInNewContext(source, {
+    self, URL, Response, caches:{open:async () => ({
+      match:async () => new Response(cached),
+      put:async (_, res) => { cached = await res.text(); },
+    })},
+    fetch:async () => {
+      if (!response) throw Error("offline");
+      return new Response(response);
+    },
+  });
+  async function load() {
+    let result;
+    self.fetch({request:new Request(new URL("mail.json",scope)),respondWith:value => { result = value; }});
+    return (await result).text();
+  }
+  const expected = response;
+  assert.equal(await load(),expected);
+  response = "<html>error</html>";
+  assert.equal(await load(),expected);
+  response = null;
+  assert.equal(await load(),expected);
+});

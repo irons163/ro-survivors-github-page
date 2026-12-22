@@ -2,8 +2,8 @@
 export function instrumentQaBundle(source) {
   const edits = [
     [
-      "hurtPlayer(e,t,s=!1){",
-      "hurtPlayer(e,t,s=!1){if(globalThis.__RO_QA__?.lockHp)return;",
+      "hurtPlayer(e,t,s=!1,magic=false){",
+      "hurtPlayer(e,t,s=!1,magic=false){if(globalThis.__RO_QA__?.lockHp)return;",
     ],
     [
       "tr>0&&W.endless?W.advance(u.deltaMS/1e3*lW(W)):W.advance(u.deltaMS/1e3,qc)",

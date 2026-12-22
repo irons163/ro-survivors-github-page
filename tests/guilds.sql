@@ -47,7 +47,7 @@ begin
   set local role authenticated;
   assert not (ro_guild_snapshot()->>'custom_emblems')::boolean;
   assert ro_guild_action('create',jsonb_build_object('value','南門','emblem',0,'pixels',art,'level',6))='level_required';
-  assert ro_guild_action('create','{"value":"南門","emblem":0,"xp":250}')='ok';
+  assert ro_guild_action('create','{"value":"南門","emblem":0,"xp":1550}')='ok';
   assert ro_guild_snapshot()#>>'{guild,level}'='1';
   leader:=jsonb_build_object('member_id',ro_guild_snapshot()#>>'{guild,member_id}','emblem',0);
   assert ro_guild_action('emblem',leader||jsonb_build_object('pixels',art,'level',2))='level_required';
@@ -161,12 +161,12 @@ begin
   assert ro_guild_snapshot()#>>'{guild,messages,1,sender}'='guest_b';
   reset role;
   insert into ro_guard.guild_messages (guild_id,sender,body)
-    select m.guild_id,'guest_b',n::text from ro_guard.guild_members m,generate_series(1,50) n where owner_id=b;
+    select m.guild_id,'guest_b',n::text from ro_guard.guild_members m,generate_series(1,100) n where owner_id=b;
   set local role authenticated;
   assert ro_guild_action('chat',leader||'{"value":"newest"}')='ok';
-  assert jsonb_array_length(ro_guild_snapshot()#>'{guild,messages}')=50;
+  assert jsonb_array_length(ro_guild_snapshot()#>'{guild,messages}')=100;
   assert ro_guild_snapshot()#>>'{guild,messages,0,body}'='2';
-  assert ro_guild_snapshot()#>>'{guild,messages,49,body}'='newest';
+  assert ro_guild_snapshot()#>>'{guild,messages,99,body}'='newest';
   assert ro_guild_action('role',leader||'{"rank":2,"value":"教官","edit":true,"invite":true}')='ok';
   assert ro_guild_action('assign',leader||target||'{"rank":2}')='ok';
   perform set_config('request.jwt.claims',bob,true);

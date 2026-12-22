@@ -44,7 +44,9 @@ export const anonymousWorldBossIdentity = ask => ask.kind==="anon" ? `anon:${ask
 // connection gets the public state when it opens, then "notice" events as they
 // happen and "state" when the pool changed (at most every WORLD_BOSS_STREAM_SECS).
 export const WORLD_BOSS_STREAM_LIMIT = 5000, WORLD_BOSS_STREAM_PER_IP = 12;
-const streamState = view => view && JSON.stringify({now:view.now,active:view.active,next:view.next,event:view.event&&(({top,feed,...event})=>event)(view.event)});
+const streamState = view => view && JSON.stringify({now:view.now,active:view.active,next:view.next,
+  disabled:view.disabled,change:view.scheduleChanges?.[0],
+  event:view.event&&(({top,feed,...event})=>event)(view.event)});
 
 export function createPartyServer({guildWar=null,worldBoss=null,worldBossIdentity=anonymousWorldBossIdentity,trustedProxies=[],origins=[],allowLocal=true,maxRooms=32,reconnectMs=30000,runReconnectMs=180000,roomLifetimeMs=6*60*60*1000,now=Date.now,rateNow=now,log=()=>{}}={}) {
   if(!Number.isInteger(maxRooms)||maxRooms<1||maxRooms>1024)throw new RangeError("MAX_ROOMS must be an integer between 1 and 1024");

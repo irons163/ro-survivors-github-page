@@ -1,6 +1,7 @@
+import {isProgressKey, mailKey, validMailState, progressStorage} from "./save-storage.js";
 import {maxFileBytes} from "./save-code.js";
-import {showCopyCode, showPasteCode} from "./save-code-ui.js";
 import {saveHistory} from "./save-history.js";
+import {guestPrefix, savePrefix, writeSaveJSON} from "./save-slots.js";
 
 import {installCloudSave} from "./cloud-save.js";
 import {sameProgress} from "./cloud-save-sync.js";
@@ -14,20 +15,19 @@ const achievementsKey = "ro-survivors.achievements.v1";
 const cosmeticsKey = "ro-survivors.cosmetics.v1";
 const runPrefix = "ro-survivors.run.v1.";
 const seenPrefix = "ro-survivors.stages-seen.v1.";
-const progressKeys = new Set([charactersKey, accountKey, petsKey, achievementsKey, cosmeticsKey]);
-const characterKey = /^ro-survivors\.(?:run|stages-seen)\.v1\.[\w-]{1,40}$/;
 const unsafeKeys = new Set(["__proto__", "constructor", "prototype"]);
-const isProgressKey = key => progressKeys.has(key) || characterKey.test(key);
 const isRecord = value => value !== null && typeof value === "object" && !Array.isArray(value);
 const isCount = value => Number.isSafeInteger(value) && value >= 0;
 // Cloud and portable backups preserve game values verbatim. Slot and sprite
 // indices still have to be usable as indices when restoring a character.
 const isNumberMap = value => isRecord(value) && Object.values(value).every(Number.isFinite);
 
-function readProgress(storage) {
+function readProgress(storage, prefix = savePrefix()) {
   const entries = new Map();
-  for (const key of Object.keys(storage)) {
-    if (isProgressKey(key)) entries.set(key, storage.getItem(key));
+  for (const key of typeof storage.keys === "function" ? storage.keys() : Object.keys(storage)) {
+    if (!key.startsWith(prefix)) continue;
+    const plain = key.slice(prefix.length);
+    if (isProgressKey(plain)) entries.set(plain, storage.getItem(key));
   }
   return entries;
 }
@@ -112,6 +112,7 @@ function readSave(text, rules) {
   for (const [key, value] of Object.entries(data)) {
     if (key === charactersKey) continue;
     if (!isProgressKey(key)) throw new Error("Unknown save entry");
+    if (key === mailKey && !validMailState(value)) throw new Error("Invalid mail status");
     if (key === accountKey && !validAccount(value)) throw new Error("Invalid inventory");
     if (key === petsKey && (!isRecord(value) || !isRecord(value.pets))) throw new Error("Invalid pets");
     if (key === achievementsKey && !isRecord(value)) throw new Error("Invalid achievements");
@@ -126,18 +127,54 @@ function readSave(text, rules) {
   return save;
 }
 
-function replaceProgress(storage, previous, data) {
+function replaceProgress(storage, previous, data, check) {
+  const prefix = savePrefix();
   const next = new Map(Object.entries(data).map(([key, value]) => [key, JSON.stringify(value)]));
-  const changedKeys = new Set([...previous.keys(), ...next.keys()].filter(key => previous.get(key) !== next.get(key)));
-  try {
-    for (const key of changedKeys) storage.removeItem(key);
-    for (const key of changedKeys) {
-      if (next.has(key)) storage.setItem(key, next.get(key));
+  const writes = [...next.keys()].filter(key => previous.get(key) !== next.get(key));
+  const obsolete = [...previous.keys()].filter(key => !next.has(key));
+  if (typeof storage.replace === "function") {
+    const changes = new Map(writes.map(key => [prefix + key, next.get(key)]));
+    for (const key of obsolete) changes.set(prefix + key, null);
+    return storage.replace(changes, check);
+  }
+  // Browsers with no IndexedDB support still use the old storage adapter.
+  const applied = [];
+  // setItem preserves the old value on failure. Shrink existing entries first
+  // and only remove obsolete entries early if their space is actually needed.
+  const growth = key => next.get(key).length - (previous.get(key)?.length ?? 0);
+  writes.sort((a, b) => growth(a) - growth(b));
+  function removeObsolete() {
+    for (const key of obsolete) {
+      storage.removeItem(prefix + key);
+      applied.push(key);
+      if (storage.getItem(prefix + key) !== null) throw new Error("Save removal failed");
     }
+    obsolete.length = 0;
+  }
+  try {
+    for (const key of writes) {
+      let value;
+      try {
+        value = writeSaveJSON(storage, prefix + key, next.get(key));
+      } catch (error) {
+        if (error?.name !== "QuotaExceededError" || !obsolete.length) throw error;
+        removeObsolete();
+        value = writeSaveJSON(storage, prefix + key, next.get(key));
+      }
+      applied.push(key);
+      if (storage.getItem(prefix + key) !== value) throw new Error("Save write failed");
+    }
+    removeObsolete();
   } catch (error) {
-    for (const key of changedKeys) storage.removeItem(key);
-    for (const key of changedKeys) {
-      if (previous.has(key)) storage.setItem(key, previous.get(key));
+    // Undo only successful mutations, in reverse order to free space before
+    // restoring larger values. A blocked key must not stop other recoveries.
+    for (const key of applied.reverse()) {
+      try {
+        if (previous.has(key)) storage.setItem(prefix + key, previous.get(key));
+        else storage.removeItem(prefix + key);
+      } catch (rollbackError) {
+        console.error("Save rollback", rollbackError);
+      }
     }
     throw error;
   }
@@ -164,7 +201,7 @@ function download(link) {
   }
 }
 
-export function installSaveTransfer({translate, dialog, describeCharacter, describeEquipment, refresh, setPlayBlocked, checkpointRun, friendGame, ...rules}) {
+export function installSaveTransfer({translate, dialog, describeCharacter, describeEquipment, refresh, setPlayBlocked, checkpointRun, pauseProgressSync, friendGame, ...rules}) {
   const actions = document.getElementById("save-transfer-actions");
   if (!actions) return;
   const exportButton = document.getElementById("save-export");
@@ -213,8 +250,9 @@ export function installSaveTransfer({translate, dialog, describeCharacter, descr
   }
 
   function applySave(save, previous, record, isCurrent, offerBackup) {
-    const current = readProgress(localStorage);
-    if (!isCurrent() || !sameProgress(current, previous)) {
+    const prefix = savePrefix();
+    const check = () => isCurrent() && prefix === savePrefix() && sameProgress(readProgress(progressStorage), previous);
+    if (!check()) {
       throw new Error("Progress or active screen changed while saving");
     }
     if (backupUrl) URL.revokeObjectURL(backupUrl);
@@ -223,7 +261,7 @@ export function installSaveTransfer({translate, dialog, describeCharacter, descr
       backupUrl = file.url;
       offerBackup(file.link);
     }
-    replaceProgress(localStorage, previous, save.data);
+    return replaceProgress(progressStorage, previous, save.data, check);
   }
 
   function openPanel(title) {
@@ -255,6 +293,27 @@ export function installSaveTransfer({translate, dialog, describeCharacter, descr
     }
   }
 
+  async function backupBeforeRestore(previous, automatic) {
+    let timer;
+    try {
+      const record = snapshot(previous, "restore");
+      const saved = saveHistory(record);
+      if (automatic) {
+        // IndexedDB can stall without firing an error. The captured snapshot
+        // can still finish saving after the account has entered the game.
+        await Promise.race([saved, new Promise(resolve => { timer = setTimeout(resolve, 3000); })]);
+      } else {
+        await saved;
+      }
+      return record;
+    } catch (error) {
+      // Manual restores and guest transfers still require a durable backup.
+      if (!automatic) throw error;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   function unpack(row) {
     if (row.damaged) throw new Error("Damaged progress");
     return checkedSave(JSON.stringify({format, version, exportedAt: row.savedAt, data: JSON.parse(row.content)}));
@@ -270,7 +329,9 @@ export function installSaveTransfer({translate, dialog, describeCharacter, descr
     item.className = "save-history-row";
     const info = document.createElement("div");
     const source = document.createElement("strong");
-    source.textContent = row.reason === "import"
+    source.textContent = row.reason === "upgrade"
+      ? translate("Antes de actualizar", "Before upgrade", "升級前", "Antes da atualização", "更新前")
+      : row.reason === "import"
       ? translate("Antes de importar", "Before import", "匯入前", "Antes da importação", "読み込み前")
       : row.reason === "restore" ? translate("Antes de restaurar", "Before restore", "還原前", "Antes da restauração", "復元前")
       : translate("Manual", "Manual backup", "手動備份", "Backup manual", "手動バックアップ");
@@ -331,7 +392,7 @@ export function installSaveTransfer({translate, dialog, describeCharacter, descr
       status.textContent = "";
       let record;
       try {
-        if (backup) record = snapshot(readProgress(localStorage), "manual");
+        if (backup) record = snapshot(readProgress(progressStorage), "manual");
         const rows = await saveHistory(record);
         if (!panel.isConnected) return;
         list.replaceChildren(...rows.map(historyRow));
@@ -363,23 +424,55 @@ export function installSaveTransfer({translate, dialog, describeCharacter, descr
     }
   }
 
+  function replacementError(error, previous, backup) {
+    if (!backup) return translate(
+      "No se pudo iniciar el cambio. Comprueba la cuenta y vuelve a abrir la vista previa.",
+      "Could not start the replacement. Check the current account and preview the save again.",
+      "未能取代存檔。請確認目前帳號與進度，再重新預覽存檔。",
+      "Não foi possível iniciar a troca. Confira a conta e visualize o save novamente.",
+      "セーブを変更できません。アカウントと進行状況を確認し、もう一度プレビューしてください。");
+    let intact = false;
+    try { intact = sameProgress(readProgress(progressStorage), previous); }
+    catch { /* Storage access may have been revoked during the replacement. */ }
+    if (!intact) return translate(
+      "No se pudo verificar la partida original. Descarga el respaldo y revisa el historial antes de jugar.",
+      "Could not verify the original save. Download the backup and check save history before playing.",
+      "未能取代存檔，也無法確認原進度是否完整。請先下載備份，並在「存檔紀錄」確認進度後再遊玩。",
+      "Não foi possível verificar o save original. Baixe o backup e confira o histórico antes de jogar.",
+      "元のセーブを確認できません。プレイ前にバックアップをダウンロードし、履歴を確認してください。");
+    if (error?.name === "QuotaExceededError") return translate(
+      "No hay espacio suficiente en este navegador. La partida original se conserva. Prueba con otro navegador o dispositivo.",
+      "Not enough browser storage. Your original save is unchanged. Try another browser or device.",
+      "瀏覽器儲存空間不足，未能取代存檔。原進度已保留，請改用其他瀏覽器或裝置重試。",
+      "Espaço insuficiente no navegador. O save original foi mantido. Tente outro navegador ou dispositivo.",
+      "ブラウザーの空き容量が足りません。元のセーブは保持されています。別のブラウザーか端末でお試しください。");
+    if (error?.name === "SecurityError" || error?.name === "NotAllowedError") return translate(
+      "El navegador bloqueó la escritura. La partida original se conserva. Revisa los permisos de almacenamiento del sitio.",
+      "Your browser blocked the write. Your original save is unchanged. Check storage permissions for this site.",
+      "瀏覽器禁止寫入，未能取代存檔。原進度已保留，請檢查此網站的儲存權限。",
+      "O navegador bloqueou a gravação. O save original foi mantido. Confira as permissões de armazenamento do site.",
+      "ブラウザーが書き込みを拒否しました。元のセーブは保持されています。サイトの保存権限を確認してください。");
+    return translate("No se pudo cambiar la partida. Se conserva la original.", "Could not replace the save. Your original save is unchanged.",
+      "未能取代存檔，原進度已保留。", "Não foi possível substituir o save. O original foi mantido.", "セーブを変更できません。元のセーブは保持されています。");
+  }
+
   async function importSave(save, restoring) {
     if (!isSelecting() || writing) return;
+    const prefix = savePrefix();
     writing = true;
     const title = restoring ? restoreTitle() : importTitle();
-    let backup, committed = false;
+    let previous, backup, committed = false;
     try {
-      const previous = readProgress(localStorage);
+      previous = readProgress(progressStorage);
       const record = snapshot(previous, restoring ? "restore" : "import");
       dialog(title, "", []);
       document.getElementById("npc-text").textContent = translate("Guardando copia…", "Backing up…", "正在備份目前進度…", "Fazendo backup…", "バックアップ中…");
       await saveHistory(record);
       committed = true;
-      applySave(save, previous, record, isSelecting, link => { backup = link; });
+      await applySave(save, previous, record, () => prefix === savePrefix() && isSelecting(), link => { backup = link; });
     } catch (error) {
       console.error("Save transfer", error);
-      const reason = committed ? translate("No se pudo cambiar la partida.", "Could not replace the save. Check your history.",
-        "未能取代存檔，請檢查存檔紀錄。", "Não foi possível substituir o save.", "セーブの変更に失敗しました。")
+      const reason = committed ? replacementError(error, previous, backup)
         : historyError() + " " + translate("Sin cambios.", "Save unchanged.", "目前進度未變更。", "Save inalterado.", "セーブは変更されていません。");
       showMessage(title, reason, backup);
       return;
@@ -520,6 +613,19 @@ export function installSaveTransfer({translate, dialog, describeCharacter, descr
   }
 
   updateLabels();
+  // Capture the old shared data before Auth can select a slot. IndexedDB
+  // keeps the first copy even on subsequent visits or concurrent upgrades.
+  try {
+    const archived = "ro-survivors.slot.v1:archived";
+    const shared = !localStorage.getItem(archived) && Object.keys(localStorage).some(key => key.startsWith("ro-survivors.cloud-auth.v1:") &&
+      (key.endsWith(":progress") || key.endsWith(":progress:import")));
+    if (shared) {
+      const original = readProgress(progressStorage, "");
+      if (original.size) void saveHistory(snapshot(original, "upgrade"))
+        .then(() => localStorage.setItem(archived, "1"))
+        .catch(error => console.warn("Save history", error));
+    }
+  } catch { /* The legacy keys remain untouched when storage is unavailable. */ }
   window.addEventListener("ro-lang", updateLabels);
   actions.classList.remove("hidden");
   void installCloudSave({
@@ -527,24 +633,27 @@ export function installSaveTransfer({translate, dialog, describeCharacter, descr
     translate,
     setPlayBlocked,
     checkpointRun,
+    pauseProgressSync,
     canManage,
     canRestore,
-    readLocal: () => readProgress(localStorage),
+    refresh,
+    readGuest: () => readProgress(progressStorage, guestPrefix),
+    readLocal: () => readProgress(progressStorage),
     snapshot: makeSave,
     hasLocal: save => hasProgress(save.data),
     validate: save => checkedSave(JSON.stringify(save)),
     summarize,
-    restore: async (save, previous, isCurrent, offerBackup, beforeApply) => {
+    restore: async (save, previous, isCurrent, {automatic = false, offerBackup, beforeApply}) => {
       if (writing) throw new Error("A save transfer is already running");
+      if (!isCurrent()) throw new Error("Save owner or screen changed");
       writing = true;
       try {
-        const record = snapshot(previous, "restore");
-        await saveHistory(record);
+        const record = await backupBeforeRestore(previous, automatic);
         if (beforeApply) {
-          if (!isCurrent() || !sameProgress(readProgress(localStorage), previous)) throw new Error("Local progress changed");
+          if (!isCurrent() || !sameProgress(readProgress(progressStorage), previous)) throw new Error("Local progress changed");
           await beforeApply();
         }
-        applySave(save, previous, record, isCurrent, offerBackup);
+        await applySave(save, previous, record, isCurrent, offerBackup);
         refresh();
       } finally {
         writing = false;
@@ -559,34 +668,53 @@ export function installSaveTransfer({translate, dialog, describeCharacter, descr
   });
   exportButton.onclick = () => {
     try {
-      preview(makeSave(readProgress(localStorage)), true);
+      preview(makeSave(readProgress(progressStorage)), true);
     } catch (error) {
       exportError(error);
     }
   };
   historyButton.onclick = showHistory;
-  copyButton.onclick = () => {
+  // The code dialog is optional. Load it only after the player opens it,
+  // keeping the IndexedDB startup path within the title request budget.
+  async function openCodePanel(button) {
+    const prefix = savePrefix();
+    const panel = openPanel(button.textContent);
+    panel.textContent = translate("Cargando…", "Loading…", "載入中…", "Carregando…", "読み込み中…");
+    const active = () => panel.isConnected && isSelecting() && prefix === savePrefix();
     try {
-      const save = checkedSave(JSON.stringify(makeSave(readProgress(localStorage))));
-      showCopyCode(openPanel(copyButton.textContent), save, translate);
+      const {showCopyCode, showPasteCode} = await import("./save-code-ui.js");
+      if (!active()) return;
+      panel.replaceChildren();
+      if (button === copyButton) {
+        const save = checkedSave(JSON.stringify(makeSave(readProgress(progressStorage))));
+        await showCopyCode(panel, save, translate);
+      } else {
+        showPasteCode(panel, previewText, translate);
+      }
     } catch (error) {
-      exportError(error);
+      if (!active()) return;
+      console.error("Save code panel", error);
+      panel.textContent = translate("Usa un archivo JSON.", "Use a JSON file instead.",
+        "暫時無法使用存檔碼，請改用 JSON 檔案。", "Use um arquivo JSON.", "JSON ファイルをご利用ください。");
     }
-  };
+  }
   function previewText(text) {
     const save = checkedSave(text);
     if (isSelecting()) preview(save, false);
   }
-  pasteButton.onclick = () => showPasteCode(openPanel(pasteButton.textContent), previewText, translate);
+  copyButton.onclick = () => openCodePanel(copyButton);
+  pasteButton.onclick = () => openCodePanel(pasteButton);
   importButton.onclick = () => input.click();
   input.onchange = async () => {
+    const prefix = savePrefix();
     const file = input.files[0];
     input.value = "";
     if (!file) return;
     importButton.disabled = true;
     try {
       if (file.size > maxFileBytes) throw new Error("Save file is too large");
-      previewText(await file.text());
+      const text = await file.text();
+      if (savePrefix() === prefix) previewText(text);
     } catch (error) {
       console.error("Read save", error);
       if (isSelecting()) {

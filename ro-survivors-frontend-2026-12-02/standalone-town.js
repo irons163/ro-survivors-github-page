@@ -24,6 +24,7 @@ import { mountTownBanners } from "./standalone-town-banners.js";
 import { mountTownCaptain } from "./standalone-town-captain.js";
 import { mountTownServices, requestSoloLaunch } from "./standalone-town-services.js";
 export { townArrivalPoint } from "./standalone-town-services.js";
+export { createPostman } from "./standalone-mail.js";
 import { createQuickParty, markQuickPartyClient, isQuickPartyClient } from "./standalone-town-quick-party.js";
 import { createTownInspect } from "./standalone-town-inspect.js";
 import { mountWorldBossTicker } from "./standalone-world-boss.js";
@@ -163,7 +164,7 @@ function createUI(lobby, area, onExit, onCharacter, onRetry, chatUI) {
 }
 
 export async function mountSouthGateTown({ lobby, area, three, camera, tileSize, name, look, jobs, equipment, encodeFacing, applyPeerPose, createChat, formatEmote, onCharacter, onExit, configLoader, party, captain, services = null, quick = null, inspect = null }) {
-  const whisperIdentity = await createWhisperIdentity();
+  const whisperIdentity = await (townFriendService?.officialTown?.() ?? createWhisperIdentity());
   const id = whisperIdentity.id, remote = new Map();
   const restoreCamera = installTownCameraGuard(lobby, area, camera, tileSize);
   let disposed = false, network = null, bootGeneration = 0, rooms = null;
@@ -182,7 +183,7 @@ export async function mountSouthGateTown({ lobby, area, three, camera, tileSize,
   lobby.nameLabel.classList.remove("guest");
   document.body.classList.add("in-south-gate-town");
   const chatUI = createNativeTownChat({ lobby, createChat, getNetwork: () => network, name, formatEmote,
-    guild: guildService, getParty: () => partyUI,
+    guild: guildService, getParty: () => partyUI, official:whisperIdentity.whisper ? whisperIdentity : null,
     roomCommand: text => guildService?.command(text) || rooms?.command(text) || false });
   lobby.chat = chatUI.chat;
   const ui = createUI(lobby, area, onExit, () => { partyUI?.editingCharacter(); onCharacter(); }, () => void boot(), chatUI);
@@ -368,7 +369,7 @@ export async function mountSouthGateTown({ lobby, area, three, camera, tileSize,
   const stop = () => { lobby.keys.clear(); lobby.movePath = null; velocity = { x: 0, y: 0 }; motionGate.reset(); };
   const visibility = () => { if (document.hidden) { stop(); lobby.sendPosition(0.016); } else network?.resync(); };
   const escape = event => {
-    if (event.key !== "Escape" || event.target?.closest?.("#lobby-chat, #game-guild, #guild-war, #cloud-save") || document.querySelector(".overlay:not(.hidden)")) return;
+    if (event.key !== "Escape" || event.target?.closest?.("#lobby-chat, #game-friends, #game-guild, #guild-war, #cloud-save") || document.querySelector(".overlay:not(.hidden)")) return;
     event.preventDefault(); event.stopImmediatePropagation();
     chatUI.input.blur(); stop();
   };
@@ -401,6 +402,7 @@ export async function mountSouthGateTown({ lobby, area, three, camera, tileSize,
       warNotices?.destroy();
       worldBossTicker?.destroy();
       rooms.dispose();
+      whisperIdentity.close?.();
       lobby.setAvatar = nativeSetAvatar;
       restoreCamera();
       window.removeEventListener("blur", stop); document.removeEventListener("visibilitychange", visibility);

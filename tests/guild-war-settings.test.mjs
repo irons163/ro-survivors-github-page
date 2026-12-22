@@ -1,6 +1,7 @@
+import {createGuildWar} from "../server/guild-war.mjs";
+import {createLedger} from "./fixtures/guild-war-ledger.mjs";
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {createGuildWar} from "../server/guild-war.mjs";
 import {createPartyServer} from "../server/party-server.mjs";
 import {defaults,nextSlot,currentSlot,validRules} from "../server/guild-war-settings.mjs";
 import {HOUR,WAR_PROTOCOL,freshBuild} from "../ro-survivors-frontend-2026-12-02/standalone-guild-war-rules.js";
@@ -41,10 +42,10 @@ test("Taipei schedule supports daily, weekend, midnight crossings and anchored r
     assert.ok(!validRules({...defaults,...patch}));
 });
 test("live edits keep health ratio, build, seat and capture sequence and update future healing",t=>{
-  let now=HOUR+1000;
-  const arena=createGuildWar({owner,now:()=>now});t.after(()=>arena.close());
+  let now=HOUR+5000;
+  const arena=createLedger({owner,now:()=>now});t.after(()=>arena.close());
   const seat=arena.join(visitor,hero,build,HOUR);
-  arena.control(seat.id,{t:"native",seq:1,life:1,hits:[[0,2500,0]]});
+  arena.resolve(seat.id,{t:"native",seq:1,life:1,hits:[[0,2500,0]]});
   const before=arena.status();
   assert.equal(before.metal,defaults.hp-2500);
   change(arena,{hp:defaults.hp*2,opening:4,regenDelay:1,regenInterval:1,regenPercent:1,pvp:0});
@@ -58,36 +59,104 @@ test("live edits keep health ratio, build, seat and capture sequence and update 
   assert.equal(arena.join(visitor,hero,build,HOUR,true).id,seat.id);
   assert.equal(arena.tick().maxMetal,state.maxMetal);
 });
+test("old default HP upgrades once, preserving crystal bonuses, remaining health and scheduled overrides",t=>{
+  const file=journal(t,()=>arena);
+  const opts={owner,file,now:()=>HOUR+5000};
+  let arena=createGuildWar(opts);
+  change(arena,{hp:142000});
+  arena.reinforce(owner.id,{crystal_hp:1});
+  change(arena,{hold:9},"next");
+  change(arena,{hp:212000},"at",HOUR*3);
+  arena.close();
+  const saved=JSON.parse(readFileSync(file,"utf8"));
+  delete saved.control.defaultHp;
+  saved.round.hp=saved.maxMetal/2;
+  writeFileSync(file,JSON.stringify(saved));
+
+  arena=createGuildWar(opts);
+  const state=read(arena);
+  assert.equal(state.rules.hp,182000);
+  assert.equal(arena.status().maxMetal,200200);
+  assert.equal(arena.status().metal,100100);
+  assert.deepEqual(state.queue.map(q=>[q.rules.hp,q.rules.hold]),[[182000,9],[212000,5]]);
+  assert.equal(state.history[1].rules.hp,142000);
+  change(arena,{hp:142000});
+  arena.close();
+  arena=createGuildWar(opts);
+  assert.equal(read(arena).rules.hp,142000);
+  assert.equal(arena.status().metal,78100);
+});
+test("legacy replay upgrades scheduled default HP without overwriting a custom live maximum",t=>{
+  const file=journal(t,()=>arena);
+  const opts={file,now:()=>HOUR+5000};
+  let arena=createGuildWar(opts);
+  change(arena,{hp:212000});
+  const saved=JSON.parse(readFileSync(file,"utf8"));
+  delete saved.control.defaultHp;
+  change(arena,{hp:142000},"next");
+  arena.close();
+  // The pending command reached SQLite just before the old process stopped.
+  writeFileSync(file,JSON.stringify(saved));
+  arena=createGuildWar(opts);
+  assert.equal(arena.status().maxMetal,212000);
+  assert.equal(read(arena).queue[0].rules.hp,182000);
+});
+test("castle merit is independent of configurable opening and defense ranking points",async t=>{
+  let now=HOUR+100;
+  const reports=[];
+  const arena=createGuildWar({owner,now:()=>now,reportProgress:report=>reports.push(report)});
+  t.after(()=>arena.close());
+  for(const [opening,hold] of [[4,19],[1,0]]){
+    const {start,end}=change(arena,{opening,hold});
+    assert.equal(arena.rank()[0].merit,0);
+    now=end;
+    const done=arena.status().previous;
+    assert.equal(done.rows[0].score,opening+hold);
+    assert.equal(done.rows[0].merit,100);
+    assert.equal(done.rows[0].winnerMerit,100);
+    assert.equal(arena.rank()[0].merit,0);
+    await arena.flushProgress();
+    assert.deepEqual(reports.pop(),{guild:owner.id,start,captures:0,kills:0,settled:true,winner:true});
+  }
+});
 test("a manually scheduled battle pays XP only for real breaks regardless of live opening credits",async t=>{
   let now=HOUR+12345;
   const reports=[];
-  const arena=createGuildWar({owner,now:()=>now,reportProgress:r=>reports.push(r)});
+  const arena=createLedger({owner,now:()=>now,reportProgress:r=>reports.push(r)});
   t.after(()=>arena.close());
   change(arena,{enabled:false});
   const start=++now;
   change(arena,{enabled:true,schedule:"manual",hp:100,opening:4,protection:0});
+  assert.deepEqual(arena.join(visitor,hero,build,start),{error:"defender_priority",retryAfterMs:5000});
+  now+=5000;
   const away=arena.join(visitor,hero,build,start);
-  arena.control(away.id,{t:"native",seq:1,life:1,hits:[[0,100,0]]});
+  arena.resolve(away.id,{t:"native",seq:1,life:1,hits:[[0,100,0]]});
   await arena.flushProgress();
   assert.deepEqual(reports,[{guild:"away",start,captures:1,kills:0}]);
   now+=5000;
   change(arena,{opening:9});
+  assert.equal(arena.status().attackersEnterAt,now+5000);
+  now+=5000;
   const home=arena.join({...owner,seat:"member",guild:owner.id},hero,build,start);
-  arena.control(home.id,{t:"native",seq:1,life:1,hits:[[0,100,1]]});
+  arena.resolve(home.id,{t:"native",seq:1,life:1,hits:[[0,100,1]]});
   await arena.flushProgress();
   assert.equal(arena.rank().find(r=>r.id===owner.id).captures,10);
+  assert.equal(arena.rank().find(r=>r.id===owner.id).merit,5);
   assert.deepEqual(reports[1],{guild:"home",start,captures:1,kills:0});
+  change(arena,{enabled:false});
+  await arena.flushProgress();
+  assert.equal(reports.length,2,"cancelled battles do not settle merit");
 });
 test("cancel a live siege without awarding the holder, dropping the previous result or archiving the void round",t=>{
   const file=journal(t,()=>arena);
   let now=HOUR+200;
-  let arena=createGuildWar({owner,now:()=>now,file});
-  now=HOUR*2+100;
+  let arena=createLedger({owner,now:()=>now,file});
+  now=HOUR*2+5000;
   const previous=arena.status().previous;
   const events=[];arena.subscribe(e=>events.push(e));
   change(arena,{hp:100});
   const seat=arena.join(visitor,hero,build,HOUR*2);
-  arena.control(seat.id,{t:"native",seq:1,life:1,hits:[[0,100,0]]});
+  arena.resolve(seat.id,{t:"native",seq:1,life:1,hits:[[0,100,0]]});
   const status=arena.status();
   assert.equal(status.holder,"away");
   assert.equal(arena.manage("operator",{mode:"now",version:read(arena).version,rules:{...defaults,enabled:false}}).error,"confirm_cancel");
@@ -103,7 +172,7 @@ test("cancel a live siege without awarding the holder, dropping the previous res
   now+=4*HOUR;
   assert.equal(arena.status().open,false);
   arena.close();
-  arena=createGuildWar({file,now:()=>now});
+  arena=createLedger({file,now:()=>now});
   assert.equal(arena.status().open,false);
   assert.equal(arena.history.list().total,1);
   assert.equal(change(arena,{enabled:true,schedule:"manual",duration:12}).end,now+720000);
@@ -163,7 +232,7 @@ test("scheduled closure, cancellation, restoration and command replay preserve t
   assert.equal(read(arena).history.length,4);
 });
 test("one-time control tickets fence off ordinary game origins; live edits keep a socket and closure cancels it",{timeout:12000},async t=>{
-  let now=HOUR+100;
+  let now=HOUR+5000;
   const arena=createGuildWar({owner,now:()=>now});
   const tickets=new Set(),origin="https://ops.example.test";
   const app=createPartyServer({guildWar:{arena,redeem:()=>visitor,adminOrigin:origin,redeemAdmin:token=>tickets.delete(token)?"real-admin":null}});

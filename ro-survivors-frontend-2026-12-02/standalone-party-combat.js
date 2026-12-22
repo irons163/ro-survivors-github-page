@@ -1,15 +1,29 @@
 import {captureBossFury} from "./standalone-boss-fury.js";
 import {summonPowerRow} from "./standalone-boss-summons.js";
-import {FESTIVAL_BALLS} from "./standalone-party-protocol.js";
+import {FESTIVAL_BALLS, validPartyJewels} from "./standalone-party-protocol.js";
 
 // Spawn rows are also used to rebuild the battlefield after reconnecting.
 // Keep summon power at index 7. A negative burst time means phase one,
 // zero means the boss is enraged and the invulnerable part has ended.
 export function partySpawnExtras(game, enemy) {
+  // The wave and its scaling are fixed when the host spawns a mob. A client
+  // joining later can't recover those values from the current battle clock.
+  // Send the damage before temporary totem / revenge buffs.
+  if (game.script?.syncWaveStats && !enemy.def.boss && !enemy.def.t3)
+    return [enemy.summonPower ?? 1, enemy.t3Dmg || enemy.damage, enemy.gemMult];
   if (!enemy.tierFury && !enemy.def.bossMelee) return summonPowerRow(enemy);
   const timers = captureBossFury(game, enemy);
   return [enemy.summonPower ?? 1, timers.furyLeft ?? -1, timers.frenzyCooldownLeft ?? 0,
     timers.frenzyLeft ?? 0, timers.meleeCooldown ?? 0];
+}
+
+export function restorePartyWaveStats(game, enemy, row) {
+  if (!game.script?.syncWaveStats || enemy.def.boss || enemy.def.t3 || row?.length !== 10) return;
+  const damage = row[8], gemMult = row[9];
+  if (Number.isSafeInteger(damage) && damage > 0 && Number.isFinite(gemMult) && gemMult > 0) {
+    enemy.damage = damage;
+    enemy.gemMult = gemMult;
+  }
 }
 
 export function partyBossTimers(row) {
@@ -59,18 +73,90 @@ export function partyExtraGemChance(stats, mates) {
   return stats.extraGemChance - own + points / (100 * players);
 }
 
-// Receipts come from the room service, including catch-up after reconnect.
-// Keep this set for the complete battle, across host handoffs and transports.
-// Drops show in the corner feed, so receiving one never pauses this player
-// or makes the rest of the party wait.
-export function createSharedPartyLoot(game) {
-  const received = new Set();
+// Only advertise missing eggs from this expedition. A host's own collection
+// must not block a roll for a teammate. Keep ownership separate from the
+// per-run lock because the host sees the pickup before its receipt arrives.
+export function createPartyEggs(game, pets) {
+  const owned = new Set([...game.noEgg].map(id => pets[id]?.egg));
+  const {waves, bosses, rare, rareMob} = game.script;
+  const monsters = new Set([...waves.flatMap(w => w.pool), ...bosses.map(b => b.id), rare?.id, rareMob?.id]);
+  const needed = [];
+  for (const id of monsters) {
+    const pet = pets[id];
+    if (pet && !pet.from && !owned.has(pet.egg)) needed.push(pet.egg);
+  }
+  const dropped = new Set();
   return {
+    needed, dropped,
+    canDrop(egg) {
+      if (dropped.has(egg)) return false;
+      if (!owned.has(egg)) return true;
+      for (const mate of game.coop.mates.values()) if (mate.needEggs?.includes(egg)) return true;
+      return false;
+    },
+    accept(egg) {
+      // A reconnect can replay the receipt without a ground pickup.
+      dropped.add(egg);
+      return !owned.has(egg) && !game.runEggs.includes(egg);
+    },
+  };
+}
+
+// The room echoes each pickup to the host too. A victory can happen in the
+// very tick that sent it. Only confirmed receipts can enter the run inventory.
+export function createSharedPartyLoot(game) {
+  const received = new Set(), pending = new Set();
+  let resume = null, timer, reconnecting = false;
+
+  // The transport owns its reconnect deadline. Do not time out in the
+  // background while it is still able to replay the room's receipts.
+  function watchReceipts() {
+    clearTimeout(timer);
+    if (resume && !reconnecting) timer = setTimeout(drain, 25000);
+  }
+
+  function drain() {
+    clearTimeout(timer);
+    const done = resume;
+    resume = null;
+    pending.clear();
+    done?.();
+  }
+
+  return {
+    send(link, loot) {
+      const sent = link.shareLoot?.(loot);
+      // Meat has no end-of-run reward. A local transport
+      // can also deliver a receipt synchronously, before shareLoot returns.
+      if (sent && loot.kind !== "meat" && !received.has(loot.id)) pending.add(loot.id);
+      return sent;
+    },
     receive(loot) {
       if (!loot || received.has(loot.id)) return false;
       received.add(loot.id);
-      game.netGot(loot.kind,loot.value,loot.ref,loot.quality,{sharedPartyLoot:true},loot.src??"");
+      // A pet owner still acknowledges the pickup so settlement can proceed.
+      if (loot.kind !== "egg" || !game.partyEggs || game.partyEggs.accept(loot.ref))
+        game.netGot(loot.kind,loot.value,loot.ref,loot.quality,{sharedPartyLoot:true},loot.src??"");
+      if (pending.delete(loot.id) && !pending.size && resume) drain();
       return true;
+    },
+    connection(status) {
+      if (status === "fatal") return drain();
+      reconnecting = status !== "online";
+      watchReceipts();
+    },
+    deferSettlement(done) {
+      if (!pending.size) return false;
+      if (!resume) {
+        resume = done;
+        // Bound the wait for a missing or rejected receipt on a live link.
+        watchReceipts();
+      }
+      return true;
+    },
+    close() {
+      resume = null;
+      drain();
     },
   };
 }
@@ -94,6 +180,38 @@ export function syncPartyFestivalBalls(game, balls) {
   for (const ball of balls) {
     if (remaining[ball] > 0) remaining[ball]--;
     else game.runBalls.push(ball);
+  }
+}
+
+function partyJewelsEnabled(game) {
+  return game.standaloneParty && game.localStageLoot && !game.pvp && !game.serverDrops
+    && !game.isStory && !game.script.arena && game.itemTier() >= 3;
+}
+
+// The host can collect a jewel before the first pickup update. Credit the roll
+// at spawn and let each player collect their own beam for the notification.
+export function recordPartyJewel(game, drop) {
+  if (!partyJewelsEnabled(game)) return;
+  drop.partyJewel = true;
+  (game.partyJewelDrops ??= []).push([drop.jewel, Math.round(drop.x), Math.round(drop.y)]);
+  game.runJewels.push(drop.jewel);
+}
+
+export function partyBossRewards(game) {
+  const rewards = partyFestivalState(game);
+  if (game.partyJewelDrops?.length) rewards.jewels = game.partyJewelDrops.map(row => [...row]);
+  return rewards;
+}
+
+export function syncPartyBossRewards(game, packet) {
+  syncPartyFestivalBalls(game, packet.balls);
+  const rows = packet.jewels;
+  if (!rows || !partyJewelsEnabled(game) || !validPartyJewels(rows)) return;
+  // The host appends one row per successful roll. A successor keeps the same
+  // prefix. Replaying a snapshot or the final packet cannot pay twice.
+  for (let i = game.partyJewelDrops?.length ?? 0; i < rows.length; i++) {
+    const [key, x, y] = rows[i];
+    game.spawnJewelPickup(x, y, key);
   }
 }
 

@@ -33,6 +33,7 @@ function describeNotice(notice) {
         summary+=" · "+defender.name+" 守城 +"+defender.holdBonus;
       }
     }
+    if(count(notice.winnerMerit)&&notice.winnerMerit)summary+=" · 城主戰功 +"+notice.winnerMerit;
     return { title: name + " 佔領普隆德拉", detail:summary };
   }
   return null;

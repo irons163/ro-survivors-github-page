@@ -1,9 +1,10 @@
 import {bossWindow,initialBossRules,manualBoss,validBossRules} from "./world-boss-settings.mjs";
+import { logContributions, mergeContributions, recordContribution } from "./world-boss-contributions.mjs";
 import { readFileSync, writeFileSync, renameSync } from "node:fs";
 import {
-  WORLD_BOSS_FIRST_POOL, WORLD_BOSS_POOL_SCALE, WORLD_BOSS_MAX_POINTS_PER_SEC, WORLD_BOSS_RESERVE, WORLD_BOSS_DEFAULT_TIMES,
+  WORLD_BOSS_FIRST_POOL, WORLD_BOSS_POOL_SCALE, WORLD_BOSS_REPORT_SECS, WORLD_BOSS_DEFAULT_TIMES,
   WORLD_BOSS_DEFAULT_MINUTES, WORLD_BOSS_NOTICE_MINUTES, WORLD_BOSS_NOTICES, WORLD_BOSS_FEED_KEEP, WORLD_BOSS_FEED_SHOWN, WORLD_BOSS_LOW_SHARE, WORLD_BOSS_BURROW_BONUS,
-  worldBossShare, worldBossPhase, worldBossWindow, nextWorldBossPool, worldBossLastHitItem, WORLD_BOSS_RANK_LIMIT, mayaWorldGear,
+  worldBossShare, worldBossPhase, worldBossPointLimit, worldBossWholePoints, worldBossWindow, nextWorldBossPool, worldBossLastHitItem, WORLD_BOSS_RANK_LIMIT, mayaWorldGear,
 } from "../ro-survivors-frontend-2026-12-02/standalone-world-boss-protocol.js";
 
 // The world boss: one shared pool of hunt points per scheduled event. Players
@@ -14,7 +15,7 @@ import {
 // Players are keyed by "kind:id" ("anon:…" now, "account:…" once accounts exist;
 // the HTTP layer decides which key a request may use). Limits are per player, not
 // per run, so extra tabs do not add speed:
-// - a rate bucket of WORLD_BOSS_MAX_POINTS_PER_SEC with a WORLD_BOSS_RESERVE;
+// - non-overlapping reports at the event rate, with no carryover;
 // - one counting run at a time: a newer run takes over, the older one is "replaced".
 //
 // The event keeps a short feed of what happens in it: a player joins, someone
@@ -56,10 +57,13 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
       }
       if ((saved.v ?? 1) < 3) dirty = true;
       for (const [from, to] of saved.aliases ?? []) aliases.set(from, to);
-      if (saved.event?.id) event = { ...saved.event, players: new Map(saved.event.players.map(player => {
+      if (saved.event?.id) event = { ...saved.event, players: new Map(saved.event.players.map(({ tokens, refilledAt, ...player }) => {
         const key = player.key ?? `anon:${player.pid}`;
-        return [key, { pooled: 0, tokens: WORLD_BOSS_RESERVE, refilledAt: saved.event.startsAt, active: null, ids: [key],
-          ...player, key, runs: new Map(player.runs ?? []) }];
+        // Migrate legacy snapshots without carrying over any saved credit.
+        if (tokens !== undefined || refilledAt !== undefined) dirty = true;
+        const lastReportAt = player.lastReportAt ?? refilledAt ?? player.firstAt ?? saved.event.startsAt;
+        return [key, { pooled: 0, active: null, ids: [key],
+          ...player, key, lastReportAt, runs: new Map(player.runs ?? []) }];
       })) };
     } catch (error) {
       if(error.message==="Invalid boss settings")throw error;
@@ -94,14 +98,18 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
     for(const job of ctl.queue)if(job.mode==="next" && job.after===event.id)job.due=event.endsAt;
     // Freeze the final standings and the one counting run per player before
     // notifying listeners. These records are private to the event snapshot.
-    if (result === "defeated") event.rankWinners = ranking().slice(0, WORLD_BOSS_RANK_LIMIT)
+    const ranked = ranking();
+    if (result === "defeated") event.rankWinners = ranked.slice(0, WORLD_BOSS_RANK_LIMIT)
       .map(({ key, active }, index) => ({ key, run: active, rank: index + 1 }));
     say(result, at, player, event.lastHit ? { reward: event.lastHit.reward } : {});
-    const players = [...event.players.values()].filter(player => player.points > 0).length;
+    const players = ranked.length;
     ctl.adaptive = nextWorldBossPool(event.max, { result, minutes: (at - event.startsAt) / 6e4, share: worldBossShare(event.left, event.max), players });
     pool=ctl.rules.auto?ctl.adaptive:ctl.rules.hp;
     dirty = true;
     log(`world boss ${event.id} ${result} left=${Math.round(event.left)}/${event.max} players=${event.players.size} next=${pool}`);
+    // A failed diagnostic write must never invalidate a victory or its receipt.
+    try { logContributions(event, ranked, file, log); }
+    catch (error) { log(`world boss ${event.id} contribution log failed: ${error.message}`); }
   }
 
   const active = () => !!event && !event.result;
@@ -150,21 +158,48 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
     const after=active()?Math.max(at,event.endsAt-1):at;
     return windowAt(after).next;
   }
-  // Suppress stale advance notices when a queued change closes the event
-  // or moves the next time slot. Do not leak future settings in public views.
-  function forecast(at){
+  // Only publish the applicable clock fields. Neither the command journal
+  // nor HP overrides belong in the player-facing schedule.
+  function timetable({enabled,schedule,duration,days,times,interval,startMinute}){
+    if(!enabled)return {enabled:false};
+    const base={enabled,schedule,duration};
+    if(schedule==="manual")return base;
+    if(schedule==="weekly")return {...base,days,times:[...times].sort()};
+    return {...base,interval,startMinute};
+  }
+  // Both the south gate and the dungeon must predict the same first playable
+  // hunt. A timed closure can cancel a hunt before the old cutoff, and a
+  // duration edit can move a pending "next" change to a different cutoff.
+  function forecast(at,changes){
     let next=nextSlot(at);
-    for(const job of ctl.queue){
-      const due=effective(job);
-      if(next && next.startsAt<due)break;
-      const r=job.rules;
-      if(!r.enabled){next=null;continue;}
-      const earliest=active()&&due<event.endsAt?event.endsAt:due;
+    if(!ctl.queue.length)return next;
+    let end=active()?event.endsAt:null, previous=ctl.rules;
+    const pending=ctl.queue.slice();
+    const when=job=>job.mode==="next" && end!=null && job.after===event?.id?end:job.due;
+    while(pending.length){
+      pending.sort((a,b)=>when(a)-when(b)||a.id-b.id);
+      const job=pending.shift(),due=when(job),r=job.rules,old=previous;
+      previous=r;
+      if(changes){
+        const slot=timetable(r);
+        if(JSON.stringify(slot)!==JSON.stringify(timetable(old)) ||
+            (r.enabled && r.schedule==="manual" && (end==null || due>=end))){
+          changes.push({mode:job.mode,effectiveAt:due,...(!old.enabled&&r.enabled?{reopens:true}:{}),...slot});
+        }
+      }
+      if(next && next.startsAt<due){
+        if(!changes)break;
+        continue;
+      }
+      if(!r.enabled){end=null;next=null;continue;}
+      if(end!=null && end<=due)end=null;
+      if(end!=null && r.duration!==old.duration)end=Math.max(due,event.startsAt+r.duration*60000);
+      const earliest=end??due;
       if(r.schedule==="manual"){
-        next=earliest===due?manualBoss(due,r):null;
+        next=end==null?manualBoss(due,r):null;
       }else{
         const slots=bossWindow(earliest,r);
-        next=slots.current && slots.current.startsAt===earliest?slots.current:slots.next;
+        next=slots.current?.startsAt===earliest?slots.current:slots.next;
       }
     }
     return next;
@@ -192,7 +227,7 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
     }
     if(changed)save();
     const next=forecast(at);
-    if(next && !active() && next.startsAt-at<=WORLD_BOSS_NOTICE_MINUTES*60000 &&
+    if(next && ctl.rules.enabled && !active() && next.startsAt-at<=WORLD_BOSS_NOTICE_MINUTES*60000 &&
         noticed!==next.id && next.id!==event?.id){
       noticed=next.id;
       notify("soon",{event:next.id,startsAt:next.startsAt});
@@ -253,18 +288,19 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
 
   function view(key = null, at = now()) {
     tick(at);
-    const next=forecast(at);
-    const base = { now: at, ...(!ctl.rules.enabled?{disabled:true}:{}), active: !!event && !event.result && at >= event.startsAt && at < event.endsAt, next: next?.startsAt ?? null };
+    const scheduleChanges=[],next=forecast(at,scheduleChanges);
+    const base = { now: at, scheduleChanges, ...(ctl.rules.enabled?{timetable:timetable(ctl.rules)}:{disabled:true}),
+      active: !!event && !event.result && at >= event.startsAt && at < event.endsAt, next: next?.startsAt ?? null };
     if (!event) return { ...base, event: null, me: null };
     const ranked = ranking(), share = worldBossShare(event.left, event.max);
     const own = key ? event.players.get(resolve(key)) : null;
     return { ...base,
       event: { id: event.id, ...(event.cancelled?{cancelled:true}:{}), startsAt: event.startsAt, endsAt: event.endsAt, max: event.max, left: Math.round(event.left),
         share, phase: worldBossPhase(share), result: event.result, endedAt: event.endedAt, lastHit: event.lastHit,
-        players: ranked.length, top: ranked.slice(0, 10).map(({ name, job, points }) => ({ name, job, points: Math.floor(points) })),
+        players: ranked.length, top: ranked.slice(0, 10).map(({ name, job, points }) => ({ name, job, points: worldBossWholePoints(points) })),
         feed: (event.feed ?? []).slice(-WORLD_BOSS_FEED_SHOWN).map(({ key: who, ...entry }) =>
           key && who !== undefined ? { ...entry, mine: who === resolve(key) } : entry) },
-      me: !key ? null : own ? { points: Math.floor(own.points), pooled: Math.floor(own.pooled), rank: ranked.indexOf(own) + 1 || null }
+      me: !key ? null : own ? { points: worldBossWholePoints(own.points), pooled: worldBossWholePoints(own.pooled), rank: ranked.indexOf(own) + 1 || null }
         : { points: 0, pooled: 0, rank: null } };
   }
 
@@ -272,7 +308,7 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
   // go up, so a retried report is acknowledged without being counted twice.
   // burrows: how many times the queen burrowed since the last report; it only
   // feeds the event's feed, and needs at least the burrow bonus in accepted points.
-  function report({ key, name, job, run: runId, seq, points, burrows = 0, eventId }, at = now()) {
+  function report({ key, name, job, run: runId, seq, points, rawDamage, burrows = 0, eventId }, at = now()) {
     tick(at);
     if (!event || at < event.startsAt || (eventId && event.id !== eventId))
       return { accepted: 0, pooled: 0, reason: "closed" };
@@ -291,7 +327,7 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
     if (!player) {
       if (event.players.size >= 100000) return { accepted: 0, pooled: 0, reason: "full" };
       player = { key, ids: [key], name, job, points: 0, pooled: 0, firstAt: at,
-        tokens: WORLD_BOSS_RESERVE, refilledAt: at, active: null, runs: new Map() };
+        lastReportAt: event.startsAt, active: null, runs: new Map() };
       event.players.set(key, player);
       player.name = name; player.job = job;
       say("join", at, player);
@@ -307,15 +343,18 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
     if (seq <= run.seq) return { accepted: 0, pooled: 0, reason: "duplicate" };
     run.seq = seq;
     dirty = true;
-    player.tokens = Math.min(WORLD_BOSS_RESERVE, player.tokens + (at - player.refilledAt) / 1000 * WORLD_BOSS_MAX_POINTS_PER_SEC);
-    player.refilledAt = at;
-    const accepted = Math.max(0, Math.min(points, player.tokens));
+    // Idle clients only poll for status. Never credit more than the latest
+    // report interval or reuse any part of a previous report across runs.
+    const from = Math.max(player.lastReportAt, at - WORLD_BOSS_REPORT_SECS * 1000);
+    const limit = worldBossPointLimit(from - event.startsAt, at - event.startsAt);
+    player.lastReportAt = Math.max(player.lastReportAt, at);
+    const accepted = Math.max(0, Math.min(points, limit));
     run.lastAccepted = accepted;
     // Every accepted point deals one damage. Only overkill counts toward rank alone.
     const pooled = Math.min(accepted, event.left);
     const phase = worldBossPhase(worldBossShare(event.left, event.max));
-    player.tokens -= accepted;
     run.points += accepted; player.points += accepted; player.pooled += pooled; event.left -= pooled;
+    recordContribution(player, { points, rawDamage, limit, accepted, pooled });
     const burrowed = accepted >= WORLD_BOSS_BURROW_BONUS ? burrows : 0;
     if (burrowed > 0) say("burrow", at, player, { count: burrowed });
     if (event.left <= 1e-6) {
@@ -373,8 +412,9 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
       if (!into) event.players.set(toKey, { ...from, key: toKey, ids: [toKey, ...from.ids] });
       else {
         into.points += from.points; into.pooled += from.pooled; into.firstAt = Math.min(into.firstAt, from.firstAt);
+        mergeContributions(into, from);
         into.ids = [...new Set([...into.ids, ...from.ids])];
-        into.tokens = Math.min(into.tokens, from.tokens);
+        into.lastReportAt = Math.max(into.lastReportAt, from.lastReportAt);
         for (const [id, run] of from.runs) into.runs.set(id, run);
       }
     }

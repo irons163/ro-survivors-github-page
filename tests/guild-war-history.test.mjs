@@ -76,19 +76,44 @@ test("two captures plus five points, preserved tie order, and no automatic win f
   assert.ok(standings(tied.slice(1),null,null).every(r=>r.holdBonus===0));
 });
 
-test("the last defender keeps its five points even if another guild wins",t=>{
+test("equal kills without a castle produce merit for both guilds and no winner award",async t=>{
+  const file=journal(t);
+  const round={...newRound(0),rows:[row(first,0,3,0),row(last,0,3,0)]};
+  writeFileSync(file,JSON.stringify({v:3,maxMetal:METAL_HP,round,seats:[],serial:0}));
+  const reports=[];
+  const arena=createGuildWar({file,now:()=>HOUR,reportProgress:report=>reports.push(report)});
+  try{
+    const done=arena.status().previous;
+    assert.equal(done.winner,null);
+    assert.ok(done.rows.every(r=>r.score===0&&r.merit===3&&r.winnerMerit===undefined));
+    await arena.flushProgress();
+    assert.equal(reports.length,2);
+    assert.ok(reports.every(r=>r.settled&&r.winner===false));
+  }finally{arena.close();}
+});
+
+test("the final holder gets ranking points while the winning guild alone gets winner merit",async t=>{
   const file=journal(t);
   // Seven attacks on the castle held at the start, with a last-minute
   // counterattack by a third guild. The defending bonus cannot erase a six-point lead.
   const round={...newRound(0,home),holder:last.id,sequence:15,
-    rows:[row(home,8,1,14),row(first,6,0,11),row(last,2,0,15)]};
+    rows:[row(home,8,1,14),row(first,6,0,11),row(last,2,140,15)]};
   writeFileSync(file,JSON.stringify({v:3,maxMetal:METAL_HP,round,seats:[],serial:0}));
-  const arena=createGuildWar({file,now:()=>HOUR});
+  const reports=[];
+  const arena=createGuildWar({file,now:()=>HOUR,reportProgress:report=>reports.push(report)});
   const events=[];
   arena.subscribe(event=>events.push(event));
   const done=arena.status().previous;
   assert.equal(done.winner.id,home.id);
   assert.deepEqual(done.rows.map(r=>[r.captures,r.holdBonus,r.score]),[[8,0,8],[2,5,7],[6,0,6]]);
+  assert.deepEqual(done.rows.map(r=>[r.id,r.merit,r.winnerMerit??0]),[
+    [home.id,136,100],[last.id,150,0],[first.id,30,0],
+  ]);
+  await arena.flushProgress();
+  assert.deepEqual(reports.map(r=>[r.guild,r.captures,r.kills,r.winner]),[
+    [home.id,7,1,true],[last.id,2,140,false],[first.id,6,0,false],
+  ]);
+  assert.equal(events[0].winnerMerit,100);
   const {rows}=arena.history.detail(0);
   assert.deepEqual(rows.map(r=>[r.name,r.winner,r.holdBonus,r.score]),[
     [home.name,true,0,8],[last.name,false,5,7],[first.name,false,0,6],
@@ -165,7 +190,7 @@ test("public history routes expose completed results only, including on a bounda
   assert.equal((await fetch(url+"history",{method:"POST",headers:{origin}})).status,403);
 });
 
-test("emblems follow the verified guild in the live round without repainting archived winners",t=>{
+test("guild names and emblems follow the verified guild without changing archived winners",t=>{
   let at=0;
   const file=journal(t);
   const pixels="webp:UklGRiQAAABXRUJQVlA4TBcAAAAvP8APEAfQvW61roEBICH8f69F9D/1AwA=", events=[];
@@ -177,6 +202,11 @@ test("emblems follow the verified guild in the live round without repainting arc
   const previous=arena.status().previous;
   assert.equal(events[0].pixels,pixels);
   assert.equal(previous.winner.pixels,pixels);
+  const before=arena.status().rows;
+  arena.refreshEmblem({guild:home.id,name:"新城主",emblem:1,pixels});
+  assert.equal(arena.status().owner.name,"新城主");
+  assert.deepEqual(arena.status().rows,[{...before[0],name:"新城主"}]);
+  assert.equal(previous.winner.name,home.name);
   arena.refreshEmblem({guild:home.id,emblem:1});
   assert.equal(arena.status().owner.pixels,undefined);
   assert.equal(arena.status().rows[0].pixels,undefined);
@@ -187,6 +217,7 @@ test("emblems follow the verified guild in the live round without repainting arc
   const db=createGuildWarHistory(file);
   try {
     assert.deepEqual(db.list().rounds.map(r=>r.winner.pixels),[undefined,pixels]);
+    assert.deepEqual(db.list().rounds.map(r=>r.winner.name),["新城主",home.name]);
     assert.equal(db.detail(0).rows[0].pixels,pixels);
     assert.equal(db.detail(0).winner.pixels,pixels);
     assert.equal(db.detail(HOUR).rows[0].pixels,undefined);
