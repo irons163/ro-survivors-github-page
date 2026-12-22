@@ -1,5 +1,6 @@
 import {WebSocket,WebSocketServer} from "ws";
 import {WAR_PROTOCOL} from "../ro-survivors-frontend-2026-12-02/standalone-guild-war-rules.js";
+import {watchWarCards} from "./guild-war-cards.mjs";
 import {createGuildWar} from "./guild-war.mjs";
 const tokenPattern=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 
@@ -22,6 +23,7 @@ export function guildWarFromEnv(env){
         });
         if(!response.ok||await response.json()!=="ok")throw Error("Guild war progress report not accepted");
       }:undefined}),
+    cardsUrl:env.GUILD_WAR_CARDS_URL,
     adminOrigin:env.RO_ADMIN_ORIGIN,
     async redeemAdmin(token){
       const response=await fetch(new URL("ro_redeem_war_admin_pass",url),{
@@ -57,7 +59,8 @@ export function guildWarFromEnv(env){
 
 // All members of all guilds join the same arena. Only accept an opaque,
 // single-use token from the game client, never a client-supplied guild ID.
-export function mountGuildWar({arena,redeem,removals,crystal},{allowedOrigin,limited,clientAddress,rateNow,warRoom,warWaiting}){
+export function mountGuildWar({arena,redeem,removals,crystal,cardsUrl},{allowedOrigin,limited,clientAddress,rateNow,warRoom,warWaiting}){
+  const stopCards=cardsUrl&&watchWarCards(cardsUrl,arena.updateCards);
   const sockets=new WebSocketServer({noServer:true,maxPayload:16384,perMessageDeflate:false});
   let closed=false,failedSync=false;
   async function refreshRemovals(){
@@ -326,8 +329,12 @@ export function mountGuildWar({arena,redeem,removals,crystal},{allowedOrigin,lim
     }
   },100);
   tick.unref();
-  return {upgrade,status:arena.status,history:arena.history,close(){
+  // A card release can change the catalog without changing the wire protocol.
+  // Advertise the actual server catalog only on the preparation HTTP endpoint.
+  const status=()=>({...arena.status(),cardIds:arena.cardIds,pendingCards:arena.pendingCards});
+  return {upgrade,status,history:arena.history,close(){
     closed=true;
+    if(stopCards)stopCards();
     clearInterval(moderation);
     clearInterval(progress);
     clearInterval(tick);

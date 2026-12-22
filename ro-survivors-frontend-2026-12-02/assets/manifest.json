@@ -335,7 +335,8 @@
     "injustice": "sprites/gl_prison1/injustice.json",
     "rybio": "sprites/gl_prison1/rybio.json",
     "phendark": "sprites/gl_prison1/phendark.json",
-    "zealotus": "sprites/gl_prison1/zealotus.json"
+    "zealotus": "sprites/gl_prison1/zealotus.json",
+    "fx_sleep": "sprites/fx_sleep.json"
   },
   "icons": {
     "job_knight": "icons/job_knight.png",
@@ -15346,6 +15347,76 @@
         "_______________________",
         "Type: Card",
         "Compound on: Headgear",
+        "Weight: 1"
+      ]
+    },
+    "4194": {
+      "name": "Rybio Card",
+      "image": "cards/4194.png",
+      "description": [
+        "3% chance when physically hit to stun the attacker for 2 seconds.",
+        "Base DEX 77 or higher raises the chance to 9%.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Armor",
+        "Weight: 1"
+      ]
+    },
+    "4222": {
+      "name": "Skeleton Prisoner Card",
+      "image": "cards/4222.png",
+      "description": [
+        "3% chance when physically hit to put the attacker to sleep for 3 seconds.",
+        "Any damage wakes it.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Armor",
+        "Weight: 1"
+      ]
+    },
+    "4268": {
+      "name": "Injustice Card",
+      "image": "cards/4268.png",
+      "description": [
+        "8% chance on a physical hit to cast Level 1 Sonic Blow on that enemy.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Weapon",
+        "Weight: 1"
+      ]
+    },
+    "4275": {
+      "name": "Zombie Prisoner Card",
+      "image": "cards/4275.png",
+      "description": [
+        "EXP from Undead monsters +10%.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Shoes",
+        "Weight: 1"
+      ]
+    },
+    "4277": {
+      "name": "Zealotus Card",
+      "image": "cards/4277.png",
+      "description": [
+        "LUK +2.",
+        "Arrow Vulcan and Dissonance damage +10%.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Shield",
+        "Weight: 1"
+      ]
+    },
+    "4329": {
+      "name": "Phendark Card",
+      "image": "cards/4329.png",
+      "description": [
+        "Melee physical attacks absorb 1% of the damage dealt to Demi-Human monsters as HP.",
+        "Shares the lifesteal cap.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Weapon",
         "Weight: 1"
       ]
     }

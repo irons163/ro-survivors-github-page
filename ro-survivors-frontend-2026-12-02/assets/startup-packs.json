@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "manifestHash": "db66727c11f590ef2ee8deba8f7f1c0c18fe3cda753ab3792e7c5f887cfd5756",
+  "manifestHash": "4545d8d3f04234ab1366a631e5f6ace710b320bb549b7d9e60827f46e7d7a124",
   "silentMaps": [
     "prt_fild08",
     "prontera",
@@ -1314,13 +1314,14 @@
         ]
       },
       {
-        "file": "packs/entry-cards-79854fab1f5e7975.bin",
-        "sha256": "79854fab1f5e79759d73b92b5bf89188409af7206e07b57af43bafd201ac3192",
+        "file": "packs/entry-cards-d4b63c039a005272.bin",
+        "sha256": "d4b63c039a00527202b540c8e0287e50a77e5a2c7271108dc58fd259aa72bd71",
         "keys": [
           "cards/4183.png",
           "cards/4185.png",
           "cards/4187.png",
           "cards/4190.png",
+          "cards/4194.png",
           "cards/4195.png",
           "cards/4196.png",
           "cards/4197.png",
@@ -1332,6 +1333,7 @@
           "cards/4212.png",
           "cards/4217.png",
           "cards/4221.png",
+          "cards/4222.png",
           "cards/4224.png",
           "cards/4225.png",
           "cards/4227.png",
@@ -1346,15 +1348,18 @@
           "cards/4256.png",
           "cards/4259.png",
           "cards/4266.png",
-          "cards/4283.png",
-          "cards/4287.png",
-          "cards/4290.png"
+          "cards/4268.png"
         ]
       },
       {
-        "file": "packs/entry-cards-e61bc9b870a06873.bin",
-        "sha256": "e61bc9b870a06873c96630d6f77d10f04f07ff276ac62e04025c0b9ef5706d4e",
+        "file": "packs/entry-cards-965dac3dc02578fd.bin",
+        "sha256": "965dac3dc02578fd05249e1d34ab956b0e466cfaed9e43ae8c9c0ef2a9a5ec2b",
         "keys": [
+          "cards/4275.png",
+          "cards/4277.png",
+          "cards/4283.png",
+          "cards/4287.png",
+          "cards/4290.png",
           "cards/4291.png",
           "cards/4292.png",
           "cards/4293.png",
@@ -1371,6 +1376,7 @@
           "cards/4323.png",
           "cards/4324.png",
           "cards/4328.png",
+          "cards/4329.png",
           "cards/4330.png",
           "cards/4372.png",
           "cards/4375.png",
@@ -1734,15 +1740,15 @@
     }
   },
   "startup": {
-    "entries": 380,
+    "entries": 381,
     "packs": [
       {
         "file": "packs/startup-f37ada66db9f5fc6.bin",
         "sha256": "f37ada66db9f5fc692ef06d80ca0678acf8afc413e843cc080b84f18232178ae"
       },
       {
-        "file": "packs/startup-d432e5f955bda74f.bin",
-        "sha256": "d432e5f955bda74f3c87c75270b4771321376048489e25cd334d5143e16a880f"
+        "file": "packs/startup-9018ae3bf207542e.bin",
+        "sha256": "9018ae3bf207542e3cde5a5eec768dc3e62eac13b4715ddb3b3b02e2945c57e9"
       },
       {
         "file": "packs/startup-91134885c0bc299a.bin",

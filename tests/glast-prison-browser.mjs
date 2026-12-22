@@ -4,6 +4,7 @@ import { existsSync } from "node:fs";
 import { mkdir, readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
+import { verifyPrisonCards } from "./prison-cards-browser.mjs";
 
 // PRISON_PREVIEW=1 also rewrites assets/stages/gl_prison1.jpg from the native map.
 const root = new URL("../", import.meta.url);
@@ -31,8 +32,12 @@ try {
   page.on("response", r => { if (r.status() >= 400 && r.url().includes("/assets/")) errors.push(r.url()); });
   const source = await readFile(new URL("ro-survivors-frontend-2026-12-02/build/main-B5fPZH1M.js", root), "utf8");
   await page.route("**/build/main-B5fPZH1M.js", route => route.fulfill({
-    contentType: "text/javascript", body: source + `
+    contentType: "text/javascript", body: source
+      .replace("o&&ge()<u&&", "o&&(window.prison.cardRoll??ge())<u&&")
+      .replace("prisonCardCounter(this,t,ge)", "prisonCardCounter(this,t,()=>window.prison.luck??ge())")
+      .replace("race: jr[enemy.def.id]?.race, random: ge,", "race: jr[enemy.def.id]?.race, random: () => window.prison.luck ?? ge(),") + `
       window.prison = {
+        jt, sK, Ca, An, Zt, wn, Wl, vb, Lh, ig, yg, jr, we, close: ve,
         We, Ff, EG, st, io, II, OI, YG, PARTY_STAGES, qi, Ae, d, cl, Ec, hide: () => Gt.hide(), world: () => W,
         async enter(save) {
           await Zi(st("cells"), save, { ...An, bank: 1, bossUp: 1 }, PRISON_ID);
@@ -254,6 +259,7 @@ try {
       record: t.We[t.YG(saved) - 1]?.id };
   });
   assert.deepEqual(victory, { mvps: ["zealotus"], cleared: true, record: "gl_prison1" });
+  await verifyPrisonCards(page, output);
   assert.deepEqual(errors, []);
   console.log("Glast Heim Underprison browser checks passed");
 } finally {

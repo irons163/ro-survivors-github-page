@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 import {
   PRISON_ID, PRISON_NAME, PRISON_HINT, PRISON_STAGE as stage, PRISON_MONSTERS as monsters,
   PRISON_GEAR as gear, PRISON_TRAITS as traits, linkPrisonDrops,
+  PRISON_STUN, PRISON_SLEEP, registerPrisonCards, applyKnightsCardStats, prisonCardDamage, prisonCardHit, prisonCardCounter,
   KNIGHTS_STAGE, KNIGHTS_MONSTERS, knightsText, WHIP, whipSwing, CHAINS, chainAngles, darkWaveAngles,
 } from "../ro-survivors-frontend-2026-12-02/standalone-glast-heim.js";
 import { usesSweptMovement } from "../ro-survivors-frontend-2026-12-02/standalone-pyramid.js";
@@ -47,9 +48,10 @@ test("native residents come from the client; Hunter Fly and Cramp borrow sheets 
   assert.deepEqual(borrowed, {
     prison_cramp: "cramp", prison_hunter_fly: "hunter_fly", rybio_boss: "rybio", injustice_boss: "injustice",
   });
-  const drops = { cramp: 4068, hunter_fly: 4115 };
+  const drops = { cramp: 4068, hunter_fly: 4115, rybio: 4194, injustice: 4268 };
   linkPrisonDrops(drops);
-  assert.deepEqual(drops, { cramp: 4068, hunter_fly: 4115, prison_cramp: 4068, prison_hunter_fly: 4115 });
+  assert.deepEqual(drops, { cramp: 4068, hunter_fly: 4115, rybio: 4194, injustice: 4268,
+    prison_cramp: 4068, prison_hunter_fly: 4115, rybio_boss: 4194, injustice_boss: 4268 });
 });
 
 test("the yard joins the entrance to the MVP spot, and nothing outside the cell block is walkable", () => {
@@ -136,4 +138,77 @@ test("random chains surround Zealotus and always leave gaps; the second dark fan
   }
   const [first, second] = darkWaveAngles(0);
   for (const angle of second) assert.ok(Math.min(...first.map(a => Math.abs(a - angle))) > .25);
+});
+
+test("the six Underprison cards use their client IDs, slots and agreed effects", () => {
+  const cards = {};
+  registerPrisonCards((id, monster, slot, bonuses) => { cards[id] = [monster, slot, ...bonuses]; }, {
+    luk: amount => ["luk", amount], extra: (key, describe) => amount => [key, amount, describe(amount)],
+    text: (...languages) => languages,
+  });
+  const effects = Object.fromEntries(Object.entries(cards).map(([id, [monster, slot, ...bonuses]]) =>
+    [id, [monster, slot, ...bonuses.map(([key, amount]) => key + ":" + amount)]]));
+  assert.deepEqual(effects, {
+    4194: ["rybio", "armor", "counterStunChance:0.03"], 4222: ["skel_prisoner", "armor", "counterSleepChance:0.03"],
+    4268: ["injustice", "weapon", "sonicBlowChance:0.08"], 4275: ["zombie_prisoner", "shoes", "undeadExp:0.1"],
+    4277: ["zealotus", "shield", "luk:2", "performerDamage:0.1"], 4329: ["phendark", "weapon", "humanDrain:0.01"],
+  });
+  for (const id of Object.keys(cards)) {
+    assert.ok(read(manifest.cards[id].image).length);
+    for (const bonus of cards[id].slice(2)) if (bonus[2]) assert.equal(new Set(bonus[2]).size, 5, id);
+  }
+});
+
+test("base DEX 77 triples the Rybio stun chance, and Zealotus only raises the two performer attacks", () => {
+  for (const [dex, chance] of [[76, .03], [77, .09]]) {
+    const stats = { ext: { counterStunChance: PRISON_STUN.chance } };
+    applyKnightsCardStats(stats, { dex });
+    assert.ok(Math.abs(stats.ext.counterStunChance - chance) < 1e-9);
+  }
+  const ext = { performerDamage: .1 };
+  assert.deepEqual(["arrow_vulcan", "dissonance", "atk_bow"].map(src => prisonCardDamage(ext, { src })), [1.1, 1.1, 1]);
+  assert.equal(prisonCardDamage(ext, { src: "dissonance", final: true }), 1);
+  assert.equal(prisonCardDamage({}, { src: "dissonance" }), 1);
+});
+
+test("Injustice casts Sonic Blow on physical hits at most once a second; Phendark drains melee hits on Demi-Humans", () => {
+  const casts = [], healed = [];
+  const game = { time: 0, hp: 50, player: {}, stats: { ext: { sonicBlowChance: .08, humanDrain: .01 } },
+    schedule: (_, run) => run(), stealLife: amount => healed.push(amount) };
+  const enemy = { hp: 100 };
+  const hit = (tags, { race = "demon", roll = 0, ...options } = {}) => prisonCardHit(game, enemy, 200, options,
+    { tags, race, random: () => roll, sonicBlow: () => ({ fire: (_, aim) => casts.push(aim.e) }) });
+  hit(["magic"]);
+  hit(["physical"], { roll: .08 });
+  hit(["physical"], { part: "Rebote" });
+  assert.equal(casts.length, 0);
+  hit(["physical"], { roll: .079 });
+  hit(["physical"]);
+  assert.deepEqual(casts, [enemy]);
+  game.time = 1;
+  hit(["physical"]);
+  assert.equal(casts.length, 2);
+  assert.deepEqual(healed, []);
+  hit(["physical"], { race: "demihuman" });
+  hit(["melee", "magic"], { race: "demihuman" });
+  hit(["melee", "physical"], { race: "demihuman" });
+  assert.deepEqual(healed, [2]);
+  game.pvp = {};
+  hit(["melee", "physical"], { race: "demihuman" });
+  assert.deepEqual(healed, [2]);
+});
+
+test("physical counters stun or put regular attackers to sleep, never bosses or players", () => {
+  const game = { time: 10, hp: 1, stats: { ext: { counterStunChance: .03, counterSleepChance: .03 } } };
+  const attacker = boss => ({ def: { boss }, stunUntil: 0, sleepUntil: 0 });
+  const roll = (value, boss) => {
+    const enemy = attacker(boss);
+    prisonCardCounter(game, enemy, () => value);
+    return [enemy.stunUntil, enemy.sleepUntil];
+  };
+  assert.deepEqual(roll(.029), [10 + PRISON_STUN.seconds, 10 + PRISON_SLEEP.seconds]);
+  assert.deepEqual(roll(.03), [0, 0]);
+  assert.deepEqual(roll(0, "mvp"), [0, 0]);
+  game.pvp = {};
+  assert.deepEqual(roll(0), [0, 0]);
 });

@@ -1,3 +1,5 @@
+import { SONIC_BLOW_ON_HIT } from "./standalone-card-triggers.js";
+
 // Glast Heim Castle (Lv 52–56): the stage after Labyrinth Forest. It plays on the
 // client's own Glast Heim Churchyard (gl_chyard), Dark Lord's floor, with its BGM.
 // Skeletons and zombies from earlier stages open the waves; Ghoul, Wraith and
@@ -163,6 +165,97 @@ export const PRISON_GEAR = {
 export function linkPrisonDrops(drops) {
   drops.prison_cramp = drops.cramp;
   drops.prison_hunter_fly = drops.hunter_fly;
+  drops.rybio_boss = drops.rybio;
+  drops.injustice_boss = drops.injustice;
+}
+
+export const PRISON_STUN = Object.freeze({ chance: .03, seconds: 2, dex: 77, dexFactor: 3 });
+export const PRISON_SLEEP = Object.freeze({ chance: .03, seconds: 3 });
+// Bards and Dancers have these two attacks in place of Musical Strike and Slinging Arrow.
+const performerAttacks = new Set(["arrow_vulcan", "dissonance"]);
+
+export function registerPrisonCards(define, { luk, extra, text }) {
+  const percent = amount => Math.round(amount * 100) + "%";
+  define(4277, "zealotus", "shield", [
+    luk(2), extra("performerDamage", amount => text(
+      `Daño de Arrow Vulcan y Dissonance +${percent(amount)}`, `Arrow Vulcan and Dissonance damage +${percent(amount)}`,
+      `奧義箭亂舞和不諧和音的傷害 +${percent(amount)}`, `Dano de Vulcão de Flechas e Dissonância +${percent(amount)}`,
+      `アローバルカンと不協和音のダメージ +${percent(amount)}`
+    ))(.10),
+  ]);
+  define(4268, "injustice", "weapon", [
+    extra("sonicBlowChance", chance => text(
+      `${percent(chance)} de probabilidad al golpear con ataques físicos de lanzar Sonic Blow Nv. 1 a ese enemigo.`,
+      `${percent(chance)} chance on a physical hit to cast Level 1 Sonic Blow on that enemy.`,
+      `物理攻擊命中時，有 ${percent(chance)} 機率對該敵人施展 1 級音速投擲。`,
+      `${percent(chance)} de chance ao atingir com ataques físicos de lançar Lâminas Destruidoras Nv. 1 nesse inimigo.`,
+      `物理攻撃命中時、${percent(chance)}の確率でその敵にソニックブローLv1を発動。`
+    ))(.08),
+  ]);
+  define(4194, "rybio", "armor", [
+    extra("counterStunChance", chance => text(
+      `${percent(chance)} de probabilidad al recibir un golpe físico de aturdir al atacante ${PRISON_STUN.seconds} s. Con DEX base ${PRISON_STUN.dex} o más, ${percent(chance * PRISON_STUN.dexFactor)}. No afecta a jefes.`,
+      `${percent(chance)} chance when physically hit to stun the attacker for ${PRISON_STUN.seconds} s. ${percent(chance * PRISON_STUN.dexFactor)} at base DEX ${PRISON_STUN.dex} or higher. Bosses are immune.`,
+      `受到物理傷害時，有 ${percent(chance)} 機率讓攻擊者昏眩 ${PRISON_STUN.seconds} 秒。基本 DEX 達 ${PRISON_STUN.dex} 時提高為 ${percent(chance * PRISON_STUN.dexFactor)}。對頭目無效。`,
+      `${percent(chance)} de chance ao receber um golpe físico de atordoar o atacante por ${PRISON_STUN.seconds} s. Com DEX base ${PRISON_STUN.dex} ou mais, ${percent(chance * PRISON_STUN.dexFactor)}. Não afeta chefes.`,
+      `物理ダメージを受けた時、${percent(chance)}の確率で攻撃者を${PRISON_STUN.seconds}秒間スタンさせる。素のDEXが${PRISON_STUN.dex}以上なら${percent(chance * PRISON_STUN.dexFactor)}。ボスには無効。`
+    ))(PRISON_STUN.chance),
+  ]);
+  define(4222, "skel_prisoner", "armor", [
+    extra("counterSleepChance", chance => text(
+      `${percent(chance)} de probabilidad al recibir un golpe físico de dormir al atacante ${PRISON_SLEEP.seconds} s. Cualquier daño lo despierta. No afecta a jefes.`,
+      `${percent(chance)} chance when physically hit to put the attacker to sleep for ${PRISON_SLEEP.seconds} s. Any damage wakes it. Bosses are immune.`,
+      `受到物理傷害時，有 ${percent(chance)} 機率讓攻擊者睡眠 ${PRISON_SLEEP.seconds} 秒，受到傷害就會醒來。對頭目無效。`,
+      `${percent(chance)} de chance ao receber um golpe físico de adormecer o atacante por ${PRISON_SLEEP.seconds} s. Qualquer dano o desperta. Não afeta chefes.`,
+      `物理ダメージを受けた時、${percent(chance)}の確率で攻撃者を${PRISON_SLEEP.seconds}秒間睡眠させる。ダメージを受けると目覚める。ボスには無効。`
+    ))(PRISON_SLEEP.chance),
+  ]);
+  define(4275, "zombie_prisoner", "shoes", [
+    extra("undeadExp", amount => text(
+      `EXP de monstruos no muertos +${percent(amount)}`, `EXP from Undead monsters +${percent(amount)}`,
+      `打倒不死系魔物獲得的經驗值 +${percent(amount)}`, `EXP de monstros Mortos-Vivos +${percent(amount)}`,
+      `不死形モンスターから得る経験値 +${percent(amount)}`
+    ))(.10),
+  ]);
+  define(4329, "phendark", "weapon", [
+    extra("humanDrain", amount => text(
+      `Los ataques físicos cuerpo a cuerpo absorben como HP el ${percent(amount)} del daño a monstruos semihumanos. Comparte el límite de robo de vida.`,
+      `Melee physical attacks absorb ${percent(amount)} of damage dealt to Demi-Human monsters as HP. Shares the lifesteal cap.`,
+      `近戰物理攻擊人類系魔物時，吸血 ${percent(amount)}，與其他吸血共用上限。`,
+      `Ataques físicos corpo a corpo absorvem como HP ${percent(amount)} do dano a monstros Humanoides. Compartilha o limite de roubo de vida.`,
+      `近接物理攻撃で人間形モンスターに与えたダメージの${percent(amount)}をHPとして吸収。吸血の上限を共有。`
+    ))(.01),
+  ]);
+}
+
+export function prisonCardDamage(ext, hit) {
+  return ext.performerDamage && !hit.final && performerAttacks.has(hit.src) ? 1 + ext.performerDamage : 1;
+}
+
+export function prisonCardHit(game, enemy, damage, hit, { tags, race, random, sonicBlow }) {
+  if (damage <= 0 || game.guildWar || !tags?.includes("physical")) return;
+  const { sonicBlowChance, humanDrain } = game.stats.ext;
+  // The race table lists monsters only. A duel uses a stand-in monster for the other player.
+  if (humanDrain && race === "demihuman" && !game.pvp && game.hp > 0 && tags.includes("melee")) game.stealLife(damage * humanDrain);
+  if (!sonicBlowChance || hit.part || hit.final || enemy.hp <= 0 || game.sonicBlowReadyAt > game.time ||
+      random() >= sonicBlowChance) return;
+  game.sonicBlowReadyAt = game.time + SONIC_BLOW_ON_HIT.cooldown;
+  game.schedule(.05, () => {
+    if (enemy.dead || enemy.removed || game.player.dead) return;
+    game.sonicBlowCard ??= sonicBlow();
+    game.sonicBlowCard.fire(game, { kind: "enemy", e: enemy, all: [enemy], only: true });
+  });
+}
+
+// Run after reflected damage, which would wake the attacker at once.
+export function prisonCardCounter(game, attacker, random) {
+  if (game.guildWar || game.pvp || game.hp <= 0 || !attacker?.def || attacker.def.boss ||
+      attacker.trap || attacker.dead || attacker.removed) return;
+  const { counterStunChance = 0, counterSleepChance = 0 } = game.stats.ext;
+  if (counterStunChance && random() < counterStunChance)
+    attacker.stunUntil = Math.max(attacker.stunUntil, game.time + PRISON_STUN.seconds);
+  if (counterSleepChance && random() < counterSleepChance)
+    attacker.sleepUntil = Math.max(attacker.sleepUntil, game.time + PRISON_SLEEP.seconds);
 }
 
 // Preserve clears and achievements for characters and saves made before
@@ -341,6 +434,7 @@ export function registerKnightsCards(define, { neutral, flee, dex, extra, text }
 // Read the character’s allocation before equipment, talents and buffs.
 export function applyKnightsCardStats(stats, base) {
   const ext = stats.ext, copies = ext.giantWhisper;
+  if (ext.counterStunChance && base.dex >= PRISON_STUN.dex) ext.counterStunChance *= PRISON_STUN.dexFactor;
   if (copies) {
     if (base.str >= GIANT_WHISPER.threshold) stats.atk += copies * GIANT_WHISPER.atk;
     if (base.vit >= GIANT_WHISPER.threshold) ext.giantWhisperHp = copies * GIANT_WHISPER.hp;
