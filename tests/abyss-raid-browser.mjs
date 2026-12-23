@@ -25,11 +25,10 @@ window.raidTest = {
   world: () => W,
   dungeons: () => ce.npcs.find(npc => npc.id === "event").onTalk(),
   stored: () => st(window.fixtureId),
-  make(name, job, ready) {
-    We.find(stage => stage.id === ABYSS_ID).gsMin = 0;
+  make(name, job) {
     window.fixtureId = crypto.randomUUID();
     io({ ...OI(job), id: window.fixtureId, name, slot: 0, job, look: { gender: "m", hair: 1, hairColor: 0, cloth: 0 },
-      record: II(), createdAt: Date.now(), level: 76, jobLevel: 50, mvpsDefeated: ready ? ["zealotus"] : [] });
+      record: II(), createdAt: Date.now(), level: 76, jobLevel: 50, mvpsDefeated: [] });
     window.dispatchEvent(new Event("ro-local-save-imported"));
   },
 };`;
@@ -37,7 +36,7 @@ const act = (page, id) => page.locator(`[data-party-action="${id}"]`);
 const all = (fn, value) => Promise.all(pages.map(page => page.waitForFunction(fn, value, { timeout: 20000 })));
 const each = (fn, value) => Promise.all(pages.map(page => page.evaluate(fn, value)));
 
-async function player(url, name, job, ready = true) {
+async function player(url, name, job) {
   const page = await browser.newPage({ locale: "zh-TW", viewport: { width: 1000, height: 760 }, serviceWorkers: "block" });
   pages.push(page);
   await page.context().grantPermissions(["local-network-access"]);
@@ -53,7 +52,7 @@ async function player(url, name, job, ready = true) {
   await page.goto(url, { waitUntil: "domcontentloaded" });
   await page.locator("#sp-play").click({ timeout: 90000 });
   await page.locator("#charselect:not(.hidden)").waitFor();
-  await page.evaluate(args => window.raidTest.make(...args), [name, job, ready]);
+  await page.evaluate(args => window.raidTest.make(...args), [name, job]);
   await page.locator("#btn-town").click();
   await page.locator('#south-gate-town[data-connection="online"]').waitFor({ timeout: 60000 });
   await page.locator("#loading").waitFor({ state: "hidden", timeout: 60000 });

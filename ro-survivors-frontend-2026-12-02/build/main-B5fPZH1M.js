@@ -447,7 +447,7 @@ function Y5(a,e){const t=a.equipped[e],s=t?a.inventory.find(n=>n.uid===t):void 0
 {id:BIOLAB_ID,name:BIOLAB_NAME,place:"Un viejo conocido",levels:"64–68",tier:4,gsMin:550,after:CLOCK_TOWER_ID,story:BIOLAB_STORY_ID,...sn(BIOLAB_ID)},{...XMAS_STAGE_ENTRY,...sn(XMAS_STAGE)},
 {id:KNIGHTS_ID,name:KNIGHTS_NAME,place:"Salón sur",levels:"68–72",tier:4,gsMin:580,after:BIOLAB_ID,...sn(KNIGHTS_ID)},
 {id:PRISON_ID,name:PRISON_NAME,place:"Bloque de celdas",levels:"72–76",tier:4,gsMin:610,after:KNIGHTS_ID,...sn(PRISON_ID)},
-{id:ABYSS_ID,name:ABYSS_NAME,place:"Tesoro del dragón",levels:"76–80",tier:4,gsMin:640,after:PRISON_ID,...sn(ABYSS_ID)}];
+{id:ABYSS_ID,name:ABYSS_NAME,place:"Tesoro del dragón",levels:"76–80",tier:4,gsMin:0,after:PRISON_ID,...sn(ABYSS_ID)}];
 // Keep saved indices stable when placing an expedition after its prerequisite.
 // Large expeditions start from the special dungeons, not from this menu.
 const stageMenu = We.filter(stage => !stage.after);
@@ -455,7 +455,8 @@ for (const stage of We) if (stage.after && !isRaidStage(stage.id)) {
   stageMenu.splice(stageMenu.findIndex(entry => entry.id === stage.after) + 1, 0, stage);
 }
 function stagePrerequisite(stage) {
-  if (stage.season) return null;
+  // Large expeditions are open to everyone.
+  if (stage.season || isRaidStage(stage.id)) return null;
   if (stage.after) return We.find(entry => entry.id === stage.after);
   let index = We.indexOf(stage) - 1;
   while (index >= 0 && We[index].season) index--;
@@ -3548,7 +3549,7 @@ function SG(a,script){
     ${u.length?`<div class="st-tags">${u.map(h=>`<span>${h}</span>`).join("")}</div>`:""}
     ${preview?expeditionBossHpTags(script,e):""}
     <div class="st-sub st-drops-sub">${d("Puede soltar")}</div>
-    ${i.length?`<ul class="st-drops">${i.join("")}</ul>`:`<div class="st-note st-drops-none">${d("Nada de equipo ni carta.")}</div>`}`}const BA=a=>xa(`ro-survivors.stages-seen.v1.${a}`);function MG(a){try{return new Set(JSON.parse(ds.getItem(BA(a.id))??"[]"))}catch{return new Set}}function Ff(a,e=hl(a),solo=true){return We.flatMap((t,s)=>t.map&&!t.season&&expeditionStageRequirements(a,s,e,solo).unlocked?[s]:[])}function DA(a,e,solo){const t=MG(a);return new Set(Ff(a,e,solo).filter(s=>s>0&&!t.has(We[s].id)))}const $G=a=>DA(a).size>0;
+    ${i.length?`<ul class="st-drops">${i.join("")}</ul>`:`<div class="st-note st-drops-none">${d("Nada de equipo ni carta.")}</div>`}`}const BA=a=>xa(`ro-survivors.stages-seen.v1.${a}`);function MG(a){try{return new Set(JSON.parse(ds.getItem(BA(a.id))??"[]"))}catch{return new Set}}function Ff(a,e=hl(a),solo=true){return We.flatMap((t,s)=>t.map&&!t.season&&!isRaidStage(t.id)&&expeditionStageRequirements(a,s,e,solo).unlocked?[s]:[])}function DA(a,e,solo){const t=MG(a);return new Set(Ff(a,e,solo).filter(s=>s>0&&!t.has(We[s].id)))}const $G=a=>DA(a).size>0;
 function stageLootTip(slot, tier) {
   if (slot.dataset.card) return rd(Number(slot.dataset.card));
   const itemId = Number(slot.dataset.gear);
@@ -10634,17 +10635,15 @@ function openSpecialDungeons(a,go=specialDungeonGo,getParty=null){
   const raidFace=Tt("dark_lord");
   g("sd-list").insertAdjacentHTML("beforeend",`<button class="stg-card open" data-i="4" data-stage="${DARK_LORD_RAID}"><span class="stg-face">${raidFace?`<img src="${raidFace}" alt="">`:""}</span><span class="stg-card-info"><b>大型遠征</b><small>黑暗之王 · 1～${RAID_LIMIT} 人</small></span><span class="stg-state">測試</span></button>`);
   const abyss=We.find(stage=>stage.id===ABYSS_RAID),abyssFace=Tt(abyss.mvp.id);
-  const abyssState=()=>expeditionStageRequirements(st(a),We.indexOf(abyss),undefined,true);
-  const abyssOpen=abyssState();
-  g("sd-list").insertAdjacentHTML("beforeend",`<button class="stg-card ${abyssOpen.cleared?"cleared":abyssOpen.unlocked?"open":"locked"}" data-i="5" data-stage="${ABYSS_RAID}"><span class="stg-face">${abyssFace?`<img src="${abyssFace}" alt="">`:""}</span><span class="stg-card-info"><b>大型遠征</b><small>${d(abyss.name)} · 1～${RAID_LIMIT} 人</small></span><span class="stg-state">${abyssOpen.cleared?"✓ "+d("Superado"):abyssOpen.unlocked?d("Disponible"):"🔒"}</span></button>`);
+  const abyssOpen=expeditionStageRequirements(st(a),We.indexOf(abyss),undefined,true);
+  g("sd-list").insertAdjacentHTML("beforeend",`<button class="stg-card ${abyssOpen.cleared?"cleared":"open"}" data-i="5" data-stage="${ABYSS_RAID}"><span class="stg-face">${abyssFace?`<img src="${abyssFace}" alt="">`:""}</span><span class="stg-card-info"><b>大型遠征</b><small>${d(abyss.name)} · 1～${RAID_LIMIT} 人</small></span><span class="stg-state">${abyssOpen.cleared?"✓ "+d("Superado"):d("Disponible")}</span></button>`);
   const showAbyss=()=>{
-    const own=abyssState(),group=partyRoom(),loot=xG(abyss),portrait=Tt(abyss.mvp.id,2);
-    const req=(ok,text)=>`<span class="stg-req ${ok?"ok":"no"}">${ok?"✓":"✗"} ${text}</span>`;
+    const group=partyRoom(),loot=xG(abyss),portrait=Tt(abyss.mvp.id,2);
     const floorBoss=(id,floor)=>{const img=Tt(id);return `<div class="stg-boss${id===abyss.mvp.id?" mvp":""}" data-mob="${id}"><span class="stg-boss-face">${img?`<img src="${img}" alt="">`:"?"}</span><b>${jo(uu(id))}</b><small>${floor} 樓${id===abyss.mvp.id?" · MVP":""}</small></div>`;};
-    goButton.disabled=!own.unlocked;
+    goButton.disabled=false;
     goButton.textContent=group?"設為隊伍目標":"單人出發";
     g("sd-detail").innerHTML=`<div class="stg-banner" style="--art:url('${menuBanner(ABYSS_RAID)}')">
-      <span class="stg-banner-lv">T${abyss.tier} · ${stageLevelLabel(abyss)}</span><span class="stg-banner-state ${own.unlocked?"open":"locked"}">1～${RAID_LIMIT} 人</span>
+      <span class="stg-banner-lv">T${abyss.tier} · ${stageLevelLabel(abyss)}</span><span class="stg-banner-state open">1～${RAID_LIMIT} 人</span>
       <span class="stg-banner-mvp" data-mvp="${abyss.mvp.id}">${portrait?`<img src="${portrait}" alt="">`:""}</span>
       <div class="stg-banner-text"><b>${ABYSS_RAID_NAME}</b><small>${ABYSS_FLOORS.length} 層樓 · 固定五人難度 · 1 倍速</small></div>
     </div>
@@ -10656,8 +10655,7 @@ function openSpecialDungeons(a,go=specialDungeonGo,getParty=null){
       <li>${raidJobHint(st(a))}</li>
       <li>會掉寶，也有經驗。中途陣亡或結束，已拿到的寶物和經驗都會保留。中途不存檔，關閉網頁會失去這次收穫。</li></ul>`)}
     ${sec(d("Monstruos"),`<div class="stg-mobs">${abyss.monsters.map(id=>{const img=Tt(id);return `<span class="stg-mob" data-mob="${id}">${img?`<img src="${img}" alt="${jo(uu(id))}">`:"?"}</span>`;}).join("")}</div>`)}
-    ${sec(d("Botín de los jefes"),`<div class="stg-loots">${loot.gear.map(id=>`<span class="stg-loot" data-gear="${id}"><img src="${Ee(id)}" alt="${jo(to(id,""))}"></span>`).join("")}${loot.cards.map(id=>`<span class="stg-loot card" data-card="${id}"><img src="${menuCard(id)}" alt="${jo(jt(id))}"></span>`).join("")}</div>`)}
-    ${sec(d("Requisitos"),`<div class="stg-reqs">${own.needMvp?req(own.mvpOk,d("Vence a {mvp}",{mvp:jo(uu(own.needMvp.mvp.id))})):""}${req(own.gsOk,d("Gearscore {min} (tienes {gs})",{min:abyss.gsMin,gs:Math.floor(hl(st(a)))}))}</div>`)}`;
+    ${sec(d("Botín de los jefes"),`<div class="stg-loots">${loot.gear.map(id=>`<span class="stg-loot" data-gear="${id}"><img src="${Ee(id)}" alt="${jo(to(id,""))}"></span>`).join("")}${loot.cards.map(id=>`<span class="stg-loot card" data-card="${id}"><img src="${menuCard(id)}" alt="${jo(jt(id))}"></span>`).join("")}</div>`)}`;
   };
   const showRaid=()=>{
     const portrait=Tt("dark_lord",2);

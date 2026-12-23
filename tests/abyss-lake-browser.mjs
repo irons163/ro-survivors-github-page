@@ -40,7 +40,7 @@ try {
       window.abyss = {
         jt, sK, Ca, An, Zt, wn, Wl, vb, Lh, ig, yg, jr, we, close: ve,
         Sh, itemName: kt, extraSkills: S1,
-        openSpecialDungeons, kI, Ah, td, We, Ff, EG, st, io, II, OI, YG, PARTY_STAGES, qi, Ae, d, cl, Ec, hide: () => Gt.hide(), world: () => W,
+        openSpecialDungeons, expeditionStageRequirements, kI, Ah, td, We, Ff, EG, st, io, II, OI, YG, PARTY_STAGES, qi, Ae, d, cl, Ec, hide: () => Gt.hide(), world: () => W,
         async enter(raidTank = true) {
           await Zi(st("lake"), undefined, { ...An, raidTank, hp: 3 }, ABYSS_ID);
           await W.world3d.whenReady();
@@ -63,27 +63,27 @@ try {
       record: t.II(), createdAt: Date.now(), stagesCleared: ["biolab_story"], mvpsDefeated: ["dark_illusion"] };
     t.io(hero);
     const index = t.We.findIndex(s => s.id === "abyss_03"), stage = t.We[index];
-    const gates = [["dark_illusion", 999], ["zealotus", 639], ["zealotus", 640], ["injustice_boss", 640]]
-      .map(([boss, gs]) => t.Ff({ ...hero, mvpsDefeated: [boss] }, gs).includes(index));
+    const fresh = { ...hero, level: 1, jobLevel: 1, promotion: undefined, advancedJob: undefined, stagesCleared: [], mvpsDefeated: [] };
+    const gate = t.expeditionStageRequirements(fresh, index, 0);
+    const captain = t.Ff(fresh, 0).map(i => t.We[i].id);
     for (const id of [...stage.monsters, ...stage.minis.map(m => m.id), stage.mvp.id]) {
       if (!t.qi[id]?.length || t.qi[id].some(drop => !t.Ae[drop.id])) throw Error("Missing gear for " + id);
     }
-    hero.mvpsDefeated.push("zealotus");
-    t.io(hero);
     t.EG(t.st("lake"), () => {});
     const listed = [...document.querySelectorAll("#stg-list [data-i]")].map(card => t.We[card.dataset.i].id);
     document.querySelector("#stg-close").click();
     t.launched = [];
     t.openSpecialDungeons("lake", (id, stage) => t.launched.push(stage));
     document.querySelector('#sd-list [data-stage="abyss_03"]').click();
-    return { gates, listed: listed.includes("abyss_03"), prison: listed.includes("gl_prison1"), name: stage.name,
+    return { open: gate.unlocked && !gate.needMvp, captain, listed: listed.includes("abyss_03"), prison: listed.includes("gl_prison1"), name: stage.name,
       party: t.PARTY_STAGES.includes(stage.id), detail: document.querySelector("#sd-detail").textContent };
   });
-  // Only the Underprison MVP opens the lake; its 6:00 miniboss does not.
-  assert.deepEqual(menu.gates, [false, false, true, false]);
+  // Anyone may enter, and the captain never counts the raid among the open stages.
+  assert.equal(menu.open, true);
+  assert.deepEqual(menu.captain, ["prontera"]);
   assert.deepEqual([menu.listed, menu.prison, menu.party], [false, true, false], "a large expedition, not a regular one");
   assert.equal(menu.name, "深淵湖地下洞穴");
-  for (const text of ["T4 · Lv 76–80", "艾斯恩魔女", "640", "俄希托斯1 樓", "三頭龍2 樓", "迪塔勒泰晤勒斯3 樓 · MVP", "五人強度", "會掉寶", "坦克姿態"]) {
+  for (const text of ["T4 · Lv 76–80", "俄希托斯1 樓", "三頭龍2 樓", "迪塔勒泰晤勒斯3 樓 · MVP", "五人強度", "會掉寶", "坦克姿態"]) {
     assert.ok(menu.detail.includes(text), text + " in " + menu.detail);
   }
   await page.waitForFunction(() => document.querySelectorAll("#sd-detail .stg-boss-face img").length === 3);
@@ -91,13 +91,8 @@ try {
   await page.screenshot({ path: output + "picker.png", animations: "disabled" });
   await page.locator('#sd-detail [data-gear]').first().hover();
   await page.locator("#skill-tip:not(.hidden), #item-tip:not(.hidden), .tip-item").first().waitFor();
-  assert.equal(await page.locator("#sd-go").isDisabled(), true, "this hero is short of gear score");
-  await page.evaluate(() => {
-    const stage = window.abyss.We.find(s => s.id === "abyss_03"), needed = stage.gsMin;
-    stage.gsMin = 0;
-    document.querySelector('#sd-list [data-stage="abyss_03"]').click();
-    stage.gsMin = needed;
-  });
+  for (const text of ["艾斯恩魔女", "640", "🔒"]) assert.equal(menu.detail.includes(text), false, "no requirement: " + text);
+  assert.equal(await page.locator("#sd-go").isDisabled(), false, "a hero without gear can depart");
   // The tooltip shows the one HP the raid has. The run below must agree.
   await page.locator('#sd-detail [data-mob="detale"]').hover();
   const listedHp = Number((await page.locator(".st-boss-hp").textContent()).replace(/\D/g, ""));
