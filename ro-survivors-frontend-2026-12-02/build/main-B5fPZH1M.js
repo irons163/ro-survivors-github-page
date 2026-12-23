@@ -19,7 +19,7 @@ import { BIOLAB_AURA } from "../standalone-biolab-aura.js";
 import { DOPPELGANGER_FRENZY, expireDoppelgangerFrenzy, activateBossFury, bossAttackRate, captureBossFury, restoreBossFury, limitFuryDamage as nativeFuryLimit, inFuryBurst } from "../standalone-boss-fury.js";
 import { TIME_STOP, startTimeStop, updateClockCast, releaseTimeStop, captureTimeStop, restoreTimeStop } from "../standalone-time-stop.js";
 import { BIOLAB_ID, BIOLAB_NAME, BIOLAB_PREREQUISITE, BIOLAB_STORY_ID, BIOLAB_TRAITS, createLabHeal, resumeBiolab, spawnBiolabPair } from "../standalone-biolab.js";
-import { ABYSS_FLOORS, ABYSS_RAID_NAME, ABYSS_ID, ABYSS_NAME, ABYSS_TRAITS, ABYSS_HINT, FIRE_BREATH, DARK_BREATH, DRAGON_FEAR, HEADS, headAngles, pushProgress, abyssCardDamage, abyssMagicWard, abyssCardCounter } from "../standalone-abyss-lake.js";
+import { ABYSS_FLOORS, ABYSS_LEVELS, abyssLevel, ABYSS_RAID_NAME, ABYSS_ID, ABYSS_NAME, ABYSS_TRAITS, ABYSS_HINT, FIRE_BREATH, DARK_BREATH, DRAGON_FEAR, HEADS, headAngles, pushProgress, abyssCardDamage, abyssMagicWard, abyssCardCounter } from "../standalone-abyss-lake.js";
 import { PRISON_ID, PRISON_NAME, PRISON_TRAITS, PRISON_HINT, KNIGHTS_ID, KNIGHTS_NAME, KNIGHTS_TRAITS, KNIGHTS_HINT, ALICE_EGG, ALICE_PET, ALIZA_EGG, ALIZA_PET, ZEALOTUS_EGG, ZEALOTUS_PET, lanceFormation, hallClearIds, hallChronicle, resumeKnightsHall, applyKnightsCardStats, prisonCardDamage, prisonCardHit, prisonCardCounter, variableCastFactor, aliceHitFactor, isMagicBurst, WHIP, whipSwing, CHAINS, chainAngles, darkWaveAngles } from "../standalone-glast-heim.js";
 import { createBiolabStory } from "../standalone-biolab-story.js";
 import { CLOCK_TOWER_ID, CLOCK_TOWER_NAME, CLOCK_TOWER_TRAITS } from "../standalone-clock-tower.js";
@@ -55,7 +55,7 @@ import { installSaveTransfer } from "../save-transfer.js";
 import { createParadePool, paradeRoster, profilePortraits, loadParadeSheet } from "../standalone-parade.js";
 import { waitingStandalonePartyBattle } from "../standalone-party-ui.js";
 import { darkLordStage, raidBattle, raidHud, raidTankOption, raidJobHint, RAID_NAME, RAID_CARDS } from "../standalone-dark-lord-raid.js";
-import { ABYSS_RAID, DARK_LORD_RAID, isRaidStage, raidTrip, RAID_LIMIT, RAID_TRIP, PARTY_STAGES, PARTY_SHARED_BOSS_STAGE, validatePartyTrip, validStemWormPct, validPartyEggNeeds } from "../standalone-party-protocol.js";
+import { ABYSS_RAID, DARK_LORD_RAID, isRaidStage, raidTrip, RAID_LIMIT, PARTY_STAGES, PARTY_SHARED_BOSS_STAGE, validatePartyTrip, validStemWormPct, validPartyEggNeeds } from "../standalone-party-protocol.js";
 import { quickPartyTrip, QUICK_PARTY_STAGES } from "../standalone-town-quick-party.js";
 import { partySpawnExtras, partyBossTimers, restorePartyWaveStats, mayaReplicaHp, capturePendingPartyDamage, takePendingPartyDamage, createSharedPartyLoot, createPartyEggs, partyExtraGemChance, partyBossRewards, syncPartyBossRewards, recordPartyJewel, partyAwayHostText } from "../standalone-party-combat.js";
 import { showPartyLootDrop, clearPartyLootDrops } from "../standalone-party-loot-feed.js";
@@ -3074,7 +3074,7 @@ updateBuffAuras(e){const t=this.player,s=this.activeBuffs(),n=new Set(s.map(o=>o
   if(awardStandaloneShadowDyeForKill(this,e))this.events.onLoot(S("Tinte Shadow desbloqueado.","Shadow dye unlocked.","已解鎖 Shadow 染色。","Tintura Shadow desbloqueada.","Shadowの染料を解放しました。"));
   const m=e.def.boss==="mvp"?Fr:e.def.boss==="mini"?iy:0,f=!!e.def.boss;
   if(!l){
-    const rolls=this.localStageLoot&&f?Math.max(1,e.def.lootRolls??1):1;
+    const rolls=this.localStageLoot&&f?Math.max(1,e.def.lootRolls??1)+(this.raid?.scale?.rolls??0):1;
     this.dropEnemyGear(e,m,i,rolls);
     if(this.localStageLoot&&f&&this.itemTier()>=L5){
       for(let roll=1;roll<=rolls;roll++)this.dropJewel(e,roll,null);
@@ -3527,10 +3527,10 @@ function expeditionBossHpTags(script, def) {
     const total = stageBossHp(adjusted, def.hp, script.bossHp?.[def.id]);
     return raw ? total : total.toLocaleString(d("es-ES"));
   };
-  // The raid has a single strength, whatever the party.
-  if (script.raidScale) {
-    const fixed = Math.round(Number(hp(normalMobScale, true)) * script.raidScale.boss).toLocaleString(d("es-ES"));
-    return `<div class="st-tags st-boss-hp"><span>${S("HP fijos","Fixed HP","固定 HP","HP fixo","固定HP")}</span><span>${fixed}</span></div>`;
+  // The raid has the same strength for any party, one per level.
+  if (script.raidLevels) {
+    const total = hp(normalMobScale, true);
+    return `<div class="st-tags st-boss-hp"><span>HP</span>${script.raidLevels.map(level => `<span>${level.name} ${Math.round(total * level.boss).toLocaleString(d("es-ES"))}</span>`).join("")}</div>`;
   }
   const label = S("HP predeterminados en solitario","Default solo HP","單人預設 HP","HP solo padrão","ソロ標準HP");
   return `<div class="st-tags st-boss-hp"><span>${label}</span><span>${d("Fácil")} ${hp(_2)}</span><span>${d("Normal")} ${hp(normalMobScale)}</span></div>`;
@@ -9566,7 +9566,7 @@ const worldBossRunMinutes = WORLD_BOSS_RUN_SECS / 60;
 function standalonePartyTripSummary(characterId, trip) {
   if (trip?.stage === PARTY_SHARED_BOSS_STAGE) return `<strong>${worldBossTripName(trip.stage)}</strong><br><small>${S(`Todo el grupo entra en el mismo mapa compartido · velocidad ×2 · ${worldBossRunMinutes} minutos por partida · cada uno suma sus puntos`,`The whole party enters the same shared map · 2× speed · ${worldBossRunMinutes} minutes a run · everyone scores their own points`,`整隊進入同一張多人地圖 · 固定 2 倍速 · 一場 ${worldBossRunMinutes} 分鐘 · 每人各自計點`,`O grupo inteiro entra no mesmo mapa compartilhado · velocidade 2× · ${worldBossRunMinutes} minutos por partida · cada um soma seus pontos`,`パーティ全員が同じ共有マップに入場 · 2倍速固定 · 1回${worldBossRunMinutes}分 · ポイントは各自で加算`)}</small>`;
   if (trip?.stage === DARK_LORD_RAID) return `<strong>${RAID_NAME}</strong><br><small>固定五人難度 · 1 倍速 · 選 ${RAID_CARDS} 張卡 · 無掉落與進度</small><br><small>${raidJobHint(st(characterId))}</small>`;
-  if (trip?.stage === ABYSS_RAID) return `<strong>${ABYSS_RAID_NAME}</strong><br><small>固定五人難度 · 1 倍速 · ${ABYSS_FLOORS.length} 層樓 · 會掉寶，陣亡也能保留</small><br><small>${raidJobHint(st(characterId))}</small>`;
+  if (trip?.stage === ABYSS_RAID) return `<strong>${ABYSS_RAID_NAME}</strong><br><small>${abyssLevel(trip.diff).name}（${abyssLevel(trip.diff).note}） · ${trip.diff.pace} 倍速 · ${ABYSS_FLOORS.length} 層樓 · 會掉寶，陣亡也能保留</small><br><small>${raidJobHint(st(characterId))}</small>`;
   if (trip?.stage === ANT_NEST_STAGE) return `<strong>${worldBossTripName()}</strong><br><small>${S(`Dificultad estándar fija a velocidad ×2 · Maya aparece al entrar · ${worldBossRunMinutes} minutos por partida · cada uno suma sus puntos`,`Fixed standard difficulty at 2× speed · Maya appears on entry · ${worldBossRunMinutes} minutes a run · everyone scores their own points`,`固定標準難度與 2 倍速 · 進場即迎戰蟻后 · 一場 ${worldBossRunMinutes} 分鐘 · 每人各自計點`,`Dificuldade padrão fixa em velocidade 2× · Maya aparece ao entrar · ${worldBossRunMinutes} minutos por partida · cada um soma seus pontos`,`難易度は標準・2倍速で固定 · 入場と同時にマヤー出現 · 1回${worldBossRunMinutes}分 · ポイントは各自`)}</small>`;
   try { return GV(characterId, trip, true); } catch { return null; }
 }
@@ -10638,24 +10638,36 @@ function openSpecialDungeons(a,go=specialDungeonGo,getParty=null){
   const abyssOpen=expeditionStageRequirements(st(a),We.indexOf(abyss),undefined,true);
   g("sd-list").insertAdjacentHTML("beforeend",`<button class="stg-card ${abyssOpen.cleared?"cleared":"open"}" data-i="5" data-stage="${ABYSS_RAID}"><span class="stg-face">${abyssFace?`<img src="${abyssFace}" alt="">`:""}</span><span class="stg-card-info"><b>大型遠征</b><small>${d(abyss.name)} · 1～${RAID_LIMIT} 人</small></span><span class="stg-state">${abyssOpen.cleared?"✓ "+d("Superado"):d("Disponible")}</span></button>`);
   const showAbyss=()=>{
-    const group=partyRoom(),loot=xG(abyss),portrait=Tt(abyss.mvp.id,2);
+    const group=partyRoom();
+    // Start from the party's current goal when there is one.
+    if(group?.room.trip?.stage===ABYSS_RAID){const {pace,raid}=group.room.trip.diff;abyssPick={pace,raid};}
+    const levelNote=()=>{const {note,hp,boss,damage,loot,rolls}=ABYSS_LEVELS[abyssPick.raid];return `${note} · 小怪 HP ×${hp} · 頭目 HP ×${boss} · 傷害 ×${damage} · 掉率 ×${loot}${rolls?` · 頭目多判定 ${rolls} 次掉寶`:""}`;};
+    const choices=(key,values)=>`<div class="diff-bank"><div class="seg">${values.map(([value,label])=>`<button type="button" class="ro-btn small${abyssPick[key]===value?" active":""}" aria-pressed="${abyssPick[key]===value}" data-raid-${key}="${value}">${label}</button>`).join("")}</div></div>`;
+    const loot=xG(abyss),portrait=Tt(abyss.mvp.id,2);
     const floorBoss=(id,floor)=>{const img=Tt(id);return `<div class="stg-boss${id===abyss.mvp.id?" mvp":""}" data-mob="${id}"><span class="stg-boss-face">${img?`<img src="${img}" alt="">`:"?"}</span><b>${jo(uu(id))}</b><small>${floor} 樓${id===abyss.mvp.id?" · MVP":""}</small></div>`;};
     goButton.disabled=false;
     goButton.textContent=group?"設為隊伍目標":"單人出發";
     g("sd-detail").innerHTML=`<div class="stg-banner" style="--art:url('${menuBanner(ABYSS_RAID)}')">
       <span class="stg-banner-lv">T${abyss.tier} · ${stageLevelLabel(abyss)}</span><span class="stg-banner-state open">1～${RAID_LIMIT} 人</span>
       <span class="stg-banner-mvp" data-mvp="${abyss.mvp.id}">${portrait?`<img src="${portrait}" alt="">`:""}</span>
-      <div class="stg-banner-text"><b>${ABYSS_RAID_NAME}</b><small>${ABYSS_FLOORS.length} 層樓 · 固定五人難度 · 1 倍速</small></div>
+      <div class="stg-banner-text"><b>${ABYSS_RAID_NAME}</b><small>${ABYSS_FLOORS.length} 層樓 · 三種難度 · 1～3 倍速</small></div>
     </div>
+    ${sec("難度",choices("raid",ABYSS_LEVELS.map(({name},value)=>[value,name]))+`<small class="diff-note" data-out="raid">${levelNote()}</small>`)}
+    ${sec(d("Velocidad"),choices("pace",hh.map(value=>[value,"x"+value]))+(group?'<small class="diff-note">全隊使用相同難度與速度。</small>':""))}
     ${group?"":raidTankOption()}
     ${sec(d("Jefes"),`<div class="stg-bosses">${[...abyss.minis,abyss.mvp].map((boss,i)=>floorBoss(boss.id,i+1)).join("")}</div>`)}
     ${sec("遠征規則",`<ul class="sd-rules"><li>每層先清 3 分鐘小怪，再打該層頭目。擊敗頭目 8 秒後，全隊一起前往下一層。</li>
-      <li>小怪和頭目都是五人強度，單人也能出發。${group?"可在組隊視窗勾選坦克姿態後按準備。":"隊長在南門組隊後來此設定目標，最多可邀請 4 名隊友。"}</li>
+      <li>難度不會隨人數改變，單人也能出發。${group?"可在組隊視窗勾選坦克姿態後按準備。":"隊長在南門組隊後來此設定目標，最多可邀請 4 名隊友。"}</li>
       <li>每位頭目限時 5 分鐘。每隔一段時間會張開護盾，10 秒內擊破可暈眩 5 秒，失敗則全隊受到重擊。</li>
       <li>${raidJobHint(st(a))}</li>
       <li>會掉寶，也有經驗。中途陣亡或結束，已拿到的寶物和經驗都會保留。中途不存檔，關閉網頁會失去這次收穫。</li></ul>`)}
     ${sec(d("Monstruos"),`<div class="stg-mobs">${abyss.monsters.map(id=>{const img=Tt(id);return `<span class="stg-mob" data-mob="${id}">${img?`<img src="${img}" alt="${jo(uu(id))}">`:"?"}</span>`;}).join("")}</div>`)}
     ${sec(d("Botín de los jefes"),`<div class="stg-loots">${loot.gear.map(id=>`<span class="stg-loot" data-gear="${id}"><img src="${Ee(id)}" alt="${jo(to(id,""))}"></span>`).join("")}${loot.cards.map(id=>`<span class="stg-loot card" data-card="${id}"><img src="${menuCard(id)}" alt="${jo(jt(id))}"></span>`).join("")}</div>`)}`;
+    for(const key of ["raid","pace"])for(const button of g("sd-detail").querySelectorAll(`[data-raid-${key}]`))button.onclick=()=>{
+      abyssPick={...abyssPick,[key]:Number(button.getAttribute("data-raid-"+key))};
+      for(const other of g("sd-detail").querySelectorAll(`[data-raid-${key}]`)){other.classList.toggle("active",other===button);other.setAttribute("aria-pressed",String(other===button));}
+      g("sd-detail").querySelector('[data-out="raid"]').textContent=levelNote();
+    };
   };
   const showRaid=()=>{
     const portrait=Tt("dark_lord",2);
@@ -10860,12 +10872,12 @@ function openSpecialDungeons(a,go=specialDungeonGo,getParty=null){
       if(group && group.room.leader!==group.party.me)return info("請由隊長設定大型遠征目標。");
       disarmWorldBossRun();close();
       if(!group)return go(a,stage);
-      if(!group.party.setTrip(validatePartyTrip(raidTrip(stage)),"可獨自出發，也可邀請隊友。全員準備後即可出發。"))info("設定失敗，請確認隊伍連線後再試。");
+      if(!group.party.setTrip(validatePartyTrip(raidTrip(stage,abyssPick)),"可獨自出發，也可邀請隊友。全員準備後即可出發。"))info("設定失敗，請確認隊伍連線後再試。");
       return;
     }
     disarmWorldBossRun();close();OT({...Nr(),bank});go(a,Ou);
   };
-  const card=()=>g("sd-list").querySelector(".stg-card.sel"),cards=()=>[...g("sd-list").querySelectorAll(".stg-card")],btns=()=>[...g("sd-detail").querySelectorAll("[data-bank]"),g("sd-go")];
+  const card=()=>g("sd-list").querySelector(".stg-card.sel"),cards=()=>[...g("sd-list").querySelectorAll(".stg-card")],btns=()=>[...g("sd-detail").querySelectorAll("[data-bank], [data-raid-raid], [data-raid-pace]"),g("sd-go")];
   ro("special-dungeons",p=>{const b=p.focused;if(b!=null&&b.classList.contains("stg-card")){if(p.kind==="move"){if(p.dy){const list=cards(),next=list[(list.indexOf(b)+(p.dy>0?1:list.length-1))%list.length];select(next),Ct(next)}else p.dx>0&&Ct(g("sd-go"));return!0}if(p.kind==="A")return Ct(g("sd-go")),!0;return!1}if(b&&btns().includes(b)){if(p.kind==="move")return p.dx&&Ct(Un(btns(),b,p.dx,0)??b),!0;if(p.kind==="B")return Ct(card()),!0;return!1}return p.kind==="move"||p.kind==="enter"?(Ct(card()),!0):!1},p=>p&&btns().includes(p)?[["A",p.textContent??""],["B","Volver"]]:[["A","Elegir"],["B","Cerrar"]]);
   hideTips();gt("special-dungeons");
 }function zV(a){if(isStandaloneGame())return openSpecialDungeons(a);var c;const e=pt[Ou].bosses.length,t=((c=pt[Ou].arena)==null?void 0:c.chestCost)??1,n=`<div class="arena-info">${`<img class="arena-card" src="${menuCard(4147)}" alt="">`}<div><p>${d("Ms008 te reta a vencer a todos los jefes de Midgard a la vez.")}</p><ul>
@@ -10914,11 +10926,13 @@ function openSpecialDungeons(a,go=specialDungeonGo,getParty=null){
     }
   },
 });
+// Speed and level last picked for the Abyss Lake, kept until the page closes.
+let abyssPick={pace:1,raid:1};
 function K1(a,e,flow){
   if(isRaidStage(e)){
     // Only the solo launcher reads the per-visit checkbox. Parties use the ready roster.
     const raidTank=document.querySelector("#sd-detail [data-raid-tank]")?.checked===true;
-    const diff={...RAID_TRIP.diff,raidTank};
+    const diff={...raidTrip(e,abyssPick).diff,raidTank};
     if(flow)return void flow(a,undefined,diff,e);
     Ws();return void Zi(a,undefined,diff,e);
   }
@@ -10990,7 +11004,10 @@ async function Zi(...a){if(!X0){X0=!0;try{await YV(...a)}finally{X0=!1}}}let X0=
   const raidTanks=raid && (localParty
     ? localParty.room.members.filter(member=>member.raidTank===true).map(member=>member.mid)
     : t.raidTank===true ? [0] : []);
-  if (raid) t={...RAID_TRIP.diff};
+  if (raid) {
+    const {raidTank, ...choice}=t;
+    t={...(validatePartyTrip({stage:s,diff:choice}) ?? raidTrip(s)).diff};
+  }
   if (!raid && !pt[s]) s="prontera";
   const m=s === DARK_LORD_RAID ? darkLordStage(localParty?.room.members,localParty?.client.me) : pt[s];r5();const f=document.querySelector("#loading .loading-text");f.textContent=d("Entrando en {stage}…",{stage:Th(s)}),gt("loading");
   if (s === ABYSS_RAID) try { await loadAbyssBattle(); } catch (error) {
@@ -11167,7 +11184,7 @@ const battleEffects = typeof rendererEffects === "function"
   : rendererEffects;
 let qc = 1;
 function oW(speed) {
-  if (W?.raid) speed = 1;
+  if (W?.script?.raid) speed = 1;
   if (W?.script?.worldRun) speed = WORLD_BOSS_PACE;
   qc = hh.includes(speed) ? speed : 1;
   if (W && !W.endless && !W.isStory) W.difficulty.pace = qc;

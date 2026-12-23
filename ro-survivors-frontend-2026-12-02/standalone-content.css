@@ -774,7 +774,7 @@ body.pad-nav #sd-close { display: none; }
   .wb-prizes dl { gap: 4px 8px; grid-template-columns: minmax(0, 4em) 1fr; }
 }
 @media (max-width: 720px) {
-  #sd-list .stg-card { flex: 1 0 0; min-width: 0; grid-template-columns: 40px minmax(0,1fr); gap: 2px 6px; padding: 6px; }
+  #sd-list .stg-card { flex: 1 0 138px; min-width: 0; grid-template-columns: 40px minmax(0,1fr); gap: 2px 6px; padding: 6px; }
   #sd-list .stg-face { width: 40px; height: 48px; }
   #sd-list .stg-face img { max-width: 38px; max-height: 46px; }
   #sd-list .stg-card-info b { font-size: var(--fs-md); overflow-wrap: anywhere; }

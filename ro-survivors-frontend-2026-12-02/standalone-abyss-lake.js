@@ -18,7 +18,15 @@ export const ABYSS_FLOORS = Object.freeze([
 // boss HP for three players. Five players keep the same share per head, but the
 // extra strength goes to HP so the screen never holds more than a trio's horde.
 // Hits are a quarter stronger, like those of the Dark Lord raid.
-export const ABYSS_SCALE = Object.freeze({count: 2.5, hp: 4.1, boss: 6.7, damage: 1.25});
+// The easy level is what a trio meets on an ordinary expedition. Every level keeps
+// the same number of monsters; "loot" multiplies the drop rates and "rolls" adds
+// chances at boss gear, which is all but certain from the standard level up.
+export const ABYSS_LEVELS = Object.freeze([
+  { name: "簡單", note: "約三人強度", count: 2.5, hp: 2.5, boss: 4, damage: 1, loot: 1 },
+  { name: "標準", note: "五人強度", count: 2.5, hp: 4.1, boss: 6.7, damage: 1.25, loot: 2 },
+  { name: "困難", note: "超越五人強度", count: 2.5, hp: 5.8, boss: 9.4, damage: 1.6, loot: 3, rolls: 1 },
+].map(Object.freeze));
+export const abyssLevel = diff => ABYSS_LEVELS[diff?.raid] ?? ABYSS_LEVELS[1];
 
 export const ABYSS_MONSTERS = [
   { id: "novus", name: "Novus", level: 76, hp: 2750, speed: 156, damage: 38, exp: 20, radius: 14 },
@@ -47,7 +55,7 @@ export const ABYSS_STAGE = {
   map: "abyss_lake", bgm: "geffen_dungeon", runLength: 720, mvpTime: 300, jobCap: 100, jobExp: 4, mobExp: 3.65,
   syncWaveStats: true,
   start: ABYSS_FLOORS[0].start,
-  raidScale: ABYSS_SCALE,
+  raidLevels: ABYSS_LEVELS,
   areas: ABYSS_FLOORS.map(({ name, x0, y0, x1, y1 }) => ({ name, x0, y0, x1, y1 })),
   // Three minutes of monsters per floor, then its boss.
   waves: [

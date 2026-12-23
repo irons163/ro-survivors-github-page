@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { abyssBattle, BOSS_SECS, FLOOR_BREAK, FLOOR_SECS } from "../ro-survivors-frontend-2026-12-02/standalone-abyss-raid.js";
-import { ABYSS_FLOORS, ABYSS_SCALE, ABYSS_STAGE } from "../ro-survivors-frontend-2026-12-02/standalone-abyss-lake.js";
+import { ABYSS_FLOORS, ABYSS_LEVELS, ABYSS_STAGE } from "../ro-survivors-frontend-2026-12-02/standalone-abyss-lake.js";
 import { keepPyramidPlayerOnSide } from "../ro-survivors-frontend-2026-12-02/standalone-pyramid.js";
 import { ABYSS_RAID, DARK_LORD_RAID, PARTY_STAGES, isRaidStage, partyRoomLimit, raidTrip, validatePartyTrip } from "../ro-survivors-frontend-2026-12-02/standalone-party-protocol.js";
 
@@ -15,6 +15,8 @@ class Engine {
       mates: new Map(mates.map(id => [id, { hp: 1, avatar: { name: "隊友" + id, player: {} } }])) };
   }
   recomputeStats() {}
+  // Like the game, which assigns the damage of the run here after prepareRaid.
+  setDifficulty(diff) { this.difficulty = { ...diff }; this.mobDmg = diff.damage; }
   step(dt) { this.time += dt; this.coop?.replica || this.spawn(dt); }
   get waveTime() { return this.time; }
   get timeUp() { return this.mvpUntil >= 0 ? this.mvpUntil : this.script.runLength; }
@@ -39,30 +41,46 @@ class Engine {
   vanishEnemy(enemy) { enemy.removed = true; }
 }
 const Battle = abyssBattle(Engine, () => ({ cell: 32 }));
-function run(options, tanks = []) {
+function run(options, tanks = [], choice) {
   const game = new Battle(options);
   game.prepareRaid("knight", tanks);
+  game.setDifficulty(raidTrip(ABYSS_RAID, choice).diff);
   return { game, raid: game.raid, advance: seconds => { for (let i = 0; i < Math.round(seconds * 20); i++) game.step(.05); } };
 }
 
-test("both large expeditions take one to five players at one fixed difficulty, outside the regular pickers", () => {
+test("both large expeditions take one to five players, outside the regular pickers", () => {
   for (const stage of [DARK_LORD_RAID, ABYSS_RAID]) {
     assert.ok(isRaidStage(stage));
     assert.equal(PARTY_STAGES.includes(stage), false);
     assert.equal(partyRoomLimit({ trip: { stage } }), 5);
     assert.deepEqual(validatePartyTrip(raidTrip(stage)), raidTrip(stage));
-    for (const diff of [{ pace: 3 }, { easy: 1 }, { hp: .5 }, { bossUp: 1 }])
+    for (const diff of [{ pace: 4 }, { raid: 3 }, { raid: "1" }, { easy: 1 }, { hp: .5 }, { bossUp: 1 }])
       assert.equal(validatePartyTrip({ stage, diff: { ...raidTrip(stage).diff, ...diff } }), null);
   }
   assert.equal(partyRoomLimit({ trip: { stage: "gl_prison1" } }), 3);
+  // Only the Abyss Lake lets the leader choose. The Dark Lord trial stays as it is.
+  for (const pace of [1, 2, 3]) for (const raid of [0, 1, 2]) {
+    const trip = raidTrip(ABYSS_RAID, { pace, raid });
+    assert.deepEqual([trip.diff.pace, trip.diff.raid], [pace, raid]);
+    assert.deepEqual(validatePartyTrip(trip), trip);
+  }
+  assert.equal(validatePartyTrip({ stage: DARK_LORD_RAID, diff: { ...raidTrip(DARK_LORD_RAID).diff, pace: 2 } }), null);
+  assert.equal(validatePartyTrip({ stage: DARK_LORD_RAID, diff: { ...raidTrip(DARK_LORD_RAID).diff, raid: 1 } }), null);
 });
 
-test("five-player strength is the same alone and never below what a trio meets", () => {
-  for (const mates of [[], [2], [2, 3, 4, 5]]) assert.equal(run({ me: 1, mates }).raid.scale, ABYSS_SCALE);
+test("each level has one strength for any party, from a trio to more than five players", () => {
+  const [easy, standard, hard] = ABYSS_LEVELS;
+  for (const mates of [[], [2], [2, 3, 4, 5]]) assert.equal(run({ me: 1, mates }).raid.scale, standard);
   // The ordinary table for three players: x2.75 monsters of x2.25 HP, x4 boss HP.
-  assert.ok(ABYSS_SCALE.count * ABYSS_SCALE.hp / 5 >= 2.75 * 2.25 / 3 * .99);
-  assert.ok(ABYSS_SCALE.boss / 5 >= 4 / 3);
-  assert.equal(run().game.mobDmg, 1.25);
+  assert.ok(standard.count * standard.hp / 5 >= 2.75 * 2.25 / 3 * .99);
+  assert.ok(standard.boss / 5 >= 4 / 3);
+  assert.ok(Math.abs(easy.count * easy.hp / (2.75 * 2.25) - 1) < .02);
+  assert.equal(easy.boss, 4);
+  for (const key of ["hp", "boss", "damage", "loot"]) assert.ok(easy[key] < standard[key] && standard[key] < hard[key], key);
+  ABYSS_LEVELS.forEach((level, raid) => {
+    const { game } = run({}, [], { raid });
+    assert.deepEqual([game.raid.scale, game.raid.loot, game.mobDmg], [level, level.loot, level.damage]);
+  });
 });
 
 test("each floor is three minutes of monsters, one boss and a break before everyone moves on", () => {

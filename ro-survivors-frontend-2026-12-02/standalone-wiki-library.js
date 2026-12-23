@@ -175,7 +175,7 @@ export function createWikiLibrary(data) {
     const raid = isRaidStage(s.id), supportsParty = raid || PARTY_STAGES.includes(s.id), supportsQuick = QUICK_PARTY_STAGES.includes(s.id);
     const modes = raid ? [t("大型遠征 1～5 人","Large expedition, 1–5 players")] : [single, supportsParty && party, supportsQuick && quick].filter(Boolean);
     const requirements = [s.previous && mob(s.previous.mvp.id).name,s.gsMin && "GS "+s.gsMin,s.jobLvMin && "Job Lv "+s.jobLvMin].filter(Boolean);
-    const label = s.storyOnly ? story : raid ? t("固定五人難度","Fixed five-player strength") : t("一般","Normal");
+    const label = s.storyOnly ? story : raid ? t("簡單／標準／困難 · 1～3 倍速","Easy, Standard or Hard · ×1–×3 speed") : t("一般","Normal");
     return `<article class="wk-map" data-wk-key="${s.id}" data-wk-entry="${s.name}" data-tier="${s.tier}" data-party="${supportsParty}" data-quick="${supportsQuick}" data-season="${!!s.season}">
       <div class="wk-map-cover" style="--art:url('${art(s.id)}')">
       ${indexing?"":image(sprite(s.mvp.id,1.25))}<span>T${s.tier} · ${s.levelsLabel}${!s.storyOnly && !raid ? " · "+clock(s.duration) : ""}</span><b>${s.name}</b><small>${modes.join(" · ")}</small></div>

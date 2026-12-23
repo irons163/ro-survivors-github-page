@@ -1,5 +1,5 @@
 import {DarkLordRaid, threatBattle} from "./standalone-dark-lord-raid.js";
-import {ABYSS_FLOORS, ABYSS_SCALE} from "./standalone-abyss-lake.js";
+import {ABYSS_FLOORS, abyssLevel} from "./standalone-abyss-lake.js";
 
 // Abyss Lake as a large expedition: three floors, one boss each, and the same
 // fight for one to five players. Unlike the Dark Lord trial it is a regular
@@ -16,8 +16,7 @@ export class AbyssRaid extends DarkLordRaid {
     super(game, effects, options);
     // Everything found here is kept, even after a defeat.
     this.rewards = true;
-    this.scale = ABYSS_SCALE;
-    this.loot = 2;
+    this.scale = abyssLevel();
     this.floor = 0;
     this.remote = 0;
     this.state = {
@@ -26,6 +25,7 @@ export class AbyssRaid extends DarkLordRaid {
       floor:0, floorAt:0, moveAt:0,
     };
   }
+  get loot() { return this.scale.loot; }
   get boss() { return this.game.bosses.find(b => !b.dead && !b.removed); }
   get floorTime() { return this.state.time - this.state.floorAt; }
   get shieldHp() { return Math.round((this.boss?.maxHp ?? 0) * SHIELD.share); }
@@ -121,10 +121,16 @@ export function abyssBattle(Game, effects) {
     prepareRaid(job, tanks) {
       this.raid = new AbyssRaid(this, effects(this), {job, tanks});
       // Each boss waits for its floor instead of a fixed minute of the run.
-      this.mobDmg *= ABYSS_SCALE.damage;
       this.script = {...this.script, bosses:this.script.bosses.map(boss => ({...boss, t:Infinity}))};
       this.recomputeStats();
       this.hp = this.stats.maxHp;
+    }
+    // The run sets its difficulty after preparing the raid, so the level goes in here.
+    setDifficulty(diff) {
+      super.setDifficulty(diff);
+      if (!this.raid) return;
+      this.raid.scale = abyssLevel(this.difficulty);
+      this.mobDmg *= this.raid.scale.damage;
     }
     // Monsters stay at the strength of the floor however long its boss lasts.
     get waveTime() {

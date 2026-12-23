@@ -40,7 +40,7 @@ try {
       window.abyss = {
         jt, sK, Ca, An, Zt, wn, Wl, vb, Lh, ig, yg, jr, we, close: ve,
         Sh, itemName: kt, extraSkills: S1,
-        openSpecialDungeons, expeditionStageRequirements, kI, Ah, td, We, Ff, EG, st, io, II, OI, YG, PARTY_STAGES, qi, Ae, d, cl, Ec, hide: () => Gt.hide(), world: () => W,
+        openSpecialDungeons, K1, ry, expeditionStageRequirements, kI, Ah, td, We, Ff, EG, st, io, II, OI, YG, PARTY_STAGES, qi, Ae, d, cl, Ec, hide: () => Gt.hide(), world: () => W,
         async enter(raidTank = true) {
           await Zi(st("lake"), undefined, { ...An, raidTank, hp: 3 }, ABYSS_ID);
           await W.world3d.whenReady();
@@ -48,6 +48,14 @@ try {
           W.difficulty.bank = 1;
           W.events.onDrop = () => { W.state = "playing"; };
           W.walk.updateFlow(W.player.x, W.player.y);
+          return W;
+        },
+        // Departs like the panel's button, with the level and speed picked there.
+        async depart() {
+          await new Promise((resolve, reject) => K1(st("lake"), ABYSS_ID, (...args) => Zi(...args).then(resolve, reject)));
+          await W.world3d.whenReady();
+          W.god = true;
+          W.events.onDrop = () => { W.state = "playing"; };
           return W;
         },
       };
@@ -93,9 +101,13 @@ try {
   await page.locator("#skill-tip:not(.hidden), #item-tip:not(.hidden), .tip-item").first().waitFor();
   for (const text of ["艾斯恩魔女", "640", "🔒"]) assert.equal(menu.detail.includes(text), false, "no requirement: " + text);
   assert.equal(await page.locator("#sd-go").isDisabled(), false, "a hero without gear can depart");
-  // The tooltip shows the one HP the raid has. The run below must agree.
+  // The tooltip lists the HP of each level. The runs below must agree.
   await page.locator('#sd-detail [data-mob="detale"]').hover();
-  const listedHp = Number((await page.locator(".st-boss-hp").textContent()).replace(/\D/g, ""));
+  const listed = (await page.locator(".st-boss-hp span").allTextContents()).slice(1);
+  assert.deepEqual(listed.map(text => text.slice(0, 2)), ["簡單", "標準", "困難"]);
+  const levelHp = listed.map(text => Number(text.replace(/\D/g, ""))), listedHp = levelHp[1];
+  const picked = () => page.locator("#sd-detail .diff-bank .active").allTextContents();
+  assert.deepEqual(await picked(), ["標準", "x1"]);
   await page.locator("#sd-go").click();
   assert.deepEqual(await page.evaluate(() => window.abyss.launched), ["abyss_03"]);
 
@@ -392,6 +404,65 @@ try {
   await page.waitForTimeout(500);
   await page.screenshot({ path: output + "defeat.png" });
   await page.evaluate(() => window.abyss.td("lake"));
+
+  // Each level and speed picked in the panel reaches the battle.
+  const levels = [];
+  for (const [raid, name, pace] of [[0, "簡單", 3], [1, "標準", 1], [2, "困難", 2]]) {
+    await page.evaluate(() => {
+      window.abyss.cl();
+      for (const id of ["gameover", "npc-dialog"]) window.abyss.close(id);
+      window.abyss.openSpecialDungeons("lake", () => {});
+      document.querySelector('#sd-list [data-stage="abyss_03"]').click();
+    });
+    await page.locator(`#sd-detail [data-raid-raid="${raid}"]`).click();
+    await page.locator(`#sd-detail [data-raid-pace="${pace}"]`).click();
+    assert.deepEqual(await picked(), [name, "x" + pace]);
+    if (raid === 2) await page.screenshot({ path: output + "levels.png", animations: "disabled" });
+    levels.push(await page.evaluate(async () => {
+      const w = await window.abyss.depart(), { raid } = w, enemy = id => w.spawnEnemy(id, 1, false, { x: w.player.x + 200, y: w.player.y });
+      window.abyss.close("special-dungeons");
+      const mob = enemy("ferus"), boss = w.spawnBoss("detale", w.player.x + 200, w.player.y);
+      const weights = window.abyss.qi.detale.map(({ id, rate }) => window.abyss.ry(id, rate, true) * raid.loot);
+      let rolls = 0;
+      const dropJewel = w.dropJewel;
+      w.dropJewel = () => { rolls++; };
+      w.forceKill(boss);
+      w.dropJewel = dropJewel;
+      const from = w.time;
+      await new Promise(resolve => setTimeout(resolve, 1500));
+      return { pace: w.difficulty.pace, speed: (w.time - from) / 1.5, mob: mob.maxHp, hit: mob.damage, bossHp: boss.maxHp, bossHit: boss.damage,
+        loot: raid.loot, gear: 1 - weights.reduce((p, n) => p * (1 - Math.min(1, n)), 1), rolls };
+    }));
+  }
+  console.log(levels);
+  assert.deepEqual(levels.map(l => [l.pace, l.loot, l.rolls]), [[3, 1, 4], [1, 2, 4], [2, 3, 5]]);
+  for (const [i, l] of levels.entries()) assert.ok(Math.abs(l.bossHp / levelHp[i] - 1) < 1e-4, `${l.bossHp} HP, listed as ${levelHp[i]}`);
+  // Hits grow by a quarter on standard and by 60% on hard.
+  for (const key of ["hit", "bossHit"]) {
+    const [easy, standard, hard] = levels.map(l => l[key]);
+    assert.ok(Math.abs(standard / easy - 1.25) < .03 && Math.abs(hard / easy - 1.6) < .03, key + " " + [easy, standard, hard]);
+  }
+  assert.ok(levels[0].mob < levels[1].mob && levels[1].mob < levels[2].mob);
+  assert.ok(levels[0].speed > levels[1].speed * 1.8 && levels[2].speed > levels[1].speed * 1.3, "battle speeds " + levels.map(l => l.speed));
+  // The panel also fits a phone.
+  await page.evaluate(() => window.abyss.cl());
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => {
+    window.abyss.openSpecialDungeons("lake", () => {});
+    document.querySelector('#sd-list [data-stage="abyss_03"]').click();
+  });
+  const card = page.locator('#sd-list [data-stage="abyss_03"]');
+  await card.scrollIntoViewIfNeeded();
+  assert.ok((await card.boundingBox()).width >= 130, "readable cards on a phone");
+  await page.locator('#sd-detail [data-raid-raid="0"]').scrollIntoViewIfNeeded();
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: output + "levels-phone.png", animations: "disabled" });
+  for (const button of await page.locator("#sd-detail .diff-bank button").all()) {
+    const box = await button.boundingBox();
+    assert.ok(box.x >= 0 && box.x + box.width <= 390, "button inside the phone screen");
+  }
+  await page.evaluate(() => window.abyss.close("special-dungeons"));
+  await page.setViewportSize({ width: 1280, height: 900 });
   await verifyAbyssCards(page);
   assert.deepEqual(errors, []);
   console.log("Abyss Lake browser checks passed");
