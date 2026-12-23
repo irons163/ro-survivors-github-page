@@ -1,5 +1,5 @@
 import {WORLD_BOSS_PACE} from "./standalone-world-boss-protocol.js";
-import {validPvpMonster,PVP_TIMED_CHEST_LIMIT} from "./standalone-pvp-protocol.js";
+import {validPvpMonster,PVP_TIMED_CHEST_LIMIT,pvpRoomLimit} from "./standalone-pvp-protocol.js";
 export const PARTY_VERSION = 2;
 export const PARTY_LIMIT = 3;
 export const PARTY_MAX_PACKET = 262144;
@@ -58,7 +58,7 @@ export function validatePartyProfile(value) {
 // story stays in the solo picker, only its regular expedition is a party trip.
 // The Snow Festival (xmas) runs its boss skills, ice and weather through the same
 // replicated boss casts as the Lantern Festival.
-const extraExpeditions = ["pyramid","orc_village","labyrinth","glast_heim","geffen_dungeon","gl_knt01","gl_prison1","abyss_03"];
+const extraExpeditions = ["pyramid","orc_village","labyrinth","glast_heim","geffen_dungeon","gl_knt01","gl_prison1"];
 // Festival boss balls carried in party battle packets: the Lantern Festival's 0–2 and
 // the Snow Festival's 3–5 (standalone-xmas.js XMAS_BALL_IDS).
 export const FESTIVAL_BALLS = Object.freeze([0,1,2,3,4,5]);
@@ -85,6 +85,25 @@ export const partyStageAllowed = stage => typeof stage === "string" && partyStag
 // card pick time are the leader's.
 export const PARTY_WORLD_BOSS_STAGE = "ant_nest";
 const STANDARD_DIFF = Object.freeze({count:1,damage:1,hp:1,speed:1,events:1,pace:1});
+
+// Large expeditions: separate trips, never selectable by the ordinary/quick
+// expedition picker. Their strength is fixed for one to five players.
+export const DARK_LORD_RAID = "dark_lord_raid";
+export const ABYSS_RAID = "abyss_03";
+export const RAID_STAGES = Object.freeze([DARK_LORD_RAID, ABYSS_RAID]);
+export const isRaidStage = stage => RAID_STAGES.includes(stage);
+export const RAID_LIMIT = 5;
+// Only the approved raid trip unlocks the extra seats.
+export function partyRoomLimit(room) {
+  if (room.mode === "pvp") return pvpRoomLimit(room);
+  return isRaidStage(room.trip?.stage) ? RAID_LIMIT : PARTY_LIMIT;
+}
+export function partyRoomMinimum(room) {
+  if (room.mode === "pvp") return pvpRoomLimit(room);
+  return isRaidStage(room.trip?.stage) ? 1 : 2;
+}
+export const raidTrip = stage => Object.freeze({stage, diff:STANDARD_DIFF});
+export const RAID_TRIP = raidTrip(DARK_LORD_RAID);
 
 function worldBossTrip(value) {
   if (!record(value.diff) || value.diff.world !== 1) return null;
@@ -113,6 +132,11 @@ export const partyDecider = (leader, members) =>
   members.find(member => member.mid === leader)?.online ? leader : members.find(member => member.online)?.mid ?? 0;
 
 export function validatePartyTrip(value) {
+  if (record(value) && isRaidStage(value.stage)) {
+    if (!record(value.diff) || Object.keys(value.diff).length !== Object.keys(STANDARD_DIFF).length
+        || !Object.entries(STANDARD_DIFF).every(([key, expected]) => value.diff[key] === expected)) return null;
+    return {stage:value.stage, diff:{...STANDARD_DIFF}};
+  }
   if (record(value) && value.stage === PARTY_WORLD_BOSS_STAGE) return worldBossTrip(value);
   if (record(value) && value.stage === PARTY_SHARED_BOSS_STAGE) return sharedBossTrip(value);
   if (!record(value) || !partyStageAllowed(value.stage) || !record(value.diff)) return null;

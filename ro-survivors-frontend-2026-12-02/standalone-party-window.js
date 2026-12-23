@@ -1,5 +1,5 @@
-import {pvpRoomLimit,pvpFormat,pvpRulesName} from "./standalone-pvp-protocol.js";
-import {PARTY_LIMIT} from "./standalone-party-protocol.js";
+import {pvpFormat,pvpRulesName} from "./standalone-pvp-protocol.js";
+import {isRaidStage,partyRoomLimit} from "./standalone-party-protocol.js";
 
 export const PARTY_WINDOW_STORAGE = "ro-survivors.party-window.v1";
 
@@ -86,12 +86,17 @@ export function mountPartyWindow({root, jobName = () => "", stageName = () => ""
       status.disabled = !state.canReady;
       status.onclick = () => { try { onReady(); } catch {} };
     }
+    if (isRaidStage(room.trip?.stage) && member.raidTank) {
+      job.textContent = "坦克";
+      job.classList.add("pw-tank");
+    }
     row.append(leader, name, job, status);
     return row;
   }
   function render() {
     const room = state.room;
     panel.hidden = !room;
+    panel.classList.toggle("raid-roster", isRaidStage(room?.trip?.stage) && room.members.length>3);
     panel.classList.toggle("collapsed", collapsed);
     body.hidden = collapsed;
     toggle.textContent = collapsed ? "□" : "＿";
@@ -99,7 +104,7 @@ export function mountPartyWindow({root, jobName = () => "", stageName = () => ""
     toggle.setAttribute("aria-label", collapsed ? "展開組隊視窗" : "縮小組隊視窗");
     toggle.title = collapsed ? "展開" : "縮小";
     if (!room) { disarm(); return; }
-    const members = room.members ?? [],limit=room.mode==="pvp"?pvpRoomLimit(room):PARTY_LIMIT,label=room.mode==="pvp"?"PVP":"組隊";
+    const members = room.members ?? [],limit=partyRoomLimit(room),label=room.mode==="pvp"?"PVP":"組隊";
     const ready = members.filter(member => member.online && member.ready).length;
     // The phone chip is only as wide as the minimap, so it shows readiness alone.
     heading.textContent = room.quickQueue ? `${room.quickQueue.teamSize} vs ${room.quickQueue.teamSize} 配對中` : collapsed && members.length > 1

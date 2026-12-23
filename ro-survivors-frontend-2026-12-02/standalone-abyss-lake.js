@@ -1,9 +1,24 @@
-// Abyss Lake Underground Cave F3 (abyss_03), one step above the Glast Heim
-// Underprison. The whole cave is open: a wide ring around sunken pits of gold,
-// with four bridges to the island in the middle. Every resident is a dragon.
+// Abyss Lake Underground Cave, a large expedition one step above the Glast Heim
+// Underprison. Its three native floors (abyss_01 to abyss_03) share one map file
+// and every resident is a dragon. The run itself is in standalone-abyss-raid.js.
 export const ABYSS_ID = "abyss_03";
-export const ABYSS_NAME = "Cueva subterránea del Lago del Abismo 3F";
+export const ABYSS_NAME = "Cueva subterránea del Lago del Abismo";
+export const ABYSS_RAID_NAME = "大型遠征・深淵湖地下洞穴";
 export const ABYSS_HINT = "Rompe los huevos antes de que eclosionen. Apártate del cono de fuego y de la línea oscura de Detardeurus.";
+
+// The floors in the shared map, in whole-map GAT cells: the corner of each one is
+// the one in scripts/build-abyss-lake-map.py. Everyone arrives at `start`.
+export const ABYSS_FLOORS = Object.freeze([
+  { title: "深淵湖地下洞穴 1 樓", name: "Lago del Abismo 1F", x0: 0, y0: 10, size: 300, start: [150, 140] },
+  { title: "深淵湖地下洞穴 2 樓", name: "Lago del Abismo 2F", x0: 320, y0: 10, size: 300, start: [385, 265] },
+  { title: "深淵湖地下洞穴 3 樓", name: "Lago del Abismo 3F", x0: 640, y0: 60, size: 200, start: [746, 204] },
+].map(({ size, ...floor }) => Object.freeze({ ...floor, x1: floor.x0 + size, y1: floor.y0 + size })));
+
+// The ordinary party table grows from x1 to x2.75 monsters, x2.25 mob HP and x4
+// boss HP for three players. Five players keep the same share per head, but the
+// extra strength goes to HP so the screen never holds more than a trio's horde.
+// Hits are a quarter stronger, like those of the Dark Lord raid.
+export const ABYSS_SCALE = Object.freeze({count: 2.5, hp: 4.1, boss: 6.7, damage: 1.25});
 
 export const ABYSS_MONSTERS = [
   { id: "novus", name: "Novus", level: 76, hp: 2750, speed: 156, damage: 38, exp: 20, radius: 14 },
@@ -15,9 +30,9 @@ export const ABYSS_MONSTERS = [
   // As in RO, an egg left alone hatches. Only a few lie around the hero at once.
   { id: "dragon_egg", name: "Dragon Egg", level: 76, hp: 4600, speed: 0, damage: 0, exp: 14, radius: 15,
     sprout: { min: 200, max: 360, cap: 6 }, hatch: { id: "novus", secs: 8 } },
-  { id: "acidus", name: "Gold Acidus", level: 78, hp: 3_200_000, speed: 116, damage: 134, exp: 1650, radius: 31, scale: 1.55, boss: "mini" },
-  { id: "hydrolancer", name: "Hydrolancer", level: 79, hp: 3_900_000, speed: 112, damage: 154, exp: 2000, radius: 36, scale: 1.3, boss: "mini" },
-  { id: "detale", name: "Detardeurus", level: 80, hp: 7_800_000, speed: 122, damage: 181, exp: 5200, radius: 46, scale: 1.3, boss: "mvp", lootRolls: 2 },
+  { id: "acidus", name: "Gold Acidus", level: 78, hp: 3_200_000, speed: 116, damage: 134, exp: 1650, radius: 62, scale: 3.1, boss: "mini", lootRolls: 2 },
+  { id: "hydrolancer", name: "Hydrolancer", level: 79, hp: 3_900_000, speed: 112, damage: 154, exp: 2000, radius: 72, scale: 2.6, boss: "mini", lootRolls: 2 },
+  { id: "detale", name: "Detardeurus", level: 80, hp: 7_800_000, speed: 122, damage: 181, exp: 5200, radius: 92, scale: 2.6, boss: "mvp", lootRolls: 4 },
 ];
 
 export const ABYSS_TRAITS = {
@@ -29,17 +44,18 @@ export const ABYSS_TRAITS = {
 
 export const ABYSS_STAGE = {
   // The extracted client has no music, so the cave shares the Geffen Dungeon theme.
-  map: ABYSS_ID, bgm: "geffen_dungeon", runLength: 720, mvpTime: 180, jobCap: 100, jobExp: 4, mobExp: 3.65,
+  map: "abyss_lake", bgm: "geffen_dungeon", runLength: 720, mvpTime: 300, jobCap: 100, jobExp: 4, mobExp: 3.65,
   syncWaveStats: true,
-  // The widest open ground on the south shore, in local north-up GAT cells. The
-  // MVP comes up near the hero, who may be anywhere around the ring by then.
-  start: [106, 144],
+  start: ABYSS_FLOORS[0].start,
+  raidScale: ABYSS_SCALE,
+  areas: ABYSS_FLOORS.map(({ name, x0, y0, x1, y1 }) => ({ name, x0, y0, x1, y1 })),
+  // Three minutes of monsters per floor, then its boss.
   waves: [
     { from: 0, to: 90, pool: ["novus", "novus_yellow", "ferus"], perSecond: 1.5, maxAlive: 66 },
-    { from: 90, to: 180, pool: ["ferus", "novus", "ferus_green", "novus_yellow", "dragon_egg"], perSecond: 2.2, maxAlive: 104 },
-    { from: 180, to: 360, pool: ["ferus", "ferus_green", "acidus_silver", "novus", "dragon_egg"], perSecond: 3, maxAlive: 150 },
-    { from: 360, to: 480, pool: ["ferus_green", "acidus_silver", "ferus", "novus_yellow", "dragon_egg"], perSecond: 3.9, maxAlive: 205 },
-    { from: 480, to: 720, pool: ["ferus", "ferus_green", "acidus_silver", "novus", "ferus_green", "dragon_egg"], perSecond: 4.5, maxAlive: 230 },
+    { from: 90, to: 180, pool: ["ferus", "novus", "novus_yellow", "dragon_egg"], perSecond: 2.2, maxAlive: 104 },
+    { from: 180, to: 360, pool: ["ferus", "ferus_green", "novus_yellow", "acidus_silver", "dragon_egg"], perSecond: 3, maxAlive: 150 },
+    { from: 360, to: 450, pool: ["ferus_green", "acidus_silver", "ferus", "novus_yellow", "dragon_egg"], perSecond: 3.9, maxAlive: 205 },
+    { from: 450, to: 720, pool: ["ferus", "ferus_green", "acidus_silver", "novus", "ferus_green", "dragon_egg"], perSecond: 4.5, maxAlive: 230 },
   ],
   bosses: [{ t: 180, id: "acidus" }, { t: 360, id: "hydrolancer" }, { t: 540, id: "detale" }],
   mobCurve: { like: "payon_cave", mult: 1.3 * 1.15 * 1.1 * 1.12 ** 10, hpMult: 1.4641 },
@@ -63,12 +79,12 @@ export const ABYSS_GEAR = {
 
 // Fire Breath fills the wedge ahead, Dark Breath runs along one lane until the
 // first wall, and Dragon Fear throws everyone nearby away from the boss.
-export const FIRE_BREATH = Object.freeze({ reach: 380, half: .5, warning: 1300, damage: 10 });
-export const DARK_BREATH = Object.freeze({ reach: 760, width: 120, warning: 1450, damage: 15 });
-export const DRAGON_FEAR = Object.freeze({ radius: 270, warning: 1250, damage: 2, push: 240, pushMs: 320, slow: .35, slowSecs: 2 });
+export const FIRE_BREATH = Object.freeze({ reach: 560, half: .5, warning: 1500, damage: 10 });
+export const DARK_BREATH = Object.freeze({ reach: 920, width: 190, warning: 1650, damage: 15 });
+export const DRAGON_FEAR = Object.freeze({ radius: 360, warning: 1500, damage: 2, push: 240, pushMs: 320, slow: .35, slowSecs: 2 });
 
 // Hydrolancer's heads breathe side by side: the middle one at the target.
-export const HEADS = Object.freeze({ spread: .5, reach: 620, width: 76, warning: 1300, damage: 2.2 });
+export const HEADS = Object.freeze({ spread: .5, reach: 820, width: 120, warning: 1500, damage: 2.2 });
 export const headAngles = center => [center, center - HEADS.spread, center + HEADS.spread];
 
 // How far along the push the hero is after `ms`, slowing down towards the end.
@@ -159,7 +175,8 @@ export function abyssCardCounter(game, attacker, random) {
 }
 
 const names = {
-  [ABYSS_NAME]: ["Abyss Lake Underground Cave F3", "深淵湖地下洞穴 3 樓", "Caverna Subterrânea do Lago do Abismo 3F", "アビスレイク地下洞窟 3F"],
+  [ABYSS_NAME]: ["Abyss Lake Underground Cave", "深淵湖地下洞穴", "Caverna Subterrânea do Lago do Abismo", "アビスレイク地下洞窟"],
+  ...Object.fromEntries(ABYSS_FLOORS.map(({ name, title }, i) => [name, [`Abyss Lake F${i + 1}`, title, `Lago do Abismo ${i + 1}F`, `アビスレイク ${i + 1}F`]])),
   "Tesoro del dragón": ["Dragon Hoard", "巨龍寶藏", "Tesouro do Dragão", "竜の財宝"],
   [ABYSS_HINT]: [
     "Break the eggs before they hatch. Step out of Detardeurus's fire wedge and dark lane.",

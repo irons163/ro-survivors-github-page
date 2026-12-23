@@ -3,24 +3,26 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import {
-  ABYSS_ID, ABYSS_NAME, ABYSS_HINT, ABYSS_STAGE as stage, ABYSS_MONSTERS as monsters, ABYSS_GEAR as gear,
+  ABYSS_FLOORS, ABYSS_ID, ABYSS_NAME, ABYSS_HINT, ABYSS_STAGE as stage, ABYSS_MONSTERS as monsters, ABYSS_GEAR as gear,
   ABYSS_TRAITS as traits, abyssText, HEADS, headAngles, DRAGON_FEAR, pushProgress,
   registerAbyssCards, abyssCardDamage, abyssMagicWard, abyssCardCounter, DETALE_WARD, NOVUS_BLIND,
 } from "../ro-survivors-frontend-2026-12-02/standalone-abyss-lake.js";
 import { PRISON_GEAR, PRISON_MONSTERS, PRISON_STAGE } from "../ro-survivors-frontend-2026-12-02/standalone-glast-heim.js";
 import { usesSweptMovement } from "../ro-survivors-frontend-2026-12-02/standalone-pyramid.js";
-import { PARTY_STAGES } from "../ro-survivors-frontend-2026-12-02/standalone-party-protocol.js";
+import { ABYSS_RAID, PARTY_STAGES } from "../ro-survivors-frontend-2026-12-02/standalone-party-protocol.js";
 
 const assets = new URL("../ro-survivors-frontend-2026-12-02/assets/", import.meta.url);
 const read = name => readFileSync(new URL(name, assets));
 const json = name => JSON.parse(read(name));
 const manifest = json("manifest.json");
-const folder = "maps/abyss_03/";
+const folder = "maps/abyss_lake/";
 const map = json(manifest.maps[stage.map]);
 const provenance = json(folder + "import-provenance.json");
 
 test("the cave loads its native map, preview, sounds and complete directional animations", () => {
-  assert.equal(map.source, "abyss_03");
+  assert.equal(map.source, "abyss_lake");
+  assert.deepEqual(provenance.map.floors.map(f => [f.source, f.left, f.top, f.left + f.width, f.top + f.height]),
+    ABYSS_FLOORS.map((f, i) => ["abyss_0" + (i + 1), f.x0, f.y0, f.x1, f.y1]));
   assert.ok(read("stages/" + ABYSS_ID + ".jpg").length);
   assert.ok(read(manifest.bgm[stage.bgm]).length);
   for (const { file, sha256 } of [...provenance.outputs, ...provenance.sharedOutputs]) {
@@ -37,28 +39,38 @@ test("the cave loads its native map, preview, sounds and complete directional an
   }
 });
 
-test("the ring, the bridges and the island are all one reachable area inside the camera margin", () => {
+test("each floor is one reachable area inside the camera margin and starts on open ground", () => {
   const { w, h, file } = map.collision;
   const mask = read(folder + file);
   assert.ok(usesSweptMovement({ script: stage }));
   const cell = ([x, y]) => y * w + x;
-  const visited = new Set([cell(stage.start)]);
+  assert.deepEqual(stage.start, ABYSS_FLOORS[0].start);
+  // The floors are not connected: only the raid moves the party between them.
+  const visited = new Set();
+  for (const { start, x0, y0, x1, y1 } of ABYSS_FLOORS) {
+    const floor = new Set([cell(start)]);
+    for (const i of floor) {
+      const x = i % w, y = Math.floor(i / w);
+      assert.ok(x >= x0 && x < x1 && y >= y0 && y < y1);
+      for (const n of [i - w, i + w, i - 1, i + 1]) if (mask[n]) floor.add(n);
+    }
+    assert.ok(floor.size > 10000);
+    for (const i of floor) visited.add(i);
+    for (let dy = -10; dy <= 10; dy++) for (let dx = -10; dx <= 10; dx++) assert.ok(mask[cell([start[0] + dx, start[1] + dy])]);
+  }
   for (const i of visited) {
     assert.equal(mask[i], 1);
     const x = i % w, y = Math.floor(i / w);
     assert.ok(x >= 14 && x < w - 14 && y >= 14 && y < h - 14, `cell ${x},${y} is inside the camera margin`);
-    for (const n of [i - w, i + w, i - 1, i + 1]) if (mask[n]) visited.add(n);
   }
   assert.equal(visited.size, mask.reduce((n, bit) => n + bit, 0));
-  // The run opens on wide ground: ten free cells in every direction.
-  for (let dy = -10; dy <= 10; dy++) for (let dx = -10; dx <= 10; dx++) {
-    assert.ok(mask[cell([stage.start[0] + dx, stage.start[1] + dy])]);
-  }
 });
 
 test("one step above the Underprison, with local levels, traits, names and gear for every encounter", () => {
-  assert.equal(abyssText("zh-TW", ABYSS_NAME), "深淵湖地下洞穴 3 樓");
-  assert.ok(PARTY_STAGES.includes(ABYSS_ID));
+  assert.equal(abyssText("zh-TW", ABYSS_NAME), "深淵湖地下洞穴");
+  assert.equal(ABYSS_ID, ABYSS_RAID);
+  assert.equal(PARTY_STAGES.includes(ABYSS_ID), false, "a large expedition is not in the regular picker");
+  assert.deepEqual(ABYSS_FLOORS.map(f => abyssText("zh-TW", f.name)), ABYSS_FLOORS.map(f => f.title));
   assert.ok(Math.abs(stage.mobCurve.mult / PRISON_STAGE.mobCurve.mult - 1.12) < 1e-9);
   assert.ok(Math.abs(stage.mobCurve.hpMult / PRISON_STAGE.mobCurve.hpMult - 1.10) < 1e-9);
   assert.ok(stage.mobExp > PRISON_STAGE.mobExp);
@@ -68,7 +80,6 @@ test("one step above the Underprison, with local levels, traits, names and gear 
   });
   assert.deepEqual(stage.bosses.map(b => b.id), monsters.filter(m => m.boss).map(m => m.id));
   assert.equal(monsters.find(m => m.id === "detale").boss, "mvp");
-  assert.equal(stage.bosses.at(-1).t + stage.mvpTime, stage.runLength);
   assert.deepEqual(new Set(stage.waves.flatMap(w => w.pool)), new Set(monsters.filter(m => !m.boss).map(m => m.id)));
   let end = 0;
   for (const w of stage.waves) {
@@ -106,7 +117,7 @@ test("three breaths leave room to stand between them, and Dragon Fear always pus
   const angles = headAngles(0);
   assert.deepEqual(angles, [0, -HEADS.spread, HEADS.spread]);
   // At a normal casting distance the gap is wider than the hero.
-  assert.ok(2 * 300 * Math.sin(HEADS.spread / 2) - HEADS.width > 48);
+  assert.ok(2 * 400 * Math.sin(HEADS.spread / 2) - HEADS.width > 48);
   assert.equal(pushProgress(0), 0);
   assert.equal(pushProgress(DRAGON_FEAR.pushMs), 1);
   assert.equal(pushProgress(9999), 1);

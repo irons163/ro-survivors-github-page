@@ -11,7 +11,7 @@ export async function verifyAbyssCards(page) {
   const drops = await page.evaluate(async ({ mobs, bosses }) => {
     const t = window.abyss;
     t.cl();
-    const game = await t.enter();
+    const game = await t.enter(false);
     function kill(ids, roll) {
       game.setDifficulty({ ...t.An, easy: 0 });
       t.cardRoll = roll;
@@ -21,8 +21,9 @@ export async function verifyAbyssCards(page) {
         return game.pickups.slice(start).filter(p => p.kind === "card").map(p => { p.dead = true; return [id, p.ref]; });
       });
     }
-    const found = [...kill(mobs, .00099), ...kill(bosses, .00999)];
-    const misses = [...kill(mobs, .001), ...kill(bosses, .01)];
+    // The raid doubles every drop. Its 2.5 times larger crowd shares the monster rate.
+    const found = [...kill(mobs, .00079), ...kill(bosses, .01999)];
+    const misses = [...kill(mobs, .0008), ...kill(bosses, .02)];
     t.cardRoll = 1;
     const cards = {}, texts = {};
     for (const [mob, id] of found) {

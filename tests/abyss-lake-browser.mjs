@@ -27,6 +27,7 @@ try {
     ...(existsSync(chrome) ? { executablePath: chrome } : {}), args: ["--enable-unsafe-swiftshader"],
   });
   const page = await browser.newPage({ locale: "zh-TW", viewport: { width: 1280, height: 900 }, serviceWorkers: "block" });
+  page.setDefaultTimeout(15000);
   const errors = [];
   page.on("pageerror", error => { errors.push(error.message); console.error(error); });
   page.on("response", r => { if (r.status() >= 400 && r.url().includes("/assets/")) errors.push(r.url()); });
@@ -39,11 +40,12 @@ try {
       window.abyss = {
         jt, sK, Ca, An, Zt, wn, Wl, vb, Lh, ig, yg, jr, we, close: ve,
         Sh, itemName: kt, extraSkills: S1,
-        We, Ff, EG, st, io, II, OI, YG, PARTY_STAGES, qi, Ae, d, cl, Ec, hide: () => Gt.hide(), world: () => W,
-        async enter(save) {
-          await Zi(st("lake"), save, { ...An, bank: 1, bossUp: 1 }, ABYSS_ID);
+        openSpecialDungeons, kI, Ah, td, We, Ff, EG, st, io, II, OI, YG, PARTY_STAGES, qi, Ae, d, cl, Ec, hide: () => Gt.hide(), world: () => W,
+        async enter(raidTank = true) {
+          await Zi(st("lake"), undefined, { ...An, raidTank, hp: 3 }, ABYSS_ID);
           await W.world3d.whenReady();
           W.god = true;
+          W.difficulty.bank = 1;
           W.events.onDrop = () => { W.state = "playing"; };
           W.walk.updateFlow(W.player.x, W.player.y);
           return W;
@@ -69,32 +71,46 @@ try {
     hero.mvpsDefeated.push("zealotus");
     t.io(hero);
     t.EG(t.st("lake"), () => {});
-    document.querySelector("#stg-pages button:last-child").click();
-    const card = document.querySelector('#stg-list [data-i="' + index + '"]');
-    card.click();
-    return { gates, previous: t.We[card.previousElementSibling.dataset.i].id, name: stage.name,
-      party: t.PARTY_STAGES.includes(stage.id), detail: document.querySelector("#stg-detail").textContent };
+    const listed = [...document.querySelectorAll("#stg-list [data-i]")].map(card => t.We[card.dataset.i].id);
+    document.querySelector("#stg-close").click();
+    t.launched = [];
+    t.openSpecialDungeons("lake", (id, stage) => t.launched.push(stage));
+    document.querySelector('#sd-list [data-stage="abyss_03"]').click();
+    return { gates, listed: listed.includes("abyss_03"), prison: listed.includes("gl_prison1"), name: stage.name,
+      party: t.PARTY_STAGES.includes(stage.id), detail: document.querySelector("#sd-detail").textContent };
   });
   // Only the Underprison MVP opens the lake; its 6:00 miniboss does not.
   assert.deepEqual(menu.gates, [false, false, true, false]);
-  assert.equal(menu.previous, "gl_prison1");
-  assert.equal(menu.name, "深淵湖地下洞穴 3 樓");
-  assert.equal(menu.party, true);
-  for (const text of ["T4 · Lv 76–80", "艾斯恩魔女", "640", "迪塔勒泰晤勒斯", "俄希托斯", "三頭龍", "龍蛋孵化"]) {
+  assert.deepEqual([menu.listed, menu.prison, menu.party], [false, true, false], "a large expedition, not a regular one");
+  assert.equal(menu.name, "深淵湖地下洞穴");
+  for (const text of ["T4 · Lv 76–80", "艾斯恩魔女", "640", "俄希托斯1 樓", "三頭龍2 樓", "迪塔勒泰晤勒斯3 樓 · MVP", "五人強度", "會掉寶", "坦克姿態"]) {
     assert.ok(menu.detail.includes(text), text + " in " + menu.detail);
   }
-  await page.waitForFunction(() => document.querySelectorAll("#stg-detail .stg-boss-face img").length === 3);
-  await page.locator("#stg-list .sel").scrollIntoViewIfNeeded();
+  await page.waitForFunction(() => document.querySelectorAll("#sd-detail .stg-boss-face img").length === 3);
+  await page.locator('#sd-list [data-stage="abyss_03"]').scrollIntoViewIfNeeded();
   await page.screenshot({ path: output + "picker.png", animations: "disabled" });
-  await page.locator("#stg-close").click();
+  await page.locator('#sd-detail [data-gear]').first().hover();
+  await page.locator("#skill-tip:not(.hidden), #item-tip:not(.hidden), .tip-item").first().waitFor();
+  assert.equal(await page.locator("#sd-go").isDisabled(), true, "this hero is short of gear score");
+  await page.evaluate(() => {
+    const stage = window.abyss.We.find(s => s.id === "abyss_03"), needed = stage.gsMin;
+    stage.gsMin = 0;
+    document.querySelector('#sd-list [data-stage="abyss_03"]').click();
+    stage.gsMin = needed;
+  });
+  // The tooltip shows the one HP the raid has. The run below must agree.
+  await page.locator('#sd-detail [data-mob="detale"]').hover();
+  const listedHp = Number((await page.locator(".st-boss-hp").textContent()).replace(/\D/g, ""));
+  await page.locator("#sd-go").click();
+  assert.deepEqual(await page.evaluate(() => window.abyss.launched), ["abyss_03"]);
 
   const start = await page.evaluate(async () => {
     const w = await window.abyss.enter();
-    return [w.map.name, w.itemTier(), w.itemLevel(), w.charExp.jobCap, w.spawnable(w.player.x, w.player.y)];
+    return [w.map.name, w.itemTier(), w.itemLevel(), w.charExp.jobCap, w.spawnable(w.player.x, w.player.y), w.difficulty.hp, w.raid.tank];
   });
-  assert.deepEqual(start, ["abyss_03", 4, 80, 100, true]);
+  assert.deepEqual(start, ["abyss_lake", 4, 80, 100, true, 1, true]);
   await page.waitForFunction(() => window.abyss.world().time > .4);
-  assert.equal(await page.locator("#minimap-name").textContent(), menu.name);
+  assert.equal(await page.locator("#minimap-name").textContent(), "深淵湖地下洞穴 1 樓");
   await page.screenshot({ path: output + "lake.png" });
   if (process.env.ABYSS_PREVIEW) {
     // A scenery view of the yard and its north cells, without the HUD or the hero.
@@ -136,46 +152,92 @@ try {
   await page.screenshot({ path: output + "crowd.png" });
   await page.evaluate(() => { window.abyss.world().state = "playing"; });
 
-  const run = await page.evaluate(() => {
-    const w = window.abyss.world(), seen = new Set(), bosses = [];
-    let eggs = 0;
-    function advance(until) {
-      while (w.time < until) {
-        if (w.state !== "playing") throw Error("Battle stopped at " + w.time + " " + w.state);
-        w.tick(.05);
-        eggs = Math.max(eggs, w.enemies.filter(mob => !mob.dead && mob.def.id === "dragon_egg").length);
-        if (Math.floor(w.time * 20) % 50 === 0) for (const mob of w.enemies) {
-          if (mob.dead || mob.removed) continue;
-          if (!w.spawnable(mob.x, mob.y)) throw Error(mob.def.id + " left the cave");
-          if (!mob.def.boss) seen.add(mob.def.id);
+  const floors = [];
+  for (let floor = 0; floor < 3; floor++) {
+    floors.push(await page.evaluate(floor => {
+      const w = window.abyss.world(), raid = w.raid, seen = new Set(), area = w.script.areas[floor], { cell } = raid.effects;
+      const inside = ({ x, y }) => x / cell >= area.x0 && x / cell < area.x1 && y / cell >= area.y0 && y / cell < area.y1;
+      let eggs = 0;
+      function advance(until) {
+        for (let i = 0; raid.state.time < until; i++) {
+          if (w.state !== "playing") throw Error("Battle stopped at " + w.time + " " + w.state);
+          if (raid.state.shield) raid.state.shield = 1;
+          w.tick(.05);
+          eggs = Math.max(eggs, w.enemies.filter(mob => !mob.dead && mob.def.id === "dragon_egg").length);
+          if (i % 50 === 0) for (const mob of w.enemies) {
+            if (mob.dead || mob.removed) continue;
+            if (!w.spawnable(mob.x, mob.y) || !inside(mob)) throw Error(mob.def.id + " left the floor");
+            if (!mob.def.boss) seen.add(mob.def.id);
+          }
         }
       }
-    }
-    for (const time of [180, 360, 540]) {
-      advance(time - .15);
+      if (raid.state.floor !== floor || !inside(w.player) || !w.spawnable(w.player.x, w.player.y)) throw Error("Not on floor " + floor);
+      const at = raid.state.floorAt;
+      advance(at + 60);
+      const mob = w.enemies.find(mob => !mob.dead && mob.def.id === "ferus");
+      const alive = w.enemies.filter(mob => !mob.dead).length;
+      advance(at + 179.8);
       if (w.bosses.length) throw Error("Early boss");
-      advance(time + .2);
+      const countdown = w.secsToTimeUp();
+      advance(at + 180.3);
       const boss = w.bosses[0];
-      if (!boss || !w.spawnable(boss.x, boss.y)) throw Error("Unreachable boss at " + time);
-      bosses.push(boss.def.id);
-      if (time === 540) break;
-      w.damageEnemy(boss, boss.maxHp * 2, { src: "bash", final: true });
+      if (!boss || !w.spawnable(boss.x, boss.y)) throw Error("Unreachable boss on floor " + floor);
+      const result = { boss: boss.def.id, hp: boss.maxHp, damage: boss.damage, scale: boss.def.scale, left: Math.round(w.secsToTimeUp()),
+        countdown: countdown < 1.5, ferus: mob?.maxHp, alive, monsters: [...seen].sort(), eggs };
+      advance(raid.state.time + 1.5);
+      return result;
+    }, floor));
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: output + "boss-" + (floor + 1) + ".png" });
+    if (floor === 2) break;
+    const next = await page.evaluate(() => {
+      const w = window.abyss.world(), { raid } = w, boss = w.bosses[0], before = w.runLoot.length + w.runCards.length + w.runJewels.length;
+      const hit = amount => w.damageEnemy(boss, amount, { src: "bash", final: true, bossTaken: true });
+      // The tank stance keeps 80% of each hit. The shield takes it before the HP.
+      raid.state.barrier = raid.state.time;
+      raid.state.stun = 0;
+      w.tick(.05);
+      const shield = raid.state.shield, hp = boss.hp;
+      hit(1000);
+      const absorbed = [shield / boss.maxHp, shield - raid.state.shield, hp - boss.hp];
+      hit(shield * 2);
+      const stunned = raid.state.stun > raid.state.time && !raid.state.shield;
+      hit(boss.maxHp * 2);
       if (!boss.tierFury || boss.hp !== Math.floor(boss.maxHp / 2)) throw Error("Missing T4 fury");
-      advance(time + 12);
-      w.forceKill(boss);
-    }
-    return { monsters: [...seen].sort(), bosses, eggs, deadline: w.mvpUntil };
-  });
-  assert.deepEqual(run.monsters, ["acidus_silver", "dragon_egg", "ferus", "ferus_green", "novus", "novus_yellow"]);
-  assert.deepEqual(run.bosses, ["acidus", "hydrolancer", "detale"]);
-  assert.ok(run.eggs <= 6, "at most six eggs lie around the hero: " + run.eggs);
-  assert.ok(Math.abs(run.deadline - 720) < .1);
+      for (let i = 0; i < 20; i++) w.tick(.05);
+      hit(boss.maxHp * 2);
+      w.tick(.05);
+      const cleared = w.enemies.every(mob => mob.dead || mob.removed || mob.state === "dead"), moveIn = raid.state.moveAt - raid.state.time;
+      const loot = w.pickups.filter(p => !p.dead && ["loot", "drop"].includes(p.kind)).length;
+      for (let i = 0; i < 100; i++) w.tick(.05);
+      const status = document.querySelector("#dark-lord-raid").textContent;
+      for (let i = 0; i < 64; i++) w.tick(.05);
+      return { absorbed, stunned, dead: boss.dead, cleared, moveIn, status, floor: raid.state.floor,
+        kept: w.runLoot.length + w.runCards.length + w.runJewels.length - before, loot };
+    });
+    assert.ok(Math.abs(next.absorbed[0] - .04) < 1e-3, "shield of " + next.absorbed[0]);
+    assert.deepEqual(next.absorbed.slice(1), [800, 0]);
+    assert.deepEqual([next.stunned, next.dead, next.cleared, next.floor], [true, true, true, floor + 1]);
+    assert.ok(next.moveIn > 7.8 && next.moveIn <= 8);
+    assert.match(next.status, /前往下一層/);
+    assert.ok(next.kept >= 1, "loot follows the hero to the next floor: " + JSON.stringify(next));
+    await page.waitForTimeout(400);
+    assert.equal(await page.locator("#minimap-name").textContent(), `深淵湖地下洞穴 ${floor + 2} 樓`);
+    await page.screenshot({ path: output + "floor-" + (floor + 2) + ".png" });
+  }
+  console.log(floors);
+  assert.deepEqual(floors.map(f => f.boss), ["acidus", "hydrolancer", "detale"]);
+  assert.deepEqual(floors.map(f => f.scale), [3.1, 2.6, 2.6]);
+  assert.ok(Math.abs(floors[2].hp / listedHp - 1) < 1e-4, `${floors[2].hp} HP, listed as ${listedHp}`);
+  assert.ok(floors.every(f => f.countdown && f.left === 300 && f.eggs <= 6 && f.alive >= 20), "bosses on time");
+  assert.deepEqual([...new Set(floors.flatMap(f => f.monsters))].sort(), ["acidus_silver", "dragon_egg", "ferus", "ferus_green", "novus", "novus_yellow"]);
 
   const skills = await page.evaluate(() => {
     const t = window.abyss, w = t.world(), boss = w.bosses[0], player = w.player;
     const names = w.bossBrains.get(boss).skills.map(skill => t.d(skill.name));
     const table = ["detale", "acidus", "hydrolancer"].flatMap(id => [...t.Ec[id], ...t.extraSkills[id]]);
     // Leave only Detardeurus and the hero in the open, and cast by hand.
+    Object.assign(w.raid.state, { barrier: Infinity, shield: 0, stun: 0 });
     w.bossBrains.delete(boss);
     boss.speedMult = 0;
     const spawnEnemy = w.spawnEnemy;
@@ -209,14 +271,14 @@ try {
       return hits.map(hit => [...hit]);
     }
     t.cast = cast;
-    const result = { names, open, fire: cast("火焰吐息", {}), fireEdge: cast("火焰吐息", { dodge: .7 }), fireFar: cast("火焰吐息", { distance: 460 }),
-      dark: cast("暗黑吐息", { distance: 560 }), darkSide: cast("暗黑吐息", { distance: 300, dodge: .4 }),
+    const result = { names, open, fire: cast("火焰吐息", {}), fireEdge: cast("火焰吐息", { dodge: .7 }), fireFar: cast("火焰吐息", { distance: 620 }),
+      dark: cast("暗黑吐息", { distance: 560 }), darkSide: cast("暗黑吐息", { distance: 320, dodge: .45 }),
       heads: [0, .5, -.5].map(dodge => cast("三首吐息", { distance: 420, dodge })), between: cast("三首吐息", { distance: 420, dodge: .25 }),
-      close: cast("三首吐息", { distance: 10 }), bite: cast("三連咬擊", {}), pillar: cast("火柱", { distance: 140, roll: () => 0 }),
-      pillarGap: cast("火柱", { distance: 215, roll: () => 0 }) };
+      close: cast("三首吐息", { distance: 10 }), bite: cast("三連咬擊", {}), pillar: cast("火柱", { distance: 185, roll: () => 0 }),
+      pillarGap: cast("火柱", { distance: 272, roll: () => 0 }) };
     result.fear = { hit: cast("龍之恐懼", { free: true }), pushed: Math.hypot(player.x - post.x, player.y - post.y),
       reachable: w.walk.reachable(player.x, player.y), slow: w.buffValue("slow") };
-    result.fearFar = cast("龍之恐懼", { distance: 330 });
+    result.fearFar = cast("龍之恐懼", { distance: 430 });
 
     // Four eggs hatch where they lie unless the hero breaks them first.
     w.spawnEnemy = spawnEnemy;
@@ -234,7 +296,7 @@ try {
     t.restore = () => { w.hurtPlayer = hurt; };
     return result;
   });
-  assert.deepEqual(skills.names, ["火焰吐息", "暗黑吐息", "龍之恐懼", "召喚龍蛋"]);
+  assert.deepEqual(skills.names, ["火焰吐息", "暗黑吐息", "龍之恐懼"]);
   assert.ok(skills.open >= 600, "open ground " + skills.open);
   assert.deepEqual(skills.fire, [[10, false, true]]);
   assert.deepEqual([skills.fireEdge, skills.fireFar], [[], []]);
@@ -261,7 +323,7 @@ try {
     await page.evaluate(([name, options]) => {
       const t = window.abyss;
       t.world().state = "playing";
-      t.cast(name, { distance: 220, ...options });
+      t.cast(name, { distance: 260, ...options });
       t.world().state = "paused";
     }, [name, options]);
     await page.waitForTimeout(150);
@@ -304,6 +366,37 @@ try {
   assert.equal(loot.heads.length, 10);
   assert.ok(loot.heads.some(([name]) => name === "龍之爪頭盔"));
   for (const [name, ...rolls] of loot.heads) assert.deepEqual(rolls, [false, true], name);
+  // Falling on the second floor keeps everything found so far, and an unfinished
+  // ordinary expedition waiting in the save is left alone.
+  const fallen = await page.evaluate(async () => {
+    const t = window.abyss;
+    t.cl();
+    const w = await t.enter(false), items = () => t.st("lake").inventory.length;
+    t.kI("lake", { v: 1, stage: "gl_prison1", time: 78, level: 7 });
+    const before = items(), exp = JSON.stringify([t.st("lake").level, t.st("lake").exp]);
+    const run = seconds => { for (let i = 0; i < seconds * 20; i++) w.tick(.05); };
+    run(1);
+    w.raid.state.time = 179.9;
+    run(.4);
+    w.forceKill(w.bosses[0]);
+    run(9);
+    const loot = w.runLoot.length, floor = w.raid.state.floor;
+    w.god = false;
+    w.pickShieldUntil = 0;
+    w.hp = 1;
+    w.buffs.clear();
+    for (let i = 0; i < 40 && !w.player.dead; i++) { w.hurtPlayer(1e9, null, true); w.tick(.05); }
+    const dead = w.player.dead;
+    for (let i = 0; i < 400 && w.state !== "over"; i++) w.tick(.05);
+    return { floor, dead, over: w.state, loot, kept: items() - before, exp: exp !== JSON.stringify([t.st("lake").level, t.st("lake").exp]),
+      saved: t.Ah("lake")?.stage };
+  });
+  assert.deepEqual([fallen.floor, fallen.dead, fallen.over, fallen.saved], [1, true, "over", "gl_prison1"]);
+  assert.ok(fallen.loot >= 1 && fallen.kept === fallen.loot, "loot survives the defeat: " + JSON.stringify(fallen));
+  await page.locator("#gameover:not(.hidden)").waitFor();
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: output + "defeat.png" });
+  await page.evaluate(() => window.abyss.td("lake"));
   await verifyAbyssCards(page);
   assert.deepEqual(errors, []);
   console.log("Abyss Lake browser checks passed");

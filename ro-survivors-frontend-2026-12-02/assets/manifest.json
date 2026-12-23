@@ -2546,7 +2546,7 @@
     "xmas_fild01": "maps/xmas_fild01/map.json",
     "gl_knt01": "maps/gl_knt01/map.json",
     "gl_prison1": "maps/gl_prison1/map.json",
-    "abyss_03": "maps/abyss_03/map.json"
+    "abyss_lake": "maps/abyss_lake/map.json"
   },
   "characters": {
     "bodies": {
