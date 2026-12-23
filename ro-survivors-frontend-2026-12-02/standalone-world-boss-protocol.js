@@ -1,7 +1,31 @@
-// World boss rules shared by the browser and the battle service
-// (server/world-boss.mjs). Everyone fights their own Maya; the damage each
-// player deals, as "討伐點" (hunt points), comes off one server-wide pool.
-// Design: docs/world-boss-design.md.
+// Boss event rules shared by the browser and the battle service
+// (server/world-boss.mjs). The damage each player deals, as "討伐點" (hunt
+// points), comes off one server-wide pool. Design: docs/world-boss-design.md.
+
+// Two separate events with the same rules, each with its own pool, ranking,
+// rewards and timetable:
+// - world (世界王): everyone shares one map (standalone-world-boss-arena-protocol.js);
+// - dungeon (副本王): the original event. Each player or party fights in their own
+//   copy. It keeps the original /world-boss address, so its saved records, its
+//   settings and game pages cached before the split go on working.
+// The rewards are separate so that one event can be tuned without the other.
+// attack and size multiply the queen's own damage and body (worldBossQueen in
+// build/main); the soldiers she calls are the same in both. They are defaults:
+// the dashboard can change them (server/world-boss-settings.mjs), and the event
+// then carries the values in force (bossStrength).
+// boss names the queen in every title (bossTitle in standalone-world-boss.js).
+// Hints in the wiki (mayaLastHitHint in build/main) state the numbers they share.
+export const BOSS_MODES = Object.freeze({
+  world: Object.freeze({ boss: "maya", path: "shared-boss", startMinute: 30, attack: 3, size: 1.5, rewards: Object.freeze({ lastHitCard: .1, rankLimit: 5, burrowLoot: .1 }) }),
+  dungeon: Object.freeze({ boss: "maya", path: "world-boss", startMinute: 0, attack: 1, size: 1, rewards: Object.freeze({ lastHitCard: .1, rankLimit: 5, burrowLoot: .1 }) }),
+});
+
+// The multipliers of the current hunt. An older service does not send them.
+export function bossStrength(mode, event) {
+  const { attack, size } = BOSS_MODES[mode], sent = event?.strength;
+  const pick = (value, fallback) => Number.isFinite(value) && value > 0 && value <= 50 ? value : fallback;
+  return { attack: pick(sent?.attack, attack), size: pick(sent?.size, size) };
+}
 
 // Taking a whole bar off your own queen is 1000 points, whatever her HP.
 export const WORLD_BOSS_POINTS_PER_BAR = 1000;
@@ -35,14 +59,14 @@ export const WORLD_BOSS_NOTICES = Object.freeze(["phase", "low", "defeated", "es
 // has different weights and can never award the card.
 export const MAYA_CARD = 4146;
 export const MAYA_LAST_HIT_GEAR = Object.freeze([2234, 2235, 2615]);
-export function worldBossLastHitItem(random = Math.random) {
-  const roll = random();
-  if (roll < .10) return MAYA_CARD;
-  return MAYA_LAST_HIT_GEAR[roll < .40 ? 0 : roll < .70 ? 1 : 2];
+export function worldBossLastHitItem(random = Math.random, card = BOSS_MODES.dungeon.rewards.lastHitCard) {
+  const roll = random(), each = (1 - card) / 3;
+  if (roll < card) return MAYA_CARD;
+  return MAYA_LAST_HIT_GEAR[roll < card + each ? 0 : roll < card + 2 * each ? 1 : 2];
 }
 // Burrows and participation use this table locally. The battle service
 // uses it for the top-five contribution award, independently of the last hit.
-export const WORLD_BOSS_RANK_LIMIT = 5;
+export const WORLD_BOSS_RANK_LIMIT = BOSS_MODES.dungeon.rewards.rankLimit;
 export const MAYA_WORLD_LOOT = Object.freeze([
   Object.freeze({ id: 2234, weight: 4 }), // Tiara
   Object.freeze({ id: 2235, weight: 3 }), // Crown
@@ -69,6 +93,12 @@ export const WORLD_BOSS_FIRST_POOL = 90000;
 // old floor lasted about 30 s against twenty players; a saved pool from before is
 // multiplied by WORLD_BOSS_POOL_SCALE once when the service loads it.
 export const WORLD_BOSS_MIN_POOL = 50000;
+// With a pool that grows with the crowd, every hunter who has earned this many
+// points (one solo bar) brings their own part of HP. The part is calibrated
+// like a whole pool, from this first value.
+export const WORLD_BOSS_CROWD_POINTS = 1000;
+export const WORLD_BOSS_FIRST_PART = 50000;
+export const WORLD_BOSS_MIN_PART = 5000;
 export const WORLD_BOSS_POOL_SCALE = 50;
 // An hourly start and the length of the hunt are independent.
 export const WORLD_BOSS_DEFAULT_TIMES = "always";
@@ -150,29 +180,29 @@ export function validWorldBossRequest(value) {
 }
 
 // Measure real minutes from the event opening, independent of the hunt window.
-export function nextWorldBossPool(pool, { result, minutes, share, players = 1 }) {
+export function nextWorldBossPool(pool, { result, minutes, share, players = 1, min = WORLD_BOSS_MIN_POOL }) {
   let next = pool;
   if (result === "defeated") {
     if (minutes < 4.5) next = pool * 1.25;
     else if (minutes <= 5) {
       // Keep the exact pool from 4:30 through 5:00, even for non-round starting HP.
-      return Math.max(WORLD_BOSS_MIN_POOL, pool);
+      return Math.max(min, pool);
     } else {
       // Round up to a hundred so the reduction never exceeds 20%.
       next = Math.ceil(pool * .8 / 100) * 100;
     }
   } else if (result === "escaped" && players > 0) next = pool * Math.max(.8, 1 - share);
-  return Math.max(WORLD_BOSS_MIN_POOL, Math.round(next / 100) * 100);
+  return Math.max(min, Math.round(next / 100) * 100);
 }
 
-// "always" starts a hunt on the hour. Explicit HH:MM lists use the given
+// "always" starts a hunt every hour at startMinute. Explicit HH:MM lists use the given
 // UTC offset. An empty interval still reports the next scheduled start.
-export function worldBossWindow(at, { times = WORLD_BOSS_DEFAULT_TIMES, minutes = WORLD_BOSS_DEFAULT_MINUTES, offset = 480 } = {}) {
+export function worldBossWindow(at, { times = WORLD_BOSS_DEFAULT_TIMES, minutes = WORLD_BOSS_DEFAULT_MINUTES, offset = 480, startMinute = 0 } = {}) {
   if (times === "always") {
     const duration = minutes * 6e4;
     // Longer custom hunts retain their old cadence rather than overlapping.
     const interval = Math.max(36e5, duration);
-    const start = Math.floor(at / interval) * interval;
+    const first = startMinute * 6e4, start = first + Math.floor((at - first) / interval) * interval;
     // Preserve the service's UTC IDs so a restart can resume an open event.
     const window = startsAt => ({
       id: "T" + new Date(startsAt).toISOString().slice(0, 16).replace(/[-:T]/g, ""),

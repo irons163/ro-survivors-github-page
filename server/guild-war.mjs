@@ -665,29 +665,44 @@ export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=
     }
     return {user,clean,job,look,build,old,changed};
   }
-  // A takedown applies to the live display only. The opening owner may be
-  // shared with the previous settlement, so always replace it rather than
-  // mutating the winner object. Never rewrite a completed round.
-  function setEmblemRemovals(values) {
-    if(!Array.isArray(values)||values.some(d=>typeof d!=="string" || !/^[a-f0-9]{64}$/.test(d)))
+  function castleOwners() {
+    const flags=castles && (round.castle || rules.schedule==="dual")
+      ? [castles.left,castles.right] : [round.owner];
+    return new Map(flags.filter(Boolean).map(g=>[g.id,g]));
+  }
+  // The opening owner can share an object with the previous settlement.
+  // Replace live records only, leaving every completed round untouched.
+  function setEmblems({removals,emblems},requested=new Map()) {
+    if(!Array.isArray(removals)||removals.some(d=>typeof d!=="string" || !/^[a-f0-9]{64}$/.test(d)))
       throw Error("Invalid removal feed");
-    if(!values.length)return;
+    if(!removals.length && !requested.size)return;
     boundary(now());
-    const removed=new Set(values);
-    let changed=false;
-    function strip(row){
-      if(!row?.pixels)return row;
-      const key=createHash("sha256").update(row.id+"\x1f"+row.pixels).digest("hex");
-      if(!removed.has(key))return row;
-      changed=true;
-      const {pixels,...clean}=row;
-      return clean;
+    const current=castleOwners(),badges=new Map(),removed=new Set(removals);
+    for(const [id,owner] of requested){
+      const badge=emblems?.[id];
+      if(badge!==null && (!Number.isInteger(badge?.emblem)||badge.emblem<0||badge.emblem>19||
+          (badge.pixels!==null&&!validGuildPixels(badge.pixels))))throw Error("Invalid castle emblem");
+      // A settlement, renewal or takedown during the request takes precedence.
+      if(current.get(id)===owner)badges.set(id,badge===null?{emblem:owner.emblem}:crest(badge));
     }
-    round.rows=round.rows.map(strip);
-    round.owner=strip(round.owner);
-    if(castles)for(const side of ["left","right"])castles[side]=strip(castles[side]);
+    let changed=false;
+    function repaint(row){
+      if(!row)return row;
+      const badge=badges.get(row.id)??row;
+      let pixels=badge.pixels;
+      if(pixels && removed.size && removed.has(createHash("sha256").update(row.id+"\x1f"+pixels).digest("hex")))
+        pixels=undefined;
+      if(row.emblem===badge.emblem && row.pixels===pixels)return row;
+      changed=true;
+      const {pixels:old,...clean}=row;
+      return {...clean,emblem:badge.emblem,...(pixels?{pixels}:{})};
+    }
+    round.rows=round.rows.map(repaint);
+    round.owner=repaint(round.owner);
+    if(castles)for(const side of ["left","right"])castles[side]=repaint(castles[side]);
     if(changed){revision++;dirty=true;persist();}
   }
+  function setEmblemRemovals(removals){setEmblems({removals});}
   function updateCastleEmblem(row){
     if(!castles)return;
     for(const side of ["left","right"]){
@@ -1151,7 +1166,7 @@ export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=
     return entities().map(p=>p.id>0?
       {id:p.id,name:p.name,guild:p.guild,look:p.look,mhp:p.mhp}:{id:p.id,kind:p.kind,mhp:p.mhp,elite:p.elite,...(p.guardianGuild?{guardianGuild:p.guardianGuild}:{})});
   }
-  return {join,joinParty,castSkill,skillInfo,reinforce,refreshEmblem,manage,setEmblemRemovals,leave,control,collect,pickChest,progression,upgrade,status,tick,save,roster,rank,subscribe,history,flushProgress,
+  return {join,joinParty,castSkill,skillInfo,reinforce,refreshEmblem,manage,castleOwners,setEmblems,setEmblemRemovals,leave,control,collect,pickChest,progression,upgrade,status,tick,save,roster,rank,subscribe,history,flushProgress,
     updateCards(data){
       if(cards.update(data,seats.size>0))dirty=true;
     },

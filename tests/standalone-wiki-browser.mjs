@@ -94,7 +94,7 @@ try {
     }
     if (id==="more") assert.ok(await detail.locator(".wk-ach").count() >= 158);
     if (id==="stages") {
-      assert.equal(await detail.locator(".wk-map").count(),21);
+      assert.equal(await detail.locator(".wk-map").count(),22);
       const hall = detail.locator('[data-wk-key="gl_knt01"]');
       assert.equal(await hall.count(),1);
       assert.match(await hall.innerText(),/闇●獵人.*GS 580/);

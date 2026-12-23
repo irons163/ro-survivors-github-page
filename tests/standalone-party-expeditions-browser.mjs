@@ -1,6 +1,6 @@
 // Two real players pick and clear Glast Heim, then use their Dark Lord credit
 // to enter Geffen Dungeon. Give both characters Biolab credit to test Chivalry,
-// whose MVP credit opens the Underprison.
+// whose MVP credit opens the Underprison, and then Abyss Lake.
 // Control progress, combat timing and loot rolls in the isolated test pages.
 import assert from "node:assert/strict";
 import {spawn} from "node:child_process";
@@ -102,7 +102,7 @@ async function player(name) {
     return [before,low,at,t.allowed("geffen_dungeon")];
   });
   assert.deepEqual(gates,[false,false,true,false]);
-  for(const [id,locked] of [["glast_heim",false],["geffen_dungeon",true],["gl_knt01",true],["gl_prison1",true]]){
+  for(const [id,locked] of [["glast_heim",false],["geffen_dungeon",true],["gl_knt01",true],["gl_prison1",true],["abyss_03",true]]){
     await (await card(page,id)).click();
     assert.equal(await page.locator("#stg-go").isDisabled(),locked,id);
     assert.equal(await page.locator("#stg-story").isVisible(),false);
@@ -189,7 +189,7 @@ async function checkHallWaves(host,mate){
 }
 async function expedition(players,stage,map,mvp){
   const [leader]=players;
-  const hall=stage==="gl_knt01",prison=stage==="gl_prison1";
+  const hall=stage==="gl_knt01",prison=stage==="gl_prison1",lake=stage==="abyss_03";
   if(hall)for(const p of players)
     assert.deepEqual(await p.evaluate(()=>window.expedition.hallGates()),[false,false,true]);
   await open(leader);
@@ -214,7 +214,7 @@ async function expedition(players,stage,map,mvp){
   assert.equal(pending.blocked,true);
   for(const p of players){
     await open(p);
-    await p.locator(".party-trip-text").filter({hasText:prison?"古城監獄 2 樓":hall?"古城騎士團 1 樓":stage==="glast_heim"?"古城":"吉芬地下密穴"}).waitFor();
+    await p.locator(".party-trip-text").filter({hasText:lake?"深淵湖地下洞穴 3 樓":prison?"古城監獄 2 樓":hall?"古城騎士團 1 樓":stage==="glast_heim"?"古城":"吉芬地下密穴"}).waitFor();
     await p.locator(".pw-trip").filter({hasText:`目的地：${pace}×`}).waitFor();
     assert.ok((await p.locator(".party-trip-text").textContent()).includes("x"+pace));
     await action(p,"ready").click();
@@ -256,10 +256,10 @@ async function expedition(players,stage,map,mvp){
     await mate.waitForFunction(()=>window.expedition.world().buffValue("silence")>0);
     await host.evaluate(()=>window.expedition.cast("Juicio oscuro"));
   }else{
-    if(hall||prison){
-      assert.equal(stats[2],prison?76:72);
-      await host.evaluate(name=>window.expedition.cast(name),prison?"Latigazo":"Meteoros oscuros");
-      await mate.waitForFunction(magic=>window.expedition.hits.some(h=>!!h.magic===magic&&!h.share),hall);
+    if(hall||prison||lake){
+      assert.equal(stats[2],lake?80:prison?76:72);
+      await host.evaluate(name=>window.expedition.cast(name),lake?"Aliento ardiente":prison?"Latigazo":"Meteoros oscuros");
+      await mate.waitForFunction(magic=>window.expedition.hits.some(h=>!!h.magic===magic&&!h.share),hall||lake);
     }else{
       await host.evaluate(()=>window.expedition.cast("Furia"));
       await mate.waitForFunction(()=>window.expedition.boss().frenzyUntil>0);
@@ -268,9 +268,25 @@ async function expedition(players,stage,map,mvp){
     for(const p of players){
       await p.waitForFunction(()=>window.expedition.boss()?.tierFury);
       const phase=await p.evaluate(()=>{const t=window.expedition,b=t.boss();return [b.hp,b.damage,t.rate(b)];});
-      assert.deepEqual(phase,[Math.floor(stats[0]/2),stats[1]*2,hall||prison?2:4]);
+      assert.deepEqual(phase,[Math.floor(stats[0]/2),stats[1]*2,hall||prison||lake?2:4]);
     }
     await host.waitForFunction(()=>window.expedition.boss().furyUntil<=window.expedition.world().time);
+    if(lake){
+      // Dragon Fear throws each player on their own client, and eggs laid by the host reach the mate.
+      const spot=await mate.evaluate(()=>{const {x,y}=window.expedition.world().player;return [x,y];});
+      await host.evaluate(([x,y])=>{Object.assign(window.expedition.boss(),{x:x-60,y});},spot);
+      await mate.waitForFunction(([x,y])=>{const b=window.expedition.boss();return Math.hypot(b.x-x+60,b.y-y)<12;},spot);
+      await host.evaluate(()=>window.expedition.cast("Terror del dragón"));
+      await mate.waitForFunction(([x,y])=>{const {player}=window.expedition.world();return Math.hypot(player.x-x,player.y-y)>150;},spot);
+      await host.evaluate(()=>window.expedition.cast("Nidada de dragón"));
+      const count=(p,id,n)=>p.waitForFunction(([id,n])=>window.expedition.world().enemies.filter(e=>!e.dead&&!e.removed&&e.def.id===id).length===n,[id,n]);
+      for(const id of ["dragon_egg","novus"])for(const p of players)await count(p,id,4);
+      // Leave only the boss for the last checks.
+      await host.evaluate(()=>{const w=window.expedition.world();for(const e of [...w.enemies])if(!e.dead&&!e.def.boss)w.forceKill(e);});
+      const place=await mate.evaluate(()=>{window.expedition.hits=[];const {x,y}=window.expedition.world().player;return [x,y];});
+      await host.evaluate(([x,y])=>Object.assign(window.expedition.boss(),{x,y}),place);
+      await mate.waitForFunction(([x,y])=>{const b=window.expedition.boss();return Math.hypot(b.x-x,b.y-y)<12;},place);
+    }
     if(prison){
       // The boss blinks away and both clients agree on where it reappears.
       const place=p=>p.evaluate(()=>{const b=window.expedition.boss();return [b.x,b.y];});
@@ -284,10 +300,10 @@ async function expedition(players,stage,map,mvp){
       await host.evaluate(([x,y])=>Object.assign(window.expedition.boss(),{x,y}),spot);
       await mate.waitForFunction(([x,y])=>{const b=window.expedition.boss();return Math.hypot(b.x-x,b.y-y)<12;},spot);
     }
-    await host.evaluate(name=>window.expedition.cast(name),prison?"Danza de cadenas":hall?"Lanzas cruzadas":"Cruz espectral");
+    await host.evaluate(name=>window.expedition.cast(name),lake?"Aliento oscuro":prison?"Danza de cadenas":hall?"Lanzas cruzadas":"Cruz espectral");
   }
   // Zealotus's chains deal ordinary physical damage; the other challenge skills take a share of max HP.
-  await mate.waitForFunction(prison=>window.expedition.hits.some(hit=>prison?!hit.magic&&!hit.share:hit.share),prison);
+  await mate.waitForFunction(mode=>window.expedition.hits.some(hit=>mode.own?!hit.share&&!!hit.magic===mode.magic:hit.share),{own:prison||lake,magic:lake});
   if(stage==="geffen_dungeon")await host.evaluate(()=>{
     // The last pickup travels over the real room socket before the host sends
     // "over". Its echo cannot arrive until after this simulation tick returns.
@@ -334,8 +350,9 @@ async function expedition(players,stage,map,mvp){
       if(sharedGear)assert.deepEqual(rewards.gear,sharedGear,"both inventories receive the same equipment rolls");
       sharedGear=rewards.gear;
     }
-    if(prison){
-      assert.ok(await p.evaluate(()=>window.expedition.saved().stagesCleared.includes("gl_prison1")));
+    if(prison||lake)
+      assert.ok(await p.evaluate(id=>window.expedition.saved().stagesCleared.includes(id),stage));
+    if(lake){
       // Clearing the last expedition shows the "to be continued" notice.
       await p.locator("#npc-dialog").filter({hasText:"待續"}).waitFor();
       await p.locator("#npc-options button").first().click();
@@ -360,6 +377,7 @@ try{
   await expedition([leader,mate],"geffen_dungeon","gef_dun01","doppelganger");
   await expedition([leader,mate],"gl_knt01","gl_knt01","dark_illusion");
   await expedition([leader,mate],"gl_prison1","gl_prison1","zealotus");
+  await expedition([leader,mate],"abyss_03","abyss_03","detale");
   assert.deepEqual(errors,[]);
 }finally{
   server.kill();

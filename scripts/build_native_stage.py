@@ -24,7 +24,7 @@ def bgm_name(client, map_name):
     raise KeyError(f"No BGM for {map_name}")
 
 
-def import_native_stage(MAP, FOLDER, MONSTERS, description, *, crop=None, minimap_path=None, npcs=(), variants=None, light_models=(), front_npcs=(), shared_bgm=None):
+def import_native_stage(MAP, FOLDER, MONSTERS, description, *, crop=None, minimap_path=None, npcs=(), variants=None, light_models=(), front_npcs=(), shared_bgm=None, drop_black=False):
     """MONSTERS: (asset id, client sprite name) pairs to import into sprites/FOLDER/.
     light_models: RSM file names whose instances light up at night (map.json "lights").
     front_npcs: NPC ids imported with only their front-facing direction (smaller startup sheet)."""
@@ -55,7 +55,7 @@ def import_native_stage(MAP, FOLDER, MONSTERS, description, *, crop=None, minima
         stage = Path(temporary)
         (stage/f"sprites/{FOLDER}").mkdir(parents=True)
         report = build_map(client, stage/f"maps/{MAP}", name=MAP, map_id=MAP, crop=crop, minimap_path=minimap_path,
-                           light_models=light_models)
+                           light_models=light_models, drop_black=drop_black)
         if variants:
             # Generate related maps in the same staging directory and provenance report.
             report["variants"] = variants(stage/f"maps/{MAP}")
@@ -106,6 +106,7 @@ def import_native_stage(MAP, FOLDER, MONSTERS, description, *, crop=None, minima
         "notes": "Native GND/RSW/GAT map, " + ("user-supplied minimap" if minimap_path else "client minimap") +
                  (", shared BGM" if shared_bgm else ", the map's own BGM") +
                  ", SPR pixels (indexed and truecolor) and ACT timing. "
-                 "Lossless packing only; no generated artwork or custom recoloring."})
+                 "Lossless packing only; no generated artwork or custom recoloring."
+                 + (" Plain black ceiling masks are left out." if drop_black else "")})
     print(json.dumps({"map": report, "bgm": shared_bgm or track, "monsters": monsters}, ensure_ascii=False))
 

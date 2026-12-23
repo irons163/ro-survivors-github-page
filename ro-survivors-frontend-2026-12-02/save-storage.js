@@ -251,6 +251,8 @@ class ProgressStorage {
 }
 
 async function initialize() {
+  // Every module has arrived. From here this file reports its own delays.
+  globalThis.roBoot?.loaded();
   let db, notice, timer;
   try {
     const storage = localStorage;

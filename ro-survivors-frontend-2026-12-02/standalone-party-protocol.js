@@ -58,7 +58,7 @@ export function validatePartyProfile(value) {
 // story stays in the solo picker, only its regular expedition is a party trip.
 // The Snow Festival (xmas) runs its boss skills, ice and weather through the same
 // replicated boss casts as the Lantern Festival.
-const extraExpeditions = ["pyramid","orc_village","labyrinth","glast_heim","geffen_dungeon","gl_knt01","gl_prison1"];
+const extraExpeditions = ["pyramid","orc_village","labyrinth","glast_heim","geffen_dungeon","gl_knt01","gl_prison1","abyss_03"];
 // Festival boss balls carried in party battle packets: the Lantern Festival's 0–2 and
 // the Snow Festival's 3–5 (standalone-xmas.js XMAS_BALL_IDS).
 export const FESTIVAL_BALLS = Object.freeze([0,1,2,3,4,5]);
@@ -100,8 +100,21 @@ function worldBossTrip(value) {
   return {stage:PARTY_WORLD_BOSS_STAGE,diff};
 }
 
+// The shared-map world boss. A party enters it together, but the battle service
+// hosts the fight: everyone runs their own game, so no choice here is the leader's.
+export const PARTY_SHARED_BOSS_STAGE = "shared_boss";
+const sharedBossTrip = value => value.diff?.world === 1
+  ? {stage:PARTY_SHARED_BOSS_STAGE,diff:{...STANDARD_DIFF, world:1, pace:WORLD_BOSS_PACE}} : null;
+export const PARTY_SHARED_BOSS_TRIP = Object.freeze(sharedBossTrip({diff:{world:1}}));
+
+// Who may remove a member that dropped out: the leader, or while the leader is
+// offline the first member who is not. members: [{mid, online}] in join order.
+export const partyDecider = (leader, members) =>
+  members.find(member => member.mid === leader)?.online ? leader : members.find(member => member.online)?.mid ?? 0;
+
 export function validatePartyTrip(value) {
   if (record(value) && value.stage === PARTY_WORLD_BOSS_STAGE) return worldBossTrip(value);
+  if (record(value) && value.stage === PARTY_SHARED_BOSS_STAGE) return sharedBossTrip(value);
   if (!record(value) || !partyStageAllowed(value.stage) || !record(value.diff)) return null;
   const diff = {};
   for (const [key,max] of Object.entries(PARTY_DIFF_LIMITS)) {

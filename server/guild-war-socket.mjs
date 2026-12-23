@@ -25,6 +25,15 @@ export function guildWarFromEnv(env){
       }:undefined}),
     cardsUrl:env.GUILD_WAR_CARDS_URL,
     adminOrigin:env.RO_ADMIN_ORIGIN,
+    castleEmblems:secret?async guilds=>{
+      const response=await fetch(new URL("ro_guild_war_emblems",url),{
+        method:"POST",redirect:"error",signal:AbortSignal.timeout(5000),
+        headers:{"content-type":"application/json",apikey:key},
+        body:JSON.stringify({p_secret:secret,p_guilds:guilds}),
+      });
+      if(!response.ok)throw Error("Castle emblems unavailable");
+      return response.json();
+    }:undefined,
     async redeemAdmin(token){
       const response=await fetch(new URL("ro_redeem_war_admin_pass",url),{
         method:"POST",redirect:"error",signal:AbortSignal.timeout(5000),
@@ -59,11 +68,25 @@ export function guildWarFromEnv(env){
 
 // All members of all guilds join the same arena. Only accept an opaque,
 // single-use token from the game client, never a client-supplied guild ID.
-export function mountGuildWar({arena,redeem,removals,crystal,cardsUrl},{allowedOrigin,limited,clientAddress,rateNow,warRoom,warWaiting}){
+export function mountGuildWar({arena,redeem,removals,castleEmblems,crystal,cardsUrl},{allowedOrigin,limited,clientAddress,rateNow,warRoom,warWaiting}){
   const stopCards=cardsUrl&&watchWarCards(cardsUrl,arena.updateCards);
   const sockets=new WebSocketServer({noServer:true,maxPayload:16384,perMessageDeflate:false});
-  let closed=false,failedSync=false;
-  async function refreshRemovals(){
+  let closed=false,failedSync=false,failedCastles=false;
+  async function refreshEmblems(){
+    const owners=arena.castleOwners();
+    if(castleEmblems && owners.size){
+      try {
+        const feed=await castleEmblems([...owners.keys()]);
+        if(!closed)arena.setEmblems(feed,owners);
+        failedCastles=failedSync=false;
+        return;
+      } catch {
+        // Older account services still need to be able to remove a crest.
+        if(!failedCastles && !closed)console.warn("Castle emblems unavailable. Retrying in 30 seconds.");
+        failedCastles=true;
+      }
+    }
+    if(closed || !removals)return;
     try {
       const values=await removals();
       if (!closed) arena.setEmblemRemovals(values);
@@ -73,10 +96,10 @@ export function mountGuildWar({arena,redeem,removals,crystal,cardsUrl},{allowedO
       failedSync=true;
     }
   }
-  const moderation=removals && setInterval(refreshRemovals,30000);
+  const moderation=(removals||castleEmblems) && setInterval(refreshEmblems,30000);
   const progress=setInterval(()=>void arena.flushProgress(),5000);
   progress.unref();
-  if(moderation){moderation.unref();void refreshRemovals();}
+  if(moderation){moderation.unref();void refreshEmblems();}
   // Check even offline holders until both permanent upgrades are cached.
   let nextCrystal=0,checkedGuild;
   function syncCrystal(holder){

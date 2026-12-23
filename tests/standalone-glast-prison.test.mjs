@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import {
   PRISON_ID, PRISON_NAME, PRISON_HINT, PRISON_STAGE as stage, PRISON_MONSTERS as monsters,
-  PRISON_GEAR as gear, PRISON_TRAITS as traits, linkPrisonDrops,
+  KNIGHTS_GEAR, PRISON_GEAR as gear, PRISON_TRAITS as traits, linkPrisonDrops,
   PRISON_STUN, PRISON_SLEEP, registerPrisonCards, applyKnightsCardStats, prisonCardDamage, prisonCardHit, prisonCardCounter,
   KNIGHTS_STAGE, KNIGHTS_MONSTERS, knightsText, WHIP, whipSwing, CHAINS, chainAngles, darkWaveAngles,
 } from "../ro-survivors-frontend-2026-12-02/standalone-glast-heim.js";
@@ -217,4 +217,14 @@ test("physical counters stun or put regular attackers to sleep, never bosses or 
   assert.deepEqual(roll(0, "mvp"), [0, 0]);
   game.pvp = {};
   assert.deepEqual(roll(0), [0, 0]);
+});
+
+test("the prison repeats nothing the Chivalry hall drops, and Zealotus carries a whip", () => {
+  const hall = new Set(Object.values(KNIGHTS_GEAR).flat().map(drop => drop.id));
+  const drops = Object.values(gear).flat().map(drop => drop.id);
+  assert.deepEqual(drops.filter(id => hall.has(id)), []);
+  assert.equal(gear.zealotus[0].id, 1964);
+  for (const id of ["rybio_boss", "injustice_boss", "zealotus"]) {
+    assert.ok(gear[id].reduce((sum, drop) => sum + drop.rate, 0) <= 700, id);
+  }
 });

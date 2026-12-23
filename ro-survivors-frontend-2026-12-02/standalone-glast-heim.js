@@ -153,18 +153,20 @@ export const PRISON_STAGE = {
   climb: 2.059, hpClimb: 2.091, mobHp: .791, mobAtk: .857, mobDmg: .75, gemExp: 1.38,
 };
 
-// Tier-4 Glast Heim gear, shared with the Chivalry hall.
+// Gear the other tier 4 stages lack: one-handed swords, spears and axes, whips
+// and instruments, revolvers, books, and middle and lower headgear. A tier 4
+// piece can also roll second job skills, whatever stage first dropped it.
 export const PRISON_GEAR = {
-  skel_prisoner: [{ id: 2367, rate: 20 }, { id: 2614, rate: 10 }],
-  zombie_prisoner: [{ id: 2353, rate: 20 }, { id: 2679, rate: 10 }],
-  prison_cramp: [{ id: 2418, rate: 20 }, { id: 2678, rate: 10 }],
-  prison_hunter_fly: [{ id: 2515, rate: 20 }, { id: 2679, rate: 10 }],
-  injustice: [{ id: 2507, rate: 20 }, { id: 2614, rate: 10 }],
-  rybio: [{ id: 2418, rate: 20 }, { id: 2678, rate: 10 }],
-  phendark: [{ id: 2353, rate: 20 }, { id: 2614, rate: 10 }],
-  rybio_boss: [{ id: 2509, rate: 200 }, { id: 1648, rate: 150 }, { id: 2616, rate: 100 }],
-  injustice_boss: [{ id: 1166, rate: 200 }, { id: 2108, rate: 150 }, { id: 1722, rate: 100 }],
-  zealotus: [{ id: 1477, rate: 250 }, { id: 1189, rate: 200 }, { id: 2114, rate: 150 }, { id: 2615, rate: 100 }],
+  skel_prisoner: [{ id: 1416, rate: 30 }, { id: 2288, rate: 15 }],
+  zombie_prisoner: [{ id: 1304, rate: 30 }, { id: 2212, rate: 15 }],
+  prison_cramp: [{ id: 13104, rate: 30 }, { id: 2292, rate: 15 }],
+  prison_hunter_fly: [{ id: 2286, rate: 15 }, { id: 5089, rate: 15 }],
+  injustice: [{ id: 1135, rate: 30 }, { id: 5113, rate: 15 }],
+  rybio: [{ id: 1555, rate: 30 }, { id: 2297, rate: 15 }],
+  phendark: [{ id: 1954, rate: 25 }, { id: 1905, rate: 25 }],
+  rybio_boss: [{ id: 1131, rate: 200 }, { id: 1913, rate: 150 }, { id: 5090, rate: 100 }],
+  injustice_boss: [{ id: 1133, rate: 200 }, { id: 1416, rate: 150 }, { id: 2268, rate: 100 }],
+  zealotus: [{ id: 1964, rate: 250 }, { id: 1138, rate: 200 }, { id: 1416, rate: 150 }, { id: 2263, rate: 100 }],
 };
 
 // The borrowed sheets keep their original cards.

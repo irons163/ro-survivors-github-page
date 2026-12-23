@@ -40,7 +40,7 @@ try {
       .replace("race: jr[enemy.def.id]?.race, random: ge,", "race: jr[enemy.def.id]?.race, random: () => window.prison.luck ?? ge(),") + `
       window.prison = {
         jt, sK, Ca, An, Zt, wn, Wl, vb, Lh, ig, yg, jr, we, close: ve,
-        eggRoll: 1, pets: Ln, settle: Pc, panel: A3, petName: Aa, portrait: Tt, itemName: kt, awardIntimacy: z_, petTexts: vu,
+        eggRoll: 1, Sh, pets: Ln, settle: Pc, panel: A3, petName: Aa, portrait: Tt, itemName: kt, awardIntimacy: z_, petTexts: vu,
         We, Ff, EG, st, io, II, OI, YG, PARTY_STAGES, qi, Ae, d, cl, Ec, hide: () => Gt.hide(), world: () => W,
         async enter(save) {
           await Zi(st("cells"), save, { ...An, bank: 1, bossUp: 1 }, PRISON_ID);
@@ -262,6 +262,24 @@ try {
       record: t.We[t.YG(saved) - 1]?.id };
   });
   assert.deepEqual(victory, { mvps: ["zealotus"], cleared: true, record: "gl_prison1" });
+  // Old headgear dropped here is tier 4, so it can roll second job skills.
+  const loot = await page.evaluate(() => {
+    const t = window.prison, stage = t.We.find(s => s.id === "gl_prison1");
+    const ids = [...new Set([...stage.monsters, ...stage.minis.map(m => m.id), stage.mvp.id].flatMap(mob => t.qi[mob].map(d => d.id)))];
+    const skills = (id, tier) => new Set(Array.from({ length: 400 }, () => t.Sh(5, tier, id, "knight")).flat().filter(a => a.stat === "skill").map(a => a.skill));
+    const slots = {}, head = {};
+    for (const id of ids) {
+      const item = t.Ae[id], kind = item.wtype ?? item.slot;
+      (slots[kind] ??= []).push(id);
+      if (item.slot.startsWith("head")) head[id] = [skills(id, 3).has("brandish_spear"), skills(id, 4).has("brandish_spear")];
+    }
+    return { slots, head, spear: t.itemName(1416), stageTier: stage.tier };
+  });
+  assert.equal(loot.stageTier, 4);
+  assert.equal(loot.spear, "邪靈之矛");
+  for (const kind of ["검", "창", "도끼", "채찍", "악기", "권총", "책", "head_mid", "head_low"]) assert.ok(loot.slots[kind]?.length, kind);
+  assert.equal(Object.keys(loot.head).length, 10);
+  for (const [id, rolls] of Object.entries(loot.head)) assert.deepEqual(rolls, [false, true], id);
   await verifyPrisonCards(page, output);
   await verifyZealotusPet(page, output);
   assert.deepEqual(errors, []);

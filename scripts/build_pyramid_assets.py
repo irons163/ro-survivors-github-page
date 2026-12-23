@@ -101,8 +101,22 @@ class MapCrop:
                 [local(*p) for p in fires if inside(*p)])
 
 
-def build_map(client, target, name="moc_pryd06", map_id="pyramid", *, crop=None, minimap_path=None, light_models=()):
-    """light_models: RSM file names whose instances become night lights (map.json "lights")."""
+def without_black_faces(values, image):
+    """Drop the triangles (x, y, z, u, v per corner) that only show black texels."""
+    pixels = np.asarray(image.convert("RGB")).max(axis=2)
+    h,w = pixels.shape
+    faces = np.asarray(values,dtype="<f8").reshape(-1,3,5)
+    steps = [(a/8,b/8) for a in range(9) for b in range(9-a)]
+    weights = np.array([(a,b,1-a-b) for a,b in steps])
+    uv = np.einsum("pc,fcd->fpd",weights,faces[:,:,3:])
+    seen = pixels[np.floor(uv[...,1]*h).astype(int)%h, np.floor(uv[...,0]*w).astype(int)%w]
+    return faces[seen.max(axis=1) >= 16].ravel().tolist()
+
+
+def build_map(client, target, name="moc_pryd06", map_id="pyramid", *, crop=None, minimap_path=None, light_models=(), drop_black=False):
+    """light_models: RSM file names whose instances become night lights (map.json "lights").
+    drop_black: leave out ground, walls and model faces painted plain black. They fade rocks into a
+    dark ceiling, but from this camera they cover the floor."""
     target.mkdir(parents=True)
     r = Reader(client.read(f"data/{name}.gnd"))
     if r.take(4) != b"GRGN" or r.unpack("BB") != (1,7):
@@ -132,6 +146,9 @@ def build_map(client, target, name="moc_pryd06", map_id="pyramid", *, crop=None,
     cubes = [r.unpack("4f3i") for _ in range(width*height)]
     if r.at != len(r.data):
         raise ValueError("Unexpected trailing GND data")
+    if drop_black:
+        black = {i for i,im in enumerate(images) if max(high for _,high in im.convert("RGB").getextrema()) == 0}
+        cubes = [(*cube[:4],*(-1 if s >= 0 and surfaces[s][8] in black else s for s in cube[4:])) for cube in cubes]
     source_width, source_height = width, height
     if crop:
         if any(v % 2 for v in crop.bounds):
@@ -217,14 +234,19 @@ def build_map(client, target, name="moc_pryd06", map_id="pyramid", *, crop=None,
         save_png(minimap,target/"minimap.png",source_metadata(minimap_source))
     gh, gw = mask.shape
     model_files = sorted({item["file"] for item in instances})
-    model_data,models,texture_ids = [],[],{}
+    model_data,models,texture_ids,images = [],[],{},{}
     (target/"models").mkdir()
     for file in model_files:
         meshes = []
         for texture,values in read_model(client.read("data/model/"+file)).items():
             if texture not in texture_ids:
                 tid = texture_ids[texture] = len(texture_ids)
-                save_png(client.image("data/texture/"+texture,transparent=True),target/f"models/t{tid}.png")
+                images[texture] = client.image("data/texture/"+texture,transparent=True)
+                save_png(images[texture],target/f"models/t{tid}.png")
+            if drop_black:
+                values = without_black_faces(values,images[texture])
+                if not values:
+                    continue
             meshes.append({"tex":texture_ids[texture],"offset":len(model_data),"count":len(values)//5})
             model_data.extend(values)
         models.append({"file":file,"meshes":meshes})

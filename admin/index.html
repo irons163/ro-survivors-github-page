@@ -45,7 +45,8 @@
   <nav id="sections" class="shell" aria-label="管理功能" hidden>
     <button id="emblems-page" aria-pressed="true">會徽管理</button>
     <button id="war-page" aria-pressed="false">公會戰管理</button>
-    <button id="boss-page" aria-pressed="false">世界王管理</button>
+    <button id="shared-boss-page" aria-pressed="false">世界王管理</button>
+    <button id="boss-page" aria-pressed="false">副本王管理</button>
   </nav>
   <main id="war" class="shell" hidden>
     <div class="title">
@@ -90,7 +91,7 @@
           <p class="hint" id="war-schedule-explanation"></p>
         </section>
         <section id="boss-health" hidden>
-          <h2>世界王血量</h2>
+          <h2>全服血量</h2>
           <div class="war-grid">
             <label>血量模式<select name="hpMode">
               <option value="auto">自動調整</option>
@@ -98,7 +99,18 @@
             </select></label>
             <label><span id="boss-hp-label">預計下場血量</span><input name="fixedHp" type="number" min="1" max="1000000000" required></label>
           </div>
+          <label class="war-enabled" id="boss-crowd"><input type="checkbox" name="crowd"><span>總血量隨參加人數增加</span></label>
           <p id="boss-health-hint" class="hint"></p>
+        </section>
+        <section id="boss-strength" hidden>
+          <h2>王的強度</h2>
+          <div class="war-grid" id="boss-body"></div>
+          <p class="hint">以原始蟻后為 100。攻擊力包含普攻與所有招式，召喚的兵蟻不受影響。立即生效時，進行中的玩家會在下次回報時更新。</p>
+        </section>
+        <section id="boss-map" hidden>
+          <h2>多人同圖</h2>
+          <div class="war-grid" id="boss-casts"></div>
+          <p class="hint" id="boss-map-hint"></p>
         </section>
         <section class="siege-only"><h2>華麗金屬</h2><div class="war-grid" id="war-metal"></div>
           <p class="hint">變更血量上限會保留目前血量比例。回血比例設為 0 可關閉回血，新的無敵時間從下次重生開始。</p>
