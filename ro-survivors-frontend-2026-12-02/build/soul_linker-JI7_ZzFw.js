@@ -5555,7 +5555,7 @@ function aJ(slot, job, gender, id) {
   return !!table?.[job]?.[gender]?.[id];
 }
 function _1(t,e){var a;return(a=Ma.manifest.characters.bodies[kP(t)])==null?void 0:a[e]}function zP(){return Ma.manifest.characters.dyes??[]}function tJ(t,e){var o;const a=((o=_1(t,e))==null?void 0:o.palettes)??1;return[...Array(a).keys(),...zP().filter(s=>s.creation).map(s=>s.row)]}function oJ(t,e,a){var o;return a<(((o=_1(t,e))==null?void 0:o.palettes)??1)||zP().some(s=>s.row===a)}function lV(t,e){var a;return(a=Ma.manifest.characters.heads[t])==null?void 0:a[String(e)]}function sJ(t){return Object.keys(Ma.manifest.characters.heads[t]??{}).map(Number).sort((e,a)=>e-a)}const fw=["단검","검","도끼"];function dV(t,e,a,o){var l,d,c,u,m;const s=af(a),n=o?(l=Lo[o])==null?void 0:l.wtype:void 0;if(!s||!n)return;const[r,i]=[s,n].sort((h,p)=>fw.indexOf(h)-fw.indexOf(p));return(m=(u=(c=(d=Ma.manifest.equipment)==null?void 0:d.dual)==null?void 0:c[t])==null?void 0:u[e])==null?void 0:m[`${r}_${i}`]}async function nJ(job, look, equip = {}, loadPart = C0) {
-  ({ job, look, equip } = swapGender(job, look, equip, Ma.manifest.characters.heads));
+  look = swapGender(job, look, Ma.manifest.characters.heads);
   const { gender } = look;
   const { characters, equipment } = Ma.manifest;
   const baseJob = kP(job);
