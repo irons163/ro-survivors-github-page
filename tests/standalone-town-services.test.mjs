@@ -5,7 +5,7 @@ import {createTownArea} from '../ro-survivors-frontend-2026-12-02/standalone-tow
 import {townCaptainPosition} from '../ro-survivors-frontend-2026-12-02/standalone-town-captain.js';
 import {TOWN_GATE_DX,TOWN_PLAZA_LAYOUT,TOWN_SERVICE_LAYOUT,TOWN_ARRIVAL,TOWN_TALK_RANGE,townArrivalPoint,townServicePosition,mountTownServices,requestSoloLaunch,soloLaunchBlock} from '../ro-survivors-frontend-2026-12-02/standalone-town-services.js';
 
-const SERVICES=['vendor','armory','smith','jeweler','chronicle','petkeeper','presets','stylist','librarian','postman','festival','xmas','event'];
+const SERVICES=['vendor','armory','smith','jeweler','chronicle','petkeeper','presets','stylist','librarian','postman','festival','xmas','event','gender'];
 
 test('every south-gate service has a slot on reachable ground, apart from the captain and each other',()=>{
   assert.deepEqual(Object.keys(TOWN_SERVICE_LAYOUT).sort(),[...SERVICES].sort());
@@ -33,7 +33,7 @@ test('every south-gate service has a slot on reachable ground, apart from the ca
 test('the plaza mirrors the fountain plaza: two arcs around the gate path, each side with its Prontera company',()=>{
   const east=['captain','smith','jeweler','vendor','armory'],west=['chronicle','petkeeper','stylist','presets','librarian'];
   // The battle NPCs stand east of the gate path; Santa to the festival host's right.
-  assert.deepEqual(Object.keys(TOWN_PLAZA_LAYOUT).sort(),[...east,...west,'event','festival','xmas','postman'].sort());
+  assert.deepEqual(Object.keys(TOWN_PLAZA_LAYOUT).sort(),[...east,...west,'event','festival','xmas','postman','gender'].sort());
   const {postman,armory}=TOWN_PLAZA_LAYOUT;
   assert.ok(postman.x>armory.x && postman.y>=armory.y,'the postman stands southeast of the weapon merchant');
   assert.ok(TOWN_PLAZA_LAYOUT.event.x>0 && TOWN_PLAZA_LAYOUT.festival.x>0);

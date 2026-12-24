@@ -9797,7 +9797,17 @@ function talkToPresetKafra(characterId) {
   try { localStorage.setItem(PRESET_KAFRA_SEEN, "1"); } catch {}
 }
 // South Gate services reuse the original panels. standalone-town-services.js places them.
-const SOUTH_GATE_SERVICE_SHEETS = ["npc_vendor","npc_weapons","npc_smith","npc_jeweler","npc_minister","npc_petkeeper","npc_kafra","npc_stylist","npc_librarian","npc_postman","npc_lantern_girl","npc_santa"];
+const SOUTH_GATE_SERVICE_SHEETS = ["npc_vendor","npc_weapons","npc_smith","npc_jeweler","npc_minister","npc_petkeeper","npc_kafra","npc_stylist","npc_librarian","npc_counselor","npc_postman","npc_lantern_girl","npc_santa"];
+// This universe's own NPC. The module loads on the first visit.
+async function talkToGenderNpc(characterId) {
+  const module = await import("../standalone-gender-npc.js").catch(error => { console.error(error); return null; });
+  if (pc !== characterId || !ce) return;
+  const jobName = character => Ju(character), preview = (canvas, character, look) => renderCharacterSlot(canvas, false, re.entryMedia?.selection,
+    Cn(character), characterSpriteLook(character, look), Qs(character), {compose:Ta,bounds:IE,draw:Ui,animate:E1});
+  if (!module) return qe(S("Error", "Error", "載入失敗", "Erro", "エラー"), S("Inténtalo de nuevo.", "Please try again.", "請再試一次。", "Tente de novo.", "もう一度お試しください。"), [{ label:d("Vale"), primary:true }]);
+  module.openGenderNpc({ characters:js, load:st, save:io, styles:yu, translate:S, dialog:qe, jobName, preview,
+    changed:id => { if (id === characterId) void tc(characterId); } });
+}
 // The festival host, Santa and Ms008 start their battle from here and come back here.
 function southGateServices(characterId, onBack, specialDungeonParts, postman) {
   const refresh = () => void tc(characterId);
@@ -9812,6 +9822,7 @@ function southGateServices(characterId, onBack, specialDungeonParts, postman) {
     { id:"presets", sheet:"npc_kafra", name:d("Kafra de presets"), action:d("Hablar con la Kafra"), alert:() => !presetKafraSeen, open:() => talkToPresetKafra(characterId) },
     { id:"stylist", sheet:"npc_stylist", name:d("Estilista"), action:d("Hablar con el estilista"), open:() => b9(characterId, refresh) },
     { id:"librarian", sheet:"npc_librarian", name:d("Bibliotecario"), action:d("Hablar con el bibliotecario"), open:() => i3() },
+    { id:"gender", sheet:"npc_counselor", name:S("Maestro del cambio de género","Gender Changer","轉性師","Mestre da mudança de gênero","性転換師"), action:S("Hablar con el maestro","Talk to the Gender Changer","與轉性師交談","Falar com o mestre","性転換師と話す"), open:() => talkToGenderNpc(characterId) },
     ...(postman ? [postman] : []),
     { id:"festival", sheet:"npc_lantern_girl", name:d("Anfitriona del Festival"), action:d("Hablar con la anfitriona"),
       open:({ solo }) => x9(localFestivalControls, () => solo(d("Anfitriona del Festival"), guard => launchSouthGateStage(characterId, onBack, guard, "louyang", d("Anfitriona del Festival")))) },

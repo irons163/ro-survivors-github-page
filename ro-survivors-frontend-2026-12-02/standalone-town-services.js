@@ -31,6 +31,8 @@ export const TOWN_PLAZA_LAYOUT = Object.freeze({
   librarian: { x: -4, y: -1, dir: 5 },
   armory: { x: 4, y: -1, dir: 3 },
   postman: { x: 10, y: 1.5, dir: 3 },
+  // The gender-swap universe adds one NPC opposite the postman.
+  gender: { x: -10, y: 1.5, dir: 7 },
 });
 export const TOWN_SERVICE_LAYOUT = Object.freeze(Object.fromEntries(
   Object.entries(TOWN_PLAZA_LAYOUT).filter(([id]) => id !== "captain")));
