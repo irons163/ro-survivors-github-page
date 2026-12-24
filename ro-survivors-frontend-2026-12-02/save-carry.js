@@ -12,10 +12,10 @@ const maxLinks = 40;
 const maxSeen = 8;
 const validDigest = value => typeof value === "string" && /^[a-f0-9]{64}$/.test(value);
 const validTrip = value => typeof value === "string" && /^[a-f0-9-]{36}$/.test(value);
-const local = host => ["localhost", "127.0.0.1", "[::1]"].includes(host);
+export const local = host => ["localhost", "127.0.0.1", "[::1]"].includes(host);
 
 // The folder that serves index.html identifies a site. Plain HTTP is only for
-// trying two local servers and is never accepted by a published site.
+// a local game and is never accepted in the list of a published site.
 export function siteURL(value, page = globalThis.location?.href) {
   let url;
   try { url = new URL(value); } catch { return null; }
@@ -67,9 +67,11 @@ export async function departure({site, slot, save, from = currentSite(), storage
   return url;
 }
 
-export async function readArrival(hash, page) {
+export async function readArrival(hash) {
   const value = JSON.parse(await decodeSaveCode(hash.slice(carryPrefix.length)));
-  const from = siteURL(value?.from, page);
+  // A developer may try a published site from a local game. The way back must
+  // then lead to that computer, which nobody else can use as a server.
+  const from = siteURL(value?.from, "http://localhost/");
   if (value?.carry !== 1 || !from || !validTrip(value.trip) || !Array.isArray(value.seen) ||
       !value.seen.every(validDigest) || !value.save) throw new Error("Invalid carried save");
   return {from, trip: value.trip, seen: value.seen.slice(0, maxSeen), save: value.save};

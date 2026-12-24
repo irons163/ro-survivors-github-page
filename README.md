@@ -90,7 +90,13 @@ RO Survivors 是一款受《Ragnarok Online》啟發的生存動作遊戲。選�
 { "name": "菲爾的平行宇宙", "url": "https://alice.github.io/ro-survivors-github-page/", "owner": "菲爾", "description": "週末開放，歡迎一起刷圖。" }
 ```
 
-`name` 和 `url` 必填，網址須為 HTTPS 且指向遊戲首頁。`owner` 和 `description` 可省略。名稱與站長最多 40 字，說明最多 120 字。各分站同步更新後就會看到新的列表。
+`name` 和 `url` 必填，網址須為 HTTPS 且指向遊戲首頁。`owner` 和 `description` 可省略。名稱與站長最多 40 字，說明最多 120 字。
+
+列表直接讀取 GitHub 上 `dev` 分支的這個檔案，**合併後約 5 分鐘就會在所有站點公開**，不需要發布新版本。因此請先部署好網站再送 PR：
+
+- **自動檢查**　PR 新增的網址必須打得開，且能接收存檔，否則檢查會失敗。
+- **合併前試走**　取得 PR 的分支並執行 `python3 serve_local.py`。本機遊戲只讀取本機的列表，可以實際攜帶存檔往返一次。
+- **下架**　刪除該筆資料並合併，同樣約 5 分鐘生效。
 
 ### 站長如何發布全服信
 

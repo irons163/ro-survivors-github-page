@@ -48,6 +48,8 @@ try {
     {name: "舊版平行宇宙", url: "https://old.example/ro/"}, {name: "離線平行宇宙", url: "https://down.example/"},
   ]};
   const cors = {"access-control-allow-origin": "*"};
+  let sharedReads = 0;
+  await page.route("https://raw.githubusercontent.com/**", route => { sharedReads++; return route.abort(); });
   await page.route("**/private-servers.json", route => route.request().url().startsWith("https://down.") ? route.abort()
     : route.request().url().startsWith("https://old.") ? route.fulfill({status: 404, headers: cors})
     : route.fulfill({json: feed, headers: cors}));
@@ -209,6 +211,7 @@ try {
   await select();
   await text.filter({hasText: "無法讀取帶來的存檔"}).waitFor();
   assert.equal(await level(), 25);
+  assert.equal(sharedReads, 0, "a local game never reads the published list");
   assert.deepEqual(errors, []);
   console.log("Private server round trip passed. Screenshots:", results);
 } finally {

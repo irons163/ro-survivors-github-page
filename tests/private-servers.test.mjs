@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import {randomBytes} from "node:crypto";
 import {readFileSync} from "node:fs";
 import {carryPrefix, compareArrival, departure, findLinks, originLink, readArrival, readLinks, recordArrival, siteURL} from "../ro-survivors-frontend-2026-12-02/save-carry.js";
-import {inspectServer, privateServers} from "../ro-survivors-frontend-2026-12-02/standalone-town-servers.js";
+import {inspectServer, loadServers, privateServers} from "../ro-survivors-frontend-2026-12-02/standalone-town-servers.js";
+import {newServers, probeServer} from "../scripts/check-private-servers.mjs";
 import {uiText} from "../ro-survivors-frontend-2026-12-02/standalone-pt-br.js";
 import {progressDigest} from "../ro-survivors-frontend-2026-12-02/cloud-save-sync.js";
 
@@ -161,4 +162,65 @@ test("every panel label has a Brazilian Portuguese translation", t => {
   const labels = [...source.matchAll(/uiText\("([^"]+)"/g)].map(match => match[1]);
   assert.ok(labels.length > 30);
   for (const label of labels) assert.doesNotMatch(uiText(label), /\p{Script=Han}/u, label);
+});
+
+const listed = (name, url) => ({name, url, owner: "", description: ""});
+const feedOf = (...servers) => ({saveCarry: 1, servers});
+
+test("published sites read the shared list and fall back to their own copy", async () => {
+  const shared = feedOf({name: "shared", url: B}), own = feedOf({name: "own", url: A});
+  const asked = [];
+  const get = answer => async (url, timeout) => {
+    asked.push([new URL(url).host, timeout]);
+    if (!String(url).startsWith("https://raw.githubusercontent.com/")) return own;
+    if (answer instanceof Error) throw answer;
+    return answer;
+  };
+  assert.deepEqual(await loadServers(A, get(shared)), [listed("shared", B)]);
+  assert.ok(asked.some(([host, timeout]) => host === "raw.githubusercontent.com" && timeout === 3000));
+  assert.deepEqual(await loadServers(A, get(feedOf())), [], "an emptied list takes sites down everywhere");
+  for (const broken of [new Error("timeout"), null, {servers: "x"}]) {
+    assert.deepEqual(await loadServers(A, get(broken)), [listed("own", A)]);
+  }
+  await assert.rejects(loadServers(A, async () => { throw new Error("offline"); }));
+});
+
+test("a local game reads only its own list, and a published site can lead back to it", async () => {
+  const hosts = [];
+  const servers = await loadServers("http://127.0.0.1:8000/", async url => {
+    hosts.push(new URL(url).protocol);
+    return feedOf({name: "own", url: B});
+  });
+  assert.deepEqual(servers, [listed("own", B)]);
+  assert.deepEqual(hosts, ["file:"]);
+  const home = site("http://127.0.0.1:8000/");
+  home.play(10);
+  assert.equal((await readArrival(new URL(await go(home, site(B))).hash)).from, home.url);
+  const other = site("http://alice.example/");
+  other.play(10);
+  await assert.rejects(readArrival(new URL(await go(other, site(B))).hash));
+});
+
+test("the pull request check visits only new sites and refuses a malformed list", t => {
+  t.mock.method(console, "warn", () => {});
+  const a = {name: "A", url: A}, b = {name: "B", url: B};
+  assert.deepEqual(newServers(feedOf(a, b), feedOf(a)).map(server => server.url), [B]);
+  assert.deepEqual(newServers(feedOf(a), null).map(server => server.url), [A]);
+  for (const bad of [feedOf(a, a), feedOf({name: "", url: A}), feedOf({name: "x", url: "http://localhost:1/"}), {servers: []}, {saveCarry: 1}])
+    assert.throws(() => newServers(bad, null));
+});
+
+test("a listed site must be online, up to date and readable by other sites", async () => {
+  const server = {name: "B", url: B};
+  const web = (files, cors = "*") => async url => {
+    const value = files[url.slice(B.length)];
+    return new Response(JSON.stringify(value ?? null), {status: value === undefined ? 404 : 200,
+      headers: cors ? {"access-control-allow-origin": cors} : {}});
+  };
+  const ready = {"": 1, "private-servers.json": feedOf(), "release.json": {version: "2.9.0"}};
+  assert.match(await probeServer(server, web(ready)), /可接收存檔，版本 2\.9\.0/);
+  await assert.rejects(probeServer(server, web({"": 1, "release.json": {version: "2.8.0"}})), /不能接收存檔/);
+  await assert.rejects(probeServer(server, web({})), /打不開首頁：HTTP 404/);
+  await assert.rejects(probeServer(server, async () => { throw new Error("DNS"); }), /打不開首頁/);
+  await assert.rejects(probeServer(server, web(ready, null)), /跨來源/);
 });

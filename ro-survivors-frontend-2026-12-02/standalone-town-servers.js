@@ -2,9 +2,11 @@ import {uiText} from "./standalone-pt-br.js";
 import {currentSave} from "./save-transfer.js";
 import {progressStorage} from "./save-storage.js";
 import {guestPrefix, savePrefix} from "./save-slots.js";
-import {currentSite, departure, originLink, siteURL} from "./save-carry.js";
+import {currentSite, departure, local, originLink, siteURL} from "./save-carry.js";
 
 const guide = "https://github.com/Unknown-ai-game/ro-survivors-github-page#平行宇宙列表";
+// Read from dev, so a merged list needs no new game release on any site.
+const sharedList = "https://raw.githubusercontent.com/Unknown-ai-game/ro-survivors-github-page/dev/ro-survivors-frontend-2026-12-02/private-servers.json";
 const charactersKey = "ro-survivors.characters.v1";
 
 // private-servers.json is public and reviewed by pull request. Every value is
@@ -25,11 +27,23 @@ export function privateServers(feed, page) {
   return servers;
 }
 
-async function getJSON(url) {
+async function getJSON(url, timeout = 6000) {
   const response = await fetch(url, {cache: "no-cache", credentials: "omit", referrerPolicy: "no-referrer",
-    signal: AbortSignal.timeout(6000)});
+    signal: AbortSignal.timeout(timeout)});
   if (!response.ok) throw Object.assign(new Error("HTTP " + response.status), {status: response.status});
   return response.json();
+}
+
+// The copy shipped with this site covers a blocked or slow GitHub. A local game
+// uses only that copy, so a pull request can be tried before it is merged.
+export async function loadServers(page = location.href, get = getJSON) {
+  const own = get(new URL("./private-servers.json", import.meta.url));
+  own.catch(() => {});
+  if (!local(new URL(page).hostname)) {
+    const shared = await get(sharedList, 3000).catch(() => null);
+    if (Array.isArray(shared?.servers)) return privateServers(shared, page);
+  }
+  return privateServers(await own, page);
 }
 
 // Older sites answer 404 for the list and would silently ignore the save.
@@ -128,11 +142,11 @@ export function createTownServers({root, stop, blocked, navigate = url => locati
     body.replaceChildren(element("p", "town-servers-note", uiText("讀取列表中…")));
     let servers, failed = false;
     try {
-      const [feed, release] = await Promise.all([
-        getJSON(new URL("./private-servers.json", import.meta.url)),
+      const [list, release] = await Promise.all([
+        loadServers(),
         getJSON(new URL("./release.json", import.meta.url)).catch(() => null),
       ]);
-      servers = privateServers(feed);
+      servers = list;
       ownVersion = release?.version;
     } catch { servers = []; failed = true; }
     if (turn !== visit || !overlay) return;
