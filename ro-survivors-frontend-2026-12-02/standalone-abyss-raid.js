@@ -23,7 +23,7 @@ export class AbyssRaid extends DarkLordRaid {
     this.state = {
       time:0, target:0, forced:0, until:0, shout:0, barrier:0, shield:0, expires:0, stun:0,
       cast:"", at:0, victim:0, hit:0, attack:"", struck:0, hitAt:0,
-      floor:0, floorAt:0, moveAt:0, nextMark:0, marked:0, markId:0, markAt:0,
+      floor:0, floorAt:0, moveAt:0, gateAt:0, nextMark:0, marked:0, markId:0, markAt:0,
     };
     // Poison pools of a stage with `raidPools`: the host places them, every screen
     // draws them and burns its own hero.
@@ -32,6 +32,12 @@ export class AbyssRaid extends DarkLordRaid {
     this.burnAt = 0;
     this.warned = 0;
     this.decals = new Map();
+    // The portal of a stage with `raidGate`, drawn on every screen.
+    this.portal = null;
+    this.pointer = null;
+    this.heading = null;
+    this.headingAt = 0;
+    this.told = 0;
   }
   get floors() { return this.game.script.raidFloors; }
   get loot() { return this.scale.loot; }
@@ -74,17 +80,87 @@ export class AbyssRaid extends DarkLordRaid {
       }
       if (s.shield || s.time < s.stun) boss.busyUntil = g.time + .1;
     } else if (g.nextBoss > s.floor && s.floor < this.floors.length - 1) {
-      if (!s.moveAt) {
-        Object.assign(s, {moveAt:s.time + FLOOR_BREAK, barrier:0, shield:0, stun:0, until:0});
+      const {gate} = this;
+      if (!s.moveAt && !s.gateAt) {
+        Object.assign(s, {barrier:0, shield:0, stun:0, until:0},
+          gate ? {gateAt:s.time + gate.secs} : {moveAt:s.time + FLOOR_BREAK});
         this.threat.clear();
         g.floorCleared();
-      } else if (s.time >= s.moveAt) {
-        Object.assign(s, {floor:s.floor + 1, floorAt:s.time, moveAt:0});
-        this.enterFloor();
+      } else if (s.moveAt) {
+        if (s.time >= s.moveAt) {
+          Object.assign(s, {floor:s.floor + 1, floorAt:s.time, moveAt:0, gateAt:0});
+          this.enterFloor();
+        }
+      } else if (this.members().some(id => this.inGate(this.actor(id)))) {
+        s.moveAt = s.time + gate.leave;
+      } else if (s.time >= s.gateAt) {
+        return g.gateMissed();
       }
     }
     this.spread(this.boss);
     this.render();
+  }
+  // The living members, on whichever screen.
+  members() { return [this.me, ...(this.game.coop?.mates.keys() ?? [])].filter(id => this.actor(id)); }
+  // The portal of the floor being left, in world units.
+  get gate() {
+    const rules = this.game.script.raidGate, at = this.floors[this.state.floor].gate, {cell} = this.effects;
+    return rules && at ? {...rules, x:(at[0] + .5) * cell, y:(at[1] + .5) * cell, r:rules.radius * cell} : null;
+  }
+  inGate({x, y}) {
+    const {gate} = this;
+    return Math.hypot(x - gate.x, y - gate.y) <= gate.r && (this.game.walk?.lineClear(x, y, gate.x, gate.y) ?? true);
+  }
+  // Nobody took the portal in time. A teammate learns it from the last frame of the host.
+  get missedGate() {
+    const s = this.state;
+    return s.gateAt > 0 && !s.moveAt && s.gateAt - s.time < 3;
+  }
+  // Runs on every screen: the portal, the way to it for whoever plays here, and the warnings.
+  guide() {
+    const s = this.state, g = this.game, gate = s.gateAt ? this.gate : null;
+    if (!gate) {
+      this.portal?.dispose();
+      this.pointer?.dispose();
+      this.portal = this.pointer = this.heading = null;
+      this.headingAt = this.told = 0;
+      return;
+    }
+    this.portal ??= this.effects.portal?.(gate.x, gate.y, gate.r) ?? null;
+    this.portal?.update(s.time);
+    if (s.moveAt ? this.told < 2 : !this.told && s.gateAt - s.time <= gate.warn) {
+      this.told = s.moveAt ? 2 : 1;
+      g.events.onAnnounce(s.moveAt ? uiText("傳送點已啟動！{0} 秒後全隊前往下一層", gate.leave)
+        : uiText("快到傳送點！剩下 {0} 秒，沒人抵達就會失敗", gate.warn));
+    }
+    const {player} = g, near = Math.hypot(player.x - gate.x, player.y - gate.y) < gate.r + 90;
+    if (player.dead || s.moveAt || near) {
+      this.heading = null;
+      this.headingAt = 0;
+    } else if (g.time >= this.headingAt) {
+      // Follow the walkable way, since a straight line would point through the walls.
+      this.headingAt = g.time + .3;
+      const path = g.walk?.pathTo(player.x, player.y, gate.x, gate.y) ?? [];
+      const next = path.find(p => Math.hypot(p.x - player.x, p.y - player.y) > 48) ?? gate;
+      this.heading = Math.atan2(next.y - player.y, next.x - player.x);
+    }
+    this.pointer ??= this.effects.pointer?.() ?? null;
+    this.pointer?.update(player.x, player.y, this.heading, s.time);
+  }
+  // The red dot of the client's minimap grows and blinks while the portal is open.
+  drawMinimap(ctx, project, scale, size) {
+    if (!this.state.gateAt || !this.gate) return;
+    const {x, y} = this.gate, beat = .5 + .5 * Math.sin(this.state.time * 7), radius = (4.5 + 3 * beat) * scale;
+    const clamp = n => Math.max(radius + scale, Math.min(size - radius - scale, n)), [px, py] = project(x, y);
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(clamp(px), clamp(py), radius, 0, 2 * Math.PI);
+    ctx.fillStyle = "#ff2020";
+    ctx.fill();
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 1.5 * scale;
+    ctx.stroke();
+    ctx.restore();
   }
   enterFloor() {
     if (this.floor === this.state.floor) return;
@@ -156,14 +232,14 @@ export class AbyssRaid extends DarkLordRaid {
     if (g.buffValue("slow") <= rules.slow) g.addBuff("slow", rules.slow, rules.tick + .2);
   }
   sync(frame) {
-    const s = this.state, moving = s.moveAt;
+    const s = this.state, moving = s.moveAt || s.gateAt;
     if (!Number.isSafeInteger(frame?.floor) || !this.floors[frame.floor]) return;
     if (this.replica && frame.time >= s.time && Array.isArray(frame.pools))
       this.pools = frame.pools.filter(row => Array.isArray(row) && row.every(Number.isFinite))
         .slice(-(this.game.script.raidPools?.max ?? 0)).map(([id, x, y]) => ({id, x, y}));
     super.sync(frame);
     if (!this.replica) return;
-    if (!moving && s.moveAt) this.game.floorCleared();
+    if (!moving && (s.moveAt || s.gateAt)) this.game.floorCleared();
     this.enterFloor();
   }
   render() {
@@ -172,6 +248,12 @@ export class AbyssRaid extends DarkLordRaid {
     const left = end => Math.max(0, end - s.time).toFixed(1) + uiText(" 秒");
     const boss = this.boss;
     this.effects.standings?.(this.standings());
+    if (!boss && s.gateAt) {
+      const wait = s.gateAt - s.time, {secs, warn} = this.gate;
+      return s.moveAt ? this.effects.status(name, uiText("前往下一層 ") + left(s.moveAt), "stun", 1, null, this.tank)
+        : this.effects.status(name, uiText("前往傳送點 ") + left(s.gateAt), wait <= warn ? "danger" : "stun",
+          Math.max(0, wait / secs), null, this.tank);
+    }
     if (!boss) {
       const cleared = this.game.nextBoss > s.floor, spawn = s.floorAt + FLOOR_SECS;
       return this.effects.status(name, s.moveAt ? uiText("前往下一層 ") + left(s.moveAt)
@@ -219,7 +301,7 @@ export function abyssBattle(Game, effects) {
     get timeUp() {
       if (!this.raid || this.coop?.replica || this.mvpUntil >= 0) return super.timeUp;
       const s = this.raid.state;
-      return this.time + Math.max(1, s.moveAt ? s.moveAt - s.time : FLOOR_SECS - this.raid.floorTime);
+      return this.time + Math.max(1, s.moveAt || s.gateAt ? (s.moveAt || s.gateAt) - s.time : FLOOR_SECS - this.raid.floorTime);
     }
     takeHost() {
       super.takeHost();
@@ -237,11 +319,13 @@ export function abyssBattle(Game, effects) {
       }
       if (!this.raid || this.time <= before || this.state === "over") return;
       if (!this.raid.replica) this.raid.tick(this.time - before);
+      if (this.state === "over") return;
       this.raid.hazard();
+      this.raid.guide();
     }
     spawn(dt) {
       const {raid, nextBoss} = this;
-      if (raid.state.moveAt) return;
+      if (raid.state.moveAt || raid.state.gateAt) return;
       if (nextBoss === raid.state.floor && raid.floorTime >= FLOOR_SECS) this.script.bosses[nextBoss].t = -Infinity;
       super.spawn(dt);
       if (this.nextBoss > nextBoss) this.mvpUntil = this.time + this.script.mvpTime;
@@ -251,7 +335,13 @@ export function abyssBattle(Game, effects) {
       this.meteorsOn = false;
       this.fadeMobs();
       this.vacuum();
-      this.events.onAnnounce(uiText("頭目已倒下！{0} 秒後前往下一層", FLOOR_BREAK));
+      const {gate} = this.raid;
+      this.events.onAnnounce(gate ? uiText("頭目已倒下！{0} 秒內走到紅點的傳送點", gate.secs) : uiText("頭目已倒下！{0} 秒後前往下一層", FLOOR_BREAK));
+    }
+    // Only the host decides. The regular "over" message ends it for everyone.
+    gateMissed() {
+      this.state = "over";
+      this.events.onGameOver(false);
     }
     enterFloor({title, start}) {
       const {cell} = this.raid.effects, {player} = this;

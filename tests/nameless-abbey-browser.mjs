@@ -253,6 +253,47 @@ try {
       if (!boss.tierFury) throw Error("Missing T4 fury");
       for (let i = 0; i < 20; i++) w.tick(.05);
       hit(boss.maxHp * 2);
+      // The corner that is the longest walk away from the portal.
+      const [x, y] = [[212, 283], [641, 198]][w.raid.state.floor], { cell } = w.raid.effects;
+      Object.assign(w.player, { x: (x + .5) * cell, y: (y + .5) * cell });
+      w.walk.updateFlow(w.player.x, w.player.y);
+      for (let i = 0; i < 20; i++) w.tick(.05);
+      w.state = "paused";
+      w.renderWorld();
+    });
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: output + "portal-far-" + (floor + 1) + ".png" });
+    const walk = await page.evaluate(() => {
+      const w = window.abbey.world(), { raid } = w, { gate } = raid, floor = raid.state.floor, opened = raid.state.time;
+      w.state = "playing";
+      const hud = document.querySelector("#dark-lord-raid strong").textContent;
+      // Walk where the arrow points, without looking at the map.
+      let turned = 0, last = raid.heading;
+      if (last === null || !raid.portal || !raid.pointer) throw Error("No portal or arrow on floor " + floor);
+      while (!raid.state.moveAt) {
+        if (raid.heading !== null) {
+          if (Math.abs(Math.sin((raid.heading - last) / 2)) > .3) turned++;
+          last = raid.heading;
+        }
+        const goal = raid.heading === null ? gate : { x: w.player.x + Math.cos(raid.heading) * 40, y: w.player.y + Math.sin(raid.heading) * 40 };
+        w.movePath = [goal];
+        w.tick(.05);
+        if (w.state !== "playing") throw Error("Never reached the portal of floor " + floor);
+      }
+      w.tick(.05);
+      w.renderWorld();
+      w.state = "paused";
+      return { hud, turned, seconds: raid.state.time - opened, speed: w.classDef.speed * w.stats.speedMult, allowed: w.script.raidGate.secs, mobs: w.enemies.filter(mob => !mob.dead && !mob.removed).length };
+    });
+    console.log("Walk to the portal from the far corner of floor " + (floor + 1), walk);
+    assert.match(walk.hud, /^前往傳送點 8\d\.\d 秒$/);
+    assert.ok(walk.seconds < walk.allowed * .8, "too far: " + walk.seconds);
+    assert.equal(walk.mobs, 0, "nothing spawns on the way");
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: output + "portal-" + (floor + 1) + ".png" });
+    await page.evaluate(() => {
+      const w = window.abbey.world();
+      w.state = "playing";
       const from = { x: w.player.x, y: w.player.y }, floor = w.raid.state.floor;
       while (w.raid.state.floor === floor) {
         w.schedule(.18, () => { w.player.x = from.x + 40; w.player.y = from.y; });
@@ -398,6 +439,37 @@ try {
   });
   assert.deepEqual(victory, { mvps: ["beelzebub"], cleared: true, record: "abbey_03" });
   await verifyAbbeyCards(page);
+  // Nobody takes the portal: the run is lost, and the result says why and keeps the loot.
+  const closing = page.getByRole("button", { name: "接受", exact: true });
+  if (await closing.isVisible()) await closing.click();
+  await page.evaluate(async () => {
+    window.abbey.close("gameover");
+    window.abbey.cl();
+    const w = await window.abbey.enter(), { raid } = w;
+    raid.state.time = raid.state.floorAt + 179.9;
+    while (!w.bosses.length) w.tick(.05);
+    const boss = w.bosses[0], hit = () => w.damageEnemy(boss, boss.maxHp * 2, { src: "bash", final: true, bossTaken: true });
+    Object.assign(raid.state, { barrier: Infinity, shield: 0 });
+    hit();
+    for (let i = 0; i < 20; i++) w.tick(.05);
+    hit();
+    while (!raid.state.gateAt) w.tick(.05);
+    raid.state.time = raid.state.gateAt - 10;
+    for (let i = 0; i < 4; i++) w.tick(.05);
+    w.state = "paused";
+    w.renderWorld();
+  });
+  assert.equal(await page.locator("#dark-lord-raid").getAttribute("data-phase"), "danger");
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: output + "portal-warning.png" });
+  await page.evaluate(() => {
+    const w = window.abbey.world();
+    w.state = "playing";
+    for (let i = 0; i < 260 && w.state === "playing"; i++) w.tick(.05);
+  });
+  await page.locator("#gameover:not(.hidden)").waitFor();
+  assert.equal(await page.locator("#go-title").textContent(), "沒有人抵達傳送點");
+  await page.screenshot({ path: output + "portal-missed.png" });
   assert.deepEqual(errors, []);
   console.log("Nameless Abbey browser checks passed");
 } finally {

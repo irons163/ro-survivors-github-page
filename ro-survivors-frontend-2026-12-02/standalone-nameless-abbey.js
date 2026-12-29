@@ -9,10 +9,11 @@ export const ABBEY_RAID_NAME = "大型遠征・無名島修道院";
 export const ABBEY_HINT = "Pégate al Obispo Caído durante su Juicio infernal. Cruza los anillos de Belcebú en cuanto estallen.";
 
 // The floors in the shared map, in whole-map GAT cells: a square around the part that
-// scripts/build-nameless-abbey-map.py places. Everyone arrives at `start`.
+// scripts/build-nameless-abbey-map.py places. Everyone arrives at `start`, and `gate` is
+// the portal down, on the red dot of the client's own minimap.
 export const ABBEY_FLOORS = Object.freeze([
-  { title: "無名島修道院 1樓", name: "Abadía sin Nombre 1F", x0: 196, y0: 232, size: 160, start: [287, 298] },
-  { title: "無名島修道院 地下1樓", name: "Abadía sin Nombre B1", x0: 500, y0: 188, size: 160, start: [580, 204] },
+  { title: "無名島修道院 1樓", name: "Abadía sin Nombre 1F", x0: 196, y0: 232, size: 160, start: [287, 298], gate: [332, 301] },
+  { title: "無名島修道院 地下1樓", name: "Abadía sin Nombre B1", x0: 500, y0: 188, size: 160, start: [580, 204], gate: [579, 339] },
   { title: "無名島修道院 地下2樓", name: "Abadía sin Nombre B2", x0: 750, y0: 80, size: 70, start: [782, 109] },
 ].map(({ size, ...floor }) => Object.freeze({ ...floor, x1: floor.x0 + size, y1: floor.y0 + size })));
 
@@ -41,13 +42,18 @@ export const ABBEY_TRAITS = {
 export const SWARM_POOLS = Object.freeze({ boss: "beelzebub", first: 8, every: 15, fast: 10, below: .35, fuse: 4,
   radius: 90, max: 15, tick: .5, share: .05, slow: .3 });
 
+// Once a floor boss falls, one hero has `secs` to reach the portal, which takes the whole
+// party down after `leave` seconds. If nobody does, the expedition is lost. The radius is in
+// GAT cells, and the last `warn` seconds are shown as an alarm.
+export const ABBEY_GATE = Object.freeze({ secs: 90, leave: 3, radius: 2.6, warn: 15 });
+
 export const ABBEY_STAGE = {
   // The extracted client has no music, so the abbey shares the Glast Heim theme.
   map: "nameless_abbey", bgm: "glast_heim", runLength: 720, mvpTime: 300, jobCap: 100, jobExp: 4, mobExp: 4.4,
   syncWaveStats: true,
   start: ABBEY_FLOORS[0].start,
   // The five-player levels are shared by every expedition with floors.
-  raidLevels: ABYSS_LEVELS, raidFloors: ABBEY_FLOORS, raidBurst: "破盾失敗・詛咒爆發", raidPools: SWARM_POOLS,
+  raidLevels: ABYSS_LEVELS, raidFloors: ABBEY_FLOORS, raidBurst: "破盾失敗・詛咒爆發", raidPools: SWARM_POOLS, raidGate: ABBEY_GATE,
   areas: ABBEY_FLOORS.map(({ name, x0, y0, x1, y1 }) => ({ name, x0, y0, x1, y1 })),
   // Three minutes of monsters per floor, then up to five (mvpTime) for its boss.
   waves: [

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { abyssBattle, FLOOR_BREAK, FLOOR_SECS } from "../ro-survivors-frontend-2026-12-02/standalone-abyss-raid.js";
 import { ABYSS_BOSS_HIT, ABYSS_FLOORS, ABYSS_LEVELS, ABYSS_STAGE } from "../ro-survivors-frontend-2026-12-02/standalone-abyss-lake.js";
-import { ABBEY_FLOORS, ABBEY_STAGE } from "../ro-survivors-frontend-2026-12-02/standalone-nameless-abbey.js";
+import { ABBEY_FLOORS, ABBEY_GATE, ABBEY_STAGE } from "../ro-survivors-frontend-2026-12-02/standalone-nameless-abbey.js";
 import { keepPyramidPlayerOnSide } from "../ro-survivors-frontend-2026-12-02/standalone-pyramid.js";
 import { RAID_LEVELS, ABBEY_RAID, ABYSS_RAID, DARK_LORD_RAID, PARTY_STAGES, isRaidStage, partyOverTrip, partyRoomLimit, raidTrip, validatePartyTrip } from "../ro-survivors-frontend-2026-12-02/standalone-party-protocol.js";
 
@@ -42,6 +42,12 @@ class Engine {
   vanishEnemy(enemy) { enemy.removed = true; }
   buffValue(key) { return this.buffs.get(key) ?? 0; }
   addBuff(key, value) { this.buffs.set(key, value); }
+}
+// Steps into the portal of a floor, when its stage has one.
+function takeGate({ game, raid, advance }) {
+  if (!raid.gate) return advance(FLOOR_BREAK + .1);
+  Object.assign(game.player, { x: raid.gate.x, y: raid.gate.y });
+  advance(raid.gate.leave + .1);
 }
 const Battle = abyssBattle(Engine, () => ({ cell: 32 }));
 function run(options, tanks = [], choice) {
@@ -139,7 +145,7 @@ test("the threat rings show how close each member is to pulling the boss", () =>
 });
 
 for (const [name, script, floors] of [["Abyss Lake", ABYSS_STAGE, ABYSS_FLOORS], ["the abbey", ABBEY_STAGE, ABBEY_FLOORS]])
-test("in " + name + " each floor is three minutes of monsters, one boss and a break before everyone moves on", () => {
+test("in " + name + " each floor is three minutes of monsters, one boss and a way to the next one", () => {
   assert.equal(script.mvpTime, 300);
   const { game, raid, advance } = run({ script });
   for (let floor = 0; floor < 3; floor++) {
@@ -160,9 +166,19 @@ test("in " + name + " each floor is three minutes of monsters, one boss and a br
     if (floor === 2) break;
     assert.deepEqual(game.log.slice(-3, -1), ["fade", "vacuum"]);
     assert.equal(game.mvpUntil, -1);
-    advance(FLOOR_BREAK - .2);
+    const before = raid.gate ? raid.gate.leave : FLOOR_BREAK;
+    assert.equal(!!raid.gate, script === ABBEY_STAGE, "the Abyss Lake still moves everyone by itself");
+    if (raid.gate) {
+      advance(30);
+      assert.deepEqual([raid.state.floor, raid.state.moveAt], [floor, 0], "the abbey waits for somebody at the portal");
+      assert.equal(game.bosses.length, 0);
+      Object.assign(game.player, { x: raid.gate.x, y: raid.gate.y });
+      advance(.05);
+    }
+    advance(before - .2);
     assert.equal(raid.state.floor, floor);
     advance(.4);
+    assert.deepEqual([raid.state.moveAt, raid.state.gateAt], [0, 0]);
     const { start } = floors[floor + 1];
     assert.deepEqual([game.player.x / 32, game.player.y / 32], [start[0] + .5, start[1] + .5]);
     assert.ok(Math.abs(loot.x - game.player.x) < 60 && loot.y === game.player.y, "loot in flight comes along");
@@ -180,7 +196,8 @@ test("Beelzebub's swarm leaves pools that burn a share of max HP and never stack
     advance(20);
     assert.equal(raid.pools.length, 0, "only Beelzebub carries the swarm");
     game.kill(game.bosses[0]);
-    advance(FLOOR_BREAK + .1);
+    advance(.1);
+    takeGate({ game, raid, advance });
   }
   advance(FLOOR_SECS - raid.floorTime + .1);
   const boss = game.bosses[0];
@@ -261,6 +278,84 @@ test("the host counts a teammate's reported hits once, under that teammate", () 
   raid.state.shield = 0;
   game.netKilled(boss, 3);
   assert.equal(boss.dead, true);
+});
+
+test("the abbey is lost when nobody takes the portal in time", () => {
+  const { game, raid, advance } = run({ script: ABBEY_STAGE });
+  const over = [];
+  game.events.onGameOver = win => over.push(win);
+  advance(FLOOR_SECS + .1);
+  game.kill(game.bosses[0]);
+  advance(.1);
+  assert.match(game.log.at(-1), new RegExp(String(ABBEY_GATE.secs)));
+  assert.ok(Math.abs(game.timeUp - game.time - ABBEY_GATE.secs) < .2, "the clock of the run shows the same time");
+  advance(ABBEY_GATE.secs - ABBEY_GATE.warn - 1);
+  const said = game.log.length;
+  advance(2);
+  assert.equal(game.log.length, said + 1, "one warning near the end");
+  advance(ABBEY_GATE.warn - 3);
+  assert.deepEqual([game.state, raid.missedGate], ["playing", true]);
+  advance(3);
+  assert.deepEqual([game.state, over, raid.state.floor], ["over", [false], 0]);
+
+  // Arriving at the last moment counts, and walking out again does not stop it.
+  const late = run({ script: ABBEY_STAGE });
+  late.game.events.onGameOver = () => assert.fail("somebody was there");
+  late.advance(FLOOR_SECS + .1);
+  late.game.kill(late.game.bosses[0]);
+  late.advance(ABBEY_GATE.secs - .2);
+  Object.assign(late.game.player, { x: late.raid.gate.x, y: late.raid.gate.y });
+  late.advance(.1);
+  assert.equal(late.raid.missedGate, false);
+  late.game.player.x = 0;
+  late.advance(ABBEY_GATE.leave + .1);
+  assert.equal(late.raid.state.floor, 1);
+});
+
+test("one living teammate at the portal takes the whole party down", () => {
+  const host = run({ me: 1, mates: [2, 3], script: ABBEY_STAGE });
+  const mate = run({ me: 2, mates: [1, 3], replica: true, script: ABBEY_STAGE });
+  host.advance(FLOOR_SECS + .1);
+  host.game.kill(host.game.bosses[0]);
+  host.advance(1);
+  mate.game.nextBoss = 1;
+  mate.raid.sync(JSON.parse(JSON.stringify(host.raid.frame())));
+  assert.equal(mate.raid.state.gateAt, host.raid.state.gateAt);
+  assert.ok(mate.game.log.some(text => text.includes(String(ABBEY_GATE.secs))), "everyone hears about the portal");
+  const { x, y } = host.raid.gate, fallen = host.game.coop.mates.get(3), walker = host.game.coop.mates.get(2);
+  Object.assign(fallen.avatar, { x, y });
+  fallen.hp = 0;
+  host.advance(1);
+  assert.equal(host.raid.state.moveAt, 0, "the fallen do not open it");
+  Object.assign(walker.avatar, { x, y });
+  host.advance(.1);
+  assert.ok(host.raid.state.moveAt > 0);
+  host.advance(ABBEY_GATE.leave);
+  mate.raid.sync(JSON.parse(JSON.stringify(host.raid.frame())));
+  assert.deepEqual([host.raid.floor, mate.raid.floor], [1, 1]);
+  // Every screen can name the reason when the host ends the run.
+  const lost = run({ me: 1, mates: [2], script: ABBEY_STAGE }), told = run({ me: 2, mates: [1], replica: true, script: ABBEY_STAGE });
+  lost.advance(FLOOR_SECS + .1);
+  lost.game.kill(lost.game.bosses[0]);
+  lost.advance(ABBEY_GATE.secs - 1);
+  told.raid.sync(JSON.parse(JSON.stringify(lost.raid.frame())));
+  assert.equal(told.raid.missedGate, true);
+  // A new host carries on with the same deadline.
+  const heir = run({ me: 2, mates: [1], replica: true, script: ABBEY_STAGE });
+  const leader = run({ me: 1, mates: [2], script: ABBEY_STAGE });
+  leader.advance(FLOOR_SECS + .1);
+  leader.game.kill(leader.game.bosses[0]);
+  leader.advance(40);
+  heir.game.nextBoss = 1;
+  heir.raid.sync(JSON.parse(JSON.stringify(leader.raid.frame())));
+  heir.game.coop.replica = false;
+  heir.game.takeHost();
+  const over = [];
+  heir.game.events.onGameOver = win => over.push(win);
+  heir.advance(ABBEY_GATE.secs - 41);
+  assert.deepEqual(over, []);
+  heir.advance(2);
+  assert.deepEqual(over, [false]);
 });
 
 test("teammates follow the host to the next floor and stand apart", () => {

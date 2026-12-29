@@ -227,6 +227,18 @@ try {
     assert.equal(await host.evaluate(() => !!window.raidTest.world().raid.boss), false);
   };
 
+  // Between the floors of the abbey one player takes the portal for the whole party.
+  const leave = async () => {
+    if (stageId === "abbey_03") {
+      await all(() => { const { raid } = window.raidTest.world(); return raid.state.gateAt > 0 && raid.portal && !raid.state.moveAt; });
+      await host.waitForTimeout(800);
+      assert.deepEqual(await each(() => window.raidTest.world().raid.state.moveAt), pages.map(() => 0), "it waits for somebody");
+      await healer.screenshot({ path: output + "party-portal.png" });
+      await guest.evaluate(() => { const g = window.raidTest.world(), { x, y } = g.raid.gate; Object.assign(g.player, { x, y }); g.walk.updateFlow(x, y); });
+    }
+    await all(() => window.raidTest.world().raid.state.moveAt > 0);
+  };
+
   const first = await boss(0);
   // The shield belongs to everyone, whoever hosts.
   await host.evaluate(() => { const s = window.raidTest.world().raid.state; s.barrier = s.time; s.stun = 0; });
@@ -263,7 +275,7 @@ try {
   }
   await finish();
   await all(() => !document.querySelector(".raid-threat"));
-  await all(() => window.raidTest.world().raid.state.moveAt > 0);
+  await leave();
   await all(() => window.raidTest.world().raid.floor === 1);
   const second = await positions();
   assert.equal(new Set(second.map(String)).size, 4, "nobody arrives on top of a teammate");
@@ -279,6 +291,7 @@ try {
 
   await boss(1);
   await finish();
+  await leave();
   await all(() => window.raidTest.world().raid.floor === 2);
   await boss(2);
   // The nightmare teleport: one landing spot and one circle for the whole party.

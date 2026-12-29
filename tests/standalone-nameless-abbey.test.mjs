@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import vm from "node:vm";
 import {
-  ABBEY_FLOORS, ABBEY_ID, ABBEY_NAME, ABBEY_HINT, ABBEY_STAGE as stage, ABBEY_MONSTERS as monsters, ABBEY_GEAR as gear,
+  ABBEY_FLOORS, ABBEY_GATE, ABBEY_ID, ABBEY_NAME, ABBEY_HINT, ABBEY_STAGE as stage, ABBEY_MONSTERS as monsters, ABBEY_GEAR as gear,
   ABBEY_TRAITS as traits, abbeyText, GRAVE_THUNDER, thunderGrid, GRAVE_MARCH, DARK_CROSS, crossAngles, HELL_JUDGEMENT, PULSE_STRIKE,
   registerAbbeyCards, abbeyDamageFactor, controlTime,
 } from "../ro-survivors-frontend-2026-12-02/standalone-nameless-abbey.js";
@@ -116,6 +116,22 @@ test("the abbey repeats only Zealotus's Mysteltainn from the two expeditions bef
   assert.deepEqual(Object.values(gear).flat().map(drop => drop.id).filter(id => before.has(id)), [1138]);
   for (const id of ["necromancer", "fallen_bishop", "beelzebub"])
     assert.ok(gear[id].reduce((sum, drop) => sum + drop.rate, 0) <= 700, id);
+});
+
+test("each portal stands on open ground that its floor can reach", () => {
+  const { w, h } = map.collision, walk = read(folder + "walk.bin");
+  const open = (x, y) => x >= 0 && y >= 0 && x < w && y < h && walk[y * w + x] === 1;
+  assert.equal(ABBEY_FLOORS[2].gate, undefined, "the last boss ends the run");
+  for (const { title, start, gate } of ABBEY_FLOORS.slice(0, 2)) {
+    for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) assert.ok(open(gate[0] + dx, gate[1] + dy), title);
+    const steps = new Map([[gate.join(), 0]]), queue = [gate];
+    for (const [x, y] of queue) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const next = [x + dx, y + dy];
+      if (open(...next) && !steps.has(next.join())) { steps.set(next.join(), steps.get(x + "," + y) + 1); queue.push(next); }
+    }
+    assert.ok(steps.has(start.join()), title);
+    assert.ok(Math.hypot(start[0] - gate[0], start[1] - gate[1]) > ABBEY_GATE.radius * 4, "nobody arrives inside the next portal");
+  }
 });
 
 test("no abbey monster shares gear, and one boss kill never drops an item twice", () => {
