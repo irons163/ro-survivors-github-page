@@ -54,6 +54,7 @@ function extendedScore(ext, weights, skills) {
     performerDamage = 0, sonicBlowChance = 0, counterStunChance = 0, counterSleepChance = 0, undeadExp = 0, humanDrain = 0,
     wizardFireDamage = 0, magicResist = 0, magicWardChance = 0, spellBreakChance = 0, counterBlindChance = 0, dragonExp = 0,
     physicalDamage = 0, physicalLargeDamage = 0, physicalResist = 0, fireResist = 0,
+    magicDamage = 0, humanDamage = 0, soulDamage = 0, killHeal = 0, controlResist = 0,
     xmasCookieHeal = 0, xmasChillChance = 0, xmasFrozenDamage = 0, xmasRangedPhysicalDamage = 0, xmasPumpkin = 0,
     xmasIceGuard = 0, xmasGiftHeal = 0, xmasSnowball = 0, xmasLowHpGuard = 0, xmasStormGust = 0, xmasHowl = 0,
   } = ext;
@@ -63,9 +64,9 @@ function extendedScore(ext, weights, skills) {
     + aliceGuard * weights.damageReduction / (1 + aliceGuard)
     + giantWhisper * (GIANT_WHISPER.atk * (weights.atk ?? 0) + GIANT_WHISPER.hp * (weights.maxHpPct ?? 0)
       + GIANT_WHISPER.crit * (weights.critChance ?? 0))
-    + (silenceResist + nightmareSlowResist) * weights.stunChance * CONTROL_SHARE
+    + (silenceResist + nightmareSlowResist + controlResist) * weights.stunChance * CONTROL_SHARE
     + (undeadExp + dragonExp) * weights.expMult + humanDrain * (weights.lifesteal ?? 0)
-    + (performerDamage + wizardFireDamage + orcDamage + physicalMobDamage + physicalLargeDamage + xmasFrozenDamage + xmasRangedPhysicalDamage) * weights.damageMult
+    + (performerDamage + wizardFireDamage + humanDamage + soulDamage + orcDamage + physicalMobDamage + physicalLargeDamage + xmasFrozenDamage + xmasRangedPhysicalDamage) * weights.damageMult
     + (magicResist + spellBreakChance + magicWardChance * DETALE_WARD.seconds + neutralResist + demonResist + fireResist + clockGuard + xmasLowHpGuard) * weights.damageReduction
     // The pumpkin repeats one critical hit on the enemies around the target.
     + (xmasPumpkin ? xmasPumpkin * (weights.areaMult ?? 0) * PUMPKIN.radius / (RANGE_UNIT + PUMPKIN.radius) : 0);
@@ -87,7 +88,9 @@ function extendedScore(ext, weights, skills) {
   const counter = (counterStunChance * PRISON_STUN.seconds + counterSleepChance * PRISON_SLEEP.seconds * .5
     + counterBlindChance * NOVUS_BLIND.seconds)
     * weights.stunChance * CONTROL_SHARE;
-  return limited * LIMITED_TARGET_SHARE + killExpScore + curse + sonic + counter
+  // Only magic users cast enough spells for the full value.
+  const spells = magicDamage * weights.damageMult * Math.max(LIMITED_TARGET_SHARE, Math.min(1, (weights.matk ?? 0) / 1.2));
+  return limited * LIMITED_TARGET_SHARE + killExpScore + spells + killHeal * KILLS_PER_SECOND * HEAL_SHARE * (weights.regen ?? 0) + curse + sonic + counter
     + darkIllusion * (weights.castHaste ?? 0)
     + basicAttackSpeed * (weights.basicAttackSpeed ?? 0)
     + (physicalBossDamage + magicBossDamage) * weights.bossEliteMult

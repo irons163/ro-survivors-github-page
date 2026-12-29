@@ -103,10 +103,12 @@ const STANDARD_DIFF = Object.freeze({count:1,damage:1,hp:1,speed:1,events:1,pace
 // Large expeditions: separate trips, never selectable by the ordinary/quick
 // expedition picker. Their strength is the same for one to five players. The
 // leader picks the level (0 easy, 1 standard, 2 hard, 3 nightmare), speed
-// and level-up mode for Abyss Lake. Trips without bank use immediate picks.
+// and level-up mode for the ones with floors. Trips without bank use immediate picks.
 export const DARK_LORD_RAID = "dark_lord_raid";
 export const ABYSS_RAID = "abyss_03";
-export const RAID_STAGES = Object.freeze([DARK_LORD_RAID, ABYSS_RAID]);
+export const ABBEY_RAID = "abbey_03";
+export const FLOOR_RAIDS = Object.freeze([ABYSS_RAID, ABBEY_RAID]);
+export const RAID_STAGES = Object.freeze([DARK_LORD_RAID, ...FLOOR_RAIDS]);
 export const isRaidStage = stage => RAID_STAGES.includes(stage);
 export const RAID_LIMIT = 5;
 // How many may leave for this destination.
@@ -126,7 +128,7 @@ export function partyRoomMinimum(room) {
 }
 export const RAID_LEVELS = Object.freeze([0,1,2,3]);
 export const raidTrip = (stage, {pace = 1, raid = 1, bank} = {}) => Object.freeze({stage,
-  diff:stage === ABYSS_RAID ? Object.freeze({...STANDARD_DIFF, pace, raid, ...bank === undefined ? {} : {bank}}) : STANDARD_DIFF});
+  diff:FLOOR_RAIDS.includes(stage) ? Object.freeze({...STANDARD_DIFF, pace, raid, ...bank === undefined ? {} : {bank}}) : STANDARD_DIFF});
 export const RAID_TRIP = raidTrip(DARK_LORD_RAID);
 
 function worldBossTrip(value) {
@@ -170,7 +172,7 @@ export const partyDecider = (leader, members) =>
 export function validatePartyTrip(value) {
   if (record(value) && isRaidStage(value.stage)) {
     if (!record(value.diff)) return null;
-    const {pace, raid, bank} = value.diff, choice = value.stage === ABYSS_RAID;
+    const {pace, raid, bank} = value.diff, choice = FLOOR_RAIDS.includes(value.stage);
     if (choice && !(PARTY_PACES.includes(pace) && RAID_LEVELS.includes(raid))) return null;
     if (bank !== undefined && ![0,1].includes(bank)) return null;
     const {diff} = raidTrip(value.stage, choice ? {pace, raid, bank} : undefined);

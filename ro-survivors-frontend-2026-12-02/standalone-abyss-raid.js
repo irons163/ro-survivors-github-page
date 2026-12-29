@@ -1,13 +1,13 @@
 import {uiText} from "./standalone-ui-text.js";
 import {DarkLordRaid, threatBattle} from "./standalone-dark-lord-raid.js";
-import {ABYSS_FLOORS, abyssLevel} from "./standalone-abyss-lake.js";
+import {abyssLevel} from "./standalone-abyss-lake.js";
 
-// Abyss Lake as a large expedition: three floors, one boss each, and the same
-// fight for one to five players. Unlike the Dark Lord trial it is a regular
+// Large expeditions with floors (Abyss Lake and Nameless Island Abbey): the stage
+// lists them as `raidFloors`, with one boss each, `mvpTime` is the limit to beat each boss, and the fight is the same for
+// one to five players. Unlike the Dark Lord trial it is a regular
 // expedition in every other way: monsters, level-ups, loot, EXP and clear credit.
-// The game loads this file when a run starts. Menus read standalone-abyss-lake.js.
+// The game loads this file when a run starts. Menus read the module of the stage.
 export const FLOOR_SECS = 180;       // monsters only, then the floor boss
-export const BOSS_SECS = 300;        // to beat each boss before the meteor rain
 export const FLOOR_BREAK = 8;        // to rest and collect after a boss falls
 const SHIELD = Object.freeze({first: 25, every: 45, seconds: 10, share: .04, stun: 5});
 const RUPTURE = 2.6;
@@ -23,9 +23,17 @@ export class AbyssRaid extends DarkLordRaid {
     this.state = {
       time:0, target:0, forced:0, until:0, shout:0, barrier:0, shield:0, expires:0, stun:0,
       cast:"", at:0, victim:0, hit:0, attack:"", struck:0, hitAt:0,
-      floor:0, floorAt:0, moveAt:0,
+      floor:0, floorAt:0, moveAt:0, nextMark:0, marked:0, markId:0, markAt:0,
     };
+    // Poison pools of a stage with `raidPools`: the host places them, every screen
+    // draws them and burns its own hero.
+    this.pools = [];
+    this.poolId = 0;
+    this.burnAt = 0;
+    this.warned = 0;
+    this.decals = new Map();
   }
+  get floors() { return this.game.script.raidFloors; }
   get loot() { return this.scale.loot; }
   get boss() { return this.game.bosses.find(b => !b.dead && !b.removed); }
   get floorTime() { return this.state.time - this.state.floorAt; }
@@ -65,7 +73,7 @@ export class AbyssRaid extends DarkLordRaid {
         s.expires = s.time + SHIELD.seconds;
       }
       if (s.shield || s.time < s.stun) boss.busyUntil = g.time + .1;
-    } else if (g.nextBoss > s.floor && s.floor < ABYSS_FLOORS.length - 1) {
+    } else if (g.nextBoss > s.floor && s.floor < this.floors.length - 1) {
       if (!s.moveAt) {
         Object.assign(s, {moveAt:s.time + FLOOR_BREAK, barrier:0, shield:0, stun:0, until:0});
         this.threat.clear();
@@ -75,23 +83,91 @@ export class AbyssRaid extends DarkLordRaid {
         this.enterFloor();
       }
     }
+    this.spread(this.boss);
     this.render();
   }
   enterFloor() {
     if (this.floor === this.state.floor) return;
     this.floor = this.state.floor;
-    this.game.enterFloor(ABYSS_FLOORS[this.floor]);
+    this.game.enterFloor(this.floors[this.floor]);
+  }
+  frame() {
+    return {...super.frame(), pools:this.pools.map(({id, x, y}) => [id, x, y])};
+  }
+  // Mark someone, then leave the pool where they stand when the fuse ends.
+  spread(boss) {
+    const s = this.state, rules = this.game.script.raidPools;
+    if (!rules || boss?.def.id !== rules.boss) {
+      this.pools = [];
+      s.marked = s.nextMark = 0;
+      return;
+    }
+    if (!s.nextMark) s.nextMark = s.time + rules.first;
+    if (s.marked) {
+      if (s.time < s.markAt) return;
+      s.marked = 0;
+      const player = this.actor(s.markId);
+      if (player) this.pools.push({id:++this.poolId, x:Math.round(player.x), y:Math.round(player.y)});
+      if (this.pools.length > rules.max) this.pools.shift();
+    } else if (s.time >= s.nextMark) {
+      const ids = [this.me, ...(this.game.coop?.mates.keys() ?? [])].filter(id => this.actor(id));
+      if (!ids.length) return;
+      s.marked = 1;
+      s.markId = ids[Math.floor(Math.random() * ids.length)];
+      s.markAt = s.time + rules.fuse;
+      s.nextMark = s.time + (boss.hp < boss.maxHp * rules.below ? rules.fast : rules.every);
+    }
+  }
+  decal(key, x, y, progress) {
+    const rules = this.game.script.raidPools;
+    let zone = this.decals.get(key);
+    if (!zone) {
+      zone = this.effects.zone?.(rules.radius);
+      if (!zone) return;
+      this.decals.set(key, zone);
+    }
+    Object.assign(zone, {x, y, progress, alpha:.85});
+  }
+  // Runs on every screen, after the world has moved.
+  hazard() {
+    const s = this.state, g = this.game, rules = g.script.raidPools;
+    if (!rules) return;
+    const live = new Set(this.pools.map(pool => pool.id));
+    for (const pool of this.pools) this.decal(pool.id, pool.x, pool.y, 1);
+    const carrier = s.marked ? this.actor(s.markId) : null;
+    if (carrier) {
+      live.add("mark");
+      this.decal("mark", carrier.x, carrier.y, Math.max(0, Math.min(1, 1 - (s.markAt - s.time) / rules.fuse)));
+      if (s.markId === this.me && this.warned !== s.markAt) {
+        this.warned = s.markAt;
+        g.events.onAnnounce(uiText("蟲群腐蝕盯上你了！把毒帶到不擋路的地方"));
+      }
+    }
+    for (const [key, zone] of this.decals) if (!live.has(key)) {
+      zone.dispose();
+      this.decals.delete(key);
+    }
+    const {player} = g;
+    if (player.dead || g.time < this.burnAt
+      || !this.pools.some(pool => Math.hypot(pool.x - player.x, pool.y - player.y) < rules.radius)) return;
+    this.burnAt = g.time + rules.tick;
+    // Direct damage: it can't be dodged, and defense does not lower it.
+    g.hurtPlayer(Math.round(g.stats.maxHp * rules.share), undefined, true);
+    if (g.buffValue("slow") <= rules.slow) g.addBuff("slow", rules.slow, rules.tick + .2);
   }
   sync(frame) {
     const s = this.state, moving = s.moveAt;
-    if (!Number.isSafeInteger(frame?.floor) || !ABYSS_FLOORS[frame.floor]) return;
+    if (!Number.isSafeInteger(frame?.floor) || !this.floors[frame.floor]) return;
+    if (this.replica && frame.time >= s.time && Array.isArray(frame.pools))
+      this.pools = frame.pools.filter(row => Array.isArray(row) && row.every(Number.isFinite))
+        .slice(-(this.game.script.raidPools?.max ?? 0)).map(([id, x, y]) => ({id, x, y}));
     super.sync(frame);
     if (!this.replica) return;
     if (!moving && s.moveAt) this.game.floorCleared();
     this.enterFloor();
   }
   render() {
-    const s = this.state, name = uiText(ABYSS_FLOORS[s.floor].title);
+    const s = this.state, name = uiText(this.floors[s.floor].title);
     if (!this.effects.status) return;
     const left = end => Math.max(0, end - s.time).toFixed(1) + uiText(" 秒");
     const boss = this.boss;
@@ -110,7 +186,7 @@ export class AbyssRaid extends DarkLordRaid {
     } else if (s.stun > s.time) {
       this.effects.status(threat, uiText("破盾成功！暈眩 ") + left(s.stun), "stun", (s.stun - s.time) / SHIELD.stun, boss, this.tank);
     } else if (s.hit && s.time - s.hitAt < 1.4) {
-      this.effects.status(threat, uiText("破盾失敗・深淵爆發"), "danger", 1, boss, this.tank);
+      this.effects.status(threat, uiText(this.game.script.raidBurst), "danger", 1, boss, this.tank);
     } else {
       this.effects.status(threat, uiText("下次護盾 ") + left(s.barrier), "normal", 0, boss, this.tank);
     }
@@ -152,14 +228,16 @@ export function abyssBattle(Game, effects) {
     step(dt) {
       const before = this.time;
       super.step(dt);
-      if (this.raid && this.time > before && !this.raid.replica && this.state !== "over") this.raid.tick(this.time - before);
+      if (!this.raid || this.time <= before || this.state === "over") return;
+      if (!this.raid.replica) this.raid.tick(this.time - before);
+      this.raid.hazard();
     }
     spawn(dt) {
       const {raid, nextBoss} = this;
       if (raid.state.moveAt) return;
       if (nextBoss === raid.state.floor && raid.floorTime >= FLOOR_SECS) this.script.bosses[nextBoss].t = -Infinity;
       super.spawn(dt);
-      if (this.nextBoss > nextBoss) this.mvpUntil = this.time + BOSS_SECS;
+      if (this.nextBoss > nextBoss) this.mvpUntil = this.time + this.script.mvpTime;
     }
     floorCleared() {
       this.mvpUntil = -1;

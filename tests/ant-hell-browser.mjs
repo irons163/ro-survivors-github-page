@@ -96,7 +96,7 @@ try {
     return { cards, title, mobs, blocked, back };
   });
   assert.equal(panel.title, "世界王：蟻后");
-  assert.equal(panel.cards.join(), "mvp_arena,shared_boss,sograt_desert,goblin_defense,abyss_03", "the Dark Lord raid stays hidden");
+  assert.equal(panel.cards.join(), "mvp_arena,shared_boss,sograt_desert,goblin_defense,abyss_03,abbey_03", "the Dark Lord raid stays hidden");
   assert.ok(panel.blocked && panel.back && panel.mobs.includes("maya"), JSON.stringify(panel));
   console.log("Panel:", JSON.stringify(panel));
 

@@ -126,7 +126,7 @@ try {
     }
     if (id==="run") assert.match(await detail.locator('[data-wk-key="banked-upgrades"]').innerText(),/深淵湖.*累積.*B 鍵.*隊長/);
     if (id==="stages") {
-      assert.equal(await detail.locator(".wk-map").count(),25);
+      assert.equal(await detail.locator(".wk-map").count(),26);
       const ice = detail.locator('[data-wk-key="ice_dun03"]');
       assert.match(await ice.innerText(),/烏龜將軍.*GS 730/);
       assert.deepEqual(await ice.locator(".wk-spawn time").allTextContents(),["3:00","6:00","9:00"]);
@@ -138,8 +138,10 @@ try {
       assert.match(await hall.innerText(),/4:30.*20%.*愛麗絲女僕.*1%/);
       assert.equal(await hall.getAttribute("data-party"),"true");
       assert.equal(await hall.getAttribute("data-quick"),"true");
-      const lake = await detail.locator('[data-wk-key="abyss_03"]').innerText();
-      for (const text of ["大型遠征 1～5 人","簡單／標準／困難／噩夢 · 1～3 倍速","1 樓","3 樓","會掉寶"]) assert.ok(lake.includes(text),text);
+      for (const raid of ["abyss_03","abbey_03"]) {
+        const text = await detail.locator(`[data-wk-key="${raid}"]`).innerText();
+        for (const part of ["大型遠征 1～5 人","簡單／標準／困難／噩夢 · 1～3 倍速","1 樓","3 樓",raid==="abyss_03"?"會掉寶":"死亡天譴"]) assert.ok(text.includes(part),part);
+      }
       const prison = detail.locator('[data-wk-key="gl_prison1"]');
       assert.match(await prison.innerText(),/迷幻之王.*GS 610/);
       assert.deepEqual(await prison.locator(".wk-spawn time").allTextContents(),["3:00","6:00","9:00"]);

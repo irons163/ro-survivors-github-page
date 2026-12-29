@@ -94,6 +94,11 @@ test("invalid VIT and stun times are rejected and immunity does not grant a free
  assert.equal(f.player(2).controlUntil,0);
  assert.equal(f.player(2).hp,1000);
 });
+test("the Flame Skull card shortens an opponent's stuns and slows",()=>{
+ const f=fixture();f.build(1);f.build(2,20,20,true,{controlResist:.2});f.advance(3000);f.hit(1,1,1,.5,2);
+ assert.equal(f.player(2).controlUntil,1003400);assert.equal(f.player(2).slowUntil,1004600);
+ const forged=fixture();forged.build(2,20,20,true,{controlResist:2});assert.equal(forged.player(2).ready,false);
+});
 test("reconnection keeps HP, ready state and receipts; disconnect before countdown cancels that countdown",()=>{
  const f=fixture();f.build(1);f.build(2);f.members.get(2).online=false;f.advance(500);assert.equal(f.match.view().startAt,null);
  f.members.get(2).online=true;f.match.tick();assert.equal(f.match.view().startAt,1003500);f.advance(3000);f.hit(1,1,100);f.match.welcome(f.members.get(2));

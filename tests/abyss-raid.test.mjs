@@ -1,15 +1,16 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { abyssBattle, BOSS_SECS, FLOOR_BREAK, FLOOR_SECS } from "../ro-survivors-frontend-2026-12-02/standalone-abyss-raid.js";
+import { abyssBattle, FLOOR_BREAK, FLOOR_SECS } from "../ro-survivors-frontend-2026-12-02/standalone-abyss-raid.js";
 import { ABYSS_BOSS_HIT, ABYSS_FLOORS, ABYSS_LEVELS, ABYSS_STAGE } from "../ro-survivors-frontend-2026-12-02/standalone-abyss-lake.js";
+import { ABBEY_FLOORS, ABBEY_STAGE } from "../ro-survivors-frontend-2026-12-02/standalone-nameless-abbey.js";
 import { keepPyramidPlayerOnSide } from "../ro-survivors-frontend-2026-12-02/standalone-pyramid.js";
-import { RAID_LEVELS, ABYSS_RAID, DARK_LORD_RAID, PARTY_STAGES, isRaidStage, partyOverTrip, partyRoomLimit, raidTrip, validatePartyTrip } from "../ro-survivors-frontend-2026-12-02/standalone-party-protocol.js";
+import { RAID_LEVELS, ABBEY_RAID, ABYSS_RAID, DARK_LORD_RAID, PARTY_STAGES, isRaidStage, partyOverTrip, partyRoomLimit, raidTrip, validatePartyTrip } from "../ro-survivors-frontend-2026-12-02/standalone-party-protocol.js";
 
 // The parts of the engine that a raid run touches, without the renderer.
 class Engine {
-  constructor({ me = 0, mates = [], replica = false } = {}) {
+  constructor({ me = 0, mates = [], replica = false, script = ABYSS_STAGE } = {}) {
     Object.assign(this, { time: 0, state: "playing", nextBoss: 0, mvpUntil: -1, mobDmg: 1, hp: 100, stats: { maxHp: 100 },
-      script: ABYSS_STAGE, player: { x: 0, y: 0 }, enemies: [], bosses: [], pickups: [], buffs: new Map(), log: [], hurt: [],
+      script, player: { x: 0, y: 0 }, enemies: [], bosses: [], pickups: [], buffs: new Map(), log: [], hurt: [],
       events: { onAnnounce: text => this.log.push(text) } });
     if (mates.length || replica) this.coop = { me, replica, started: true,
       mates: new Map(mates.map(id => [id, { hp: 1, avatar: { name: "隊友" + id, player: {} } }])) };
@@ -39,6 +40,8 @@ class Engine {
   fadeMobs() { this.log.push("fade"); }
   vacuum() { this.log.push("vacuum"); }
   vanishEnemy(enemy) { enemy.removed = true; }
+  buffValue(key) { return this.buffs.get(key) ?? 0; }
+  addBuff(key, value) { this.buffs.set(key, value); }
 }
 const Battle = abyssBattle(Engine, () => ({ cell: 32 }));
 function run(options, tanks = [], choice) {
@@ -48,8 +51,8 @@ function run(options, tanks = [], choice) {
   return { game, raid: game.raid, advance: seconds => { for (let i = 0; i < Math.round(seconds * 20); i++) game.step(.05); } };
 }
 
-test("both large expeditions take one to five players, outside the regular pickers", () => {
-  for (const stage of [DARK_LORD_RAID, ABYSS_RAID]) {
+test("the large expeditions take one to five players, outside the regular pickers", () => {
+  for (const stage of [DARK_LORD_RAID, ABYSS_RAID, ABBEY_RAID]) {
     assert.ok(isRaidStage(stage));
     assert.equal(PARTY_STAGES.includes(stage), false);
     assert.equal(partyRoomLimit({ trip: { stage } }), 5);
@@ -65,9 +68,9 @@ test("both large expeditions take one to five players, outside the regular picke
   assert.equal(partyOverTrip(four, raidTrip(ABYSS_RAID)), false);
   assert.equal(partyOverTrip({ ...four, members: [1, 2, 3] }), false);
   assert.equal(partyOverTrip({ ...four, mode: "pvp" }), false);
-  // Only the Abyss Lake lets the leader choose. The Dark Lord trial stays as it is.
-  for (const pace of [1, 2, 3]) for (const raid of [0, 1, 2, 3]) for (const bank of [undefined, 0, 1]) {
-    const trip = raidTrip(ABYSS_RAID, { pace, raid, bank });
+  // Only the ones with floors let the leader choose. The Dark Lord trial stays as it is.
+  for (const stage of [ABYSS_RAID, ABBEY_RAID]) for (const pace of [1, 2, 3]) for (const raid of [0, 1, 2, 3]) for (const bank of [undefined, 0, 1]) {
+    const trip = raidTrip(stage, { pace, raid, bank });
     assert.deepEqual([trip.diff.pace, trip.diff.raid, trip.diff.bank], [pace, raid, bank]);
     assert.deepEqual(validatePartyTrip(trip), trip);
   }
@@ -135,8 +138,10 @@ test("the threat rings show how close each member is to pulling the boss", () =>
   assert.deepEqual(read(solo.raid), []);
 });
 
-test("each floor is three minutes of monsters, one boss and a break before everyone moves on", () => {
-  const { game, raid, advance } = run();
+for (const [name, script, floors] of [["Abyss Lake", ABYSS_STAGE, ABYSS_FLOORS], ["the abbey", ABBEY_STAGE, ABBEY_FLOORS]])
+test("in " + name + " each floor is three minutes of monsters, one boss and a break before everyone moves on", () => {
+  assert.equal(script.mvpTime, 300);
+  const { game, raid, advance } = run({ script });
   for (let floor = 0; floor < 3; floor++) {
     assert.equal(raid.state.floor, floor);
     assert.ok(Math.abs(game.waveTime - floor * FLOOR_SECS) < .3);
@@ -144,8 +149,8 @@ test("each floor is three minutes of monsters, one boss and a break before every
     assert.equal(game.bosses.length, 0);
     assert.ok(game.timeUp > game.time);
     advance(.4);
-    assert.equal(game.bosses[0].def.id, ["acidus", "hydrolancer", "detale"][floor]);
-    assert.ok(Math.abs(game.mvpUntil - game.time - BOSS_SECS) < .4);
+    assert.equal(game.bosses[0].def.id, script.bosses[floor].id);
+    assert.ok(Math.abs(game.mvpUntil - game.time - script.mvpTime) < .4);
     advance(20);
     assert.ok(game.waveTime < (floor + 1) * FLOOR_SECS, "a long boss fight does not raise the monsters");
     const loot = { x: 1, y: 1 };
@@ -158,13 +163,67 @@ test("each floor is three minutes of monsters, one boss and a break before every
     advance(FLOOR_BREAK - .2);
     assert.equal(raid.state.floor, floor);
     advance(.4);
-    const { start } = ABYSS_FLOORS[floor + 1];
+    const { start } = floors[floor + 1];
     assert.deepEqual([game.player.x / 32, game.player.y / 32], [start[0] + .5, start[1] + .5]);
     assert.ok(Math.abs(loot.x - game.player.x) < 60 && loot.y === game.player.y, "loot in flight comes along");
   }
   advance(30);
   assert.equal(raid.state.floor, 2);
   assert.equal(raid.state.moveAt, 0, "the last boss ends the run instead");
+});
+
+test("Beelzebub's swarm leaves pools that burn a share of max HP and never stack", () => {
+  const { game, raid, advance } = run({ script: ABBEY_STAGE });
+  const rules = ABBEY_STAGE.raidPools;
+  for (let floor = 0; floor < 2; floor++) {
+    advance(FLOOR_SECS + .1);
+    advance(20);
+    assert.equal(raid.pools.length, 0, "only Beelzebub carries the swarm");
+    game.kill(game.bosses[0]);
+    advance(FLOOR_BREAK + .1);
+  }
+  advance(FLOOR_SECS - raid.floorTime + .1);
+  const boss = game.bosses[0];
+  assert.equal(boss.def.id, rules.boss);
+  advance(rules.first + .2);
+  assert.equal(raid.state.marked, 1);
+  assert.equal(raid.pools.length, 0, "the fuse gives time to move");
+  game.player.x = 1000;
+  game.hurt = [];
+  advance(rules.fuse + .1);
+  assert.deepEqual(raid.pools.map(({ x, y }) => [x, y]), [[1000, game.player.y]], "set down where the fuse ended");
+  advance(2);
+  assert.ok(game.hurt.length >= 4 && game.hurt.every(amount => amount === 5));
+  assert.equal(game.buffValue("slow"), rules.slow);
+  raid.pools.push({ ...raid.pools[0], id: 99 });
+  game.hurt = [];
+  advance(2);
+  assert.ok(game.hurt.length <= 5, "two pools on one spot burn like one");
+  game.player.x = 5000;
+  game.hurt = [];
+  advance(1);
+  assert.deepEqual(game.hurt, []);
+  advance(rules.every * (rules.max + 3));
+  assert.equal(raid.pools.length, rules.max);
+  boss.hp = boss.maxHp * .3;
+  advance(rules.every);
+  const marked = raid.state.nextMark;
+  advance(marked - raid.state.time + .1);
+  assert.ok(Math.abs(raid.state.nextMark - marked - rules.fast) < .2, "faster below 35%");
+
+  const mate = run({ me: 2, mates: [0], replica: true, script: ABBEY_STAGE });
+  mate.raid.state.floor = 2;
+  mate.raid.floor = 2;
+  mate.game.player.x = raid.pools[0].x;
+  mate.game.player.y = raid.pools[0].y;
+  mate.raid.sync(JSON.parse(JSON.stringify(raid.frame())));
+  assert.deepEqual(mate.raid.pools, raid.pools);
+  mate.advance(.1);
+  assert.deepEqual(mate.game.hurt, [5], "a teammate's screen burns its own hero");
+
+  game.kill(boss);
+  advance(.1);
+  assert.deepEqual(raid.pools, []);
 });
 
 test("the shield takes 4% of the boss HP, stuns when broken and hits everyone when it is not", () => {

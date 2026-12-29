@@ -266,7 +266,7 @@ test("quick party always uses Normal mode, default details and 3x speed", async 
     for (const key of ["bossUp","revenge","totem","caster"])
       assert.equal(quickPartyKey({stage,diff:{...fixed.diff,[key]:1}}), null, key);
   }
-  assert.equal(QUICK_PARTY_STAGES.includes("abyss_03"), false, "large expeditions never match strangers");
+  for (const stage of ["abyss_03", "abbey_03"]) assert.equal(QUICK_PARTY_STAGES.includes(stage), false, "large expeditions never match strangers");
   // Whatever settings a caller passes, only the map is kept: both players match.
   const world = town();
   const a = world.add("a","甲"), b = world.add("b","乙");

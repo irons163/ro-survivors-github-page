@@ -63,7 +63,7 @@ export const ABYSS_STAGE = {
   map: "abyss_lake", bgm: "geffen_dungeon", runLength: 720, mvpTime: 300, jobCap: 100, jobExp: 4, mobExp: 3.65,
   syncWaveStats: true,
   start: ABYSS_FLOORS[0].start,
-  raidLevels: ABYSS_LEVELS,
+  raidLevels: ABYSS_LEVELS, raidFloors: ABYSS_FLOORS, raidBurst: "破盾失敗・深淵爆發",
   areas: ABYSS_FLOORS.map(({ name, x0, y0, x1, y1 }) => ({ name, x0, y0, x1, y1 })),
   // Three minutes of monsters per floor, then its boss.
   waves: [

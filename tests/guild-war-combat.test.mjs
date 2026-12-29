@@ -508,6 +508,25 @@ test("Phendark's card drains 1% of melee hits on players, not ranged hits or the
   assert.deepEqual(drain(true,"bash","metal").heals,[]);
 });
 
+test("the abbey cards raise damage on players and shorten stuns",t=>{
+  function cast(skill,own=[],worn=[],job="mage"){
+    const g=battle(t,{initial:{...defaults,pvp:60}});
+    const a=g.enter("a",job,{...freshBuild(job),skills:[skill],cards:own}),b=g.enter("b","swordsman",{...soldier(),cards:worn});
+    g.time(2500);
+    a.cast(skill,b);
+    const events=g.tick().events;
+    return {hurt:events.filter(e=>e.kind==="hurt"&&e.to===b.id).reduce((n,e)=>n+e.amount,0),stun:events.find(e=>e.kind==="control"&&e.to===b.id)?.stun};
+  }
+  for(const [card,skill,factor,job] of [[4441,"firebolt",1.06],[4441,"bash",1,"swordsman"],[4438,"soul_strike",1.12],[4438,"firebolt",1],
+    [4435,"firebolt",1.03],[4436,"soul_strike",1.03]]){
+    const plain=cast(skill,[],[],job).hurt,boosted=cast(skill,[card],[],job).hurt;
+    assert.ok(plain>0&&Math.abs(boosted/plain-factor)<.012,JSON.stringify({card,skill,plain,boosted}));
+  }
+  const stun=[[],[4439]].map(worn=>cast("frost_diver",[],worn).stun);
+  assert.ok(stun[0]>0);
+  assert.ok(Math.abs(stun[1]/stun[0]-.8)<1e-9);
+});
+
 test("a healing field uses server ticks and does not grant its effect to an enemy",t=>{
   const g=battle(t),a=g.enter("a"),b=g.enter("b");
   const ally=g.enter("c","acolyte",{...freshBuild("acolyte"),skills:["aqua_benedicta"]},"b");
