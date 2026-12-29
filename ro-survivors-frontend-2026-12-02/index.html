@@ -38,7 +38,9 @@
       // above the modules: it must still work when one of them fails or stalls.
       window.roBoot = (() => {
         const key = "ro-survivors.boot-retry", slow = 12000, stalled = 30000, grace = 3000;
-        const zh = navigator.language.startsWith("zh"), arrived = new Set();
+        let language = navigator.language;
+        try { language = JSON.parse(localStorage.getItem("ro-survivors:settings"))?.lang || language; } catch {}
+        const pt = /^pt/i.test(language), zh = /^zh/i.test(language), arrived = new Set();
         let progress = Date.now(), tick = progress, failed = 0, waiting = true, finished = false, busy = false, notice, observer;
         function show(text, color) {
           if (!notice) {
@@ -47,7 +49,7 @@
             notice.setAttribute("role", "alert");
             const button = document.createElement("button");
             button.type = "button";
-            button.textContent = zh ? "重新載入" : "Reload";
+            button.textContent = pt ? "Recarregar" : zh ? "重新載入" : "Reload";
             button.style.cssText = "margin-left:12px;padding:8px 16px;font:inherit";
             button.onclick = () => { stop(); void recover(1, false); };
             notice.append(document.createElement("span"), button);
@@ -86,7 +88,7 @@
         async function recover(tries, automatic) {
           if (busy) return;
           busy = true;
-          show(zh ? "網路連線不穩，正在重新下載遊戲…" : "Unstable connection. Downloading the game again…", "#24407c");
+          show(pt ? "Conexão instável. Baixando o jogo novamente…" : zh ? "網路連線不穩，正在重新下載遊戲…" : "Unstable connection. Downloading the game again…", "#24407c");
           for (let i = 0; i < tries && !finished; i++) {
             if (i) await new Promise(resolve => setTimeout(resolve, 5000));
             if (!await refetch()) continue;
@@ -94,7 +96,7 @@
             break;
           }
           busy = false;
-          if (!finished) show(zh ? "遊戲載入失敗，請檢查網路連線後重新載入。" : "The game could not load. Check your connection and reload.", "#802419");
+          if (!finished) show(pt ? "Falha ao carregar o jogo. Verifique a conexão e recarregue a página." : zh ? "遊戲載入失敗，請檢查網路連線後重新載入。" : "The game could not load. Check your connection and reload.", "#802419");
         }
         const timer = setInterval(() => {
           const now = Date.now();
@@ -106,7 +108,7 @@
             stop();
             void recover(3, true);
           } else if (idle > slow) {
-            show(zh ? "網路連線緩慢，仍在載入遊戲…" : "Slow connection. Still loading the game…", "#24407c");
+            show(pt ? "Conexão lenta. O jogo ainda está carregando…" : zh ? "網路連線緩慢，仍在載入遊戲…" : "Slow connection. Still loading the game…", "#24407c");
           } else if (!failed) clear();
         }, 1000);
         function stop() {
@@ -148,6 +150,7 @@
     <template data-scene-styles>
       <link rel="stylesheet" href="./standalone-wiki.css">
       <link rel="stylesheet" href="./standalone-inventory-skills.css">
+      <link rel="stylesheet" href="./standalone-skill-seals.css">
       <link rel="stylesheet" href="./standalone-skill-test.css">
       <link rel="stylesheet" href="./standalone-tower-defense.css">
       <link rel="stylesheet" href="./save-transfer.css">
@@ -165,6 +168,7 @@
       <link rel="stylesheet" href="./standalone-party.css">
     </template>
     <template id="phone-styles"><link rel="stylesheet" href="./standalone-phone.css"></template>
+    <link data-startup-module rel="modulepreload" crossorigin href="./cloud-full-transport.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./cloud-play.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./cloud-save-sync.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./cloud-save.js" />
@@ -176,12 +180,12 @@
     <link data-startup-module rel="modulepreload" crossorigin href="./save-code.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./save-history.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./save-slots.js" />
+    <link data-startup-module rel="modulepreload" crossorigin href="./save-status.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./save-storage.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./save-transfer.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-abyss-lake.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-advanced-outfits.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-advanced-progression.js" />
-    <link data-startup-module rel="modulepreload" crossorigin href="./standalone-advanced-skill-names.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-advanced-skills.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-ant-hell.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-asset-timeout.js" />
@@ -189,6 +193,7 @@
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-awakening.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-battle-controls.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-battle-effects.js" />
+    <link data-startup-module rel="modulepreload" crossorigin href="./standalone-battle-pace.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-biolab-aura.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-biolab-story.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-biolab.js" />
@@ -200,11 +205,11 @@
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-clock-tower.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-collision.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-content.js" />
-    <link data-startup-module rel="modulepreload" crossorigin href="./standalone-dark-lord-raid.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-duel-protocol.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-duel.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-entry-media.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-falcon.js" />
+    <link data-startup-module rel="modulepreload" crossorigin href="./standalone-flow-field.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-friends.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-gear-score.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-geffen-dungeon.js" />
@@ -212,6 +217,9 @@
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-glast-heim.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-guild-war-emblem.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-guilds.js" />
+    <link data-startup-module rel="modulepreload" crossorigin href="./standalone-ice-dungeon.js" />
+    <link data-startup-module rel="modulepreload" crossorigin href="./standalone-idle-ticker.js" />
+    <link data-startup-module rel="modulepreload" crossorigin href="./standalone-instance-buffer.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-inventory-skills.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-item-pages.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-jeweler.js" />
@@ -228,7 +236,7 @@
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-party-loot-feed.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-party-picker-taps.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-party-protocol.js" />
-    <link data-startup-module rel="modulepreload" crossorigin href="./standalone-party-ui.js" />
+    <link data-startup-module rel="modulepreload" crossorigin href="./standalone-phreeoni.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-presets.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-pvp-balance.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-pvp-build-access.js" />
@@ -241,8 +249,13 @@
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-pyramid-player.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-pyramid-status.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-pyramid.js" />
+    <link data-startup-module rel="modulepreload" crossorigin href="./standalone-raid-menu.js" />
+    <link data-startup-module rel="modulepreload" crossorigin href="./standalone-skill-animations.js" />
+    <link data-startup-module rel="modulepreload" crossorigin href="./standalone-skill-damage.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-skill-jewels.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-skill-test.js" />
+    <link data-startup-module rel="modulepreload" crossorigin href="./standalone-skill-toggle.js" />
+    <link data-startup-module rel="modulepreload" crossorigin href="./standalone-sphinx.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-stage-state.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-startup-assets.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-stealth.js" />
@@ -250,8 +263,9 @@
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-tower-runtime.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-tower-skills.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-tower.js" />
-    <link data-startup-module rel="modulepreload" crossorigin href="./standalone-town-pvp-protocol.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-town-quick-party.js" />
+    <link data-startup-module rel="modulepreload" crossorigin href="./standalone-turtle-island.js" />
+    <link data-startup-module rel="modulepreload" crossorigin href="./standalone-ui-text.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-weapon-drops.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-whisper-history.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-whisper-panel.js" />
@@ -260,8 +274,8 @@
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-xmas-cards.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-xmas.js" />
     <link data-startup-pack rel="preload" as="fetch" fetchpriority="low" crossorigin href="./assets/packs/startup-af0de1b5169b8314.bin" />
-    <link data-startup-pack rel="preload" as="fetch" fetchpriority="low" crossorigin href="./assets/packs/startup-07b9b77a3fd672e1.bin" />
-    <link data-startup-pack rel="preload" as="fetch" fetchpriority="low" crossorigin href="./assets/packs/startup-708775fbdc6412e4.bin" />
+    <link data-startup-pack rel="preload" as="fetch" fetchpriority="low" crossorigin href="./assets/packs/startup-0beacca225b66292.bin" />
+    <link data-startup-pack rel="preload" as="fetch" fetchpriority="low" crossorigin href="./assets/packs/startup-770663f267308571.bin" />
   </head>
   <body>
     <!-- Cloudflare no cifra los correos de la página (su script no corre en la ventana del aviso legal del juego) -->
@@ -338,7 +352,13 @@
         <button class="ro-btn" id="lobby-guild" type="button" data-open-guild hidden>公會</button>
         <button class="ro-btn" id="lobby-char">Personaje <kbd class="desktop-only">C</kbd></button>
         <button class="ro-btn" id="lobby-switch">Cambiar personaje <kbd class="desktop-only">X</kbd></button>
-        <button class="ro-btn" id="lobby-options" aria-label="Opciones">⚙ <kbd class="desktop-only">Esc</kbd></button>
+        <button class="ro-btn" id="lobby-options" aria-label="Opciones">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+            <path d="M10 2h4l.7 2.6 2.4 1.3 2.5-.6 2 3.5-2 2v2.5l2 2-2 3.5-2.5-.7-2.4 1.3L14 22h-4l-.7-2.6-2.4-1.3-2.5.7-2-3.5 2-2v-2.5l-2-2 2-3.5 2.5.6 2.4-1.3z"/>
+            <circle cx="12" cy="12" r="3.5"/>
+          </svg>
+          <kbd class="desktop-only">Esc</kbd>
+        </button>
       </div>
       <button id="chat-toggle" class="touch-only hidden" aria-label="Chat">💬<span id="chat-unread" class="hidden"></span></button>
       <div id="party-frame" class="hidden"></div>
@@ -787,10 +807,15 @@
         <div class="ro-title">Cronista de hazañas</div>
         <div class="ro-body">
           <div class="shop-top">
-            <div class="tabs"><button class="tab-btn active" data-chr="perks">Mejoras</button><button class="tab-btn" data-chr="log">Logros</button></div>
+            <div class="tabs">
+              <button class="tab-btn active" data-chr="perks">Mejoras</button>
+              <button class="tab-btn" data-chr="seals">Sellos</button>
+              <button class="tab-btn" data-chr="log">Logros</button>
+            </div>
             <span id="chr-points" class="kafra"></span>
           </div>
           <div id="chr-perks"></div>
+          <div id="chr-seals" class="hidden"></div>
           <div id="chr-log-tab" class="hidden">
             <div id="chr-filters" class="inv-filters"></div>
             <div id="chr-log" class="chr-list chr-scroll"></div>

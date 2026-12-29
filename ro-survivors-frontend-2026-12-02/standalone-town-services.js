@@ -1,3 +1,4 @@
+import { uiText } from "./standalone-ui-text.js";
 // South Gate NPCs use the original service panels. Like the captain, they
 // are local map scenery, never Presence participants.
 
@@ -36,7 +37,10 @@ export const TOWN_SERVICE_LAYOUT = Object.freeze(Object.fromEntries(
 
 export function townPlazaPosition(area, id) {
   const slot = TOWN_PLAZA_LAYOUT[id];
-  if (!slot) return null;
+  return slot ? townSlotPosition(area, slot) : null;
+}
+// slot: cells from the gate path and the spawn row, like the layout above.
+export function townSlotPosition(area, slot) {
   return area.nearest(area.spawn.x + area.cellSize * (TOWN_GATE_DX + slot.x), area.spawn.y + area.cellSize * slot.y);
 }
 
@@ -57,8 +61,8 @@ export function townServicePosition(area, id) {
 }
 
 export function soloLaunchBlock(party) {
-  if (party?.working) return "正在處理組隊或出發，請稍候。";
-  if (party?.room) return "請先離開目前隊伍，再進行單人遠征。";
+  if (party?.working) return uiText("正在處理組隊或出發，請稍候。");
+  if (party?.room) return uiText("請先離開目前隊伍，再進行單人遠征。");
   return null;
 }
 
@@ -66,17 +70,17 @@ export function soloLaunchBlock(party) {
 // after they agree; teammates do not follow. launch(guard) receives a guard
 // that re-checks the party right before the battle starts. Returns "working",
 // "room" (the consent dialog is open) or "ready" (launch was called).
-export function requestSoloLaunch({ getParty, showDialog, title, launch, npcTitle = title, closeLabel = "確定",
-  leaveLabel = "離隊並出發", stayLabel = "留在隊伍", onStay, text = "<p>你目前已有隊伍。單人出發需要先離隊，隊友不會跟隨出發。</p>" }) {
+export function requestSoloLaunch({ getParty, showDialog, title, launch, npcTitle = title, closeLabel = uiText("確定"),
+  leaveLabel = uiText("離隊並出發"), stayLabel = uiText("留在隊伍"), onStay, text = `<p>${uiText("你目前已有隊伍。單人出發需要先離隊，隊友不會跟隨出發。")}</p>` }) {
   const party = getParty();
   const guard = () => soloLaunchBlock(getParty());
-  if (party?.working) { showDialog(npcTitle, "<p>正在處理組隊或出發，請稍候再試。</p>", [{ label: closeLabel }]); return "working"; }
+  if (party?.working) { showDialog(npcTitle, `<p>${uiText("正在處理組隊或出發，請稍候再試。")}</p>`, [{ label: closeLabel }]); return "working"; }
   if (party?.room) {
     showDialog(title, text, [
       { label: stayLabel, ...onStay ? { run: onStay } : {} },
       { label: leaveLabel, primary: true, run: () => {
         if (party.leave()) launch(guard);
-        else showDialog(npcTitle, "<p>隊伍正在出發，請稍候。</p>", [{ label: "確定" }]);
+        else showDialog(npcTitle, `<p>${uiText("隊伍正在出發，請稍候。")}</p>`, [{ label: uiText("確定") }]);
       } },
     ]);
     return "room";
@@ -92,10 +96,11 @@ export function mountTownServices({ lobby, area, services, context = {} }) {
   const mounted = [];
   const stop = () => { lobby.keys.clear(); lobby.movePath = null; lobby.talkTo = null; lobby.closeMenu(); };
   for (const service of services ?? []) {
-    const position = townServicePosition(area, service.id);
+    // A MOD's NPC brings its own place (docs/extensions.md).
+    const position = service.position ? townSlotPosition(area, service.position) : townServicePosition(area, service.id);
     if (!position || lobby.npcs.some(npc => npc.id === service.id)) continue;
     const talk = () => { if (!destroyed) { stop(); service.open(context); } };
-    const x = position.x - lobby.center.x, y = position.y - lobby.center.y, dir = TOWN_SERVICE_LAYOUT[service.id].dir;
+    const x = position.x - lobby.center.x, y = position.y - lobby.center.y, dir = (service.position ?? TOWN_SERVICE_LAYOUT[service.id]).dir;
     // An NPC dressed as a player character (Ms008) comes with its loaded parts.
     if (service.avatar) {
       if (service.avatar.parts) lobby.addAvatarNpc(service.id, service.avatar.classDef, service.avatar.parts, service.name, service.action, x, y, dir, talk);

@@ -15,17 +15,25 @@ export const ABYSS_FLOORS = Object.freeze([
 ].map(({ size, ...floor }) => Object.freeze({ ...floor, x1: floor.x0 + size, y1: floor.y0 + size })));
 
 // The ordinary party table grows from x1 to x2.75 monsters, x2.25 mob HP and x4
-// boss HP for three players. Five players keep the same share per head, but the
-// extra strength goes to HP so the screen never holds more than a trio's horde.
-// Hits are a quarter stronger, like those of the Dark Lord raid.
-// The easy level is what a trio meets on an ordinary expedition. Every level keeps
-// the same number of monsters; "loot" multiplies the drop rates and "rolls" adds
-// chances at boss gear, which is all but certain from the standard level up.
+// boss HP for three players. The same share per head for five is x2.5 monsters,
+// x4.1 mob HP and x6.7 boss HP. The easy level is a fifth above that, standard twice,
+// hard almost three times and nightmare four times as strong. The extra strength goes to HP and hits, so
+// the screen never holds more than a trio's horde: every level keeps the same number
+// of monsters. "loot" multiplies the drop rates and "rolls" adds chances at boss
+// gear, which is all but certain from the standard level up. With "blink" every floor
+// boss also learns RAID_BLINK.
 export const ABYSS_LEVELS = Object.freeze([
-  { name: "簡單", note: "約三人強度", count: 2.5, hp: 2.5, boss: 4, damage: 1, loot: 1 },
-  { name: "標準", note: "五人強度", count: 2.5, hp: 4.1, boss: 6.7, damage: 1.25, loot: 2 },
-  { name: "困難", note: "超越五人強度", count: 2.5, hp: 5.8, boss: 9.4, damage: 1.6, loot: 3, rolls: 1 },
+  { name: "簡單", note: "略高於五人強度", count: 2.5, hp: 5, boss: 8, damage: 2, loot: 1 },
+  { name: "標準", note: "約五人強度的 2 倍", count: 2.5, hp: 8.2, boss: 13.4, damage: 2.5, loot: 2 },
+  { name: "困難", note: "約五人強度的 3 倍", count: 2.5, hp: 11.6, boss: 18.8, damage: 3.2, loot: 3, rolls: 1 },
+  { name: "噩夢", note: "約五人強度的 4 倍", count: 2.5, hp: 16.5, boss: 26.7, damage: 4.2, loot: 5, rolls: 2, blink: true },
 ].map(Object.freeze));
+// The boss fades, comes back beside its target and strikes a circle around itself.
+// The target starts near the middle, so fury never shortens this warning: a hero at
+// 195 a second needs .9 s to get out, which leaves .8 s to react.
+export const RAID_BLINK = Object.freeze({ cooldown: 10, range: 1400, radius: 220, warning: 1700, damage: 4 });
+// Floor bosses hit this much harder than the damage of the level.
+export const ABYSS_BOSS_HIT = 2;
 export const abyssLevel = diff => ABYSS_LEVELS[diff?.raid] ?? ABYSS_LEVELS[1];
 
 export const ABYSS_MONSTERS = [
@@ -37,7 +45,7 @@ export const ABYSS_MONSTERS = [
     ranged: { range: 340, cd: 4.2, warn: 1.3, windup: .3, radius: 50, fx: "fx_lightningspear" } },
   // As in RO, an egg left alone hatches. Only a few lie around the hero at once.
   { id: "dragon_egg", name: "Dragon Egg", level: 76, hp: 4600, speed: 0, damage: 0, exp: 14, radius: 15,
-    sprout: { min: 200, max: 360, cap: 6 }, hatch: { id: "novus", secs: 8 } },
+    sprout: { min: 200, max: 360, cap: 6 }, hatch: { id: "novus", secs: 8, count: 3 } },
   { id: "acidus", name: "Gold Acidus", level: 78, hp: 3_200_000, speed: 116, damage: 134, exp: 1650, radius: 62, scale: 3.1, boss: "mini", lootRolls: 2 },
   { id: "hydrolancer", name: "Hydrolancer", level: 79, hp: 3_900_000, speed: 112, damage: 154, exp: 2000, radius: 72, scale: 2.6, boss: "mini", lootRolls: 2 },
   { id: "detale", name: "Detardeurus", level: 80, hp: 7_800_000, speed: 122, damage: 181, exp: 5200, radius: 92, scale: 2.6, boss: "mvp", lootRolls: 4 },
@@ -66,6 +74,7 @@ export const ABYSS_STAGE = {
     { from: 450, to: 720, pool: ["ferus", "ferus_green", "acidus_silver", "novus", "ferus_green", "dragon_egg"], perSecond: 4.5, maxAlive: 230 },
   ],
   bosses: [{ t: 180, id: "acidus" }, { t: 360, id: "hydrolancer" }, { t: 540, id: "detale" }],
+  bossDmg: { acidus: ABYSS_BOSS_HIT, hydrolancer: ABYSS_BOSS_HIT, detale: ABYSS_BOSS_HIT },
   mobCurve: { like: "payon_cave", mult: 1.3 * 1.15 * 1.1 * 1.12 ** 10, hpMult: 1.4641 },
   ramp: { hp: .104, damage: .3, gems: .25, full: 450, early: { hp: .24, until: 60 } },
   climb: 2.059, hpClimb: 2.091, mobHp: .791, mobAtk: .857, mobDmg: .75, gemExp: 1.38,
@@ -103,7 +112,7 @@ export function pushProgress(ms) {
 
 // Cards. Fire Pillar and Meteor Storm are the two fire spells of the RO card.
 export const NOVUS_BLIND = Object.freeze({ chance: .05, seconds: 3 });
-export const DETALE_WARD = Object.freeze({ chance: .07, seconds: 4 });
+export const DETALE_WARD = Object.freeze({ chance: .05, seconds: 2 });
 const wizardFire = new Set(["fire_pillar", "meteor_storm"]);
 
 export function registerAbyssCards(define, { hp, hpPct, regen, vit, haste, extra, text }) {
@@ -114,20 +123,20 @@ export function registerAbyssCards(define, { hp, hpPct, regen, vit, haste, extra
       `受到的魔法傷害 -${percent(amount)}`, `Dano mágico recebido -${percent(amount)}`, `受ける魔法ダメージ -${percent(amount)}`
     ))(.10),
     extra("magicWardChance", chance => text(
-      `${percent(chance)} de probabilidad al recibir daño mágico de ser inmune a la magia durante ${DETALE_WARD.seconds} s, incluido ese golpe. No funciona contra jugadores.`,
-      `${percent(chance)} chance when hit by magic to become immune to magic damage for ${DETALE_WARD.seconds} s, including that hit. Does not work against players.`,
-      `受到魔法傷害時，有 ${percent(chance)} 機率在 ${DETALE_WARD.seconds} 秒內免疫魔法傷害，包含該次傷害。對玩家無效。`,
-      `${percent(chance)} de chance ao receber dano mágico de ficar imune a dano mágico por ${DETALE_WARD.seconds} s, incluindo esse golpe. Não funciona contra jogadores.`,
-      `魔法ダメージを受けた時、${percent(chance)}の確率でその攻撃を含め${DETALE_WARD.seconds}秒間魔法ダメージを無効化。プレイヤーには無効。`
+      `${percent(chance)} de probabilidad al recibir daño mágico de ser inmune a la magia durante ${DETALE_WARD.seconds} s, incluido ese golpe.`,
+      `${percent(chance)} chance when hit by magic to become immune to magic damage for ${DETALE_WARD.seconds} s, including that hit.`,
+      `受到魔法傷害時，有 ${percent(chance)} 機率在 ${DETALE_WARD.seconds} 秒內免疫魔法傷害，包含該次傷害。`,
+      `${percent(chance)} de chance ao receber dano mágico de ficar imune a dano mágico por ${DETALE_WARD.seconds} s, incluindo esse golpe.`,
+      `魔法ダメージを受けた時、${percent(chance)}の確率でその攻撃を含め${DETALE_WARD.seconds}秒間魔法ダメージを無効化。`
     ))(DETALE_WARD.chance),
   ]);
   define(4384, "hydrolancer", "accessory", [
     extra("spellBreakChance", chance => text(
-      `${percent(chance)} de probabilidad de anular un golpe mágico. No funciona contra jugadores.`,
-      `${percent(chance)} chance to cancel a magic hit. Does not work against players.`,
-      `受到魔法傷害時，有 ${percent(chance)} 機率抵銷該次傷害。對玩家無效。`,
-      `${percent(chance)} de chance de anular um golpe mágico. Não funciona contra jogadores.`,
-      `魔法ダメージを受けた時、${percent(chance)}の確率でそのダメージを無効化。プレイヤーには無効。`
+      `${percent(chance)} de probabilidad de anular un golpe mágico.`,
+      `${percent(chance)} chance to cancel a magic hit.`,
+      `受到魔法傷害時，有 ${percent(chance)} 機率抵銷該次傷害。`,
+      `${percent(chance)} de chance de anular um golpe mágico.`,
+      `魔法ダメージを受けた時、${percent(chance)}の確率でそのダメージを無効化。`
     ))(.08),
   ]);
   define(4378, "acidus", "shoes", [hpPct(.08)]);
@@ -143,11 +152,11 @@ export function registerAbyssCards(define, { hp, hpPct, regen, vit, haste, extra
   define(4382, "novus_yellow", "armor", [hp(60), regen(1)]);
   define(4383, "novus", "armor", [
     extra("counterBlindChance", chance => text(
-      `${percent(chance)} de probabilidad al recibir un golpe físico de cegar al atacante ${NOVUS_BLIND.seconds} s: deambula sin atacar. No afecta a jefes.`,
-      `${percent(chance)} chance when physically hit to blind the attacker for ${NOVUS_BLIND.seconds} s, so it wanders without attacking. Bosses are immune.`,
-      `受到物理傷害時，有 ${percent(chance)} 機率致盲攻擊者 ${NOVUS_BLIND.seconds} 秒，使其四處遊蕩、不攻擊。對頭目無效。`,
-      `${percent(chance)} de chance ao receber um golpe físico de cegar o atacante por ${NOVUS_BLIND.seconds} s: ele vagueia sem atacar. Não afeta chefes.`,
-      `物理ダメージを受けた時、${percent(chance)}の確率で攻撃者を${NOVUS_BLIND.seconds}秒間暗闇にし、攻撃せずさまよわせる。ボスには無効。`
+      `${percent(chance)} de probabilidad al recibir un golpe físico de cegar al atacante ${NOVUS_BLIND.seconds} s: deambula sin atacar. No afecta a jefes ni jugadores.`,
+      `${percent(chance)} chance when physically hit to blind the attacker for ${NOVUS_BLIND.seconds} s, so it wanders without attacking. Bosses and players are immune.`,
+      `受到物理傷害時，有 ${percent(chance)} 機率致盲攻擊者 ${NOVUS_BLIND.seconds} 秒，使其四處遊蕩、不攻擊。對頭目和玩家無效。`,
+      `${percent(chance)} de chance ao receber um golpe físico de cegar o atacante por ${NOVUS_BLIND.seconds} s: ele vagueia sem atacar. Não afeta chefes nem jogadores.`,
+      `物理ダメージを受けた時、${percent(chance)}の確率で攻撃者を${NOVUS_BLIND.seconds}秒間暗闇にし、攻撃せずさまよわせる。ボスとプレイヤーには無効。`
     ))(NOVUS_BLIND.chance),
   ]);
   define(4385, "dragon_egg", "accessory", [
@@ -159,21 +168,24 @@ export function registerAbyssCards(define, { hp, hpPct, regen, vit, haste, extra
   ]);
 }
 
-export const abyssCardDamage = (ext, hit) =>
-  ext.wizardFireDamage && !hit.final && wizardFire.has(hit.src) ? 1 + ext.wizardFireDamage : 1;
+export const wizardFireFactor = (stats, skill) =>
+  stats.wizardFireDamage && wizardFire.has(skill) ? 1 + stats.wizardFireDamage : 1;
+export const abyssCardDamage = (ext, hit) => hit.final ? 1 : wizardFireFactor(ext, hit.src);
 
 // True when a magic hit does nothing. Detardeurus's ward outlasts the hit that
-// raised it; Hydrolancer only breaks that one spell.
-export function abyssMagicWard(game, random) {
-  if (game.guildWar || game.pvp) return false;
-  if (game.magicWardUntil > game.time) return true;
-  const { magicWardChance = 0, spellBreakChance = 0 } = game.stats.ext;
-  if (magicWardChance && random() < magicWardChance) {
-    game.magicWardUntil = game.time + DETALE_WARD.seconds;
+// raised it; Hydrolancer only breaks that one spell. The battle service applies
+// the same rule to duels and guild wars, where `target` is a seat and `second`
+// is 1000 because its clock runs in milliseconds.
+export function magicWarded(target, stats, now, random, second = 1) {
+  if (target.magicWardUntil > now) return true;
+  const { magicWardChance = 0, spellBreakChance = 0 } = stats;
+  if (magicWardChance > 0 && random() < magicWardChance) {
+    target.magicWardUntil = now + DETALE_WARD.seconds * second;
     return true;
   }
   return spellBreakChance > 0 && random() < spellBreakChance;
 }
+export const abyssMagicWard = (game, random) => magicWarded(game, game.stats.ext, game.time, random);
 
 export function abyssCardCounter(game, attacker, random) {
   const { counterBlindChance = 0 } = game.stats.ext;
@@ -203,6 +215,7 @@ const names = {
   Detardeurus: ["Detardeurus", "迪塔勒泰晤勒斯", "Detardeurus", "デタルデウルス"],
   "Bolas de fuego": ["Fireballs", "火球", "Bolas de Fogo", "ファイアーボール"],
   "Pilares de fuego": ["Fire Pillars", "火柱", "Pilares de Fogo", "ファイアーピラー"],
+  "Salto abisal": ["Teleport", "瞬間移動", "Teleporte", "テレポート"],
   "Alas sagradas": ["Holy Wings", "神聖之翼", "Asas Sagradas", "聖なる翼"],
   "Tres alientos": ["Triple Breath", "三首吐息", "Sopro Triplo", "三つ首のブレス"],
   "Dentellada triple": ["Triple Bite", "三連咬擊", "Mordida Tripla", "三連噛み"],

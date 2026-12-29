@@ -346,7 +346,32 @@
     "acidus_silver": "sprites/abyss_03/acidus_silver.json",
     "dragon_egg": "sprites/abyss_03/dragon_egg.json",
     "hydrolancer": "sprites/abyss_03/hydrolancer.json",
-    "detale": "sprites/abyss_03/detale.json"
+    "detale": "sprites/abyss_03/detale.json",
+    "zerom": "sprites/in_sphinx5/zerom.json",
+    "requiem": "sprites/in_sphinx5/requiem.json",
+    "pasana": "sprites/in_sphinx5/pasana.json",
+    "marduk": "sprites/in_sphinx5/marduk.json",
+    "minorous": "sprites/in_sphinx5/minorous.json",
+    "anubis": "sprites/in_sphinx5/anubis.json",
+    "pharaoh": "sprites/in_sphinx5/pharaoh.json",
+    "pest": "sprites/tur_dun01/pest.json",
+    "permeter": "sprites/tur_dun01/permeter.json",
+    "solider": "sprites/tur_dun01/solider.json",
+    "heater": "sprites/tur_dun01/heater.json",
+    "freezer": "sprites/tur_dun01/freezer.json",
+    "assulter": "sprites/tur_dun01/assulter.json",
+    "turtle_general": "sprites/tur_dun01/turtle_general.json",
+    "fx_waterball": "sprites/fx_waterball.json",
+    "phreeoni": "sprites/sograt_desert/phreeoni.json",
+    "hode": "sprites/sograt_desert/hode.json",
+    "scorpion": "sprites/sograt_desert/scorpion.json",
+    "frilldora": "sprites/sograt_desert/frilldora.json",
+    "magnolia": "sprites/sograt_desert/magnolia.json",
+    "phreeoni_pet": "sprites/phreeoni_pet.json",
+    "siroma": "sprites/ice_dun03/siroma.json",
+    "gazeti": "sprites/ice_dun03/gazeti.json",
+    "sasquatch": "sprites/ice_dun03/sasquatch.json",
+    "ktullanux": "sprites/ice_dun03/ktullanux.json"
   },
   "icons": {
     "job_knight": "icons/job_knight.png",
@@ -2036,6 +2061,7 @@
     "doppleganger_die": "sounds/doppleganger_die.wav",
     "bell_toll": "sounds/bell_toll.wav",
     "bell_ding": "sounds/bell_ding.wav",
+    "mvp": "sounds/st_mvp.wav",
     "ef_trapon": "sounds/ef_trapon.wav",
     "ef_dancingknife": "sounds/ef_dancingknife.wav",
     "ef_venomsplasher": "sounds/ef_venomsplasher.wav",
@@ -2489,7 +2515,95 @@
     "abyss_03_detale_move": "sounds/abyss_03/abyss_03_detale_move.wav",
     "abyss_03_detale_attack1": "sounds/abyss_03/abyss_03_detale_attack1.wav",
     "abyss_03_detale_die1": "sounds/abyss_03/abyss_03_detale_die1.wav",
-    "abyss_03_detale_die2": "sounds/abyss_03/abyss_03_detale_die2.wav"
+    "abyss_03_detale_die2": "sounds/abyss_03/abyss_03_detale_die2.wav",
+    "in_sphinx5_requiem_move": "sounds/in_sphinx5/in_sphinx5_requiem_move.wav",
+    "in_sphinx5_zerom_attack": "sounds/in_sphinx5/in_sphinx5_zerom_attack.wav",
+    "in_sphinx5_monster_flesh": "sounds/monster_flesh.wav",
+    "in_sphinx5_zerom_die": "sounds/in_sphinx5/in_sphinx5_zerom_die.wav",
+    "in_sphinx5_requiem_die": "sounds/in_sphinx5/in_sphinx5_zerom_die.wav",
+    "in_sphinx5_pasana_move": "sounds/in_sphinx5/in_sphinx5_pasana_move.wav",
+    "in_sphinx5_pasana_attack": "sounds/in_sphinx5/in_sphinx5_pasana_attack.wav",
+    "in_sphinx5_pasana_damage": "sounds/in_sphinx5/in_sphinx5_pasana_damage.wav",
+    "in_sphinx5_pasana_die": "sounds/in_sphinx5/in_sphinx5_pasana_die.wav",
+    "in_sphinx5_marduk_stand": "sounds/in_sphinx5/in_sphinx5_marduk_stand.wav",
+    "in_sphinx5_marduk_move": "sounds/in_sphinx5/in_sphinx5_marduk_move.wav",
+    "in_sphinx5_marduk_attack": "sounds/in_sphinx5/in_sphinx5_marduk_attack.wav",
+    "in_sphinx5_monster_clothes": "sounds/monster_clothes.wav",
+    "in_sphinx5_marduk_damage": "sounds/in_sphinx5/in_sphinx5_marduk_damage.wav",
+    "in_sphinx5_marduk_die": "sounds/in_sphinx5/in_sphinx5_marduk_die.wav",
+    "in_sphinx5_minorous_stand": "sounds/in_sphinx5/in_sphinx5_minorous_stand.wav",
+    "in_sphinx5_minorous_move": "sounds/in_sphinx5/in_sphinx5_minorous_move.wav",
+    "in_sphinx5_minorous_attack": "sounds/in_sphinx5/in_sphinx5_minorous_attack.wav",
+    "in_sphinx5_monster_feather": "sounds/monster_feather.wav",
+    "in_sphinx5_minorous_damage": "sounds/in_sphinx5/in_sphinx5_minorous_damage.wav",
+    "in_sphinx5_minorous_die": "sounds/in_sphinx5/in_sphinx5_minorous_die.wav",
+    "in_sphinx5_anubis_move": "sounds/in_sphinx5/in_sphinx5_anubis_move.wav",
+    "in_sphinx5_anubis_attask1": "sounds/in_sphinx5/in_sphinx5_anubis_attask1.wav",
+    "in_sphinx5_anubis_attack2": "sounds/in_sphinx5/in_sphinx5_anubis_attack2.wav",
+    "in_sphinx5_anubis_damage": "sounds/in_sphinx5/in_sphinx5_anubis_damage.wav",
+    "in_sphinx5_pharaoh_attack": "sounds/in_sphinx5/in_sphinx5_pharaoh_attack.wav",
+    "in_sphinx5_pharaoh_die": "sounds/in_sphinx5/in_sphinx5_pharaoh_die.wav",
+    "tur_dun01_pest_move": "sounds/tur_dun01/tur_dun01_pest_move.wav",
+    "tur_dun01_pest_attack": "sounds/tur_dun01/tur_dun01_pest_attack.wav",
+    "tur_dun01_monster_reptiles": "sounds/monster_reptiles.wav",
+    "tur_dun01_pest_die": "sounds/tur_dun01/tur_dun01_pest_die.wav",
+    "tur_dun01_turtle_move1": "sounds/tur_dun01/tur_dun01_turtle_move1.wav",
+    "tur_dun01_turtle_move2": "sounds/tur_dun01/tur_dun01_turtle_move2.wav",
+    "tur_dun01_permeter_attack": "sounds/tur_dun01/tur_dun01_permeter_attack.wav",
+    "tur_dun01_monster_wood": "sounds/tur_dun01/tur_dun01_monster_wood.wav",
+    "tur_dun01_permeter_die": "sounds/tur_dun01/tur_dun01_permeter_die.wav",
+    "tur_dun01_heater_stand": "sounds/tur_dun01/tur_dun01_heater_stand.wav",
+    "tur_dun01_heater_move2": "sounds/tur_dun01/tur_dun01_heater_move2.wav",
+    "tur_dun01_heater_attack": "sounds/tur_dun01/tur_dun01_heater_attack.wav",
+    "tur_dun01_monster_shell": "sounds/monster_shell.wav",
+    "tur_dun01_freezer_move1": "sounds/tur_dun01/tur_dun01_freezer_move1.wav",
+    "tur_dun01_freezer_move2": "sounds/tur_dun01/tur_dun01_freezer_move2.wav",
+    "tur_dun01_freezer_attack": "sounds/tur_dun01/tur_dun01_freezer_attack.wav",
+    "tur_dun01_freezer_die2": "sounds/tur_dun01/tur_dun01_freezer_die2.wav",
+    "tur_dun01_assulter_move": "sounds/tur_dun01/tur_dun01_assulter_move.wav",
+    "tur_dun01_assulter_attack": "sounds/tur_dun01/tur_dun01_assulter_attack.wav",
+    "tur_dun01_assulter_die": "sounds/tur_dun01/tur_dun01_assulter_die.wav",
+    "tur_dun01_turtle_general_move": "sounds/tur_dun01/tur_dun01_turtle_general_move.wav",
+    "tur_dun01_turtle_general_attack": "sounds/tur_dun01/tur_dun01_turtle_general_attack.wav",
+    "tur_dun01_turtle_general_damage": "sounds/tur_dun01/tur_dun01_turtle_general_damage.wav",
+    "tur_dun01_minorous_die": "sounds/in_sphinx5/in_sphinx5_minorous_die.wav",
+    "tur_dun01_turtle_general_die": "sounds/tur_dun01/tur_dun01_turtle_general_die.wav",
+    "wizard_waterball": "sounds/wizard_waterball.wav",
+    "sograt_desert_phreeoni_move": "sounds/sograt_desert/sograt_desert_phreeoni_move.wav",
+    "sograt_desert_phreeoni_attack": "sounds/sograt_desert/sograt_desert_phreeoni_attack.wav",
+    "sograt_desert_monster_flesh": "sounds/monster_flesh.wav",
+    "sograt_desert_phreeoni_die": "sounds/sograt_desert/sograt_desert_phreeoni_die.wav",
+    "sograt_desert_hode_move": "sounds/sograt_desert/sograt_desert_hode_move.wav",
+    "sograt_desert_hode_attack": "sounds/sograt_desert/sograt_desert_hode_attack.wav",
+    "sograt_desert_scorpion_attack": "sounds/scorpion_attack.wav",
+    "sograt_desert_monster_shell": "sounds/monster_shell.wav",
+    "sograt_desert_scorpion_die": "sounds/scorpion_die.wav",
+    "sograt_desert_frilldora_move": "sounds/sograt_desert/sograt_desert_frilldora_move.wav",
+    "sograt_desert_frilldora_attack": "sounds/sograt_desert/sograt_desert_frilldora_attack.wav",
+    "sograt_desert_monster_reptiles": "sounds/monster_reptiles.wav",
+    "sograt_desert_frilldora_die": "sounds/sograt_desert/sograt_desert_frilldora_die.wav",
+    "sograt_desert_magnolia_attack": "sounds/sograt_desert/sograt_desert_magnolia_attack.wav",
+    "sograt_desert_monster_poring": "sounds/monster_poring.wav",
+    "sograt_desert_magnolia_die": "sounds/sograt_desert/sograt_desert_magnolia_die.wav",
+    "ice_dun03_siroma_move": "sounds/ice_dun03/ice_dun03_siroma_move.wav",
+    "ice_dun03_siroma_attack": "sounds/ice_dun03/ice_dun03_siroma_attack.wav",
+    "ice_dun03_siroma_damage": "sounds/ice_dun03/ice_dun03_siroma_damage.wav",
+    "ice_dun03_siroma_die": "sounds/ice_dun03/ice_dun03_siroma_die.wav",
+    "ice_dun03_gazeti_attack": "sounds/ice_dun03/ice_dun03_gazeti_attack.wav",
+    "ice_dun03_gazeti_damage": "sounds/ice_dun03/ice_dun03_gazeti_damage.wav",
+    "ice_dun03_gazeti_die": "sounds/ice_dun03/ice_dun03_gazeti_die.wav",
+    "ice_dun03_bigfoot_stand1": "sounds/ice_dun03/ice_dun03_bigfoot_stand1.wav",
+    "ice_dun03_bigfoot_step1": "sounds/bigfoot_step1.wav",
+    "ice_dun03_bigfoot_step2": "sounds/bigfoot_step2.wav",
+    "ice_dun03_bigfoot_attack": "sounds/bigfoot_attack.wav",
+    "ice_dun03_monster_feather": "sounds/monster_feather.wav",
+    "ice_dun03_bigfoot_damage": "sounds/bigfoot_damage.wav",
+    "ice_dun03_bigfoot_die": "sounds/bigfoot_die.wav",
+    "ice_dun03_bigfoot_die2": "sounds/bigfoot_die2.wav",
+    "ice_dun03_ktullanux_stand": "sounds/ice_dun03/ice_dun03_ktullanux_stand.wav",
+    "ice_dun03_ktullanux_attack": "sounds/ice_dun03/ice_dun03_ktullanux_attack.wav",
+    "ice_dun03_ktullanux_damage": "sounds/ice_dun03/ice_dun03_ktullanux_damage.wav",
+    "ice_dun03_ktullanux_die": "sounds/ice_dun03/ice_dun03_ktullanux_die.wav"
   },
   "bgm": {
     "field": "bgm/field.mp3",
@@ -2512,7 +2626,10 @@
     "ant_hell": "bgm/ant_hell.mp3",
     "clock_tower": "bgm/clock_tower.mp3",
     "biolab_b1": "bgm/biolab_b1.mp3",
-    "xmas": "bgm/xmas.mp3"
+    "xmas": "bgm/xmas.mp3",
+    "tur_dun01": "bgm/tur_dun01.mp3",
+    "sograt_desert": "bgm/sograt_desert.mp3",
+    "ice_dun03": "bgm/ice_dun03.mp3"
   },
   "maps": {
     "prt_fild08": "maps/prt_fild08/map.json",
@@ -2546,7 +2663,11 @@
     "xmas_fild01": "maps/xmas_fild01/map.json",
     "gl_knt01": "maps/gl_knt01/map.json",
     "gl_prison1": "maps/gl_prison1/map.json",
-    "abyss_lake": "maps/abyss_lake/map.json"
+    "abyss_lake": "maps/abyss_lake/map.json",
+    "in_sphinx5": "maps/in_sphinx5/map.json",
+    "tur_dun01": "maps/tur_dun01/map.json",
+    "moc_fild17": "maps/moc_fild17/map.json",
+    "ice_dun03": "maps/ice_dun03/map.json"
   },
   "characters": {
     "bodies": {
@@ -2823,11 +2944,11 @@
       "high_priest": {
         "m": {
           "json": "parts/body_high_priest_m.json",
-          "palettes": 1
+          "palettes": 4
         },
         "f": {
           "json": "parts/body_high_priest_f.json",
-          "palettes": 1
+          "palettes": 4
         }
       },
       "sniper": {
@@ -13406,6 +13527,15 @@
         "Zealotus's egg hatches at the end of the expedition.",
         "Type: Monster Egg"
       ]
+    },
+    "9151": {
+      "name": "Phreeoni Egg",
+      "slots": 0,
+      "icon": "items/9151.png",
+      "description": [
+        "Join a successful dungeon boss hunt in Sograt Desert to receive Phreeoni’s egg at settlement if you do not own one yet.",
+        "Type: Monster Egg"
+      ]
     }
   },
   "cards": {
@@ -15567,6 +15697,226 @@
         "Compound on: Armor",
         "Weight: 1"
       ]
+    },
+    "4099": {
+      "name": "Pasana Card",
+      "image": "cards/4099.png",
+      "description": [
+        "Armor +1.",
+        "Fire damage taken -20%.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Armor",
+        "Weight: 1"
+      ]
+    },
+    "4104": {
+      "name": "Requiem Card",
+      "image": "cards/4104.png",
+      "description": [
+        "Physical damage +6%.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Weapon",
+        "Weight: 1"
+      ]
+    },
+    "4112": {
+      "name": "Marduk Card",
+      "image": "cards/4112.png",
+      "description": [
+        "VIT +1.",
+        "Damage taken -3%.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Headgear",
+        "Weight: 1"
+      ]
+    },
+    "4126": {
+      "name": "Minorous Card",
+      "image": "cards/4126.png",
+      "description": [
+        "STR +1.",
+        "Physical damage to Large monsters +15%, bosses included.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Weapon",
+        "Weight: 1"
+      ]
+    },
+    "4138": {
+      "name": "Anubis Card",
+      "image": "cards/4138.png",
+      "description": [
+        "Physical damage taken -10%.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Shield",
+        "Weight: 1"
+      ]
+    },
+    "4148": {
+      "name": "Pharaoh Card",
+      "image": "cards/4148.png",
+      "description": [
+        "DEX +3.",
+        "Skill cooldowns -6%.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Headgear",
+        "Weight: 1"
+      ]
+    },
+    "4064": {
+      "name": "Zerom Card",
+      "image": "cards/4064.png",
+      "description": [
+        "DEX +3.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Accessory",
+        "Weight: 1"
+      ]
+    },
+    "4220": {
+      "name": "Solider Card",
+      "image": "cards/4220.png",
+      "description": [
+        "Armor +3.",
+        "VIT +1.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Armor",
+        "Weight: 1"
+      ]
+    },
+    "4246": {
+      "name": "Assulter Card",
+      "image": "cards/4246.png",
+      "description": [
+        "STR +2.",
+        "Critical chance +6%.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Weapon",
+        "Weight: 1"
+      ]
+    },
+    "4305": {
+      "name": "Turtle General Card",
+      "image": "cards/4305.png",
+      "description": [
+        "Physical damage +12%.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Weapon",
+        "Weight: 1"
+      ]
+    },
+    "4311": {
+      "name": "Permeter Card",
+      "image": "cards/4311.png",
+      "description": [
+        "Armor +2.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Headgear",
+        "Weight: 1"
+      ]
+    },
+    "4315": {
+      "name": "Pest Card",
+      "image": "cards/4315.png",
+      "description": [
+        "INT +2.",
+        "Max HP +40.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Armor",
+        "Weight: 1"
+      ]
+    },
+    "4319": {
+      "name": "Freezer Card",
+      "image": "cards/4319.png",
+      "description": [
+        "Max HP +100.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Shoes",
+        "Weight: 1"
+      ]
+    },
+    "4331": {
+      "name": "Heater Card",
+      "image": "cards/4331.png",
+      "description": [
+        "Critical chance +4%.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Accessory",
+        "Weight: 1"
+      ]
+    },
+    "4121": {
+      "name": "Phreeoni Card",
+      "image": "cards/4121.png",
+      "description": [
+        "Damage +10%.",
+        "DEX +5.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Weapon",
+        "Weight: 1"
+      ]
+    },
+    "4216": {
+      "name": "Sasquatch Card",
+      "image": "cards/4216.png",
+      "description": [
+        "VIT +2.",
+        "Max HP +60.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Armor",
+        "Weight: 1"
+      ]
+    },
+    "4416": {
+      "name": "Siroma Card",
+      "image": "cards/4416.png",
+      "description": [
+        "INT +3.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Accessory",
+        "Weight: 1"
+      ]
+    },
+    "4418": {
+      "name": "Gazeti Card",
+      "image": "cards/4418.png",
+      "description": [
+        "DEX +2.",
+        "Cooldowns -3%.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Accessory",
+        "Weight: 1"
+      ]
+    },
+    "4419": {
+      "name": "Ktullanux Card",
+      "image": "cards/4419.png",
+      "description": [
+        "INT +4.",
+        "Cooldowns -6%.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Armor",
+        "Weight: 1"
+      ]
     }
   },
   "equipment": {
@@ -16258,6 +16608,10 @@
       "18903": {
         "m": "parts/equip/acc_18903_m.json",
         "f": "parts/equip/acc_18903_f.json"
+      },
+      "5022": {
+        "m": "parts/equip/acc_5022_m.json",
+        "f": "parts/equip/acc_5022_f.json"
       }
     },
     "weapons": {

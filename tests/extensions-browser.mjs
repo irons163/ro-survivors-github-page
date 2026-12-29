@@ -39,7 +39,7 @@ export async function verifyExtensions(browser, url, index) {
       },
       openNest() {
         openSpecialDungeons("mod-test");
-        document.querySelector('#sd-list [data-stage="ant_nest"]').click();
+        document.querySelector('#sd-list [data-stage="shared_boss"]').click();
       },
       async special() {
         const images = [...document.querySelectorAll("#sd-list img, #sd-detail img")];

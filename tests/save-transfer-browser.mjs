@@ -349,7 +349,7 @@ try {
     6 * 1024 * 1024);
   assert.equal(await page.evaluate(key => localStorage.getItem(key), account), null);
 
-  // Show the full roster only in the preview, even with all 15 slots occupied.
+  // Show the full roster only in the preview, even with all 20 slots occupied.
   const names = await page.evaluate(async ([key, data]) => {
     const {saveHistory} = await import("./save-history.js");
     const roster = [
@@ -358,10 +358,12 @@ try {
       ["夏日微風", "taekwon", 39], ["影丸", "ninja", 58], ["凜冬", "swordsman", 72],
       ["晨星", "mage", 88], ["米雅", "archer", 36], ["晚安波利", "acolyte", 41],
       ["海風", "merchant", 29], ["銀月", "thief", 94], ["南門見", "ninja", 12],
+      ["星塵", "mage", 45], ["白狼", "swordsman", 33], ["青葉", "archer", 57],
+      ["鈴蘭", "acolyte", 26], ["赤焰", "taekwon", 64],
     ].map(([name, job, level], slot) => ({
       ...data[key][0], slot, id: "roster-" + slot, name, job, level, equipped: {},
     }));
-    for (const [reason, count, minutes] of [["restore", 12, 1450], ["import", 14, 42], ["manual", 15, 0]]) {
+    for (const [reason, count, minutes] of [["restore", 12, 1450], ["import", 14, 42], ["manual", 20, 0]]) {
       await saveHistory({reason, savedAt:new Date(Date.now() - minutes * 60000).toISOString(),
         content:JSON.stringify({...data, [key]: roster.slice(0, count)})});
     }
@@ -369,7 +371,7 @@ try {
   }, [chars, original.data]);
   await page.setViewportSize({width:390,height:770});
   const full = await history();
-  assert.match(full[0], /角色 15 · 銀月 Lv\.94/);
+  assert.match(full[0], /角色 20 · 銀月 Lv\.94/);
   assert.ok(!full[0].includes(names[0]), "history stays compact");
   for (const [width, height] of [[390,770], [320,640]]) {
     await page.setViewportSize({width,height});

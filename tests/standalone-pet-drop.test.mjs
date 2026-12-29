@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import { ANT_NEST_STAGE, MAYA_PET } from "../ro-survivors-frontend-2026-12-02/standalone-ant-hell.js";
+import { SOGRAT_STAGE, PHREEONI_PET } from "../ro-survivors-frontend-2026-12-02/standalone-phreeoni.js";
+import { BOSSES } from "../ro-survivors-frontend-2026-12-02/standalone-world-boss-protocol.js";
 import { ALICE_EGG, ALICE_PET, ALIZA_EGG, ALIZA_PET, KNIGHTS_ID, KNIGHTS_STAGE, PRISON_ID, PRISON_STAGE, ZEALOTUS_EGG, ZEALOTUS_PET } from "../ro-survivors-frontend-2026-12-02/standalone-glast-heim.js";
 import { XMAS_STAGE, XMAS_GARM_EGG, XMAS_GARM_PET } from "../ro-survivors-frontend-2026-12-02/standalone-xmas.js";
 
@@ -39,7 +41,7 @@ function fixture({ standalone = true, roll = 0, pets = {}, world = {} } = {}) {
   let state = { pets: structuredClone(pets) }, randomCalls = 0, writes = 0;
   const drops = [];
   const context = {
-    ...bonuses, MAYA_PET, ALICE_EGG, ALICE_PET, ALIZA_EGG, ALIZA_PET, ZEALOTUS_EGG, ZEALOTUS_PET, XMAS_GARM_EGG, XMAS_GARM_PET, Fo: [{ id: "another_secret", egg: 9999, secret: true }],
+    ...bonuses, MAYA_PET, PHREEONI_PET, BOSSES, ALICE_EGG, ALICE_PET, ALIZA_EGG, ALIZA_PET, ZEALOTUS_EGG, ZEALOTUS_PET, XMAS_GARM_EGG, XMAS_GARM_PET, Fo: [{ id: "another_secret", egg: 9999, secret: true }],
     isStandaloneGame: () => standalone,
     ge: () => { randomCalls++; return roll; }, Gn: 0,
     awardStandaloneShadowDyeForKill: () => false,
@@ -183,6 +185,18 @@ test("world hunts, other stages, blocked loot and ordinary ant eggs cannot award
     assert.deepEqual(f.drops, []);
   }
   assert.equal(fixture({ standalone: false }).eggMap[9149], undefined);
+});
+
+test("only a hunt's settlement gives Phreeoni's egg, and it hatches once", () => {
+  const f = fixture({ world: { stageId: SOGRAT_STAGE, script: {} } });
+  assert.equal(f.eggMap[BOSSES.phreeoni.egg], "phreeoni");
+  f.kill("phreeoni");
+  assert.deepEqual([f.drops, f.randomCalls()], [[], 0]);
+  f.settle([BOSSES.phreeoni.egg]);
+  assert.equal(f.state().pets.phreeoni.intimacy, 250);
+  f.settle([], "phreeoni", 50);
+  f.settle([BOSSES.phreeoni.egg]);
+  assert.equal(f.state().pets.phreeoni.intimacy, 260);
 });
 
 test("Maya survives resume and settlement without duplicate eggs or lost intimacy", () => {

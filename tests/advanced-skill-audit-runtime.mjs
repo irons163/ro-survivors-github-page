@@ -126,7 +126,7 @@ export async function auditAdvancedSkills(api, expected) {
         require(!mobs.primary.stopped(game.time)&&!mobs.primary.poisons.size,'Visual applied a status');
       });
       if(spec.base) {
-        const base=spec.base+500*(spec.damagePerHp??0);
+        const base=(spec.base+500*(spec.damagePerHp??0))*weapon.dmgScale;
         check('實際扣血、連擊次數、間隔與範圍',()=>{
           reset(id);if(spec.tarot){roll(value=>value<1/3);}
           const at=game.time;
@@ -166,6 +166,7 @@ export async function auditAdvancedSkills(api, expected) {
         if(skill.radius||spec.line)check('範圍強化會實際命中原本範圍外的敵人',()=>{
           const position=()=>{
             if(spec.line){mobs.secondary.x=origin.x+100;mobs.secondary.y=origin.y+60;}
+            else if(spec.bossFirst){mobs.secondary.x=mobs.boss.x+skill.radius*1.1;mobs.secondary.y=mobs.boss.y;}
             else{mobs.secondary.x=origin.x+(spec.self?0:80)+skill.radius*1.1;mobs.secondary.y=origin.y;}
             game.rebuildGrid();
           };
@@ -175,11 +176,11 @@ export async function auditAdvancedSkills(api, expected) {
           if(spec.tarot)roll(value=>value<1/3);require(weapon.fire(game),'Area upgrade cast failed');
           if(spec.delay)advance(spec.delay+.01);require(direct(id,mobs.secondary).length>0,'Area upgrade did not reach a new enemy');
         });
-        check('首領傷害與控場抗性',()=>{
+        check('頭目傷害與控場抗性',()=>{
           reset(id,0,true);if(spec.tarot)roll(value=>value<1/3);
           require(weapon.fire(game),'Boss cast failed');advance((spec.delay??0)+(spec.count-1)*spec.interval+.08);
           const events=direct(id,mobs.primary);require(events.length===spec.count,'Boss was not hit');
-          let factor=spec.bossFactor??spec.primaryFactor??1;if(spec.acid)factor=1.5;if(spec.tarot)factor=1.35;
+          let factor=spec.bossFactor??spec.primaryFactor??1;if(spec.tarot)factor=1.35;
           close(events[0].raw,base*factor,'Boss damage modifier');
           require(!mobs.primary.stopped(game.time),'Boss was stunned or frozen');
           require(mobs.primary.blindUntil<=game.time,'Boss was blinded');
@@ -202,7 +203,7 @@ export async function auditAdvancedSkills(api, expected) {
           require(enemyMoved(mobs.primary)>0,'Enemy did not move after control expired');
           return {duration:statusSeconds};
         });
-        if(spec.slow)check('緩速實際降低移動速度並對首領縮短時間',()=>{
+        if(spec.slow)check('緩速實際降低移動速度並對頭目縮短時間',()=>{
           reset(id);require(weapon.fire(game),'Slow cast failed');
           for(const enemy of [mobs.primary,mobs.boss]){enemy.stunUntil=enemy.freezeUntil=enemy.blindUntil=0;}
           const normalUntil=mobs.primary.slowUntil,bossUntil=mobs.boss.slowUntil;
@@ -290,6 +291,36 @@ export async function auditAdvancedSkills(api, expected) {
           reset(id);const before=hurt();require(weapon.fire(game),'Protection cast failed');
           const during=hurt();close(during,Math.round((1000-(e.armor??0))*(1-(e.reduction??0))),'Protection did not prevent expected damage');
           game.time+=spec.duration+.01;close(hurt(),before,'Protection persisted');return {before,during};
+        });
+        if(e.reduction)check('本局素質的減傷隨技能生效、疊加及到期更新，並與實際扣血一致',()=>{
+          reset(id);
+          const panel=api.runStats(),base=.394;
+          game.stats.damageReduction=base;
+          panel.toggle();
+          try {
+            panel.base.damageReduction=base;
+            panel.render();
+            const sample=(bonus,armor=0)=>{
+              // Skip the refresh delay but keep the panel's normal change detection.
+              panel.next=0;panel.update();
+              const label=[...panel.body.querySelectorAll('.rs-k')].find(el=>el.textContent===api.damageTakenLabel);
+              require(label,'Missing damage taken row');
+              const cells=[...label.parentElement.children],index=cells.indexOf(label);
+              const row=cells.slice(index+1,index+4).map(el=>el.textContent);
+              const total=Math.min(.75,base+bonus),lost=hurt(mobs.boss);
+              close(lost,Math.round((1000-armor)*(1-total)),'Unexpected damage taken');
+              const pct=value=>Math.round(value*1000)/10+'%';
+              const expectedRow=['-'+pct(base),bonus?'−'+pct(total-base):'—','-'+pct(total)];
+              require(expectedRow.every((cell,i)=>cell===row[i]),'Damage taken row '+row+' expected '+expectedRow);
+              return {row,lost};
+            };
+            const before=sample(0);require(weapon.fire(game),'Protection cast failed');
+            const during=sample(e.reduction,e.armor);
+            game.addBuff('soulWard',.2,1,'soul_strike');
+            const stacked=sample(e.reduction+.2,e.armor);
+            game.time+=spec.duration+.01;
+            return {before,during,stacked,after:sample(0)};
+          } finally {panel.close();}
         });
         if(e.heal||e.regen)check('立即回復與持續回復會實際增加 HP',()=>{
           reset(id);require(weapon.fire(game),'Healing cast failed');
@@ -388,11 +419,11 @@ export async function auditAdvancedSkills(api, expected) {
             cast(game.weapons.find(w=>w.id==='advanced_shatter'));
             close(left(wp.id),17.5,'Wrong upgraded Weapon Perfection timer');
             close(left(id),10.5,'Wrong mastered Maximum Overthrust timer');
-            close(probe(),before*1.3,'Wrong overlapping damage',2);
+            close(probe(),before*(1+spec.effects.damage),'Wrong overlapping damage',2);
             game.time+=8;
             close(left(wp.id),9.5,'Upgrade lost after War Forge');
             close(left(id),2.5,'Mastery lost after War Forge');
-            close(probe(),before*1.3,'Maximum Overthrust ended early',2);
+            close(probe(),before*(1+spec.effects.damage),'Maximum Overthrust ended early',2);
             game.time+=2.5;
             close(left(id),0,'Mastery persisted');
             close(probe(),before*1.12,'Weapon Perfection lost after Maximum Overthrust',2);
@@ -429,7 +460,7 @@ export async function auditAdvancedSkills(api, expected) {
                 game.time=start+time;
                 const active=skill=>pair.includes(skill)&&time<duration[skill];
                 const poisonTalent=active(enchant)&&time<8,hidden=active(cloak)&&time<4;
-                const damage=Math.max(hidden ? .35 : 0, active(deadly) ? .30 : 0,
+                const damage=Math.max(hidden ? .35 : 0, active(deadly) ? expected[deadly].effects.damage : 0,
                   active(cloak) ? .20 : 0, active(id) ? .12 : 0, poisonTalent ? .06 : 0);
                 const crit=Math.max(active(id) ? .08 : 0, poisonTalent ? .06 : 0, active(cloak) ? .04 : 0);
                 const speed=hidden ? .20 : (active(cloak)||poisonTalent) ? .12 : 0;
@@ -444,8 +475,8 @@ export async function auditAdvancedSkills(api, expected) {
                   require(icons.length===(active(skill)?1:0),'Wrong icons for '+skill+' '+where);
                   if(icons.length)close(icons[0].left,duration[skill]-time,'Timer '+skill+' '+where);
                 }
-                if(active(deadly)&&hidden)require(hud.find(buff=>buff.skill===deadly).text.includes('35%'),
-                  'Tooltip must show the stronger Cloaking bonus');
+                if(active(deadly)&&hidden)require(hud.find(buff=>buff.skill===cloak).text.includes('40%'),
+                  'Tooltip must show the stronger Deadly Poison bonus');
               }
             }
           });
@@ -473,19 +504,32 @@ export async function auditAdvancedSkills(api, expected) {
       if(spec.acid)check('菁英的首爆增傷不會錯誤套用到後續酸池',()=>{
         reset(id);mobs.primary.elite=true;require(weapon.fire(game),'Elite acid cast failed');advance(1.9);
         const events=direct(id,mobs.primary);require(events.length===4,'Elite acid hit count');
-        close(events[0].raw,78,'Elite initial blast did not gain 50% damage');
-        for(const event of events.slice(1))close(event.raw,16.64,'Elite acid pool used the wrong multiplier');
+        close(events[0].raw,93.6,'Elite initial blast did not gain 50% damage');
+        for(const event of events.slice(1))close(event.raw,19.968,'Elite acid pool used the wrong multiplier');
       });
-      if(spec.tarot)check('三種塔羅牌均有實際傷害與各自效果，首領抗性正確',()=>{
+      if(spec.acid)check('頭目的首爆與酸池均有增傷',()=>{
+        reset(id,0,true);require(weapon.fire(game),'Boss acid cast failed');advance(1.9);
+        const events=direct(id,mobs.primary);require(events.length===4,'Boss acid hit count');
+        close(events[0].raw,124.8,'Boss initial blast did not double');
+        for(const event of events.slice(1))close(event.raw,29.952,'Boss acid pool used the wrong multiplier');
+      });
+      if(spec.bossFirst)check('優先瞄準頭目，其次菁英怪，最後才是最近的敵人',()=>{
+        const aimed=enemy=>{game.rebuildGrid();const aim=weapon.aim(game);
+          require(aim&&aim.x===enemy.x&&aim.y===enemy.y,'Aimed at the wrong enemy');};
+        reset(id);mobs.boss.x=origin.x+350;mobs.secondary.elite=true;aimed(mobs.boss);
+        mobs.boss.x=origin.x+1000;aimed(mobs.secondary);
+        mobs.secondary.elite=false;aimed(mobs.primary);
+      });
+      if(spec.tarot)check('三種塔羅牌均有實際傷害與各自效果，頭目抗性正確',()=>{
         const seen=new Set();
         for(let seed=0;seed<100&&seen.size<3;seed++){
           reset(id);api.seed(seed);require(weapon.fire(game),'Tarot cast failed');
           const event=direct(id,mobs.primary)[0];let kind;
-          if(Math.abs(event.raw-59*1.35)<1e-6)kind='damage';
+          if(Math.abs(event.raw-59*weapon.dmgScale*1.35)<1e-6)kind='damage';
           else if(mobs.primary.slowUntil>game.time)kind='slow';else kind='knock';
           if(seen.has(kind))continue;seen.add(kind);
-          if(kind==='damage')close(event.raw,79.65,'Wrong damage card');
-          else close(event.raw,53.1,'Wrong control card damage');
+          if(kind==='damage')close(event.raw,79.65*weapon.dmgScale,'Wrong damage card');
+          else close(event.raw,53.1*weapon.dmgScale,'Wrong control card damage');
           if(kind==='slow'){
             close(mobs.primary.slowUntil-game.time,2,'Wrong tarot slow duration');
             const slow=enemyMoved(mobs.primary);mobs.primary.slowUntil=0;
@@ -505,7 +549,7 @@ export async function auditAdvancedSkills(api, expected) {
       if(spec.critChance)check('銳利射擊的額外暴擊率會實際產生暴擊',()=>{
         reset(id);let seed;
         for(let i=0;i<10000;i++){api.seed(i);api.random();const roll=api.random();if(roll>0&&roll<.15){seed=i;break;}}
-        api.seed(seed);const hp=mobs.primary.hp;game.damageEnemy(mobs.primary,74,{src:id});
+        api.seed(seed);const hp=mobs.primary.hp;game.damageEnemy(mobs.primary,74*weapon.dmgScale,{src:id});
         const normal=hp-mobs.primary.hp;hits=[];api.seed(seed);require(weapon.fire(game),'Sharp Shooting failed');
         const critical=direct(id,mobs.primary)[0].lost;
         close(critical,normal*1.6,'Sharp Shooting bonus did not produce a critical hit',2);

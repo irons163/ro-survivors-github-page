@@ -1,5 +1,6 @@
 import {knightsHpFactor} from "./standalone-glast-heim.js";
 import {towerSkillSelection} from "./standalone-tower-skills.js";
+import {costumeFields} from "./standalone-party-protocol.js";
 import {WAR_JOBS,WAR_CARDS,WAR_ACTIONS,WAR_MONSTERS,WAR_VISUALS,WAR_WEAPONS,WAR_DEFENSE,WAR_TALENTS} from "./standalone-guild-war-catalog.js";
 export {WAR_JOBS,WAR_CARDS,WAR_ACTIONS,WAR_MONSTERS,WAR_WEAPONS,WAR_TALENTS};
 
@@ -24,7 +25,7 @@ export const METAL_REGEN = Object.freeze({delayMs:10000,intervalMs:3000,percent:
 export const METAL_PROTECTION_MS = 30000;
 export const WAR_RESTART_MS = 5000;
 export const DEFENDER_PRIORITY_MS = 5000;
-export const PVP_RATIO = 0.10;
+export const PVP_RATIO = 0.03;
 export const RESPAWN = 7000;
 export const warRespawnMs = (deaths=1) => Math.min(30000,RESPAWN+3000*Math.max(0,deaths-1));
 export const MAX_PERSONAL_LEVELS=5;
@@ -111,6 +112,7 @@ export function warAppearance(job, look, {weapon:weaponIndex,offhand}) {
   if(job==="hunter" && source.falcon===true)equip.falcon=true;
   const result={job,gender,hair,hairColor,cloth,equip};
   if(look.advancedOutfit===true)result.advancedOutfit=true;
+  Object.assign(result,costumeFields(look));
   if((job==="knight" || job==="crusader") && look.peco===true)result.peco=true;
   return result;
 }
@@ -175,13 +177,13 @@ export function freshBuild(job) {
 
 // The game bundle stays out of the server. Use its exported branch thresholds,
 // prerequisite ranks and mutually exclusive paths to check the final tree.
-export function validWarTalents(job,talents,spec,gender,{advancedJob,secondarySpec}={}){
+export function validWarTalents(job,talents,spec,gender,{advancedJob,secondarySpec,points}={}){
   const def=WAR_JOBS[job];
   if(!def||!talents||typeof talents!=="object"||Array.isArray(talents)||
      (spec!==null&&(!def.base||![0,1,2].includes(spec))))return false;
   if(advancedJob!=null&&(!["m","f"].includes(gender)||def.advancements?.[gender]!==advancedJob))return false;
   if(secondarySpec!=null&&(!advancedJob||spec===null||secondarySpec===spec||![0,1,2].includes(secondarySpec)))return false;
-  const limit=advancedJob?def.advancedPoints:def.points;
+  const limit=points??(advancedJob?def.advancedPoints:def.points);
   const totals={},paths=new Map(),entries=Object.entries(talents);
   for(const [id,rank] of entries){
     if(!Object.hasOwn(WAR_TALENTS,id))return false;
@@ -221,14 +223,14 @@ export function warSkillPool(job,{gear,talents,spec,secondarySpec},gender){
       (!WAR_JOBS[node.job].base||spec===node.branch||secondarySpec===node.branch);
   });
 }
-export function warSkillSelection(job,build,gender){
+export function warSkillSelection(job,build,gender,limit=WAR_JOBS[job].limit){
   const starts=[];
   // Use the same canonical order as the server's locked talent map.
   for(const id of Object.keys(build.talents).sort()){
     const t=WAR_TALENTS[id];
     if(t.start&&build.talents[id]>0&&(!t.startShield||build.gear.shield!==undefined))starts.push(t.start);
   }
-  return towerSkillSelection(warSkillPool(job,build,gender),starts,build.skills,WAR_JOBS[job].limit);
+  return towerSkillSelection(warSkillPool(job,build,gender),starts,build.skills,limit);
 }
 // Only manual choices cross the wire. The server always derives the fixed slots.
 export function warDraft(job, input, gender, catalog=WAR_CARDS) {
@@ -275,12 +277,21 @@ export function warStats(job,build,catalog=WAR_CARDS) {
   const add = values=>{for (const [key,n] of Object.entries(values)) s[key]=(s[key]??0)+n;};
   for (const [slot,variant] of Object.entries(build.gear)) add(STANDARD[slot==="offhand"?"weapon":slot][variant][2]);
   for (const id of warCards(build)) add(catalog[id].stats);
-  if (s.rideword && ["acolyte","priest","monk"].includes(job)) add({int:1,armor:1});
-  for(const [id,rank] of Object.entries(build.talents)){
+  return warTotals(job,s,build.talents);
+}
+// Bonuses from any gear to combat stats. The PK arena brings the player's own.
+export function warMaxHp(s){
+  return Math.round((1000+(s.maxHp??0)+12*(s.vit??0))*(1+(s.maxHpPct??0)+(s.alarmHp??0))*knightsHpFactor(s));
+}
+export function warTotals(job,s,talents) {
+  const add = values=>{for (const [key,n] of Object.entries(values)) s[key]=(s[key]??0)+n;};
+  // PK gear can carry multiple copies. Guild war drafts allow only one.
+  if (s.rideword && ["acolyte","priest","monk"].includes(job)) add({int:s.rideword,armor:s.rideword});
+  for(const [id,rank] of Object.entries(talents)){
     const hp=WAR_TALENTS[id].hp?.[rank-1];
     if(hp)add({maxHp:hp[0],maxHpPct:hp[1]});
   }
-  const mhp=Math.round((1000+(s.maxHp??0)+12*(s.vit??0))*(1+(s.maxHpPct??0)+(s.alarmHp??0))*knightsHpFactor(s));
+  const mhp=warMaxHp(s);
   return {...s,mhp,attack:100+(s.power??0)+2*(s.str??0)+2*(s.dex??0),
     speed:180*(1+(s.speedMult??0)+.01*(s.agi??0)),magic:1+(s.matk??0)/100+(s.timeholderMatk??0)+.02*(s.int??0),
     haste:1+(s.haste??0)+.01*(s.agi??0)};

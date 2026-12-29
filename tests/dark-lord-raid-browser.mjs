@@ -10,6 +10,8 @@ import {townRealtimeFixture} from "./fixtures/town-realtime.mjs";
 
 const root=new URL("../",import.meta.url), game=new URL("ro-survivors-frontend-2026-12-02/",root);
 const main=await readFile(new URL("build/main-B5fPZH1M.js",game),"utf8");
+// The raid is hidden from players for now. These checks open it to keep it working.
+const raid=(await readFile(new URL("standalone-raid-menu.js",game),"utf8")).replace("RAID_OPEN = false","RAID_OPEN = true");
 const town=JSON.parse(await readFile(new URL("standalone-town-config.json",game),"utf8"));
 town.chatRelay={enabled:false};
 const bus=await townRealtimeFixture(), battle=createPartyServer();
@@ -49,6 +51,7 @@ async function player(name,job,phone) {
   await page.context().grantPermissions(["local-network-access"]);
   page.on("pageerror",error=>{errors.push(error.message);console.error(name,error);});
   await page.route("**/build/main-B5fPZH1M.js",r=>r.fulfill({contentType:"text/javascript",body:main+hook}));
+  await page.route("**/standalone-raid-menu.js",r=>r.fulfill({contentType:"text/javascript",body:raid}));
   await page.route("**/standalone-town-config.json",r=>r.fulfill({json:town}));
   await page.route("**/vendor/supabase-client.js",r=>r.fulfill({contentType:"text/javascript",body:bus.vendorSource}));
   await page.route(url,async route=>{

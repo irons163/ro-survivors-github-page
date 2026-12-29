@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { abyssBattle, BOSS_SECS, FLOOR_BREAK, FLOOR_SECS } from "../ro-survivors-frontend-2026-12-02/standalone-abyss-raid.js";
-import { ABYSS_FLOORS, ABYSS_LEVELS, ABYSS_STAGE } from "../ro-survivors-frontend-2026-12-02/standalone-abyss-lake.js";
+import { ABYSS_BOSS_HIT, ABYSS_FLOORS, ABYSS_LEVELS, ABYSS_STAGE } from "../ro-survivors-frontend-2026-12-02/standalone-abyss-lake.js";
 import { keepPyramidPlayerOnSide } from "../ro-survivors-frontend-2026-12-02/standalone-pyramid.js";
-import { ABYSS_RAID, DARK_LORD_RAID, PARTY_STAGES, isRaidStage, partyRoomLimit, raidTrip, validatePartyTrip } from "../ro-survivors-frontend-2026-12-02/standalone-party-protocol.js";
+import { RAID_LEVELS, ABYSS_RAID, DARK_LORD_RAID, PARTY_STAGES, isRaidStage, partyOverTrip, partyRoomLimit, raidTrip, validatePartyTrip } from "../ro-survivors-frontend-2026-12-02/standalone-party-protocol.js";
 
 // The parts of the engine that a raid run touches, without the renderer.
 class Engine {
@@ -54,33 +54,85 @@ test("both large expeditions take one to five players, outside the regular picke
     assert.equal(PARTY_STAGES.includes(stage), false);
     assert.equal(partyRoomLimit({ trip: { stage } }), 5);
     assert.deepEqual(validatePartyTrip(raidTrip(stage)), raidTrip(stage));
-    for (const diff of [{ pace: 4 }, { raid: 3 }, { raid: "1" }, { easy: 1 }, { hp: .5 }, { bossUp: 1 }])
+    for (const diff of [{ pace: 4 }, { raid: 4 }, { raid: "1" }, { easy: 1 }, { hp: .5 }, { bossUp: 1 }])
       assert.equal(validatePartyTrip({ stage, diff: { ...raidTrip(stage).diff, ...diff } }), null);
   }
+  // An older battle service reports no seats, so the destination still decides.
   assert.equal(partyRoomLimit({ trip: { stage: "gl_prison1" } }), 3);
+  assert.equal(partyRoomLimit({ trip: { stage: "gl_prison1" }, seats: 5 }), 5);
+  const four = { trip: { stage: "gl_prison1" }, seats: 5, members: [1, 2, 3, 4] };
+  assert.equal(partyOverTrip(four), true);
+  assert.equal(partyOverTrip(four, raidTrip(ABYSS_RAID)), false);
+  assert.equal(partyOverTrip({ ...four, members: [1, 2, 3] }), false);
+  assert.equal(partyOverTrip({ ...four, mode: "pvp" }), false);
   // Only the Abyss Lake lets the leader choose. The Dark Lord trial stays as it is.
-  for (const pace of [1, 2, 3]) for (const raid of [0, 1, 2]) {
-    const trip = raidTrip(ABYSS_RAID, { pace, raid });
-    assert.deepEqual([trip.diff.pace, trip.diff.raid], [pace, raid]);
+  for (const pace of [1, 2, 3]) for (const raid of [0, 1, 2, 3]) for (const bank of [undefined, 0, 1]) {
+    const trip = raidTrip(ABYSS_RAID, { pace, raid, bank });
+    assert.deepEqual([trip.diff.pace, trip.diff.raid, trip.diff.bank], [pace, raid, bank]);
     assert.deepEqual(validatePartyTrip(trip), trip);
   }
+  assert.ok(!("bank" in raidTrip(ABYSS_RAID).diff), "legacy immediate trips keep their original shape");
+  for (const bank of [-1, 2, true, "1", null])
+    assert.equal(validatePartyTrip({ stage: ABYSS_RAID, diff: { ...raidTrip(ABYSS_RAID).diff, bank } }), null);
+  assert.equal(validatePartyTrip({ stage: DARK_LORD_RAID, diff: { ...raidTrip(DARK_LORD_RAID).diff, bank: 1 } }), null);
+  assert.deepEqual(RAID_LEVELS, ABYSS_LEVELS.map((_, raid) => raid));
   assert.equal(validatePartyTrip({ stage: DARK_LORD_RAID, diff: { ...raidTrip(DARK_LORD_RAID).diff, pace: 2 } }), null);
   assert.equal(validatePartyTrip({ stage: DARK_LORD_RAID, diff: { ...raidTrip(DARK_LORD_RAID).diff, raid: 1 } }), null);
 });
 
-test("each level has one strength for any party, from a trio to more than five players", () => {
-  const [easy, standard, hard] = ABYSS_LEVELS;
+test("each level has one strength for any party, from five players up", () => {
+  const [easy, standard, hard, nightmare] = ABYSS_LEVELS;
   for (const mates of [[], [2], [2, 3, 4, 5]]) assert.equal(run({ me: 1, mates }).raid.scale, standard);
   // The ordinary table for three players: x2.75 monsters of x2.25 HP, x4 boss HP.
-  assert.ok(standard.count * standard.hp / 5 >= 2.75 * 2.25 / 3 * .99);
-  assert.ok(standard.boss / 5 >= 4 / 3);
-  assert.ok(Math.abs(easy.count * easy.hp / (2.75 * 2.25) - 1) < .02);
-  assert.equal(easy.boss, 4);
-  for (const key of ["hp", "boss", "damage", "loot"]) assert.ok(easy[key] < standard[key] && standard[key] < hard[key], key);
+  // The same share per head for five is what the notes on each level compare with.
+  const five = { mobs: 2.75 * 2.25 / 3 * 5, boss: 4 / 3 * 5 };
+  for (const [level, times] of [[easy, 1.2], [standard, 2], [hard, 2.8], [nightmare, 4]]) {
+    assert.ok(Math.abs(level.count * level.hp / five.mobs / times - 1) < .02, level.name);
+    assert.ok(Math.abs(level.boss / five.boss / times - 1) < .02, level.name);
+  }
+  for (const key of ["hp", "boss", "damage", "loot"]) assert.ok(easy[key] < standard[key] && standard[key] < hard[key] && hard[key] < nightmare[key], key);
+  assert.deepEqual(ABYSS_LEVELS.map(level => !!level.blink), [false, false, false, true]);
+  assert.deepEqual(ABYSS_STAGE.bossDmg, Object.fromEntries(ABYSS_STAGE.bosses.map(({ id }) => [id, ABYSS_BOSS_HIT])));
   ABYSS_LEVELS.forEach((level, raid) => {
     const { game } = run({}, [], { raid });
     assert.deepEqual([game.raid.scale, game.raid.loot, game.mobDmg], [level, level.loot, level.damage]);
   });
+});
+
+test("the threat rings show how close each member is to pulling the boss", () => {
+  let shown;
+  const Shown = abyssBattle(Engine, () => ({ cell: 32, status() {}, standings: rows => { shown = rows; } }));
+  const start = options => {
+    const game = new Shown(options);
+    game.prepareRaid("knight", []);
+    game.setDifficulty(raidTrip(ABYSS_RAID).diff);
+    return game;
+  };
+  const read = raid => { raid.render(); return shown.map(({ id, share, kind }) => [id, share, kind]); };
+  const game = start({ me: 1, mates: [2, 3] }), { raid } = game;
+  assert.deepEqual(read(raid), [], "nothing before a boss");
+  game.addBoss("acidus");
+  raid.select();
+  assert.deepEqual(read(raid), [[1, 100, "target"], [2, 0, "safe"], [3, 0, "safe"]]);
+  for (const [id, amount] of [[1, 799], [2, 1000], [3, 800]]) raid.add(id, amount);
+  raid.select();
+  assert.deepEqual(read(raid), [[1, 79, "safe"], [2, 100, "target"], [3, 80, "near"]]);
+  // A taunt holds the boss even when somebody else passes it meanwhile.
+  raid.provoke(1);
+  raid.add(2, 1000);
+  raid.select();
+  assert.deepEqual(read(raid), [[1, 100, "target"], [2, 100, "near"], [3, 79, "safe"]]);
+  // Teammates see the same from the host's frame.
+  const other = start({ me: 2, mates: [1, 3], replica: true });
+  other.addBoss("acidus");
+  other.raid.sync(raid.frame());
+  assert.deepEqual(read(other.raid), [[2, 100, "near"], [1, 100, "target"], [3, 79, "safe"]]);
+  game.coop.mates.get(3).hp = 0;
+  assert.deepEqual(read(raid).map(row => row[0]), [1, 2], "the fallen lose their ring");
+  const solo = start({});
+  solo.addBoss("acidus");
+  solo.raid.select();
+  assert.deepEqual(read(solo.raid), []);
 });
 
 test("each floor is three minutes of monsters, one boss and a break before everyone moves on", () => {

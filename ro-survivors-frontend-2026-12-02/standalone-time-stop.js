@@ -23,17 +23,26 @@ export function startTimeStop(game, boss, target, rate) {
   return TIME_STOP.warning;
 }
 
-function petrify(game, remaining) {
+export function petrify(game, remaining, ice = false) {
   const player = game.player;
   game.timeStopUntil = game.time + remaining;
   game.movePath = null;
   player.moving = false;
-  player.sprite.timeStopped = true;
+  // Ice keeps its colors under a blue tint; releaseTimeStop clears both looks.
+  if (ice) player.sprite.tint = 0x8fd4ff;
+  else player.sprite.timeStopped = true;
   // Also cancel the basic attack, queued echoes and in-progress spells.
   for (const weapon of game.weapons) {
     weapon.echo = null;
     if (weapon.casting) weapon.endCast(game, false);
   }
+}
+
+// Frozen heroes can neither move nor act, exactly like petrified ones.
+export function freezeHero(game, seconds) {
+  if (game.player.dead || game.buffValue("immune") > 0 || game.pickShieldUntil > game.time || game.timeStopUntil > game.time) return false;
+  petrify(game, seconds, true);
+  return true;
 }
 
 // Resolve after movement, using the position at the last tick of the dial.

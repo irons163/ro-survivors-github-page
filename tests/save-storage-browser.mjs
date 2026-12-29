@@ -8,7 +8,7 @@ const engine = process.argv.includes("--webkit") ? webkit : chromium;
 const browser = await engine.launch();
 const origin = "http://127.0.0.1:8910/";
 const scripts = new Map();
-for (const file of ["save-storage.js", "save-slots.js", "save-history.js"]) {
+for (const file of ["save-storage.js", "save-slots.js", "save-history.js", "save-status.js"]) {
   scripts.set(origin + file, await readFile(new URL("../ro-survivors-frontend-2026-12-02/" + file, import.meta.url), "utf8"));
 }
 
@@ -50,6 +50,8 @@ const other = {
 };
 const snapshot = (page, keys) => page.evaluate(keys => Object.fromEntries(keys.map(key =>
   [key, window.progress.getItem(key)])), keys);
+const protectedExit = page => page.evaluate(() =>
+  !window.dispatchEvent(new Event("beforeunload", {cancelable: true})));
 try {
   const page = await profile();
   await page.evaluate(entries => {
@@ -75,6 +77,63 @@ try {
   assert.equal(await page.evaluate(key => JSON.parse(window.progress.getItem(key)).text.length, alice + bag), 6 * 1024 * 1024);
   assert.deepEqual(await snapshot(page, [alice + run, bob + bag]), {[alice + run]: null, [bob + bag]: progress[bob + bag]});
   await page.context().close();
+
+  // Hold a real write lock so that even fast devices exercise a reload
+  // between editing a 300-item bag and the first successful transaction.
+  const delayed = await profile();
+  await load(delayed);
+  await delayed.mouse.click(20, 20);
+  assert.equal(await protectedExit(delayed), false);
+  const latest = JSON.stringify({inventory: Array.from({length: 300}, (_, uid) => ({uid, itemId: 1105}))});
+  await delayed.evaluate(async ({bag, latest, roster}) => {
+    const {installSaveStatus} = await import("./save-status.js");
+    window.reportSync = installSaveStatus(window.progress, (...labels) => labels[2]);
+    const db = await new Promise((resolve, reject) => {
+      const open = indexedDB.open("ro-survivors.progress.v1");
+      open.onsuccess = () => resolve(open.result);
+      open.onerror = () => reject(open.error);
+    });
+    const tx = db.transaction("progress", "readwrite");
+    const store = tx.objectStore("progress");
+    tx.oncomplete = () => db.close();
+    const deadline = performance.now() + 15000;
+    window.hold = true;
+    function keepBusy() {
+      if (window.hold && performance.now() < deadline) store.get("unused").onsuccess = keepBusy;
+    }
+    keepBusy();
+    window.bagWrites = [];
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function(value, key) {
+      if (key === bag) window.bagWrites.push(value);
+      return put.call(this, value, key);
+    };
+    window.progress.setItem(bag, "{}");
+    await Promise.resolve(); // First version check queued, not yet complete.
+    window.progress.setItem(bag, latest);
+    window.progress.setItem(roster, "[]");
+    window.reportSync(true); // Earlier cloud reply cannot confirm these changes.
+  }, {bag, latest, roster});
+  assert.equal(await protectedExit(delayed), true);
+  await delayed.locator('#save-indicator[data-state="saving"]:visible').waitFor({timeout: 4000});
+  if (engine === chromium) {
+    const prompted = delayed.waitForEvent("dialog", {timeout: 5000});
+    await delayed.evaluate(() => { setTimeout(() => location.reload(), 0); });
+    const dialog = await prompted;
+    assert.equal(dialog.type(), "beforeunload");
+    await dialog.dismiss();
+  }
+  await delayed.evaluate(() => { window.hold = false; return window.progress.flush(); });
+  assert.equal(await protectedExit(delayed), false);
+  assert.deepEqual(await delayed.evaluate(() => window.bagWrites), [latest]);
+  const badge = delayed.locator("#save-indicator");
+  assert.equal(await badge.innerText(), "本機已保存");
+  await delayed.evaluate(() => window.reportSync(true));
+  assert.equal(await badge.innerText(), "雲端已同步");
+  await delayed.reload();
+  await load(delayed);
+  assert.deepEqual(await snapshot(delayed, [bag, roster]), {[bag]: latest, [roster]: "[]"});
+  await delayed.context().close();
 
   const full = await profile();
   await full.evaluate(key => {
@@ -174,12 +233,14 @@ try {
     IDBObjectStore.prototype.put = put;
   }, {bag, roster});
   await failed.getByRole("alert").waitFor();
+  assert.equal(await protectedExit(failed), true, "a failed transaction keeps exit protection");
   assert.equal(await failed.evaluate(key => window.progress.getItem(key), bag), '{"kafra":555}');
   const reader = await failed.context().newPage();
   await reader.goto(origin);
   await load(reader);
   assert.deepEqual(await snapshot(reader, Object.keys(progress)), progress);
   await failed.evaluate(() => window.progress.flush());
+  assert.equal(await protectedExit(failed), false, "successful retry removes exit protection");
   assert.equal(await failed.getByRole("alert").count(), 0);
   await failed.reload();
   await load(failed);
@@ -219,6 +280,7 @@ try {
     window.progress.setItem(bag, '{"kafra":4}');
   }, bag);
   assert.equal(await saved(200), false, "a stalled database is a failure, not an endless wait");
+  assert.equal(await protectedExit(dropped), true);
   await dropped.reload();
   await load(dropped);
   assert.equal(await dropped.evaluate(key => window.progress.getItem(key), bag), '{"kafra":3}');

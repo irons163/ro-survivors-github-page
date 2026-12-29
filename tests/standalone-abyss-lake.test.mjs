@@ -100,7 +100,7 @@ test("one step above the Underprison, with local levels, traits, names and gear 
     assert.ok(gear[id].length && gear[id].every(({ id, rate }) => manifest.items[id] && rate > 0), id);
   }
   const egg = monsters.find(m => m.id === "dragon_egg");
-  assert.deepEqual([egg.speed, egg.damage, egg.hatch.id], [0, 0, "novus"]);
+  assert.deepEqual([egg.speed, egg.damage, egg.hatch.id, egg.hatch.count], [0, 0, "novus", 3]);
 });
 
 test("the cave repeats nothing the Underprison drops and brings upper headgear, a rifle and dragon garments", () => {
@@ -136,7 +136,7 @@ test("the nine dragon cards use their client IDs, slots and effects", () => {
     4380: ["ferus", "weapon", "wizardFireDamage:0.08"], 4381: ["ferus_green", "shoes", "vit:1", "hpPct:0.05"],
     4382: ["novus_yellow", "armor", "hp:60", "regen:1"], 4383: ["novus", "armor", "counterBlindChance:0.05"],
     4384: ["hydrolancer", "accessory", "spellBreakChance:0.08"], 4385: ["dragon_egg", "accessory", "dragonExp:0.1"],
-    4386: ["detale", "armor", "magicResist:0.1", "magicWardChance:0.07"],
+    4386: ["detale", "armor", "magicResist:0.1", "magicWardChance:0.05"],
   });
   for (const id of Object.keys(cards)) {
     assert.ok(read(manifest.cards[id].image).length);
@@ -144,18 +144,18 @@ test("the nine dragon cards use their client IDs, slots and effects", () => {
   }
 });
 
-test("Detardeurus's ward lasts four seconds, Hydrolancer breaks one spell, and neither works against players", () => {
+test("Detardeurus's ward lasts two seconds, Hydrolancer breaks one spell, and both work in player battles", () => {
   const game = { time: 10, stats: { ext: { magicWardChance: DETALE_WARD.chance } } };
-  assert.equal(abyssMagicWard(game, () => .07), false);
-  assert.equal(abyssMagicWard(game, () => .069), true);
-  game.time = 13.99;
+  assert.equal(abyssMagicWard(game, () => .05), false);
+  assert.equal(abyssMagicWard(game, () => .049), true);
+  game.time = 11.99;
   assert.equal(abyssMagicWard(game, () => 1), true);
-  game.time = 14;
+  game.time = 12;
   assert.equal(abyssMagicWard(game, () => 1), false);
   const breaker = { time: 0, stats: { ext: { spellBreakChance: .08 } } };
   assert.deepEqual([0, .08].map(roll => abyssMagicWard(breaker, () => roll)), [true, false]);
   assert.equal(abyssMagicWard(breaker, () => 1), false);
-  for (const mode of ["pvp", "guildWar"]) assert.equal(abyssMagicWard({ ...breaker, [mode]: {} }, () => 0), false);
+  assert.equal(abyssMagicWard({ ...breaker, pvp: {} }, () => 0), true);
 });
 
 test("Novus blinds ordinary attackers only, and Red Ferus raises the two wizard fire spells", () => {

@@ -45,7 +45,7 @@ export async function verifyAbyssCards(page) {
   for (const [id, text] of Object.entries({
     4378: /8%.*HP|HP.*8%/, 4379: /\+3 冷卻縮減/, 4380: /火柱攻擊和隕石術的傷害 \+8%/, 4381: /VIT.*5%/, 4382: /60.*1/,
     4383: /5% 機率致盲攻擊者 3 秒/, 4384: /8% 機率抵銷該次傷害/, 4385: /龍族魔物獲得的經驗值 \+10%/,
-    4386: /魔法傷害 -10%.*7% 機率在 4 秒內免疫魔法傷害/,
+    4386: /魔法傷害 -10%.*5% 機率在 2 秒內免疫魔法傷害/,
   })) assert.match(drops.texts[id], text);
 
   const result = await page.evaluate(async () => {
@@ -98,11 +98,11 @@ export async function verifyAbyssCards(page) {
       hurt(mob, luck, magic);
       return Math.round(Math.max(0, mob.blindUntil - game.time));
     });
-    // Detardeurus: ten percent less magic, then four seconds of immunity.
+    // Detardeurus: ten percent less magic, then two seconds of immunity.
     wear("armor", 4386);
     const mob = spawn("novus");
-    out.magic = [hurt(mob, 1, true), hurt(mob, 1, false), hurt(mob, .069, true), hurt(mob, 1, true), hurt(mob, 1, false)];
-    game.time += 4.01;
+    out.magic = [hurt(mob, 1, true), hurt(mob, 1, false), hurt(mob, .049, true), hurt(mob, 1, true), hurt(mob, 1, false)];
+    game.time += 2.01;
     out.after = hurt(mob, 1, true);
     game.time += .01;
     wear("armor", 4382);

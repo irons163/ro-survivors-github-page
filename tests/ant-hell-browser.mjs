@@ -82,7 +82,7 @@ try {
     const t = window.__antTest, c = t.make("knight");
     t.openSpecialDungeons(c.id);
     const cards = [...document.querySelectorAll("#sd-list .stg-card")].map(b => b.dataset.stage);
-    document.querySelector('#sd-list .stg-card[data-stage="ant_nest"]').click();
+    document.querySelector('#sd-list .stg-card[data-stage="shared_boss"]').click();
     const title = document.querySelector("#sd-detail .stg-banner-text b").textContent;
     if (!document.querySelector("#sd-detail").textContent.includes("蟻后寵物蛋")) throw Error("Missing pet egg hint");
     const mobs = [...document.querySelectorAll("#sd-detail [data-mob]")].map(b => b.dataset.mob);
@@ -95,8 +95,8 @@ try {
     document.querySelector("#sd-close").click();
     return { cards, title, mobs, blocked, back };
   });
-  assert.equal(panel.title, "副本王：蟻后");
-  assert.equal(panel.cards.join(), "mvp_arena,shared_boss,ant_nest,goblin_defense,dark_lord_raid,abyss_03");
+  assert.equal(panel.title, "世界王：蟻后");
+  assert.equal(panel.cards.join(), "mvp_arena,shared_boss,sograt_desert,goblin_defense,abyss_03", "the Dark Lord raid stays hidden");
   assert.ok(panel.blocked && panel.back && panel.mobs.includes("maya"), JSON.stringify(panel));
   console.log("Panel:", JSON.stringify(panel));
 
@@ -107,7 +107,7 @@ try {
   await page.locator("#sd-detail .sd-prize [data-card]").hover();
   await detailTip.waitFor({state:"visible"});
   assert.match(await detailTip.innerText(), /巴風特卡片.*獎品/);
-  await page.locator('#sd-list [data-stage="ant_nest"]').click();
+  await page.locator('#sd-list [data-stage="shared_boss"]').click();
   await detailTip.waitFor({state:"hidden"});
   for (const [id, name, effect] of [
     [9149, "蟻后寵物蛋", /孵化時.*\+1\.5 護甲.*忠誠時.*最大 HP \+8%.*\+8 HP\/秒/s],
