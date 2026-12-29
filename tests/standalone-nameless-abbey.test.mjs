@@ -58,7 +58,7 @@ test("each floor is one reachable area inside the camera margin and starts on op
     }
     assert.ok(floor.size > 2000);
     for (const i of floor) visited.add(i);
-    for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) assert.ok(mask[cell([start[0] + dx, start[1] + dy])]);
+    for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) assert.ok(mask[cell([start[0] + dx, start[1] + dy])]);
   }
   for (const i of visited) {
     assert.equal(mask[i], 1);

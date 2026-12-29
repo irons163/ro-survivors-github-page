@@ -13,7 +13,7 @@ export const ABBEY_HINT = "Pégate al Obispo Caído durante su Juicio infernal. 
 export const ABBEY_FLOORS = Object.freeze([
   { title: "無名島修道院 1樓", name: "Abadía sin Nombre 1F", x0: 10, y0: 0, size: 400, start: [238, 105] },
   { title: "無名島修道院 地下1樓", name: "Abadía sin Nombre B1", x0: 430, y0: 50, size: 300, start: [580, 204] },
-  { title: "無名島修道院 地下2樓", name: "Abadía sin Nombre B2", x0: 750, y0: 80, size: 70, start: [770, 142] },
+  { title: "無名島修道院 地下2樓", name: "Abadía sin Nombre B2", x0: 750, y0: 80, size: 70, start: [782, 109] },
 ].map(({ size, ...floor }) => Object.freeze({ ...floor, x1: floor.x0 + size, y1: floor.y0 + size })));
 
 export const ABBEY_MONSTERS = [

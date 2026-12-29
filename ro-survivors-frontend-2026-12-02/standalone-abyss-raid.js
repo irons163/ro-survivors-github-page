@@ -226,8 +226,15 @@ export function abyssBattle(Game, effects) {
       this.hostLag = 0;
     }
     step(dt) {
-      const before = this.time;
+      const before = this.time, {x, y} = this.player;
       super.step(dt);
+      // A dash begun on the floor above still writes its old coordinates for a
+      // moment, which would leave the hero against a wall of the new floor.
+      if (this.raid && before - (this.arrivedAt ?? -Infinity) < .5
+        && Math.hypot(this.player.x - x, this.player.y - y) > this.raid.effects.cell) {
+        [this.player.x, this.player.y] = [x, y];
+        this.walk?.updateFlow(x, y);
+      }
       if (!this.raid || this.time <= before || this.state === "over") return;
       if (!this.raid.replica) this.raid.tick(this.time - before);
       this.raid.hazard();

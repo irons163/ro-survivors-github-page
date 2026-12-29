@@ -143,6 +143,7 @@ try {
 
   const floors = [], titles = ["無名島修道院 1樓", "無名島修道院 地下1樓", "無名島修道院 地下2樓"];
   for (let floor = 0; floor < 3; floor++) {
+    await page.evaluate(() => { window.abbey.world().state = "playing"; });
     await page.locator("#minimap-name").filter({ hasText: titles[floor] }).waitFor();
     floors.push(await page.evaluate(floor => {
       const w = window.abbey.world(), raid = w.raid, seen = new Set(), area = w.script.areas[floor], { cell } = raid.effects;
@@ -158,6 +159,9 @@ try {
           }
         }
       }
+      // Everyone arrives at the floor's own spot, whatever a dash from above still does.
+      const start = raid.floors[floor].start, off = Math.hypot(w.player.x / cell - start[0] - .5, w.player.y / cell - start[1] - .5);
+      if (floor && off > .1) throw Error("Arrived " + off + " cells away on floor " + floor);
       if (raid.state.floor !== floor || !inside(w.player) || !w.spawnable(w.player.x, w.player.y)) throw Error("Not on floor " + floor);
       const at = raid.state.floorAt;
       advance(at + 179.8);
@@ -192,7 +196,13 @@ try {
       if (!boss.tierFury) throw Error("Missing T4 fury");
       for (let i = 0; i < 20; i++) w.tick(.05);
       hit(boss.maxHp * 2);
-      for (let i = 0; i < 170; i++) w.tick(.05);
+      const from = { x: w.player.x, y: w.player.y }, floor = w.raid.state.floor;
+      while (w.raid.state.floor === floor) {
+        w.schedule(.18, () => { w.player.x = from.x + 40; w.player.y = from.y; });
+        w.tick(.05);
+      }
+      for (let i = 0; i < 8; i++) w.tick(.05);
+      w.state = "paused";
     });
     await page.waitForTimeout(400);
     await page.screenshot({ path: output + "floor-" + (floor + 2) + ".png" });
