@@ -610,7 +610,8 @@
       "slot": "accessory",
       "mvp": true,
       "stats": {
-        "castHaste": 0.15
+        "castHaste": 0.15,
+        "magicDamage": 0.05
       }
     },
     "4146": {

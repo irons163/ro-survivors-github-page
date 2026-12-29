@@ -1953,7 +1953,7 @@ export const WAR_CARDS = {
   "4142": {"slot":"weapon","mvp":true,"stats":{"basicAttackSpeed":0.2}},
   "4143": {"slot":"headgear","mvp":true,"stats":{"armor":3,"maxHp":40}},
   "4144": {"slot":"accessory","mvp":true,"stats":{"revives":1}},
-  "4145": {"slot":"accessory","mvp":true,"stats":{"castHaste":0.15}},
+  "4145": {"slot":"accessory","mvp":true,"stats":{"castHaste":0.15,"magicDamage":0.05}},
   "4146": {"slot":"shield","mvp":true,"stats":{"mayaCounter":0.1}},
   "4147": {"slot":"weapon","mvp":true,"stats":{"areaMult":0.2,"damageMult":0.1}},
   "4148": {"slot":"headgear","mvp":true,"stats":{"dex":3,"haste":0.06}},

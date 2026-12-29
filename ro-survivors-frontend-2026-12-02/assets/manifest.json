@@ -15961,6 +15961,7 @@
       "image": "cards/4145.png",
       "description": [
         "Cast speed +15%.",
+        "Magic damage +5%.",
         "_______________________",
         "Type: Card",
         "Compound on: Accessory",
@@ -16030,7 +16031,7 @@
       "image": "cards/4440.png",
       "description": [
         "INT +1.",
-        "Magic skill damage +5%.",
+        "Magic damage +5%.",
         "_______________________",
         "Type: Card",
         "Compound on: Weapon",
@@ -16041,7 +16042,7 @@
       "name": "Fallen Bishop Hibram Card",
       "image": "cards/4441.png",
       "description": [
-        "Magic skill damage +6%.",
+        "Magic damage +6%.",
         "_______________________",
         "Type: Card",
         "Compound on: Shoes",

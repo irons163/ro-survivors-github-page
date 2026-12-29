@@ -107,13 +107,13 @@ const soulSkills = new Set(["soul_strike", "napalm"]);
 export function registerAbbeyCards(define, { int, crit, meat, cast, extra, text }) {
   const percent = amount => Math.round(amount * 100) + "%";
   const magic = extra("magicDamage", amount => text(
-    `Daño de las habilidades mágicas +${percent(amount)}`, `Magic skill damage +${percent(amount)}`,
-    `魔法技能傷害 +${percent(amount)}`, `Dano das habilidades mágicas +${percent(amount)}`, `魔法スキルのダメージ +${percent(amount)}`));
+    `Daño mágico +${percent(amount)}`, `Magic damage +${percent(amount)}`,
+    `魔法傷害 +${percent(amount)}`, `Dano mágico +${percent(amount)}`, `魔法ダメージ +${percent(amount)}`));
   const human = extra("humanDamage", amount => text(
     `Daño a monstruos semihumanos y jugadores +${percent(amount)}`, `Damage to Demi-Human monsters and players +${percent(amount)}`,
     `對人類系魔物和玩家的傷害 +${percent(amount)}`, `Dano a monstros Semi-Humanos e jogadores +${percent(amount)}`,
     `人間型モンスターとプレイヤーへのダメージ +${percent(amount)}`));
-  define(4145, "beelzebub", "accessory", [cast(.15)]);
+  define(4145, "beelzebub", "accessory", [cast(.15), magic(.05)]);
   define(4441, "fallen_bishop", "shoes", [magic(.06)]);
   define(4440, "necromancer", "weapon", [int(1), magic(.05)]);
   define(4435, "zombie_slaughter", "shoes", [
