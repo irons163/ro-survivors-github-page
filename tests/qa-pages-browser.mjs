@@ -364,7 +364,11 @@ try{
   assert.ok(Object.keys(made.equipped).length>=5,"test character wears gear: "+JSON.stringify(made.equipped));
   assert.ok(Object.keys(made.talents).length>0,"test character has talents");
   const worn=await qa.evaluate(()=>window.__RO_QA__.gear());
-  assert.ok(Object.values(made.equipped).every(uid=>worn.some(item=>item.uid===uid&&item.refine>0))&&worn.some(item=>item.cards.some(Boolean)),"gear is refined and carded: "+JSON.stringify(worn));
+  const wearing=worn.filter(item=>Object.values(made.equipped).includes(item.uid));
+  assert.ok(wearing.every(item=>item.refine===10&&item.quality===5)&&wearing.some(item=>item.cards.some(Boolean)),"gear is relic, refined and carded: "+JSON.stringify(wearing));
+  const inserted=wearing.flatMap(item=>item.cardNames.map(name=>name.split(" [")[0]));
+  assert.equal(new Set(inserted).size,inserted.length,"no card is worn twice: "+inserted);
+  console.log("GEAR",JSON.stringify(wearing.map(item=>[item.name,item.cardNames,item.jewels??[]])));
   await qa.reload({waitUntil:"domcontentloaded"});
   await qa.waitForFunction(()=>window.__RO_QA__?.attached,undefined,{timeout:120000});
   qa.once("dialog",dialog=>dialog.accept());

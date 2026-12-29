@@ -30,7 +30,8 @@ const testCharacterKit = `() => {
   const orders = {mage:["int","dex","vit"], acolyte:["int","vit","dex"], archer:["dex","agi","vit"], thief:["agi","str","dex","vit"]};
   return {
     characters: () => Tn(),
-    gear: () => Pt().inventory.filter(item => String(item.owner).startsWith("qa-")),
+    gear: () => Pt().inventory.filter(item => String(item.owner).startsWith("qa-")).map(item => ({...item,
+      name:kt(item.itemId), cardNames:item.cards.filter(Boolean).map(id => jt(id)),})),
     jobs: () => za.map(job => job.id).filter(id => (_e(id).rank ?? 1) === 2).map(id => {
       const hero = {job:id, look:{gender:"m"}}, advancedJob = glastAdvancement(hero)?.id;
       return [id, advancedJob ? Ju({...hero, advancedJob}) : La(_e(id), "m")];
@@ -79,16 +80,31 @@ const testCharacterKit = `() => {
       const weapon = weapons.find(pick => Ae[pick.g.itemId].jobs?.includes(character.job))
         ?? (ranged ? weapons.find(pick => Ae[pick.g.itemId].wtype === "활") : undefined) ?? weapons[0];
       const twoHanded = !!weapon && Vo(Ae[weapon.g.itemId]);
-      const stash = Pt(), equipped = {};
+      // A prize copy shares its name with the card it copies.
+      const stash = Pt(), equipped = {}, counted = new Set(), cardName = id => String(Zt[id].name).split(" [")[0];
       for (const place of ua) {
         if (place.id === "shield" && twoHanded) continue;
         const best = place.id === "weapon" ? weapon : p0(character, pool, place.gear, level)[0];
         if (!best) continue;
-        // Two places can take the same kind of item, so each gets its own copy.
-        const item = {...best.g, uid:hC(), owner:character.id, refine:zs};
-        const card = Object.keys(Zt).map(Number).filter(key => Zt[key].compound === LE(Ae[item.itemId].slot))
-          .sort((a, b) => Wl(b, character.job) - Wl(a, character.job))[0];
-        if (card) item.cards = item.cards.map(() => card);
+        // Every piece is a relic, fully refined. Two places can take the same kind
+        // of item, so each gets its own copy.
+        const relic = WORLD_BOSS_RELIC_QUALITY, itemId = best.g.itemId, {slot} = Ae[itemId];
+        const item = {...best.g, uid:hC(), owner:character.id, refine:zs, quality:relic,
+          affixes:Sh(relic, best.g.tier, itemId, character.job)};
+        // No card twice on one character: several of them do not stack.
+        item.cards = Array.from({length:ig(itemId, relic)}, () => {
+          const card = Object.keys(Zt).map(Number)
+            .filter(key => Zt[key].compound === LE(slot) && !counted.has(cardName(key)))
+            .sort((a, b) => Wl(b, character.job) - Wl(a, character.job))[0];
+          if (card) counted.add(cardName(card));
+          return card ?? null;
+        });
+        // Stat gems in the relic's sockets, the most valuable one each colour allows.
+        const gems = ["g","o","b"].filter(color => tx(color, slot))
+          .flatMap(color => fw[color].map(what => [color, what, 4].join(".")))
+          .sort((a, b) => nI(b, character.job, Eh(itemId), character) - nI(a, character.job, Eh(itemId), character));
+        const holes = ub(best.g.tier, relic);
+        if (holes && gems.length) item.jewels = Array.from({length:holes}, () => gems[0]);
         stash.inventory.push(item);
         equipped[place.id] = item.uid;
       }
