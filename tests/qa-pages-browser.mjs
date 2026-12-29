@@ -335,6 +335,12 @@ try{
   await qa.setViewportSize({width:1280,height:900});
   await qa.waitForTimeout(600);
   await qa.screenshot({path:path.join(repo,"test-results/qa-pages-desktop.png")});
+  await qa.waitForFunction(()=>window.__qaPagesVerify.world().enemies.some(row=>!row.dead&&!row.removed),undefined,{timeout:60000});
+  const dealt=()=>qa.evaluate(()=>{const w=window.__qaPagesVerify.world(),enemy=w.enemies.find(row=>!row.dead&&!row.removed);enemy.hp=1e9;w.damageEnemy(enemy,1000,{final:true});return 1e9-enemy.hp;});
+  const plain=await dealt();
+  await qa.locator("#qa-power").selectOption("50");
+  assert.ok(await dealt()>plain*30,"the damage multiplier reaches enemies");
+  await qa.locator("#qa-power").selectOption("1");
   await qa.reload({waitUntil:"domcontentloaded"});
   await qa.waitForFunction(()=>window.__RO_QA__?.attached&&window.__qaPagesVerify,undefined,{timeout:120000});
   assert.equal(await qa.evaluate(()=>localStorage.getItem("qa-boundary-marker")),"qa");
@@ -350,8 +356,12 @@ try{
   await qa.screenshot({path:path.join(repo,"test-results/qa-pages-character.png")});
   const made=await qa.evaluate(()=>window.__RO_QA__.characters().find(row=>row.id.startsWith("qa-")));
   assert.equal(made.level,99);
+  assert.equal(made.advancedJob,"lord_knight");
+  assert.ok(made.talents["advanced_spiral.mastery"]>0,"Spiral Pierce is learned: "+JSON.stringify(made.talents));
   assert.ok(Object.keys(made.equipped).length>=5,"test character wears gear: "+JSON.stringify(made.equipped));
   assert.ok(Object.keys(made.talents).length>0,"test character has talents");
+  const worn=await qa.evaluate(()=>window.__RO_QA__.gear());
+  assert.ok(Object.values(made.equipped).every(uid=>worn.some(item=>item.uid===uid&&item.refine>0))&&worn.some(item=>item.cards.some(Boolean)),"gear is refined and carded: "+JSON.stringify(worn));
   await qa.reload({waitUntil:"domcontentloaded"});
   await qa.waitForFunction(()=>window.__RO_QA__?.attached,undefined,{timeout:120000});
   qa.once("dialog",dialog=>dialog.accept());

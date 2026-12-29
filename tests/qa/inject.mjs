@@ -6,6 +6,10 @@ export function instrumentQaBundle(source) {
       "hurtPlayer(e,t,s=!1,magic=false,fire=false){if(globalThis.__RO_QA__?.lockHp)return;",
     ],
     [
+      "damageEnemy(e,t,s){var M,E,$;",
+      "damageEnemy(e,t,s){t*=globalThis.__RO_QA__?.power??1;var M,E,$;",
+    ],
+    [
       "tr>0&&W.endless?W.advance(u.deltaMS/1e3*lW(W)):W.advance(u.deltaMS/1e3,qc)",
       "globalThis.__RO_QA__?.speed===5?W.advance(u.deltaMS/1e3,5):tr>0&&W.endless?W.advance(u.deltaMS/1e3*lW(W)):W.advance(u.deltaMS/1e3,qc)",
     ],
@@ -26,14 +30,22 @@ const testCharacterKit = `() => {
   const orders = {mage:["int","dex","vit"], acolyte:["int","vit","dex"], archer:["dex","agi","vit"], thief:["agi","str","dex","vit"]};
   return {
     characters: () => Tn(),
-    jobs: () => za.map(job => job.id).filter(id => (_e(id).rank ?? 1) === 2).map(id => [id, La(_e(id), "m")]),
+    gear: () => Pt().inventory.filter(item => String(item.owner).startsWith("qa-")),
+    jobs: () => za.map(job => job.id).filter(id => (_e(id).rank ?? 1) === 2).map(id => {
+      const hero = {job:id, look:{gender:"m"}}, advancedJob = glastAdvancement(hero)?.id;
+      return [id, advancedJob ? Ju({...hero, advancedJob}) : La(_e(id), "m")];
+    }),
     makeCharacter(id) {
       const taken = Tn(), slot = [...Array(bg).keys()].find(n => !taken.some(c => c.slot === n));
       if (slot === undefined) return false;
       const base = _e(id).base;
       const character = standaloneSecondJobCharacter({...OI(base), job:base, id:"qa-" + Date.now(), name:"QA" + (slot + 1), slot, promotion:id,
         look:{gender:"m", hair:1, hairColor:0, cloth:0}, record:II(), createdAt:Date.now(), stagesCleared:[], mvpsDefeated:[]});
-      Object.assign(character, {level, jobLevel:Wi(character.job)});
+      // Past the Glast Heim story: the transcendent class, its skills and job levels.
+      const advancedJob = glastAdvancement(character)?.id;
+      if (advancedJob) Object.assign(character, {advancedJob, glastRescued:true});
+      // It brings its own gear, so the game must not add the starter kit.
+      Object.assign(character, {level, jobLevel:Wi(character), starterGiven:true});
       let stats = zi(), raised = true;
       while (raised) {
         raised = false;
@@ -42,11 +54,17 @@ const testCharacterKit = `() => {
           if (next[key] <= ul && _r(level, next) >= 0) [stats, raised] = [next, true];
         }
       }
-      const talents = {};
+      // The transcendent classes pick two specialisations; Spiral Pierce's comes first.
+      const mastery = advancedTalentIdsFor(character);
+      const main = It[mastery.find(key => key.startsWith("advanced_spiral")) ?? mastery[0]]?.branch ?? 0;
+      Object.assign(character, {spec:main, ...advancedJob ? {secondarySpec:main === 0 ? 1 : 0} : {}});
+      const talents = character.talents = {};
       for (raised = true; raised;) {
         raised = false;
-        for (const talent of Object.keys(It)) if ((talents[talent] ?? 0) < It[talent].maxRank
-          && ob(It[talent], character.job, character.jobLevel, talents, -1)) {
+        // Spiral Pierce and the other transcendent skills get their points first.
+        const rank = id => id.startsWith("advanced_spiral") ? 0 : It[id].advanced ? 1 : 2;
+        for (const talent of Object.keys(It).sort((a, b) => rank(a) - rank(b))) if ((talents[talent] ?? 0) < It[talent].maxRank
+          && ob(It[talent], character.job, character.jobLevel, talents, Mv(character))) {
           talents[talent] = (talents[talent] ?? 0) + 1;
           raised = true;
         }
@@ -54,7 +72,10 @@ const testCharacterKit = `() => {
       Object.assign(character, {stats, talents});
       // The best wearable piece for each slot, picked like the game's own starter kit.
       const pool = Object.values(Ae).filter(def => !def.starter && !Du(def.id) && Ao(character, def));
-      const weapons = p0(character, pool, "weapon", level), ranged = _e(character.job).scaling === "ranged";
+      const all = p0(character, pool, "weapon", level), ranged = _e(character.job).scaling === "ranged";
+      // A Lord Knight carries a spear, for Spiral Pierce and the other spear skills.
+      const spears = advancedJob === "lord_knight" ? all.filter(pick => ["창","양손창"].includes(Ae[pick.g.itemId].wtype)) : [];
+      const weapons = spears.length ? spears : all;
       const weapon = weapons.find(pick => Ae[pick.g.itemId].jobs?.includes(character.job))
         ?? (ranged ? weapons.find(pick => Ae[pick.g.itemId].wtype === "활") : undefined) ?? weapons[0];
       const twoHanded = !!weapon && Vo(Ae[weapon.g.itemId]);
@@ -64,7 +85,10 @@ const testCharacterKit = `() => {
         const best = place.id === "weapon" ? weapon : p0(character, pool, place.gear, level)[0];
         if (!best) continue;
         // Two places can take the same kind of item, so each gets its own copy.
-        const item = {...best.g, uid:hC(), owner:character.id};
+        const item = {...best.g, uid:hC(), owner:character.id, refine:zs};
+        const card = Object.keys(Zt).map(Number).filter(key => Zt[key].compound === LE(Ae[item.itemId].slot))
+          .sort((a, b) => Wl(b, character.job) - Wl(a, character.job))[0];
+        if (card) item.cards = item.cards.map(() => card);
         stash.inventory.push(item);
         equipped[place.id] = item.uid;
       }
@@ -79,9 +103,9 @@ const testCharacterKit = `() => {
 // Serialized by Playwright into this session only; no game imports or disk writes.
 export function installQaPanel({ origin, lockHp, speed, mode = "local", reset }) {
   if (location.origin !== origin || window !== window.top) return;
-  const state = { lockHp, speed, attached: false, attach() { state.attached = true; refresh(); } };
+  const state = { lockHp, speed, power: 1, attached: false, attach() { state.attached = true; refresh(); } };
   Object.defineProperty(globalThis, "__RO_QA__", { value: state });
-  let hp, pace, status, network, retry, clock, job, make;
+  let hp, pace, status, network, retry, clock, job, make, power;
   const cooldown = until => {
     window.__RO_QA_RATE_UNTIL__ = Math.max(window.__RO_QA_RATE_UNTIL__ ?? 0, until);
     if (!clock) clock = setInterval(refresh, 1000);
@@ -92,13 +116,13 @@ export function installQaPanel({ origin, lockHp, speed, mode = "local", reset })
     if (!status) return;
     hp.checked = state.lockHp;
     pace.checked = state.speed === 5;
-    hp.disabled = pace.disabled = !state.attached;
+    hp.disabled = pace.disabled = power.disabled = !state.attached;
     if (make && state.attached && state.jobs) {
       if (!job.options.length) job.append(...state.jobs().map(([id, name]) => new Option(name, id)));
       job.disabled = make.disabled = false;
     }
     status.textContent = state.attached
-      ? `鎖血${state.lockHp ? "開" : "關"} · ${state.speed === 5 ? "實際 5 倍速（覆蓋遊戲倍率）" : "遊戲原速"}`
+      ? `鎖血${state.lockHp ? "開" : "關"} · ${state.speed === 5 ? "實際 5 倍速（覆蓋遊戲倍率）" : "遊戲原速"}${state.power > 1 ? ` · 傷害 ×${state.power}` : ""}`
       : "等待 QA 注入；尚未啟用";
     if (network && window.__RO_QA_RATE_UNTIL__) {
       const seconds = Math.max(0, Math.ceil((window.__RO_QA_RATE_UNTIL__ - Date.now()) / 1000));
@@ -132,6 +156,7 @@ export function installQaPanel({ origin, lockHp, speed, mode = "local", reset })
         <p role="status" aria-live="polite"></p>
         <label><input id="qa-lock-hp" type="checkbox" disabled>鎖血（免受傷害，不補血）</label>
         <label><input id="qa-speed" type="checkbox" disabled>5 倍速（關閉恢復遊戲原速）</label>
+        <label>傷害倍率 <select id="qa-power" disabled><option value="1">×1（原本）</option><option value="10">×10</option><option value="50">×50</option><option value="200">×200</option></select></label>
         ${mode === "pages" ? '<select id="qa-job" aria-label="測試角色職業" disabled></select><button id="qa-character" type="button" disabled>建立 Lv99 測試角色</button><small id="qa-made" role="status"></small>' : ""}
         <small>${mode === "pages" ? "QA 存檔獨立保存；僅測單機玩法。" : "暫存角色，關閉視窗即丟棄。對外連線已阻擋。"}</small>
         ${mode === "pages" ? '<p id="qa-network" role="alert" hidden></p><button id="qa-retry" type="button" hidden disabled>重新載入 QA</button><button id="qa-reset" type="button">清除 QA 存檔</button><a href="../" id="qa-normal">返回正常遊戲</a>' : ""}
@@ -139,10 +164,12 @@ export function installQaPanel({ origin, lockHp, speed, mode = "local", reset })
     hp = root.querySelector("#qa-lock-hp");
     pace = root.querySelector("#qa-speed");
     status = root.querySelector('[role="status"]');
+    power = root.querySelector("#qa-power");
     network = root.querySelector("#qa-network"); retry = root.querySelector("#qa-retry");
     retry?.addEventListener("click", () => { if (Date.now() >= (window.__RO_QA_RATE_UNTIL__ ?? 0)) location.reload(); });
     hp.addEventListener("change", () => { state.lockHp = hp.checked; refresh(); });
     pace.addEventListener("change", () => { state.speed = pace.checked ? 5 : 1; refresh(); });
+    power.addEventListener("change", () => { state.power = Number(power.value); refresh(); });
     root.querySelector("#qa-reset")?.addEventListener("click", reset);
     job = root.querySelector("#qa-job"); make = root.querySelector("#qa-character");
     make?.addEventListener("click", () => {
