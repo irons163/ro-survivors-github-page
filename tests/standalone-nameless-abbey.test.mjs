@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
+import vm from "node:vm";
 import {
   ABBEY_FLOORS, ABBEY_ID, ABBEY_NAME, ABBEY_HINT, ABBEY_STAGE as stage, ABBEY_MONSTERS as monsters, ABBEY_GEAR as gear,
   ABBEY_TRAITS as traits, abbeyText, GRAVE_THUNDER, thunderGrid, GRAVE_MARCH, DARK_CROSS, crossAngles, HELL_JUDGEMENT, PULSE_STRIKE,
@@ -19,6 +20,7 @@ const manifest = json("manifest.json");
 const folder = "maps/nameless_abbey/";
 const map = json(manifest.maps[stage.map]);
 const provenance = json(folder + "import-provenance.json");
+const main = readFileSync(new URL("../ro-survivors-frontend-2026-12-02/build/main-B5fPZH1M.js", import.meta.url), "utf8");
 const HERO = 24;
 
 test("the abbey loads its native map, preview, sounds and complete directional animations", () => {
@@ -109,11 +111,26 @@ test("five steps above Abyss Lake, with the same party levels and local names fo
   }
 });
 
-test("the abbey repeats nothing that the two expeditions before it drop", () => {
+test("the abbey repeats only Zealotus's Mysteltainn from the two expeditions before it", () => {
   const before = new Set([PRISON_GEAR, ABYSS_GEAR].flatMap(gear => Object.values(gear).flat()).map(drop => drop.id));
-  assert.deepEqual(Object.values(gear).flat().map(drop => drop.id).filter(id => before.has(id)), []);
+  assert.deepEqual(Object.values(gear).flat().map(drop => drop.id).filter(id => before.has(id)), [1138]);
   for (const id of ["necromancer", "fallen_bishop", "beelzebub"])
     assert.ok(gear[id].reduce((sum, drop) => sum + drop.rate, 0) <= 700, id);
+});
+
+test("no abbey monster shares gear, and one boss kill never drops an item twice", () => {
+  const ids = Object.values(gear).flat().map(drop => drop.id);
+  assert.equal(new Set(ids).size, ids.length);
+  const begin = main.indexOf("dropEnemyGear(enemy,"), source = main.slice(begin, main.indexOf("\nrollGearQuality(", begin));
+  const pick = (at, rows) => { let left = at * rows.reduce((sum, row) => sum + row[1], 0); return (rows.find(row => (left -= row[1]) < 0) ?? rows.at(-1))[0]; };
+  const dropEnemyGear = vm.runInNewContext(`({${source}}).dropEnemyGear`, { qi: gear, ry: () => .4, ge: Math.random, bP: pick, Fl: () => 99 });
+  for (const def of monsters.filter(m => m.boss)) for (let kill = 0; kill < 300; kill++) for (const rolls of [def.lootRolls, gear[def.id].length + 2]) {
+    const got = [];
+    dropEnemyGear.call({ rollGearQuality: () => 0, dropPickup: (kind, x, y, value, id) => got.push(id) }, { def, x: 0, y: 0 }, 0, 100, rolls);
+    assert.equal(got.length, rolls, "a sure drop never misses");
+    // A party that rolls more often than the table is long gets every item before any repeats.
+    assert.equal(new Set(got).size, Math.min(rolls, gear[def.id].length), `${def.id}: ${got}`);
+  }
 });
 
 test("every boss skill leaves ground to stand on", () => {

@@ -3967,8 +3967,14 @@ dropEnemyGear(enemy, minimum, multiplier, rolls) {
     const fixed = enemy.def.gearRollChance;
     const bossChance = fixed ?? (1 - weights.reduce((p, [, weight]) => p * (1 - Math.min(1, weight * multiplier)), 1));
     if (fixed !== undefined) rolls = enemy.def.lootRolls ?? rolls;
+    let pool = weights;
     for (let roll = 0; roll < rolls; roll++) {
-      if (ge() < bossChance) drop(weights.length === 1 ? weights[0][0] : bP(ge(), weights));
+      if (ge() < bossChance) {
+        const id = pool.length === 1 ? pool[0][0] : bP(ge(), pool);
+        drop(id);
+        // Party raids can roll more often than the table is long. Then it starts over.
+        if (enemy.def.uniqueLoot) pool = pool.length > 1 ? pool.filter(([item]) => item !== id) : weights;
+      }
     }
     return;
   }

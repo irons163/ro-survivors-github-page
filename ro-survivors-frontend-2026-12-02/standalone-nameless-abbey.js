@@ -23,9 +23,9 @@ export const ABBEY_MONSTERS = [
   { id: "zombie_slaughter", name: "Zombie Slaughter", level: 97, hp: 6400, speed: 96, damage: 56, exp: 28, radius: 21, undead: true },
   { id: "banshee", name: "Banshee", level: 98, hp: 4300, speed: 112, damage: 49, exp: 27, radius: 18,
     ranged: { range: 340, cd: 4.4, warn: 1.3, windup: .3, radius: 50, fx: "fx_pyramid_blackbubble" } },
-  { id: "necromancer", name: "Necromancer", level: 97, hp: 7_200_000, speed: 114, damage: 281, exp: 2320, radius: 62, scale: 2.6, boss: "mini", undead: true, lootRolls: 2 },
-  { id: "fallen_bishop", name: "Fallen Bishop Hibram", level: 98, hp: 8_800_000, speed: 116, damage: 322, exp: 2820, radius: 66, scale: 2.7, boss: "mini", lootRolls: 2 },
-  { id: "beelzebub", name: "Beelzebub", level: 99, hp: 17_500_000, speed: 126, damage: 381, exp: 7250, radius: 84, scale: 2.3, boss: "mvp", lootRolls: 4 },
+  { id: "necromancer", name: "Necromancer", level: 97, hp: 7_200_000, speed: 114, damage: 281, exp: 2320, radius: 62, scale: 2.6, boss: "mini", undead: true, lootRolls: 2, uniqueLoot: true },
+  { id: "fallen_bishop", name: "Fallen Bishop Hibram", level: 98, hp: 8_800_000, speed: 116, damage: 322, exp: 2820, radius: 66, scale: 2.7, boss: "mini", lootRolls: 2, uniqueLoot: true },
+  { id: "beelzebub", name: "Beelzebub", level: 99, hp: 17_500_000, speed: 126, damage: 381, exp: 7250, radius: 84, scale: 2.3, boss: "mvp", lootRolls: 4, uniqueLoot: true },
 ];
 
 export const ABBEY_TRAITS = {
@@ -64,17 +64,18 @@ export const ABBEY_STAGE = {
   climb: 2.059, hpClimb: 2.091, mobHp: .791, mobAtk: .857, mobDmg: .75, gemExp: 1.38,
 };
 
-// Gear no other expedition drops: rare daggers, a holy book, a Skill Tome, slotted
-// maces and instruments, and the horn and coat that only the shop used to sell.
+// The mobs carry gear that no other expedition drops. The bosses carry top rare weapons
+// that few monsters have, next to the coat, horn, Infiltrator and Bloody Roar found only
+// here. No item is in two tables, and one kill never drops the same item twice (uniqueLoot).
 export const ABBEY_GEAR = {
   hell_poodle: [{ id: 1250, rate: 15 }, { id: 1519, rate: 15 }],
   flame_skull: [{ id: 1901, rate: 15 }, { id: 13150, rate: 15 }],
   ragged_zombie: [{ id: 1222, rate: 15 }, { id: 13006, rate: 15 }],
   zombie_slaughter: [{ id: 1124, rate: 15 }, { id: 1504, rate: 15 }],
   banshee: [{ id: 2234, rate: 15 }, { id: 1553, rate: 30 }],
-  necromancer: [{ id: 1558, rate: 200 }, { id: 2311, rate: 150 }, { id: 1222, rate: 100 }],
-  fallen_bishop: [{ id: 2311, rate: 200 }, { id: 5013, rate: 150 }, { id: 1261, rate: 100 }],
-  beelzebub: [{ id: 1265, rate: 250 }, { id: 1558, rate: 200 }, { id: 5013, rate: 150 }, { id: 1261, rate: 100 }],
+  necromancer: [{ id: 1557, rate: 150 }, { id: 1613, rate: 150 }, { id: 2311, rate: 150 }],
+  fallen_bishop: [{ id: 1138, rate: 150 }, { id: 1722, rate: 100 }, { id: 5013, rate: 100 }, { id: 1261, rate: 100 }],
+  beelzebub: [{ id: 1265, rate: 150 }, { id: 1466, rate: 150 }, { id: 1370, rate: 150 }, { id: 13160, rate: 150 }, { id: 5038, rate: 100 }],
 };
 
 // Necromancer. Lightning falls on a grid around the target in two beats: first the

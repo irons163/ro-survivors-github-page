@@ -34,6 +34,16 @@ export function gameData({ looks, squares }) {
     if (!def.boss) return { rolls: 0, items: [...byName].map(([name, rows]) => [name, 1 - rows.reduce((none, row) => none * (1 - Math.min(1, ry(row.id, row.rate, false) * 2)), 1)]) };
     const weights = table.map(row => [row.id, ry(row.id, row.rate, true)]), sum = weights.reduce((total, [, weight]) => total + weight, 0);
     const chance = def.gearRollChance ?? 1 - weights.reduce((none, [, weight]) => none * (1 - Math.min(1, weight)), 1), rolls = Math.max(1, def.lootRolls ?? 1);
+    if (def.uniqueLoot) {
+      // Each successful roll takes its item off the table, which starts over once it is empty.
+      const missed = (name, left, pool) => {
+        if (!left) return 1;
+        const total = pool.reduce((all, [, weight]) => all + weight, 0);
+        return (1 - chance) * missed(name, left - 1, pool) + chance * pool.reduce((none, row) => label(row[0]) === name ? none :
+          none + row[1] / total * missed(name, left - 1, pool.length > 1 ? pool.filter(other => other !== row) : weights), 0);
+      };
+      return { rolls, any: 1 - (1 - chance) ** rolls, items: [...byName].map(([name]) => [name, 1 - missed(name, rolls, weights)]) };
+    }
     return { rolls, any: 1 - (1 - chance) ** rolls, items: [...byName].map(([name, rows]) => [name, 1 - (1 - chance * rows.reduce((total, row) => total + ry(row.id, row.rate, true), 0) / sum) ** rolls]) };
   }
   if (Dr(An) !== 1) throw Error("The default difficulty changes drop rates");
