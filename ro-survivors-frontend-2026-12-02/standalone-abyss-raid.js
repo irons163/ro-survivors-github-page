@@ -34,9 +34,7 @@ export class AbyssRaid extends DarkLordRaid {
     this.decals = new Map();
     // The portal of a stage with `raidGate`, drawn on every screen.
     this.portal = null;
-    this.pointer = null;
-    this.heading = null;
-    this.headingAt = 0;
+    this.trail = null;
     this.told = 0;
   }
   get floors() { return this.game.script.raidFloors; }
@@ -121,9 +119,9 @@ export class AbyssRaid extends DarkLordRaid {
     const s = this.state, g = this.game, gate = s.gateAt ? this.gate : null;
     if (!gate) {
       this.portal?.dispose();
-      this.pointer?.dispose();
-      this.portal = this.pointer = this.heading = null;
-      this.headingAt = this.told = 0;
+      this.trail?.dispose();
+      this.portal = this.trail = null;
+      this.told = 0;
       return;
     }
     this.portal ??= this.effects.portal?.(gate.x, gate.y, gate.r) ?? null;
@@ -133,19 +131,8 @@ export class AbyssRaid extends DarkLordRaid {
       g.events.onAnnounce(s.moveAt ? uiText("傳送點已啟動！{0} 秒後全隊前往下一層", gate.leave)
         : uiText("快到傳送點！剩下 {0} 秒，沒人抵達就會失敗", gate.warn));
     }
-    const {player} = g, near = Math.hypot(player.x - gate.x, player.y - gate.y) < gate.r + 90;
-    if (player.dead || s.moveAt || near) {
-      this.heading = null;
-      this.headingAt = 0;
-    } else if (g.time >= this.headingAt) {
-      // Follow the walkable way, since a straight line would point through the walls.
-      this.headingAt = g.time + .3;
-      const path = g.walk?.pathTo(player.x, player.y, gate.x, gate.y) ?? [];
-      const next = path.find(p => Math.hypot(p.x - player.x, p.y - player.y) > 48) ?? gate;
-      this.heading = Math.atan2(next.y - player.y, next.x - player.x);
-    }
-    this.pointer ??= this.effects.pointer?.() ?? null;
-    this.pointer?.update(player.x, player.y, this.heading, s.time);
+    this.trail ??= this.effects.trail?.(gate.x, gate.y) ?? null;
+    this.trail?.update(g.time, !g.player.dead && !s.moveAt);
   }
   // The red dot of the client's minimap grows and blinks while the portal is open.
   drawMinimap(ctx, project, scale, size) {

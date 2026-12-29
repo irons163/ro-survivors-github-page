@@ -11313,20 +11313,14 @@ const loadRaidBattle = async stage => {
       dispose(){ for(const part of parts)part.dispose(); },
     };
   },
-  // An arrowhead on the ground ahead of the hero.
-  pointer(){
-    const tip=game.zoneDecal("cone",.5);
-    tip.setTint(1,.72,.1); tip.w=tip.h=170; tip.progress=1;
-    // Furniture and low walls must not hide the way.
-    tip.mat.depthTest=false; tip.mesh.renderOrder=10;
+  // The blue trail that story quests lay along the walkable way to their target.
+  trail(x, y){
+    const guide=Object.assign(Object.create(kA.prototype),{g:game,clock:0,target:null,route:null,routeAt:-1,trail:[]}), arrow=h8();
+    for(let i=0;i<kS;i++){ const mark=game.groundSprite(arrow,!1,!1); mark.size=1.1*ie; mark.visible=!1; guide.trail.push(mark); }
     return {
-      update(x, y, heading, time){
-        tip.visible=heading!==null;
-        if(heading===null)return;
-        const reach=165+10*Math.sin(time*7);
-        tip.x=x+Math.cos(heading)*reach; tip.y=y+Math.sin(heading)*reach; tip.rotation=heading+Math.PI;
-      },
-      dispose(){ tip.dispose(); },
+      marks:guide.trail,
+      update(time, active){ guide.clock=time; guide.target=active?{x,y}:null; guide.render(); },
+      dispose(){ for(const mark of guide.trail)mark.dispose(); },
     };
   },
   arrive(player){ Kn(game,player,120,0x8ecbff,500); H.play("ef_teleportation",.5); },

@@ -267,23 +267,19 @@ try {
       const w = window.abbey.world(), { raid } = w, { gate } = raid, floor = raid.state.floor, opened = raid.state.time;
       w.state = "playing";
       const hud = document.querySelector("#dark-lord-raid strong").textContent;
-      // Walk where the arrow points, without looking at the map.
-      let turned = 0, last = raid.heading;
-      if (last === null || !raid.portal || !raid.pointer) throw Error("No portal or arrow on floor " + floor);
+      // Walk along the blue trail, without looking at the map.
+      const next = () => raid.trail.marks.find(mark => mark.visible);
+      if (!raid.portal || !next()) throw Error("No portal or trail on floor " + floor);
       while (!raid.state.moveAt) {
-        if (raid.heading !== null) {
-          if (Math.abs(Math.sin((raid.heading - last) / 2)) > .3) turned++;
-          last = raid.heading;
-        }
-        const goal = raid.heading === null ? gate : { x: w.player.x + Math.cos(raid.heading) * 40, y: w.player.y + Math.sin(raid.heading) * 40 };
-        w.movePath = [goal];
+        const { x, y } = next() ?? gate;
+        w.movePath = [{ x, y }];
         w.tick(.05);
         if (w.state !== "playing") throw Error("Never reached the portal of floor " + floor);
       }
       w.tick(.05);
       w.renderWorld();
       w.state = "paused";
-      return { hud, turned, seconds: raid.state.time - opened, speed: w.classDef.speed * w.stats.speedMult, allowed: w.script.raidGate.secs, mobs: w.enemies.filter(mob => !mob.dead && !mob.removed).length };
+      return { hud, seconds: raid.state.time - opened, speed: w.classDef.speed * w.stats.speedMult, allowed: w.script.raidGate.secs, mobs: w.enemies.filter(mob => !mob.dead && !mob.removed).length };
     });
     console.log("Walk to the portal from the far corner of floor " + (floor + 1), walk);
     assert.match(walk.hud, /^前往傳送點 8\d\.\d 秒$/);
