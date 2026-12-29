@@ -30,6 +30,7 @@ const testCharacterKit = `() => {
   const orders = {mage:["int","dex","vit"], acolyte:["int","vit","dex"], archer:["dex","agi","vit"], thief:["agi","str","dex","vit"]};
   return {
     characters: () => Tn(),
+    saved: () => progressSaved(),
     gear: () => Pt().inventory.filter(item => String(item.owner).startsWith("qa-")).map(item => ({...item,
       name:kt(item.itemId), cardNames:item.cards.filter(Boolean).map(id => jt(id)), monsters:item.cards.filter(Boolean).map(id => Zt[id].monster ?? id),})),
     jobs: () => za.map(job => job.id).filter(id => (_e(id).rank ?? 1) === 2).map(id => {
@@ -188,10 +189,14 @@ export function installQaPanel({ origin, lockHp, speed, mode = "local", reset })
     power.addEventListener("change", () => { state.power = Number(power.value); refresh(); });
     root.querySelector("#qa-reset")?.addEventListener("click", reset);
     job = root.querySelector("#qa-job"); make = root.querySelector("#qa-character");
-    make?.addEventListener("click", () => {
-      // The character list is read on load, so start again once it is saved.
-      if (state.makeCharacter(job.value)) location.reload();
-      else root.querySelector("#qa-made").textContent = "角色欄位已滿，請先清除 QA 存檔。";
+    make?.addEventListener("click", async () => {
+      const made = root.querySelector("#qa-made");
+      if (!state.makeCharacter(job.value)) { made.textContent = "角色欄位已滿，請先清除 QA 存檔。"; return; }
+      // The character list is read on load, so start again. Saves reach the
+      // database a moment later: reloading before that would lose the character.
+      made.textContent = "儲存中…";
+      if (await state.saved()) location.reload();
+      else made.textContent = "角色沒有存成功，請重新整理後再試一次。";
     });
     if (mode === "pages") root.querySelector("#qa-normal").href = document.baseURI;
     for (const event of ["keydown", "keyup", "pointerdown", "pointerup", "click"]) {
