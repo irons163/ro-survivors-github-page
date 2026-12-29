@@ -141,6 +141,40 @@ try {
     });
   }
 
+  // The hero walks where the player clicks. Ground below the empty canvas around a
+  // floor once sent every click near the south side of B2 to its last row.
+  const clicks = await page.evaluate(() => {
+    const w = window.abbey.world(), { cell } = w.raid.effects, { x, y } = w.player, rows = [];
+    let seed = 7;
+    const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+    w.state = "paused";
+    for (const area of w.script.areas) {
+      const open = [], stuck = [], south = [];
+      for (let y = area.y0; y < area.y1; y++) for (let x = area.x0; x < area.x1; x++)
+        if (w.walk.walkable((x + .5) * cell, (y + .5) * cell)) open.push([x, y]);
+      const last = Math.max(...open.map(([, y]) => y));
+      for (const [x, y] of [...open.filter(([, y]) => y > last - 3), ...Array.from({ length: 300 }, () => open[Math.floor(random() * open.length)])]) {
+        const at = { x: (x + .5) * cell, y: (y + .5) * cell };
+        Object.assign(w.player, at);
+        w.updateCamera();
+        const ground = w.world3d.project(at.x, at.y, 0);
+        const far = [[0, -150], [150, 0], [-150, 0], [0, 150], [110, -110], [-110, -110]].filter(([dx, dy]) => {
+          const point = w.world3d.pickGround(ground.x + dx, ground.y + dy);
+          const [px, py] = point ? w.walk.nearestWalkable(point.x, point.y) : [at.x, at.y];
+          return Math.hypot(px - at.x, py - at.y) > 1.5 * cell && w.walk.pathTo(at.x, at.y, px, py)?.length;
+        });
+        if (far.length < 2) stuck.push([x, y]);
+        const here = w.world3d.pickGround(ground.x, ground.y);
+        if (!here || Math.hypot(here.x - at.x, here.y - at.y) > 8 * cell) south.push([x, y]);
+      }
+      rows.push({ name: area.name, checked: open.length, stuck, south });
+    }
+    Object.assign(w.player, { x, y });
+    w.state = "playing";
+    return rows;
+  });
+  for (const { name, stuck, south } of clicks) assert.deepEqual([stuck, south], [[], []], "clicks lead nowhere on " + name);
+
   const floors = [], titles = ["無名島修道院 1樓", "無名島修道院 地下1樓", "無名島修道院 地下2樓"];
   for (let floor = 0; floor < 3; floor++) {
     await page.evaluate(() => { window.abbey.world().state = "playing"; });
@@ -188,7 +222,29 @@ try {
     await page.waitForTimeout(700);
     await page.screenshot({ path: output + "boss-" + (floor + 1) + ".png" });
     await page.evaluate(() => { window.abbey.world().state = "playing"; });
-    if (floor === 2) break;
+    if (floor === 2) {
+      // A real click above the hero, from the last row of the floor.
+      const row = () => page.evaluate(() => window.abbey.world().player.y / window.abbey.world().raid.effects.cell);
+      const before = await page.evaluate(() => {
+        const w = window.abbey.world(), { cell } = w.raid.effects, { x, y } = w.player;
+        Object.assign(w.player, { x: 770.5 * cell, y: 149.3 * cell });
+        w.movePath = null;
+        w.walk.updateFlow(w.player.x, w.player.y);
+        return { x, y };
+      });
+      await page.waitForTimeout(300);
+      await page.mouse.click(640, 330);
+      await page.waitForTimeout(700);
+      assert.ok(await row() < 147, "the hero leaves the last row on a click: " + await row());
+      await page.evaluate(at => {
+        const w = window.abbey.world();
+        w.mouse?.release();
+        Object.assign(w.player, at);
+        w.movePath = null;
+        w.walk.updateFlow(at.x, at.y);
+      }, before);
+      break;
+    }
     await page.evaluate(() => {
       const w = window.abbey.world(), boss = w.bosses[0], hit = amount => w.damageEnemy(boss, amount, { src: "bash", final: true, bossTaken: true });
       Object.assign(w.raid.state, { barrier: Infinity, shield: 0 });

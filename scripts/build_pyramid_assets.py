@@ -233,14 +233,19 @@ class FloorPlan:
         raw = np.zeros((self.height*2,self.width*2),dtype=GAT_CELL)
         raw["type"] = 1
         mask = np.zeros(raw.shape,dtype=np.uint8)
+        floors = np.zeros(raw.shape,dtype=bool)
         connected,discarded = [],0
         for part,(name,left,top) in zip(parts,self.floors):
             west,north,east,south = self.box(name,part)
             area = slice(top*2,(top+south-north)*2),slice(left*2,(left+east-west)*2)
             raw[area] = read_collision(client,name,part)[north*2:south*2,west*2:east*2]
             mask[area],cells,dropped = connected_mask(walkable_cells(raw[area]))
+            floors[area] = True
             connected += [(x+left*2,y+top*2) for x,y in cells]
             discarded += dropped
+        # The empty canvas lies below every floor. Any higher, and a click on a
+        # floor's south side would land on it: the camera looks from the south.
+        raw["heights"][~floors] = raw["heights"][floors].max()
         if self.start not in connected:
             raise ValueError("Spawn outside the walkable floors")
         return raw,mask,connected,discarded
