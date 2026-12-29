@@ -340,6 +340,20 @@ try{
   assert.equal(await qa.evaluate(()=>localStorage.getItem("qa-boundary-marker")),"qa");
   assert.ok(await qa.evaluate(()=>window.__qaPagesVerify.character("pages-qa-character")));
   assert.equal(await qa.locator("#qa-speed").isChecked(),false);
+  // One click makes a geared, max-level character for trying the hard content.
+  await qa.locator("#qa-job").selectOption("knight");
+  await qa.evaluate(()=>{window.__qaBeforeReload=true;});
+  await qa.locator("#qa-character").click();
+  await qa.waitForFunction(()=>!window.__qaBeforeReload&&window.__RO_QA__?.attached&&!document.querySelector("#sp-play").disabled,undefined,{timeout:120000});
+  await qa.locator("#sp-play").click();
+  await qa.locator("#charselect").filter({hasText:/QA\d/}).waitFor();
+  await qa.screenshot({path:path.join(repo,"test-results/qa-pages-character.png")});
+  const made=await qa.evaluate(()=>window.__RO_QA__.characters().find(row=>row.id.startsWith("qa-")));
+  assert.equal(made.level,99);
+  assert.ok(Object.keys(made.equipped).length>=5,"test character wears gear: "+JSON.stringify(made.equipped));
+  assert.ok(Object.keys(made.talents).length>0,"test character has talents");
+  await qa.reload({waitUntil:"domcontentloaded"});
+  await qa.waitForFunction(()=>window.__RO_QA__?.attached,undefined,{timeout:120000});
   qa.once("dialog",dialog=>dialog.accept());
   await qa.evaluate(()=>{window.__qaBeforeReset=true;});
   await qa.locator("#qa-reset").click();

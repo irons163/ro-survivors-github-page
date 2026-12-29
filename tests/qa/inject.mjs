@@ -16,15 +16,72 @@ export function instrumentQaBundle(source) {
     }
     source = source.replace(anchor, replacement);
   }
-  return `${source}\n;globalThis.__RO_QA__?.attach();\n`;
+  return `${source}\n;globalThis.__RO_QA__&&Object.assign(globalThis.__RO_QA__,(${testCharacterKit})());\n;globalThis.__RO_QA__?.attach();\n`;
 }
+
+// Appended to the game bundle as text, so every free name here is one of the
+// bundle's own. The Pages QA browser test presses the button to catch renames.
+const testCharacterKit = `() => {
+  const level = 99;
+  const orders = {mage:["int","dex","vit"], acolyte:["int","vit","dex"], archer:["dex","agi","vit"], thief:["agi","str","dex","vit"]};
+  return {
+    characters: () => Tn(),
+    jobs: () => za.map(job => job.id).filter(id => (_e(id).rank ?? 1) === 2).map(id => [id, La(_e(id), "m")]),
+    makeCharacter(id) {
+      const taken = Tn(), slot = [...Array(bg).keys()].find(n => !taken.some(c => c.slot === n));
+      if (slot === undefined) return false;
+      const base = _e(id).base;
+      const character = standaloneSecondJobCharacter({...OI(base), job:base, id:"qa-" + Date.now(), name:"QA" + (slot + 1), slot, promotion:id,
+        look:{gender:"m", hair:1, hairColor:0, cloth:0}, record:II(), createdAt:Date.now(), stagesCleared:[], mvpsDefeated:[]});
+      Object.assign(character, {level, jobLevel:Wi(character.job)});
+      let stats = zi(), raised = true;
+      while (raised) {
+        raised = false;
+        for (const key of orders[base] ?? ["str","vit","dex","agi"]) {
+          const next = {...stats, [key]:stats[key] + 1};
+          if (next[key] <= ul && _r(level, next) >= 0) [stats, raised] = [next, true];
+        }
+      }
+      const talents = {};
+      for (raised = true; raised;) {
+        raised = false;
+        for (const talent of Object.keys(It)) if ((talents[talent] ?? 0) < It[talent].maxRank
+          && ob(It[talent], character.job, character.jobLevel, talents, -1)) {
+          talents[talent] = (talents[talent] ?? 0) + 1;
+          raised = true;
+        }
+      }
+      Object.assign(character, {stats, talents});
+      // The best wearable piece for each slot, picked like the game's own starter kit.
+      const pool = Object.values(Ae).filter(def => !def.starter && !Du(def.id) && Ao(character, def));
+      const weapons = p0(character, pool, "weapon", level), ranged = _e(character.job).scaling === "ranged";
+      const weapon = weapons.find(pick => Ae[pick.g.itemId].jobs?.includes(character.job))
+        ?? (ranged ? weapons.find(pick => Ae[pick.g.itemId].wtype === "활") : undefined) ?? weapons[0];
+      const twoHanded = !!weapon && Vo(Ae[weapon.g.itemId]);
+      const stash = Pt(), equipped = {};
+      for (const place of ua) {
+        if (place.id === "shield" && twoHanded) continue;
+        const best = place.id === "weapon" ? weapon : p0(character, pool, place.gear, level)[0];
+        if (!best) continue;
+        // Two places can take the same kind of item, so each gets its own copy.
+        const item = {...best.g, uid:hC(), owner:character.id};
+        stash.inventory.push(item);
+        equipped[place.id] = item.uid;
+      }
+      Yo(stash);
+      character.equipped = equipped;
+      sd([...taken, character]);
+      return true;
+    },
+  };
+}`;
 
 // Serialized by Playwright into this session only; no game imports or disk writes.
 export function installQaPanel({ origin, lockHp, speed, mode = "local", reset }) {
   if (location.origin !== origin || window !== window.top) return;
   const state = { lockHp, speed, attached: false, attach() { state.attached = true; refresh(); } };
   Object.defineProperty(globalThis, "__RO_QA__", { value: state });
-  let hp, pace, status, network, retry, clock;
+  let hp, pace, status, network, retry, clock, job, make;
   const cooldown = until => {
     window.__RO_QA_RATE_UNTIL__ = Math.max(window.__RO_QA_RATE_UNTIL__ ?? 0, until);
     if (!clock) clock = setInterval(refresh, 1000);
@@ -36,6 +93,10 @@ export function installQaPanel({ origin, lockHp, speed, mode = "local", reset })
     hp.checked = state.lockHp;
     pace.checked = state.speed === 5;
     hp.disabled = pace.disabled = !state.attached;
+    if (make && state.attached && state.jobs) {
+      if (!job.options.length) job.append(...state.jobs().map(([id, name]) => new Option(name, id)));
+      job.disabled = make.disabled = false;
+    }
     status.textContent = state.attached
       ? `鎖血${state.lockHp ? "開" : "關"} · ${state.speed === 5 ? "實際 5 倍速（覆蓋遊戲倍率）" : "遊戲原速"}`
       : "等待 QA 注入；尚未啟用";
@@ -71,6 +132,7 @@ export function installQaPanel({ origin, lockHp, speed, mode = "local", reset })
         <p role="status" aria-live="polite"></p>
         <label><input id="qa-lock-hp" type="checkbox" disabled>鎖血（免受傷害，不補血）</label>
         <label><input id="qa-speed" type="checkbox" disabled>5 倍速（關閉恢復遊戲原速）</label>
+        ${mode === "pages" ? '<select id="qa-job" aria-label="測試角色職業" disabled></select><button id="qa-character" type="button" disabled>建立 Lv99 測試角色</button><small id="qa-made" role="status"></small>' : ""}
         <small>${mode === "pages" ? "QA 存檔獨立保存；僅測單機玩法。" : "暫存角色，關閉視窗即丟棄。對外連線已阻擋。"}</small>
         ${mode === "pages" ? '<p id="qa-network" role="alert" hidden></p><button id="qa-retry" type="button" hidden disabled>重新載入 QA</button><button id="qa-reset" type="button">清除 QA 存檔</button><a href="../" id="qa-normal">返回正常遊戲</a>' : ""}
       </details>`;
@@ -82,6 +144,12 @@ export function installQaPanel({ origin, lockHp, speed, mode = "local", reset })
     hp.addEventListener("change", () => { state.lockHp = hp.checked; refresh(); });
     pace.addEventListener("change", () => { state.speed = pace.checked ? 5 : 1; refresh(); });
     root.querySelector("#qa-reset")?.addEventListener("click", reset);
+    job = root.querySelector("#qa-job"); make = root.querySelector("#qa-character");
+    make?.addEventListener("click", () => {
+      // The character list is read on load, so start again once it is saved.
+      if (state.makeCharacter(job.value)) location.reload();
+      else root.querySelector("#qa-made").textContent = "角色欄位已滿，請先清除 QA 存檔。";
+    });
     if (mode === "pages") root.querySelector("#qa-normal").href = document.baseURI;
     for (const event of ["keydown", "keyup", "pointerdown", "pointerup", "click"]) {
       host.addEventListener(event, e => e.stopPropagation());
