@@ -31,7 +31,7 @@ const testCharacterKit = `() => {
   return {
     characters: () => Tn(),
     gear: () => Pt().inventory.filter(item => String(item.owner).startsWith("qa-")).map(item => ({...item,
-      name:kt(item.itemId), cardNames:item.cards.filter(Boolean).map(id => jt(id)),})),
+      name:kt(item.itemId), cardNames:item.cards.filter(Boolean).map(id => jt(id)), monsters:item.cards.filter(Boolean).map(id => Zt[id].monster ?? id),})),
     jobs: () => za.map(job => job.id).filter(id => (_e(id).rank ?? 1) === 2).map(id => {
       const hero = {job:id, look:{gender:"m"}}, advancedJob = glastAdvancement(hero)?.id;
       return [id, advancedJob ? Ju({...hero, advancedJob}) : La(_e(id), "m")];
@@ -80,8 +80,8 @@ const testCharacterKit = `() => {
       const weapon = weapons.find(pick => Ae[pick.g.itemId].jobs?.includes(character.job))
         ?? (ranged ? weapons.find(pick => Ae[pick.g.itemId].wtype === "활") : undefined) ?? weapons[0];
       const twoHanded = !!weapon && Vo(Ae[weapon.g.itemId]);
-      // A prize copy shares its name with the card it copies.
-      const stash = Pt(), equipped = {}, counted = new Set(), cardName = id => String(Zt[id].name).split(" [")[0];
+      // A prize copy is the same monster's card under another number.
+      const stash = Pt(), equipped = {}, counted = new Set(), cardName = id => Zt[id].monster ?? id;
       for (const place of ua) {
         if (place.id === "shield" && twoHanded) continue;
         const best = place.id === "weapon" ? weapon : p0(character, pool, place.gear, level)[0];

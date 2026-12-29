@@ -366,7 +366,8 @@ try{
   const worn=await qa.evaluate(()=>window.__RO_QA__.gear());
   const wearing=worn.filter(item=>Object.values(made.equipped).includes(item.uid));
   assert.ok(wearing.every(item=>item.refine===10&&item.quality===5)&&wearing.some(item=>item.cards.some(Boolean)),"gear is relic, refined and carded: "+JSON.stringify(wearing));
-  const inserted=wearing.flatMap(item=>item.cardNames.map(name=>name.split(" [")[0]));
+  const inserted=wearing.flatMap(item=>item.monsters);
+  assert.ok(wearing.every(item=>item.cards.every(Boolean)),"every socket has a card: "+JSON.stringify(wearing.map(item=>item.cards)));
   assert.equal(new Set(inserted).size,inserted.length,"no card is worn twice: "+inserted);
   console.log("GEAR",JSON.stringify(wearing.map(item=>[item.name,item.cardNames,item.jewels??[]])));
   await qa.reload({waitUntil:"domcontentloaded"});
