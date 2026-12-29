@@ -5545,7 +5545,7 @@ registerTurtleCards((id, monster, slot, bonuses) => de(id, monster, slot, 4, bon
   { str: lc, int: im, vit: g1, physicalDamage, crit: Me, hp: He, armor: ra });
 registerIceCards((id, monster, slot, bonuses) => de(id, monster, slot, 4, bonuses), { int: im, dex: v1, vit: g1, haste: Ze, hp: He });
 registerAbbeyCards((id, monster, slot, bonuses) => de(id, monster, slot, 4, bonuses),
-  { int: im, crit: Me, meat: wl, cast: an, extra: lm, text: eX });
+  { int: im, crit: Me, meat: wl, cast: an, hpPct: Cs, extra: lm, text: eX });
 de(4322, "high_orc", "shield", 3, [
   ra(1), lm("meleeReflect", amount => eX(
     `Reflejas el ${uo(amount)} del daño cuerpo a cuerpo recibido`, `Reflect ${uo(amount)} of melee damage taken`,

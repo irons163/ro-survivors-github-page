@@ -1240,6 +1240,7 @@
     "4435": {
       "slot": "shoes",
       "stats": {
+        "maxHpPct": 0.03,
         "humanDamage": 0.03,
         "killHeal": 3
       }

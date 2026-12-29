@@ -23,8 +23,12 @@ const HERO = 24;
 
 test("the abbey loads its native map, preview, sounds and complete directional animations", () => {
   assert.equal(map.source, "nameless_abbey");
-  assert.deepEqual(provenance.map.floors.map(f => [f.source, f.left, f.top, f.left + f.width, f.top + f.height]),
-    ABBEY_FLOORS.map((f, i) => ["abbey0" + (i + 1), f.x0, f.y0, f.x1, f.y1]));
+  assert.equal(provenance.map.floors.length, ABBEY_FLOORS.length);
+  provenance.map.floors.forEach((f, i) => {
+    const { x0, y0, x1, y1 } = ABBEY_FLOORS[i];
+    assert.equal(f.source, "abbey0" + (i + 1));
+    assert.ok(f.left >= x0 && f.top >= y0 && f.left + f.width <= x1 && f.top + f.height <= y1, f.source);
+  });
   assert.ok(read("stages/" + ABBEY_ID + ".jpg").length);
   assert.ok(read(manifest.bgm[stage.bgm]).length);
   for (const { file, sha256 } of [...provenance.outputs, ...provenance.sharedOutputs ?? []]) {
@@ -133,13 +137,13 @@ test("every boss skill leaves ground to stand on", () => {
 test("the eight abbey cards use their client IDs, slots and effects", () => {
   const cards = {}, stat = key => amount => [key, amount];
   registerAbbeyCards((id, monster, slot, bonuses) => { cards[id] = [monster, slot, ...bonuses]; }, {
-    int: stat("int"), crit: stat("crit"), meat: stat("meat"), cast: stat("cast"),
+    int: stat("int"), crit: stat("crit"), meat: stat("meat"), cast: stat("cast"), hpPct: stat("hpPct"),
     extra: (key, describe) => amount => [key, amount, describe(amount)], text: (...languages) => languages,
   });
   assert.deepEqual(Object.fromEntries(Object.entries(cards).map(([id, [monster, slot, ...bonuses]]) =>
     [id, [monster, slot, ...bonuses.map(([key, amount]) => key + ":" + amount)]])), {
     4145: ["beelzebub", "accessory", "cast:0.15", "magicDamage:0.05"], 4441: ["fallen_bishop", "shoes", "magicDamage:0.06"],
-    4440: ["necromancer", "weapon", "int:1", "magicDamage:0.05"], 4435: ["zombie_slaughter", "shoes", "humanDamage:0.03", "killHeal:3"],
+    4440: ["necromancer", "weapon", "int:1", "magicDamage:0.05"], 4435: ["zombie_slaughter", "shoes", "humanDamage:0.03", "killHeal:3", "hpPct:0.03"],
     4436: ["ragged_zombie", "accessory", "humanDamage:0.05", "crit:0.03"], 4437: ["hell_poodle", "accessory", "crit:0.02", "meat:0.2"],
     4438: ["banshee", "headgear", "soulDamage:0.15"], 4439: ["flame_skull", "shield", "controlResist:0.3"],
   });

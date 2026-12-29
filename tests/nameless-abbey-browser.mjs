@@ -125,8 +125,8 @@ try {
       style.textContent = "body.abbey-preview * { visibility: hidden !important; }" +
         "body.abbey-preview #stage, body.abbey-preview #stage canvas { visibility: visible !important; }";
       document.head.append(style);
-      // The statue hall of the second floor.
-      [w.player.x, w.player.y] = [580.5 * w.raid.effects.cell, 100 * w.raid.effects.cell];
+      // The pillared hall of the second floor.
+      [w.player.x, w.player.y] = [580.5 * w.raid.effects.cell, 285 * w.raid.effects.cell];
       w.world3d.update?.(w);
       w.renderWorld();
     });
@@ -284,8 +284,8 @@ try {
     w.spawn = () => {};
     for (const mob of [...w.enemies]) if (mob !== boss) w.forceKill(mob);
     for (const weapon of w.weapons) weapon.timer = 99999;
-    // Any floor will do. The hall of the first one is the widest, so fight there.
-    const { cell } = w.raid.effects, post = { x: 113.5 * cell - 330, y: 66.5 * cell };
+    // Any floor will do. The north hall of the first one is the longest clear stretch.
+    const { cell } = w.raid.effects, post = { x: 222.5 * cell, y: 293.5 * cell };
     const hits = [], hurt = w.hurtPlayer;
     w.hurtPlayer = (amount, enemy, share, magic) => hits.push([+(amount / boss.damage).toFixed(2), !!magic]);
     const at = (distance, angle) => ({ x: post.x + Math.cos(angle) * distance, y: post.y + Math.sin(angle) * distance });
@@ -327,7 +327,7 @@ try {
     w.hurtPlayer = (amount, enemy, direct) => hits.push([amount, !!direct]);
     // Three marks, the hero moving on between them.
     for (let i = 0; i < 3; i++) {
-      Object.assign(player, { x: 113.5 * raid.effects.cell + i * 200 - 300, y: 66.5 * raid.effects.cell });
+      Object.assign(player, { x: 240.5 * raid.effects.cell + i * 200, y: 296.5 * raid.effects.cell });
       raid.state.nextMark = raid.state.time;
       for (let step = 0; step < 85; step++) w.tick(.05);
     }

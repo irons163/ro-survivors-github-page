@@ -2047,7 +2047,7 @@ export const WAR_CARDS = {
   "4417": {"slot":"armor","stats":{"vit":2,"xmasIceGuard":0.1}},
   "4418": {"slot":"accessory","stats":{"dex":2,"haste":0.03}},
   "4419": {"slot":"armor","mvp":true,"stats":{"int":4,"haste":0.06}},
-  "4435": {"slot":"shoes","stats":{"humanDamage":0.03,"killHeal":3}},
+  "4435": {"slot":"shoes","stats":{"maxHpPct":0.03,"humanDamage":0.03,"killHeal":3}},
   "4436": {"slot":"accessory","stats":{"critChance":0.03,"humanDamage":0.05}},
   "4437": {"slot":"accessory","stats":{"critChance":0.02,"potionMult":0.2}},
   "4438": {"slot":"headgear","stats":{"soulDamage":0.15}},

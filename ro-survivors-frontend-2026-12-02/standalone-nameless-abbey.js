@@ -8,11 +8,11 @@ export const ABBEY_NAME = "Abadía de la Isla sin Nombre";
 export const ABBEY_RAID_NAME = "大型遠征・無名島修道院";
 export const ABBEY_HINT = "Pégate al Obispo Caído durante su Juicio infernal. Cruza los anillos de Belcebú en cuanto estallen.";
 
-// The floors in the shared map, in whole-map GAT cells: the corner of each one is
-// the one in scripts/build-nameless-abbey-map.py. Everyone arrives at `start`.
+// The floors in the shared map, in whole-map GAT cells: a square around the part that
+// scripts/build-nameless-abbey-map.py places. Everyone arrives at `start`.
 export const ABBEY_FLOORS = Object.freeze([
-  { title: "無名島修道院 1樓", name: "Abadía sin Nombre 1F", x0: 10, y0: 0, size: 400, start: [238, 105] },
-  { title: "無名島修道院 地下1樓", name: "Abadía sin Nombre B1", x0: 430, y0: 50, size: 300, start: [580, 204] },
+  { title: "無名島修道院 1樓", name: "Abadía sin Nombre 1F", x0: 196, y0: 232, size: 160, start: [287, 298] },
+  { title: "無名島修道院 地下1樓", name: "Abadía sin Nombre B1", x0: 500, y0: 188, size: 160, start: [580, 204] },
   { title: "無名島修道院 地下2樓", name: "Abadía sin Nombre B2", x0: 750, y0: 80, size: 70, start: [782, 109] },
 ].map(({ size, ...floor }) => Object.freeze({ ...floor, x1: floor.x0 + size, y1: floor.y0 + size })));
 
@@ -104,7 +104,7 @@ export const PULSE_STRIKE = Object.freeze({ radii: [200, 370, 540], beat: 750, w
 const soulSkills = new Set(["soul_strike", "napalm", "advanced_napalm_vulcan"]);
 
 // No penalties: the battle service refuses card tables with negative HP.
-export function registerAbbeyCards(define, { int, crit, meat, cast, extra, text }) {
+export function registerAbbeyCards(define, { int, crit, meat, cast, hpPct, extra, text }) {
   const percent = amount => Math.round(amount * 100) + "%";
   const magic = extra("magicDamage", amount => text(
     `Daño mágico +${percent(amount)}`, `Magic damage +${percent(amount)}`,
@@ -122,6 +122,7 @@ export function registerAbbeyCards(define, { int, crit, meat, cast, extra, text 
       `Recuperas ${amount} PS al matar un monstruo`, `Recover ${amount} HP on killing a monster`, `擊殺魔物時回復 ${amount} HP`,
       `Recupera ${amount} HP ao matar um monstro`, `モンスターを倒した時、HPを${amount}回復`
     ))(3),
+    hpPct(.03),
   ]);
   define(4436, "ragged_zombie", "accessory", [human(.05), crit(.03)]);
   define(4437, "hell_poodle", "accessory", [crit(.02), meat(.2)]);

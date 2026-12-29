@@ -180,12 +180,14 @@ class FloorPlan:
     floors: (map name, left, top) in whole GND tiles, north-up. Nothing connects them: the game
     moves the players. The lighting of the last floor is used for all of them.
     crops: map name -> (left, top, right, bottom) in the map's own GAT cells, north-up and on
-    whole GND tiles, to place only that part of the map."""
+    whole GND tiles, to place only that part of the map.
+    cuts: map name -> boxes like those of crops to leave empty, for rooms that a crop shuts off."""
     width: int
     height: int
     floors: tuple
     start: tuple
     crops: dict = field(default_factory=dict)
+    cuts: dict = field(default_factory=dict)
 
     def box(self, name, part):
         """The placed part of a map in whole GND tiles, north-up."""
@@ -197,6 +199,13 @@ class FloorPlan:
         if not (0 <= left < right <= part.width and 0 <= top < bottom <= part.height):
             raise ValueError("Crop outside source map")
         return left,top,right,bottom
+
+    def cut(self, name):
+        """The emptied boxes of a map in whole GND tiles, north-up."""
+        boxes = self.cuts.get(name,())
+        if any(v % 2 for box in boxes for v in box):
+            raise ValueError("GAT cut must align to whole GND tiles")
+        return [tuple(v//2 for v in box) for box in boxes]
 
     def ground(self, client):
         parts = [read_ground(client,name) for name,_,_ in self.floors]
@@ -225,6 +234,10 @@ class FloorPlan:
                     placed = [(*c[:5],-1,c[6]) for c in placed]
                 if east < part.width:
                     placed[-1] = (*placed[-1][:6],-1)
+                y = south_edge-1-sy
+                for x0,y0,x1,y1 in self.cut(name):
+                    if y0 <= y < y1:
+                        placed = [(0.,0.,0.,0.,-1,-1,-1) if x0 <= west+x < x1 else c for x,c in enumerate(placed)]
                 cubes[at:at+width] = placed
         return parts,Ground(self.width,self.height,parts[0].zoom,textures,np.concatenate(lightmaps),surfaces,cubes)
 
@@ -238,9 +251,14 @@ class FloorPlan:
         for part,(name,left,top) in zip(parts,self.floors):
             west,north,east,south = self.box(name,part)
             area = slice(top*2,(top+south-north)*2),slice(left*2,(left+east-west)*2)
-            raw[area] = read_collision(client,name,part)[north*2:south*2,west*2:east*2]
+            native = read_collision(client,name,part).copy()
+            kept = np.ones(native.shape,dtype=bool)
+            for x0,y0,x1,y1 in self.cut(name):
+                kept[y0*2:y1*2,x0*2:x1*2] = False
+            native["type"][~kept] = 1
+            raw[area] = native[north*2:south*2,west*2:east*2]
             mask[area],cells,dropped = connected_mask(walkable_cells(raw[area]))
-            floors[area] = True
+            floors[area] = kept[north*2:south*2,west*2:east*2]
             connected += [(x+left*2,y+top*2) for x,y in cells]
             discarded += dropped
         # The empty canvas lies below every floor. Any higher, and a click on a
@@ -263,6 +281,9 @@ class FloorPlan:
             dz = ((self.height-(south-north))/2-top)*part.zoom-cz
             move = lambda p: (p[0]+dx,p[1],p[2]+dz)
             def placed(p):
+                tx,ty = p[0]/part.zoom+part.width/2,part.height/2-p[2]/part.zoom
+                if any(x0 <= tx < x1 and y0 <= ty < y1 for x0,y0,x1,y1 in self.cut(name)):
+                    return False
                 if name not in self.crops:
                     return True
                 # Keep what stands up to two tiles outside, so walls on the edge stay whole.
@@ -278,6 +299,8 @@ class FloorPlan:
             image = client.image(minimap_file(name),transparent=True).convert("RGBA")
             west,north,east,south = self.box(name,part)
             image = image.resize((round(part.width*scale),round(part.height*scale)),Image.Resampling.LANCZOS)
+            for box in self.cut(name):
+                image.paste((0,0,0,0),tuple(round(v*scale) for v in box))
             if name in self.crops:
                 image = image.crop(tuple(round(v*scale) for v in (west,north,east,south)))
             result.paste(image,(round(left*scale),round(top*scale)))
