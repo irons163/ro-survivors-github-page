@@ -101,7 +101,7 @@ export const SPIRAL_PIERCE = Object.freeze({ times: 3, interval: 1.35, reach: 72
 export const PULSE_STRIKE = Object.freeze({ radii: [200, 370, 540], beat: 750, warning: 1400, damage: 8 });
 
 // Cards.
-const soulSkills = new Set(["soul_strike", "napalm"]);
+const soulSkills = new Set(["soul_strike", "napalm", "advanced_napalm_vulcan"]);
 
 // No penalties: the battle service refuses card tables with negative HP.
 export function registerAbbeyCards(define, { int, crit, meat, cast, extra, text }) {
@@ -127,10 +127,10 @@ export function registerAbbeyCards(define, { int, crit, meat, cast, extra, text 
   define(4437, "hell_poodle", "accessory", [crit(.02), meat(.2)]);
   define(4438, "banshee", "headgear", [
     extra("soulDamage", amount => text(
-      `Daño de Soul Strike y Napalm Beat +${percent(amount)}`, `Soul Strike and Napalm Beat damage +${percent(amount)}`,
-      `聖靈召喚和心靈爆破的傷害 +${percent(amount)}`, `Dano de Espíritos Anciões e Ataque Espiritual +${percent(amount)}`,
-      `ソウルストライクとナパームビートのダメージ +${percent(amount)}`
-    ))(.12),
+      `Daño de Soul Strike, Napalm Beat y Napalm Vulcan +${percent(amount)}`, `Soul Strike, Napalm Beat and Napalm Vulcan damage +${percent(amount)}`,
+      `聖靈召喚、心靈爆破和念力連擊的傷害 +${percent(amount)}`, `Dano de Espíritos Anciões, Ataque Espiritual e Napalm Vulcan +${percent(amount)}`,
+      `ソウルストライク、ナパームビート、ナパームバルカンのダメージ +${percent(amount)}`
+    ))(.15),
   ]);
   define(4439, "flame_skull", "shield", [
     extra("controlResist", amount => text(

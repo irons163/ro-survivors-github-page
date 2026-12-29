@@ -42,7 +42,7 @@ export async function verifyAbbeyCards(page) {
   assert.deepEqual(drops.cards, names);
   for (const [id, text] of Object.entries({
     4145: /\+15 (施法|詠唱)速度.*魔法傷害 \+5%/, 4435: /對人類系魔物和玩家的傷害 \+3%.*擊殺魔物時回復 3 HP/, 4436: /人類系魔物和玩家的傷害 \+5%.*3%/,
-    4437: /2%.*20%/, 4438: /聖靈召喚和心靈爆破的傷害 \+12%/, 4439: /暈眩、沉默和緩速時間 -20%/,
+    4437: /2%.*20%/, 4438: /聖靈召喚、心靈爆破和念力連擊的傷害 \+15%/, 4439: /暈眩、沉默和緩速時間 -20%/,
     4440: /INT.*魔法傷害 \+5%/, 4441: /魔法傷害 \+6%/,
   })) assert.match(drops.texts[id], text);
 
@@ -68,7 +68,7 @@ export async function verifyAbbeyCards(page) {
       return Math.round(boosted / plain * 20) / 20;
     };
     const out = {
-      soul: ["soul_strike", "napalm", "firebolt"].map(src => ratio("soulDamage", "banshee", src)),
+      soul: ["soul_strike", "napalm", "advanced_napalm_vulcan", "firebolt"].map(src => ratio("soulDamage", "banshee", src)),
       magic: ["soul_strike", "firebolt", "bash"].map(src => ratio("magicDamage", "banshee", src)),
       human: ["orc_warrior", "banshee"].map(mob => ratio("humanDamage", mob, "bash")),
     };
@@ -87,7 +87,7 @@ export async function verifyAbbeyCards(page) {
     return out;
   });
   console.log(JSON.stringify(result));
-  assert.deepEqual(result.soul, [1.5, 1.5, 1]);
+  assert.deepEqual(result.soul, [1.5, 1.5, 1.5, 1]);
   assert.deepEqual(result.magic, [1.5, 1.5, 1]);
   assert.deepEqual(result.human, [1.5, 1]);
   assert.equal(result.heal, 105);
