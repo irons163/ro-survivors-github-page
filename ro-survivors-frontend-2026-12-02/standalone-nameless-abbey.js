@@ -123,8 +123,8 @@ export function registerAbbeyCards(define, { int, crit, meat, cast, extra, text 
       `Recupera ${amount} HP ao matar um monstro`, `モンスターを倒した時、HPを${amount}回復`
     ))(3),
   ]);
-  define(4436, "ragged_zombie", "accessory", [human(.03), crit(.02)]);
-  define(4437, "hell_poodle", "accessory", [crit(.01), meat(.2)]);
+  define(4436, "ragged_zombie", "accessory", [human(.05), crit(.03)]);
+  define(4437, "hell_poodle", "accessory", [crit(.02), meat(.2)]);
   define(4438, "banshee", "headgear", [
     extra("soulDamage", amount => text(
       `Daño de Soul Strike y Napalm Beat +${percent(amount)}`, `Soul Strike and Napalm Beat damage +${percent(amount)}`,

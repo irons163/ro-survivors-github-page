@@ -15984,8 +15984,8 @@
       "name": "Ragged Zombie Card",
       "image": "cards/4436.png",
       "description": [
-        "Damage to Demi-Human monsters and players +3%.",
-        "Critical chance +2%.",
+        "Damage to Demi-Human monsters and players +5%.",
+        "Critical chance +3%.",
         "_______________________",
         "Type: Card",
         "Compound on: Accessory",
@@ -15996,7 +15996,7 @@
       "name": "Hell Poodle Card",
       "image": "cards/4437.png",
       "description": [
-        "Critical chance +1%.",
+        "Critical chance +2%.",
         "Healing from meat +20%.",
         "_______________________",
         "Type: Card",

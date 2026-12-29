@@ -1247,14 +1247,14 @@
     "4436": {
       "slot": "accessory",
       "stats": {
-        "critChance": 0.02,
-        "humanDamage": 0.03
+        "critChance": 0.03,
+        "humanDamage": 0.05
       }
     },
     "4437": {
       "slot": "accessory",
       "stats": {
-        "critChance": 0.01,
+        "critChance": 0.02,
         "potionMult": 0.2
       }
     },

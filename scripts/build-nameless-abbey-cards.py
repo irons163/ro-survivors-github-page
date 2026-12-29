@@ -11,14 +11,14 @@ from ro_asset_packing import save_png
 from ro_client_assets import Client
 
 CARDS = {
-    4145: ("Beelzebub", "Accessory", ["Cast speed +15%."]),
+    4145: ("Beelzebub", "Accessory", ["Cast speed +15%.", "Magic damage +5%."]),
     4435: ("Zombie Slaughter", "Shoes", ["Damage to Demi-Human monsters and players +3%.", "Recover 3 HP on killing a monster."]),
-    4436: ("Ragged Zombie", "Accessory", ["Damage to Demi-Human monsters and players +3%.", "Critical chance +2%."]),
-    4437: ("Hell Poodle", "Accessory", ["Critical chance +1%.", "Healing from meat +20%."]),
+    4436: ("Ragged Zombie", "Accessory", ["Damage to Demi-Human monsters and players +5%.", "Critical chance +3%."]),
+    4437: ("Hell Poodle", "Accessory", ["Critical chance +2%.", "Healing from meat +20%."]),
     4438: ("Banshee", "Headgear", ["Soul Strike and Napalm Beat damage +12%."]),
     4439: ("Flame Skull", "Shield", ["-20% duration of enemy stuns, silence and slows."]),
-    4440: ("Necromancer", "Weapon", ["INT +1.", "Magic skill damage +5%."]),
-    4441: ("Fallen Bishop Hibram", "Shoes", ["Magic skill damage +6%."]),
+    4440: ("Necromancer", "Weapon", ["INT +1.", "Magic damage +5%."]),
+    4441: ("Fallen Bishop Hibram", "Shoes", ["Magic damage +6%."]),
 }
 
 

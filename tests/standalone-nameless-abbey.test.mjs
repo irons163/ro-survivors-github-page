@@ -140,7 +140,7 @@ test("the eight abbey cards use their client IDs, slots and effects", () => {
     [id, [monster, slot, ...bonuses.map(([key, amount]) => key + ":" + amount)]])), {
     4145: ["beelzebub", "accessory", "cast:0.15", "magicDamage:0.05"], 4441: ["fallen_bishop", "shoes", "magicDamage:0.06"],
     4440: ["necromancer", "weapon", "int:1", "magicDamage:0.05"], 4435: ["zombie_slaughter", "shoes", "humanDamage:0.03", "killHeal:3"],
-    4436: ["ragged_zombie", "accessory", "humanDamage:0.03", "crit:0.02"], 4437: ["hell_poodle", "accessory", "crit:0.01", "meat:0.2"],
+    4436: ["ragged_zombie", "accessory", "humanDamage:0.05", "crit:0.03"], 4437: ["hell_poodle", "accessory", "crit:0.02", "meat:0.2"],
     4438: ["banshee", "headgear", "soulDamage:0.12"], 4439: ["flame_skull", "shield", "controlResist:0.2"],
   });
   for (const id of Object.keys(cards)) {
