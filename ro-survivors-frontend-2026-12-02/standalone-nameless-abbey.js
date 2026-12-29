@@ -134,10 +134,10 @@ export function registerAbbeyCards(define, { int, crit, meat, cast, extra, text 
   ]);
   define(4439, "flame_skull", "shield", [
     extra("controlResist", amount => text(
-      `-${percent(amount)} de duración de aturdimientos, silencios y ralentizaciones enemigos`, `-${percent(amount)} duration of enemy stuns, silence and slows`,
-      `敵人造成的暈眩、沉默和緩速時間 -${percent(amount)}`, `-${percent(amount)} de duração de atordoamento, silêncio e lentidão causados por inimigos`,
-      `敵によるスタン・沈黙・移動速度低下の持続時間 -${percent(amount)}`
-    ))(.20),
+      `-${percent(amount)} de duración de aturdimientos, silencios, ralentizaciones y petrificaciones enemigos`, `-${percent(amount)} duration of enemy stuns, silence, slows and petrification`,
+      `敵人造成的暈眩、沉默、緩速和石化時間 -${percent(amount)}`, `-${percent(amount)} de duração de atordoamento, silêncio, lentidão e petrificação causados por inimigos`,
+      `敵によるスタン・沈黙・移動速度低下・石化の持続時間 -${percent(amount)}`
+    ))(.30),
   ]);
 }
 

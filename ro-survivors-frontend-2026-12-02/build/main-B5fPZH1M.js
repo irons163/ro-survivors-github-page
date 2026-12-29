@@ -1748,7 +1748,8 @@ function stoneCurseHit(game, notice = "Petrificación (3 s)") {
     game.addFx(effect);
   }
   H.play("ef_stonecurse", .65, 1);
-  game.events.onAnnounce(d(notice));
+  // Cards can shorten it, so the notice shows the real time.
+  game.events.onAnnounce(d(notice).replace(/\d+/, +(game.timeStopUntil - game.time).toFixed(1)));
 }
 
 // Six diameters meet at the locked target. The gaps between the twelve
@@ -2612,7 +2613,7 @@ const phreeoniNative = {
   // Whoever is protected from Timeholder's dial is protected from this stare too.
   petrify(game, secs) {
     if (game.player.dead || game.buffValue("immune") > 0 || game.pickShieldUntil > game.time) return false;
-    petrify(game, secs);
+    petrify(game, controlTime(game.stats.ext, secs));
     stoneCurseHit(game, "¡Petrificado! (6 s)");
     return true;
   },

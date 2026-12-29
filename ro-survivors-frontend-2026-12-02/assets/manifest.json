@@ -16019,7 +16019,7 @@
       "name": "Flame Skull Card",
       "image": "cards/4439.png",
       "description": [
-        "-20% duration of enemy stuns, silence and slows.",
+        "-30% duration of enemy stuns, silence, slows and petrification.",
         "_______________________",
         "Type: Card",
         "Compound on: Shield",

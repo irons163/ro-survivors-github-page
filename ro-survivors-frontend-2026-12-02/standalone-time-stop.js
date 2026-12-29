@@ -1,3 +1,5 @@
+import { controlTime } from "./standalone-nameless-abbey.js";
+
 // Fury speeds up the dial and recharge. Only the player is stopped on hit.
 export const TIME_STOP = Object.freeze({
   name: "Detener el tiempo", cooldown: 10, range: 680, radius: 128,
@@ -57,7 +59,8 @@ export function updateClockCast(game, hit) {
   game.clockCast = null;
   if (cancelled || game.buffValue("immune") > 0 || game.pickShieldUntil > game.time) return;
   if (Math.hypot(game.player.x - dial.x, game.player.y - dial.y) > TIME_STOP.radius) return;
-  petrify(game, TIME_STOP.duration);
+  // Only fresh hits are shortened: the time left in a save already was.
+  petrify(game, controlTime(game.stats?.ext ?? {}, TIME_STOP.duration));
   hit(game);
 }
 

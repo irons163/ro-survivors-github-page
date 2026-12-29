@@ -35,6 +35,7 @@ try {
   await page.route("**/build/main-B5fPZH1M.js", route => route.fulfill({
     contentType: "text/javascript", body: source.replace("o&&ge()<u&&", "o&&(window.abbey.cardRoll??ge())<u&&") + `
       window.abbey = {
+        phreeoniNative,
         jt, sK, Ca, An, Zt, wn, Wl, vb, Lh, ig, yg, itemName: kt, extraSkills: S1, close: ve,
         openSpecialDungeons, K1, We, EG, st, io, II, OI, YG, PARTY_STAGES, qi, Ae, d, cl, Ec, hide: () => Gt.hide(), world: () => W,
         ready() {

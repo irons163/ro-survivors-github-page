@@ -42,7 +42,7 @@ export async function verifyAbbeyCards(page) {
   assert.deepEqual(drops.cards, names);
   for (const [id, text] of Object.entries({
     4145: /\+15 (施法|詠唱)速度.*魔法傷害 \+5%/, 4435: /對人類系魔物和玩家的傷害 \+3%.*擊殺魔物時回復 3 HP/, 4436: /人類系魔物和玩家的傷害 \+5%.*3%/,
-    4437: /2%.*20%/, 4438: /聖靈召喚、心靈爆破和念力連擊的傷害 \+15%/, 4439: /暈眩、沉默和緩速時間 -20%/,
+    4437: /2%.*20%/, 4438: /聖靈召喚、心靈爆破和念力連擊的傷害 \+15%/, 4439: /暈眩、沉默、緩速和石化時間 -30%/,
     4440: /INT.*魔法傷害 \+5%/, 4441: /魔法傷害 \+6%/,
   })) assert.match(drops.texts[id], text);
 
@@ -84,6 +84,14 @@ export async function verifyAbbeyCards(page) {
     out.slow = +(game.buffs.get("slow").until - game.time).toFixed(2);
     game.applyDarkLordSilence(5);
     out.silence = +(game.buffs.get("silence").until - game.time).toFixed(2);
+    // Phreeoni's stare turns the hero to stone for 6 s, and the notice tells the real time.
+    const { onAnnounce } = game.events;
+    game.buffs.clear();
+    game.events.onAnnounce = notice => { out.notice = notice; };
+    out.petrified = t.phreeoniNative.petrify(game, 6) && +(game.timeStopUntil - game.time).toFixed(2);
+    game.events.onAnnounce = onAnnounce;
+    game.timeStopUntil = 0;
+    game.player.sprite.timeStopped = false;
     return out;
   });
   console.log(JSON.stringify(result));
@@ -91,5 +99,6 @@ export async function verifyAbbeyCards(page) {
   assert.deepEqual(result.magic, [1.5, 1.5, 1]);
   assert.deepEqual(result.human, [1.5, 1]);
   assert.equal(result.heal, 105);
-  assert.deepEqual([result.slow, result.silence], [4, 4]);
+  assert.deepEqual([result.slow, result.silence, result.petrified], [4, 4, 4.8]);
+  assert.equal(result.notice, "石化（4.8 秒）");
 }

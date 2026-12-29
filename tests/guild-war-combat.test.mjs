@@ -524,7 +524,7 @@ test("the abbey cards raise damage on players and shorten stuns",t=>{
   }
   const stun=[[],[4439]].map(worn=>cast("frost_diver",[],worn).stun);
   assert.ok(stun[0]>0);
-  assert.ok(Math.abs(stun[1]/stun[0]-.8)<1e-9);
+  assert.ok(Math.abs(stun[1]/stun[0]-.7)<1e-9);
 });
 
 test("a healing field uses server ticks and does not grant its effect to an enemy",t=>{
