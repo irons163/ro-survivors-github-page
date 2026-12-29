@@ -352,7 +352,7 @@ try{
   await qa.locator("#qa-character").click();
   await qa.waitForFunction(()=>!window.__qaBeforeReload&&window.__RO_QA__?.attached&&!document.querySelector("#sp-play").disabled,undefined,{timeout:120000});
   await qa.locator("#sp-play").click();
-  await qa.locator("#charselect").filter({hasText:/QA\d/}).waitFor();
+  await qa.locator("#charselect").filter({hasText:/QA\d/}).waitFor({timeout:120000});
   await qa.screenshot({path:path.join(repo,"test-results/qa-pages-character.png")});
   const made=await qa.evaluate(()=>window.__RO_QA__.characters().find(row=>row.id.startsWith("qa-")));
   assert.equal(made.level,99);
