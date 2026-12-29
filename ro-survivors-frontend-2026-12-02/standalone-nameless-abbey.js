@@ -1,4 +1,4 @@
-// Nameless Island Abbey, the second large expedition, at Lv 88–92 and three steps
+// Nameless Island Abbey, the second large expedition, at Lv 95–99 and five steps
 // above the Abyss Lake. Its three native floors (abbey01 to abbey03) share one map file, and their
 // undead and demons serve Beelzebub. The run itself is in standalone-abyss-raid.js.
 import { ABYSS_BOSS_HIT, ABYSS_LEVELS } from "./standalone-abyss-lake.js";
@@ -13,19 +13,19 @@ export const ABBEY_HINT = "Pégate al Obispo Caído durante su Juicio infernal. 
 export const ABBEY_FLOORS = Object.freeze([
   { title: "無名島修道院 1樓", name: "Abadía sin Nombre 1F", x0: 10, y0: 0, size: 400, start: [238, 105] },
   { title: "無名島修道院 地下1樓", name: "Abadía sin Nombre B1", x0: 430, y0: 50, size: 300, start: [580, 204] },
-  { title: "無名島修道院 地下2樓", name: "Abadía sin Nombre B2", x0: 750, y0: 80, size: 240, start: [870, 207] },
+  { title: "無名島修道院 地下2樓", name: "Abadía sin Nombre B2", x0: 750, y0: 80, size: 70, start: [770, 142] },
 ].map(({ size, ...floor }) => Object.freeze({ ...floor, x1: floor.x0 + size, y1: floor.y0 + size })));
 
 export const ABBEY_MONSTERS = [
-  { id: "hell_poodle", name: "Hell Poodle", level: 88, hp: 2700, speed: 162, damage: 40, exp: 21, radius: 14 },
-  { id: "flame_skull", name: "Flame Skull", level: 88, hp: 3000, speed: 150, damage: 42, exp: 22, radius: 14 },
-  { id: "ragged_zombie", name: "Ragged Zombie", level: 89, hp: 5700, speed: 104, damage: 52, exp: 26, radius: 19, undead: true },
-  { id: "zombie_slaughter", name: "Zombie Slaughter", level: 90, hp: 6400, speed: 96, damage: 56, exp: 28, radius: 21, undead: true },
-  { id: "banshee", name: "Banshee", level: 91, hp: 4300, speed: 112, damage: 49, exp: 27, radius: 18,
+  { id: "hell_poodle", name: "Hell Poodle", level: 95, hp: 2700, speed: 162, damage: 40, exp: 21, radius: 14 },
+  { id: "flame_skull", name: "Flame Skull", level: 95, hp: 3000, speed: 150, damage: 42, exp: 22, radius: 14 },
+  { id: "ragged_zombie", name: "Ragged Zombie", level: 96, hp: 5700, speed: 104, damage: 52, exp: 26, radius: 19, undead: true },
+  { id: "zombie_slaughter", name: "Zombie Slaughter", level: 97, hp: 6400, speed: 96, damage: 56, exp: 28, radius: 21, undead: true },
+  { id: "banshee", name: "Banshee", level: 98, hp: 4300, speed: 112, damage: 49, exp: 27, radius: 18,
     ranged: { range: 340, cd: 4.4, warn: 1.3, windup: .3, radius: 50, fx: "fx_pyramid_blackbubble" } },
-  { id: "necromancer", name: "Necromancer", level: 90, hp: 5_300_000, speed: 114, damage: 216, exp: 2320, radius: 62, scale: 2.6, boss: "mini", undead: true, lootRolls: 2 },
-  { id: "fallen_bishop", name: "Fallen Bishop Hibram", level: 91, hp: 6_500_000, speed: 116, damage: 248, exp: 2820, radius: 66, scale: 2.7, boss: "mini", lootRolls: 2 },
-  { id: "beelzebub", name: "Beelzebub", level: 92, hp: 13_000_000, speed: 126, damage: 293, exp: 7250, radius: 84, scale: 2.3, boss: "mvp", lootRolls: 4 },
+  { id: "necromancer", name: "Necromancer", level: 97, hp: 7_200_000, speed: 114, damage: 281, exp: 2320, radius: 62, scale: 2.6, boss: "mini", undead: true, lootRolls: 2 },
+  { id: "fallen_bishop", name: "Fallen Bishop Hibram", level: 98, hp: 8_800_000, speed: 116, damage: 322, exp: 2820, radius: 66, scale: 2.7, boss: "mini", lootRolls: 2 },
+  { id: "beelzebub", name: "Beelzebub", level: 99, hp: 17_500_000, speed: 126, damage: 381, exp: 7250, radius: 84, scale: 2.3, boss: "mvp", lootRolls: 4 },
 ];
 
 export const ABBEY_TRAITS = {
@@ -35,25 +35,31 @@ export const ABBEY_TRAITS = {
   fallen_bishop: ["demon", "shadow", "medium"], beelzebub: ["demon", "ghost", "large"],
 };
 
+// Beelzebub. A marked player carries the swarm for a few seconds, and a pool that
+// never dries stays where it is set down. Standing in any of them costs a share of
+// max HP each tick; overlapping pools do not add up.
+export const SWARM_POOLS = Object.freeze({ boss: "beelzebub", first: 8, every: 15, fast: 10, below: .35, fuse: 4,
+  radius: 90, max: 15, tick: .5, share: .05, slow: .3 });
+
 export const ABBEY_STAGE = {
   // The extracted client has no music, so the abbey shares the Glast Heim theme.
-  map: "nameless_abbey", bgm: "glast_heim", runLength: 720, mvpTime: 360, jobCap: 100, jobExp: 4, mobExp: 4.4,
+  map: "nameless_abbey", bgm: "glast_heim", runLength: 720, mvpTime: 300, jobCap: 100, jobExp: 4, mobExp: 4.4,
   syncWaveStats: true,
   start: ABBEY_FLOORS[0].start,
   // The five-player levels are shared by every expedition with floors.
-  raidLevels: ABYSS_LEVELS, raidFloors: ABBEY_FLOORS, raidBurst: "破盾失敗・詛咒爆發",
+  raidLevels: ABYSS_LEVELS, raidFloors: ABBEY_FLOORS, raidBurst: "破盾失敗・詛咒爆發", raidPools: SWARM_POOLS,
   areas: ABBEY_FLOORS.map(({ name, x0, y0, x1, y1 }) => ({ name, x0, y0, x1, y1 })),
-  // Three minutes of monsters per floor, then up to six (mvpTime) for its boss.
+  // Three minutes of monsters per floor, then up to five (mvpTime) for its boss.
   waves: [
     { from: 0, to: 90, pool: ["hell_poodle", "ragged_zombie", "hell_poodle"], perSecond: 1.5, maxAlive: 66 },
     { from: 90, to: 180, pool: ["ragged_zombie", "zombie_slaughter", "hell_poodle", "flame_skull"], perSecond: 2.2, maxAlive: 104 },
     { from: 180, to: 360, pool: ["banshee", "flame_skull", "ragged_zombie", "hell_poodle", "zombie_slaughter"], perSecond: 3, maxAlive: 150 },
-    { from: 360, to: 450, pool: ["zombie_slaughter", "banshee", "flame_skull", "ragged_zombie"], perSecond: 3.9, maxAlive: 205 },
-    { from: 450, to: 720, pool: ["zombie_slaughter", "ragged_zombie", "banshee", "flame_skull", "zombie_slaughter", "hell_poodle"], perSecond: 4.5, maxAlive: 230 },
+    { from: 360, to: 450, pool: ["zombie_slaughter", "banshee", "flame_skull", "ragged_zombie"], perSecond: 3.9, maxAlive: 90 },
+    { from: 450, to: 720, pool: ["zombie_slaughter", "ragged_zombie", "banshee", "flame_skull", "zombie_slaughter", "hell_poodle"], perSecond: 4.5, maxAlive: 100 },
   ],
   bosses: [{ t: 180, id: "necromancer" }, { t: 360, id: "fallen_bishop" }, { t: 540, id: "beelzebub" }],
   bossDmg: { necromancer: ABYSS_BOSS_HIT, fallen_bishop: ABYSS_BOSS_HIT, beelzebub: ABYSS_BOSS_HIT },
-  mobCurve: { like: "payon_cave", mult: 1.3 * 1.15 * 1.1 * 1.12 ** 13, hpMult: 1.1 ** 7 },
+  mobCurve: { like: "payon_cave", mult: 1.3 * 1.15 * 1.1 * 1.12 ** 15, hpMult: 1.1 ** 9 },
   ramp: { hp: .104, damage: .3, gems: .25, full: 450, early: { hp: .24, until: 60 } },
   climb: 2.059, hpClimb: 2.091, mobHp: .791, mobAtk: .857, mobDmg: .75, gemExp: 1.38,
 };
@@ -168,16 +174,13 @@ const names = {
   Beelzebub: ["Beelzebub", "貝雷傑", "Belzebu", "ベルゼブブ"],
   "Tormenta de la cripta": ["Thunderstorm", "雷鳴術", "Tempestade de Raios", "サンダーストーム"],
   "Marcha de las tumbas": ["March of Graves", "墓地連爆", "Marcha dos Túmulos", "墓の行進"],
-  "¡Muertos, en pie!": ["Raise the Dead!", "召喚屠殺腐屍", "Ergam-se, mortos!", "死者の召喚！"],
   "Lodazal de la cripta": ["Quagmire", "泥沼地", "Pântano", "クァグマイア"],
   "Cruz de las tinieblas": ["Grand Darkness", "黑暗十字審判", "Cruz das Trevas", "グランドダークネス"],
   "Juicio infernal": ["Hell Judgement", "死亡天譴", "Julgamento Infernal", "ヘルジャッジメント"],
-  "Coro de lamentos": ["Wailing Choir", "召喚惡耗女妖", "Coro de Lamentos", "嘆きの聖歌隊"],
   "Columnas malditas": ["Cursed Pillars", "詛咒之柱", "Pilares Amaldiçoados", "呪いの柱"],
   "Estocada en espiral": ["Spiral Pierce", "螺旋擊刺", "Perfurar em Espiral", "スパイラルピアース"],
   "Golpe de pulsos": ["Pulse Strike", "脈震衝撞", "Golpe Pulsante", "パルスストライク"],
   "Paso del enjambre": ["Swarm Step", "蟲群瞬移", "Passo do Enxame", "蟲群の歩み"],
-  "Calaveras en llamas": ["Burning Skulls", "召喚火焰骷髏頭", "Caveiras em Chamas", "燃える髑髏"],
 };
 const languages = { en: 0, "zh-TW": 1, "pt-BR": 2, ja: 3 };
 export function abbeyText(lang, key) {

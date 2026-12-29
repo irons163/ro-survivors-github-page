@@ -80,7 +80,7 @@ try {
       detail: document.querySelector("#sd-detail").textContent };
   });
   assert.deepEqual([menu.raids, menu.listed, menu.party, menu.name], [["abyss_03", "abbey_03"], [], false, "無名島修道院"]);
-  for (const text of ["T4 · Lv 88–92", "大型遠征・無名島修道院", "行妖術者1 樓", "墮落大神官2 樓", "貝雷傑3 樓 · MVP", "五人強度", "會掉寶", "坦克姿態", "每位頭目限時 6 分鐘"])
+  for (const text of ["T4 · Lv 95–99", "大型遠征・無名島修道院", "行妖術者1 樓", "墮落大神官2 樓", "貝雷傑3 樓 · MVP", "五人強度", "會掉寶", "坦克姿態", "每位頭目限時 5 分鐘"])
     assert.ok(menu.detail.includes(text), text + " in " + menu.detail);
   await page.waitForFunction(() => document.querySelectorAll("#sd-detail .stg-boss-face img").length === 3);
   await page.locator('#sd-list [data-stage="abbey_03"]').scrollIntoViewIfNeeded();
@@ -109,7 +109,7 @@ try {
     const w = await window.abbey.enter();
     return [w.map.name, w.itemTier(), w.itemLevel(), w.spawnable(w.player.x, w.player.y), w.raid.scale.name];
   });
-  assert.deepEqual(start, ["nameless_abbey", 4, 92, true, "標準"]);
+  assert.deepEqual(start, ["nameless_abbey", 4, 99, true, "標準"]);
   await page.waitForFunction(() => window.abbey.world().time > .4);
   assert.equal(await page.locator("#minimap-name").textContent(), "無名島修道院 1樓");
   await page.screenshot({ path: output + "abbey.png" });
@@ -207,11 +207,12 @@ try {
   const skills = await page.evaluate(() => {
     const t = window.abbey, w = t.world(), boss = w.bosses[0], { player } = w;
     const names = w.bossBrains.get(boss).skills.map(skill => t.d(skill.name));
-    const table = ["necromancer", "fallen_bishop", "beelzebub"].flatMap(id => [...t.Ec[id], ...t.extraSkills[id]]);
-    Object.assign(w.raid.state, { barrier: Infinity, shield: 0, stun: 0 });
+    const table = ["necromancer", "fallen_bishop", "beelzebub"].flatMap(id => [...t.Ec[id], ...t.extraSkills[id] ?? []]);
+    // Pools from the fight would add their own hits to every skill.
+    Object.assign(w.raid.state, { barrier: Infinity, shield: 0, stun: 0, nextMark: Infinity, marked: 0 });
+    w.raid.pools = [];
     w.bossBrains.delete(boss);
     boss.speedMult = 0;
-    const { spawnEnemy } = w;
     w.spawnEnemy = () => null;
     w.spawn = () => {};
     for (const mob of [...w.enemies]) if (mob !== boss) w.forceKill(mob);
@@ -234,7 +235,6 @@ try {
       return hits.map(hit => [...hit]);
     }
     t.cast = cast;
-    const count = id => w.enemies.filter(mob => !mob.dead && !mob.removed && mob.def.id === id).length;
     const near = (dx, dy) => () => ({ x: post.x + 260 + dx, y: post.y + dy });
     const out = {
       names,
@@ -251,15 +251,34 @@ try {
       pulseDodge: cast("脈震衝撞", { path: (now, at) => at(now < 1.75 ? 290 : 90, 0) }),
       step: cast("蟲群瞬移", { distance: 200 }),
     };
-    w.spawnEnemy = spawnEnemy;
-    for (const [name, id] of [["召喚屠殺腐屍", "zombie_slaughter"], ["召喚惡耗女妖", "banshee"], ["召喚火焰骷髏頭", "flame_skull"]]) {
-      cast(name, { distance: 300 });
-      out[id] = count(id);
-      for (const mob of [...w.enemies]) if (mob !== boss) w.forceKill(mob);
-    }
     t.restore = () => { w.hurtPlayer = hurt; };
     return out;
   });
+  const swarm = await page.evaluate(() => {
+    const w = window.abbey.world(), { raid, player } = w, hits = [], hurt = w.hurtPlayer;
+    w.state = "playing";
+    w.hurtPlayer = (amount, enemy, direct) => hits.push([amount, !!direct]);
+    // Three marks, the hero moving on between them.
+    for (let i = 0; i < 3; i++) {
+      Object.assign(player, { x: 113.5 * raid.effects.cell + i * 200 - 300, y: 66.5 * raid.effects.cell });
+      raid.state.nextMark = raid.state.time;
+      for (let step = 0; step < 85; step++) w.tick(.05);
+    }
+    hits.length = 0;
+    for (let step = 0; step < 40; step++) w.tick(.05);
+    const result = { pools: raid.pools.length, decals: raid.decals.size, hits: [...hits], max: w.stats.maxHp };
+    raid.state.nextMark = raid.state.time;
+    for (let step = 0; step < 40; step++) w.tick(.05);
+    w.renderWorld();
+    w.state = "paused";
+    w.hurtPlayer = hurt;
+    return result;
+  });
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: output + "swarm.png" });
+  await page.evaluate(() => { window.abbey.world().state = "playing"; });
+  assert.deepEqual([swarm.pools, swarm.decals], [3, 3]);
+  assert.ok(swarm.hits.length >= 3 && swarm.hits.every(([amount, direct]) => direct && amount === Math.round(swarm.max * .05)));
   console.log(JSON.stringify(skills));
   assert.deepEqual(skills.names, ["螺旋擊刺", "脈震衝撞", "蟲群瞬移"]);
   assert.deepEqual(skills.thunder, [[[2.4, true]], [[2.4, true]], [[2.4, true]], []]);
@@ -276,7 +295,6 @@ try {
   assert.deepEqual(skills.pulse, [[[8, false]], [[8, false]], [[8, false]], []]);
   assert.deepEqual(skills.pulseDodge, []);
   assert.deepEqual(skills.step.map(([damage]) => damage), [6]);
-  assert.deepEqual([skills.zombie_slaughter, skills.banshee, skills.flame_skull], [3, 3, 5]);
   for (const [file, name, options] of [
     ["thunder", "雷鳴術", { stop: 1.4 }], ["graves", "墓地連爆", { stop: 1.3 }], ["mire", "泥沼地", { stop: 1.4 }],
     ["cross-warning", "黑暗十字審判", { stop: 1 }], ["cross", "黑暗十字審判", { stop: 1.35 }],

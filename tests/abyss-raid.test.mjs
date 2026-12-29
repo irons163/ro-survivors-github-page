@@ -40,6 +40,8 @@ class Engine {
   fadeMobs() { this.log.push("fade"); }
   vacuum() { this.log.push("vacuum"); }
   vanishEnemy(enemy) { enemy.removed = true; }
+  buffValue(key) { return this.buffs.get(key) ?? 0; }
+  addBuff(key, value) { this.buffs.set(key, value); }
 }
 const Battle = abyssBattle(Engine, () => ({ cell: 32 }));
 function run(options, tanks = [], choice) {
@@ -89,7 +91,7 @@ test("each level has one strength for any party, from five players up", () => {
 
 for (const [name, script, floors] of [["Abyss Lake", ABYSS_STAGE, ABYSS_FLOORS], ["the abbey", ABBEY_STAGE, ABBEY_FLOORS]])
 test("in " + name + " each floor is three minutes of monsters, one boss and a break before everyone moves on", () => {
-  assert.equal(script.mvpTime, script === ABBEY_STAGE ? 360 : 300);
+  assert.equal(script.mvpTime, 300);
   const { game, raid, advance } = run({ script });
   for (let floor = 0; floor < 3; floor++) {
     assert.equal(raid.state.floor, floor);
@@ -119,6 +121,60 @@ test("in " + name + " each floor is three minutes of monsters, one boss and a br
   advance(30);
   assert.equal(raid.state.floor, 2);
   assert.equal(raid.state.moveAt, 0, "the last boss ends the run instead");
+});
+
+test("Beelzebub's swarm leaves pools that burn a share of max HP and never stack", () => {
+  const { game, raid, advance } = run({ script: ABBEY_STAGE });
+  const rules = ABBEY_STAGE.raidPools;
+  for (let floor = 0; floor < 2; floor++) {
+    advance(FLOOR_SECS + .1);
+    advance(20);
+    assert.equal(raid.pools.length, 0, "only Beelzebub carries the swarm");
+    game.kill(game.bosses[0]);
+    advance(FLOOR_BREAK + .1);
+  }
+  advance(FLOOR_SECS - raid.floorTime + .1);
+  const boss = game.bosses[0];
+  assert.equal(boss.def.id, rules.boss);
+  advance(rules.first + .2);
+  assert.equal(raid.state.marked, 1);
+  assert.equal(raid.pools.length, 0, "the fuse gives time to move");
+  game.player.x = 1000;
+  game.hurt = [];
+  advance(rules.fuse + .1);
+  assert.deepEqual(raid.pools.map(({ x, y }) => [x, y]), [[1000, game.player.y]], "set down where the fuse ended");
+  advance(2);
+  assert.ok(game.hurt.length >= 4 && game.hurt.every(amount => amount === 5));
+  assert.equal(game.buffValue("slow"), rules.slow);
+  raid.pools.push({ ...raid.pools[0], id: 99 });
+  game.hurt = [];
+  advance(2);
+  assert.ok(game.hurt.length <= 5, "two pools on one spot burn like one");
+  game.player.x = 5000;
+  game.hurt = [];
+  advance(1);
+  assert.deepEqual(game.hurt, []);
+  advance(rules.every * (rules.max + 3));
+  assert.equal(raid.pools.length, rules.max);
+  boss.hp = boss.maxHp * .3;
+  advance(rules.every);
+  const marked = raid.state.nextMark;
+  advance(marked - raid.state.time + .1);
+  assert.ok(Math.abs(raid.state.nextMark - marked - rules.fast) < .2, "faster below 35%");
+
+  const mate = run({ me: 2, mates: [0], replica: true, script: ABBEY_STAGE });
+  mate.raid.state.floor = 2;
+  mate.raid.floor = 2;
+  mate.game.player.x = raid.pools[0].x;
+  mate.game.player.y = raid.pools[0].y;
+  mate.raid.sync(JSON.parse(JSON.stringify(raid.frame())));
+  assert.deepEqual(mate.raid.pools, raid.pools);
+  mate.advance(.1);
+  assert.deepEqual(mate.game.hurt, [5], "a teammate's screen burns its own hero");
+
+  game.kill(boss);
+  advance(.1);
+  assert.deepEqual(raid.pools, []);
 });
 
 test("the shield takes 4% of the boss HP, stuns when broken and hits everyone when it is not", () => {

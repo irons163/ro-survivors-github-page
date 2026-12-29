@@ -451,7 +451,7 @@ function Y5(a,e){const t=a.equipped[e],s=t?a.inventory.find(n=>n.uid===t):void 0
 {id:KNIGHTS_ID,name:KNIGHTS_NAME,place:"Salón sur",levels:"68–72",tier:4,gsMin:580,after:BIOLAB_ID,...sn(KNIGHTS_ID)},
 {id:PRISON_ID,name:PRISON_NAME,place:"Bloque de celdas",levels:"72–76",tier:4,gsMin:610,after:KNIGHTS_ID,...sn(PRISON_ID)},
 {id:ABYSS_ID,name:ABYSS_NAME,place:"Tesoro del dragón",levels:"76–80",tier:4,gsMin:0,after:PRISON_ID,...sn(ABYSS_ID)},
-{id:ABBEY_ID,name:ABBEY_NAME,place:"Reliquia del enjambre",levels:"88–92",tier:4,gsMin:0,after:ABYSS_ID,...sn(ABBEY_ID)}];
+{id:ABBEY_ID,name:ABBEY_NAME,place:"Reliquia del enjambre",levels:"95–99",tier:4,gsMin:0,after:ABYSS_ID,...sn(ABBEY_ID)}];
 // Keep saved indices stable when placing an expedition after its prerequisite.
 // Large expeditions start from the special dungeons, not from this menu.
 const stageMenu = We.filter(stage => !stage.after);
@@ -2124,12 +2124,10 @@ const Ec={
   necromancer: [
     K("Tormenta de la cripta", 8, 640, necromancerThunder),
     K("Marcha de las tumbas", 7, 560, necromancerGraves),
-    K("¡Muertos, en pie!", 18, 700, Vt("zombie_slaughter", 3)),
   ],
   fallen_bishop: [
     K("Cruz de las tinieblas", 8, 620, bishopCross),
     K("Juicio infernal", 12, 380, hellJudgement),
-    K("Coro de lamentos", 20, 700, Vt("banshee", 3)),
   ],
   beelzebub: [
     K("Estocada en espiral", 9, 700, es(SPIRAL_PIERCE.times, SPIRAL_PIERCE.interval,
@@ -2516,7 +2514,6 @@ const Ql=.3,Tm=K("Asalto combinado",16,650,iz(170,64,150,1500,900,Ql));Tm.can=a=
   detale: [K("Nidada de dragón", 16, 700, Vt("dragon_egg", 4))],
   necromancer: [K("Lodazal de la cripta", 13, 620, necromancerMire)],
   fallen_bishop: [K("Columnas malditas", 13, 650, Za(7, 84, 1300, .25, 240, 1.9, "dark"))],
-  beelzebub: [K("Calaveras en llamas", 17, 700, Vt("flame_skull", 5))],
   injustice_boss: [K("Grilletes", 15, 650, Za(6, 82, 1350, .28, 240, 1.8, "dark"))],
   lab_knight: [spinningSpearSkill("Knight's Sweep", 10, 3)],
   lab_priest: [K("Sacred Judgment", 12, 640, Za(5, 85, 1200, .3, 180, 1.7, "holy"))],
@@ -10266,6 +10263,7 @@ const FLOOR_RAID_NAMES = {[ABYSS_RAID]:ABYSS_RAID_NAME, [ABBEY_RAID]:ABBEY_RAID_
 const loadAbyssBattle = async () => AbyssBattle ??= (await import("../standalone-abyss-raid.js")).abyssBattle(Is, game=>({
   ...raidEffects(game, boss=>boss ? d(boss.def.name) : uiText("大型遠征")),
   cell: dt/2,
+  zone(radius){ const zone=game.zoneDecal("circle",0); zone.setTint(.45,1,.25); zone.w=zone.h=2*radius; return zone; },
   arrive(player){ Kn(game,player,120,0x8ecbff,500); H.play("ef_teleportation",.5); },
 }));
 const SkillTestBattle = practiceBattle(Is, ns.kill);

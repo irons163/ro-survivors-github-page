@@ -56,9 +56,9 @@ test("each floor is one reachable area inside the camera margin and starts on op
       assert.ok(x >= x0 && x < x1 && y >= y0 && y < y1);
       for (const n of [i - w, i + w, i - 1, i + 1]) if (mask[n]) floor.add(n);
     }
-    assert.ok(floor.size > 10000);
+    assert.ok(floor.size > 2000);
     for (const i of floor) visited.add(i);
-    for (let dy = -10; dy <= 10; dy++) for (let dx = -10; dx <= 10; dx++) assert.ok(mask[cell([start[0] + dx, start[1] + dy])]);
+    for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) assert.ok(mask[cell([start[0] + dx, start[1] + dy])]);
   }
   for (const i of visited) {
     assert.equal(mask[i], 1);
@@ -68,16 +68,16 @@ test("each floor is one reachable area inside the camera margin and starts on op
   assert.equal(visited.size, mask.reduce((n, bit) => n + bit, 0));
 });
 
-test("three steps above Abyss Lake, with the same party levels and local names for every encounter", () => {
+test("five steps above Abyss Lake, with the same party levels and local names for every encounter", () => {
   assert.equal(abbeyText("zh-TW", ABBEY_NAME), "無名島修道院");
   assert.equal(ABBEY_ID, ABBEY_RAID);
   assert.equal(PARTY_STAGES.includes(ABBEY_ID), false, "a large expedition is not in the regular picker");
   assert.equal(stage.raidLevels, ABYSS_LEVELS);
   assert.deepEqual(ABBEY_FLOORS.map(f => abbeyText("zh-TW", f.name)), ABBEY_FLOORS.map(f => f.title));
-  assert.ok(Math.abs(stage.mobCurve.mult / ABYSS_STAGE.mobCurve.mult - 1.12 ** 3) < 1e-9);
-  assert.ok(Math.abs(stage.mobCurve.hpMult / ABYSS_STAGE.mobCurve.hpMult - 1.1 ** 3) < 1e-9);
+  assert.ok(Math.abs(stage.mobCurve.mult / ABYSS_STAGE.mobCurve.mult - 1.12 ** 5) < 1e-9);
+  assert.ok(Math.abs(stage.mobCurve.hpMult / ABYSS_STAGE.mobCurve.hpMult - 1.1 ** 5) < 1e-9);
   assert.ok(stage.mobExp > ABYSS_STAGE.mobExp);
-  assert.deepEqual([Math.min(...monsters.map(m => m.level)), Math.max(...monsters.map(m => m.level))], [88, 92]);
+  assert.deepEqual([Math.min(...monsters.map(m => m.level)), Math.max(...monsters.map(m => m.level))], [95, 99]);
   const before = ABYSS_MONSTERS.filter(m => m.boss);
   monsters.filter(m => m.boss).forEach((boss, i) => {
     for (const key of ["hp", "damage", "exp"]) assert.ok(boss[key] > before[i][key], boss.id + " " + key);
@@ -98,7 +98,7 @@ test("three steps above Abyss Lake, with the same party levels and local names f
     banshee: "惡耗女妖", necromancer: "行妖術者", fallen_bishop: "墮落大神官", beelzebub: "貝雷傑",
   });
   for (const { id, name, level } of monsters) {
-    assert.ok(level >= 88 && level <= 92, id);
+    assert.ok(level >= 95 && level <= 99, id);
     for (const lang of ["en", "zh-TW", "pt-BR", "ja"]) for (const key of [name, ABBEY_HINT]) assert.ok(abbeyText(lang, key), `${lang} ${key}`);
     assert.ok(["undead", "demon"].includes(traits[id][0]), id);
     assert.ok(gear[id].length && gear[id].every(({ id, rate }) => manifest.items[id] && rate > 0), id);

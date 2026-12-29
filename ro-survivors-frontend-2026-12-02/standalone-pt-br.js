@@ -97,6 +97,7 @@ const labels = {
   "頭目出現 ": "Chefe em ",
   "破盾失敗・深淵爆發": "Escudo intacto · Explosão do Abismo",
   "破盾失敗・詛咒爆發": "Escudo intacto · Explosão Amaldiçoada",
+  "蟲群腐蝕盯上你了！把毒帶到不擋路的地方": "A praga do enxame marcou você! Leve o veneno para fora do caminho",
   "頭目已倒下！{0} 秒後前往下一層": "Chefe derrotado! Próximo andar em {0} s",
   "深淵湖地下洞穴 1 樓": "Lago do Abismo · 1º andar",
   "深淵湖地下洞穴 2 樓": "Lago do Abismo · 2º andar",
