@@ -1,6 +1,7 @@
 // Two real game clients take the New Year Festival together: the leader picks it in the party stage
 // picker, both see the same hour, midnight blesses each player once, a boss's skill reaches both,
-// each gets their own lucky bag, and midnight strikes once for both.
+// each gets their own lucky bag, midnight strikes once for both, and the rare samurai always
+// follows the firebird without an amulet.
 import assert from "node:assert/strict";
 import {spawn} from "node:child_process";
 import {readFile,writeFile,mkdir} from "node:fs/promises";
@@ -113,7 +114,7 @@ try{
   report.bothInBattle=true;
   for(const person of people){
     const state=await person.page.evaluate(()=>{const w=window.__partyTest.world();return{map:w.map.name,stage:w.stageId,season:!!w.script.season,rare:w.rareId,label:w.atmosphere.label().slice(0,2)};});
-    assert.deepEqual(state,{map:"ama_fild01",stage:"newyear",season:true,rare:null,label:"18"},person.name);
+    assert.deepEqual(state,{map:"ama_fild01",stage:"newyear",season:true,rare:"incantation_samurai",label:"18"},person.name);
   }
   for(const person of people)await person.page.evaluate(()=>{const w=window.__partyTest.world();w.god=true;w.spawn=()=>{};for(const weapon of w.weapons)weapon.timer=99999;
     window.__said=[];const say=w.events.onAnnounce;w.events.onAnnounce=text=>{window.__said.push(text);return say(text);};});
@@ -133,13 +134,20 @@ try{
   for(const person of people)await person.page.evaluate(()=>{const w=window.__partyTest.world();delete w.spawn;w.time=w.waveTime=836;w.nextBoss=4;w.hp=Math.round(w.stats.maxHp*.2);w.syncHud?.();});
   for(const person of people)await person.page.waitForFunction(()=>window.__partyTest.world().time>843,null,{timeout:40000});
   report.midnight=await Promise.all(people.map(person=>person.page.evaluate(()=>{const w=window.__partyTest.world();
-    return{label:w.atmosphere.label().slice(0,3),speed:w.buffValue("speed"),hp:Math.round(w.hp/w.stats.maxHp*100),greetings:window.__said.filter(text=>/新年快樂|Feliz Año Nuevo|Happy New Year/.test(text)).length,mvp:w.enemies.some(e=>e.def.id==="incantation_samurai")};})));
+    return{label:w.atmosphere.label().slice(0,3),speed:w.buffValue("speed"),hp:Math.round(w.hp/w.stats.maxHp*100),greetings:window.__said.filter(text=>/新年快樂|Feliz Año Nuevo|Happy New Year/.test(text)).length,mvp:w.enemies.some(e=>e.def.id==="kasa")};})));
   for(const state of report.midnight){assert.deepEqual({...state,hp:0},{label:"00:",speed:.12,hp:0,greetings:1,mvp:true});assert.ok(state.hp>=48,JSON.stringify(state));}
-  // The run pays each player's ball out.
+  // Nobody carries an amulet, yet the samurai comes for both once the firebird falls.
+  const fell=async id=>(await hostOf(people)).page.evaluate(id=>{const w=window.__partyTest.world(),boss=w.enemies.find(e=>e.def.id===id&&!e.dead);boss.hp=0;w.killEnemy(boss);},id);
+  await fell("kasa");
+  for(const person of people)await person.page.waitForFunction(()=>window.__partyTest.world().enemies.some(e=>e.def.id==="incantation_samurai"&&!e.dead),null,{timeout:40000});
+  await fell("incantation_samurai");
+  for(const person of people)await person.page.waitForFunction(()=>window.__partyTest.world().runBalls.includes(8),null,{timeout:15000});
+  report.samuraiEach=true;
+  // The run pays each player's balls out.
   await host.page.evaluate(()=>window.__partyTest.end(true));
   for(const person of people)await person.page.locator("#gameover:not(.hidden)").waitFor();
-  report.paid=await Promise.all(people.map(person=>person.page.evaluate(()=>window.__partyTest.materials()[23101])));
-  assert.deepEqual(report.paid,[1,1]);
+  report.paid=await Promise.all(people.map(person=>person.page.evaluate(()=>{const m=window.__partyTest.materials();return[23101,14408,22891].map(id=>m[id]);})));
+  assert.deepEqual(report.paid,[[1,1,1],[1,1,1]]);
   assert.deepEqual(report.errors,[]);report.ok=true;
 }catch(error){
   report.ok=false;report.error=error.stack;console.error(error);

@@ -14,7 +14,7 @@ FOLDER = "new_year"
 MONSTERS = (("karakasa", "karakasa"), ("increase_soil", "increase_soil"), ("poison_toad", "poison_toad"),
             ("blazzer", "blazzer"), ("antique_firelock", "antique_firelock"),
             ("miyabi_ningyo", "miyabi_ningyo"), ("shinobi", "shinobi"), ("tengu", "tengu"),
-            ("new_year_doll", "새해인형"), ("incantation_samurai", "incantation_samurai"))
+            ("new_year_doll", "새해인형"), ("kasa", "kasa"), ("incantation_samurai", "incantation_samurai"))
 NPCS = (("npc_shrine_maiden", "4_f_jpnmu"),)
 # Night lights: the stone lanterns along the paths and at the shrine.
 LIGHTS = ("일본_석탑.rsm",)

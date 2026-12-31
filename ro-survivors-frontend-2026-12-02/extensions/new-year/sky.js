@@ -95,6 +95,8 @@ export function applyNewYearSky(atmosphere, kit) {
   atmosphere.table = NEW_YEAR_WEATHER;
   atmosphere.weather = "clear";
   atmosphere.cur = { ...NEW_YEAR_WEATHER.clear };
+  // The samurai arrives under a spectral green sky. env: [scale, add] for r, g and b.
+  atmosphere.omenTint = { env: [.42, .02, .6, .1, .55, .1], fog: [.06, .2, .18] };
   atmosphere.battleClock = now => { time = now; };
   atmosphere.phase = () => newYearPhase(time);
   const label = atmosphere.label;

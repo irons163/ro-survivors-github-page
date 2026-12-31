@@ -380,6 +380,10 @@
     "necromancer": "sprites/abbey_03/necromancer.json",
     "fallen_bishop": "sprites/abbey_03/fallen_bishop.json",
     "beelzebub": "sprites/abbey_03/beelzebub.json",
+    "miyabi_ningyo_pet": "sprites/miyabi_ningyo_pet.json",
+    "shinobi_pet": "sprites/shinobi_pet.json",
+    "new_year_doll_pet": "sprites/new_year_doll_pet.json",
+    "incantation_samurai_pet": "sprites/incantation_samurai_pet.json",
     "karakasa": "sprites/new_year/karakasa.json",
     "increase_soil": "sprites/new_year/increase_soil.json",
     "poison_toad": "sprites/new_year/poison_toad.json",
@@ -389,12 +393,9 @@
     "shinobi": "sprites/new_year/shinobi.json",
     "tengu": "sprites/new_year/tengu.json",
     "new_year_doll": "sprites/new_year/new_year_doll.json",
+    "kasa": "sprites/new_year/kasa.json",
     "incantation_samurai": "sprites/new_year/incantation_samurai.json",
-    "npc_shrine_maiden": "sprites/new_year/npc_shrine_maiden.json",
-    "miyabi_ningyo_pet": "sprites/miyabi_ningyo_pet.json",
-    "shinobi_pet": "sprites/shinobi_pet.json",
-    "new_year_doll_pet": "sprites/new_year_doll_pet.json",
-    "incantation_samurai_pet": "sprites/incantation_samurai_pet.json"
+    "npc_shrine_maiden": "sprites/new_year/npc_shrine_maiden.json"
   },
   "icons": {
     "job_knight": "icons/job_knight.png",
@@ -2678,7 +2679,9 @@
     "new_year_tengu_move": "sounds/new_year/new_year_tengu_move.wav",
     "new_year_tengu_attack": "sounds/new_year/new_year_tengu_attack.wav",
     "new_year_tengu_damage2": "sounds/new_year/new_year_tengu_damage2.wav",
-    "new_year_tengu_die": "sounds/new_year/new_year_tengu_die.wav"
+    "new_year_tengu_die": "sounds/new_year/new_year_tengu_die.wav",
+    "new_year_kasa_attack": "sounds/new_year/new_year_kasa_attack.wav",
+    "new_year_kasa_die": "sounds/new_year/new_year_kasa_die.wav"
   },
   "bgm": {
     "field": "bgm/field.mp3",
@@ -13886,6 +13889,60 @@
         "An egg in which a Samurai Specter rests. It drops in the New Year Festival.",
         "Type: Monster Egg"
       ]
+    },
+    "18661": {
+      "name": "Japanese Samurai Helm",
+      "slots": 0,
+      "icon": "items/18661.png",
+      "description": [
+        "A New Year costume from the festival in Amatsu.",
+        "_______________________",
+        "Type: Costume",
+        "Position: Upper",
+        "Weight: 0"
+      ]
+    },
+    "5502": {
+      "name": "Necromancer's Hood",
+      "slots": 0,
+      "icon": "items/5502.png",
+      "description": [
+        "A New Year costume from the festival in Amatsu.",
+        "_______________________",
+        "Type: Costume",
+        "Position: Upper",
+        "Weight: 0"
+      ]
+    },
+    "22891": {
+      "name": "Sealed Capsule",
+      "slots": 0,
+      "icon": "items/22891.png",
+      "description": [
+        "From the New Year Festival in Amatsu: open it with the Shrine Maiden in the plaza.",
+        "_______________________",
+        "Weight: 0"
+      ]
+    },
+    "7023": {
+      "name": "Blade Lost in Darkness",
+      "slots": 0,
+      "icon": "items/7023.png",
+      "description": [
+        "From the New Year Festival in Amatsu: open it with the Shrine Maiden in the plaza.",
+        "_______________________",
+        "Weight: 0"
+      ]
+    },
+    "6499": {
+      "name": "Shrine Amulet",
+      "slots": 0,
+      "icon": "items/6499.png",
+      "description": [
+        "From the New Year Festival in Amatsu: open it with the Shrine Maiden in the plaza.",
+        "_______________________",
+        "Weight: 0"
+      ]
     }
   },
   "cards": {
@@ -17120,6 +17177,14 @@
       "19112": {
         "m": "parts/equip/acc_19112_m.json",
         "f": "parts/equip/acc_19112_f.json"
+      },
+      "18661": {
+        "m": "parts/equip/acc_18661_m.json",
+        "f": "parts/equip/acc_18661_f.json"
+      },
+      "5502": {
+        "m": "parts/equip/acc_5502_m.json",
+        "f": "parts/equip/acc_5502_f.json"
       }
     },
     "weapons": {

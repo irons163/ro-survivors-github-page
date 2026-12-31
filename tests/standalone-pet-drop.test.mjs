@@ -377,7 +377,7 @@ const newYear = { stageId: "newyear", script: { season: true } };
 
 test("each New Year companion's egg drops only from its own boss, at the 1% boss rate times the loot multiplier", () => {
   for (const { id, egg } of NEW_YEAR_PETS) for (const multiplier of [1, 2]) {
-    const boss = NEW_YEAR_SCRIPT.bosses.at(-1).id === id ? "mvp" : "mini";
+    const boss = NEW_YEAR_SCRIPT.rare.id === id ? "mvp" : "mini";
     const hit = fixture({ world: newYear, roll: .01 * multiplier - .000001 });
     assert.equal(hit.eggMap[egg], id);
     hit.kill(id, { multiplier, boss });

@@ -1,6 +1,7 @@
 // Plays the New Year Festival (Amatsu Field) in isolated browser pages: the native map, the sky that
 // follows the battle clock, the countdown and its blessing, every boss in order with all its skills,
-// the shrine maiden's gacha, the four companions, and a resumed battle.
+// the amulet that brings the rare samurai, the shrine maiden's gacha, the four companions, and a
+// resumed battle.
 // `node tests/new-year-browser.mjs schedule skills` runs only those parts.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -30,6 +31,8 @@ const url = await new Promise((resolve, reject) => {
 const hook = `
 window.__roTest={OI,II,io,st,Pt,Yo,We,Ym,phases:aA,controls:festivalPanels.get("newyear"),owned:Jv,cosmeticsOf:dx,pets:Ln,petName:Aa,petTexts:vu,petHint:id=>$n[id].hint(S),itemName:kt,petFace:id=>Tt(Wo(id),1.5),charPanel:A3,save:io,openPanel:x9,translate:d,app:Es,getWorld:()=>W,close:cl,start:Zi,An,settle:Pc,
  hideGameover:()=>ve('gameover'),hideSplash:()=>Gt.hide(),
+ // A solo run rolls for the rare boss when it starts: .3 is over the base 20%.
+ async solo(...args){const random=Math.random;Math.random=()=>.3;try{return await Zi(...args);}finally{Math.random=random;}},
  make(job,id='new-year-test'){
   const c={...OI(job),id,name:'跨年測試',slot:0,job,look:{gender:'f',hair:1,hairColor:0,cloth:0},
    record:II(),createdAt:Date.now(),level:99,jobLevel:50};
@@ -42,6 +45,7 @@ assert.equal(source.split(eggRoll).length, 2);
 const main = source.replace(eggRoll, "(window.__roTest.eggRoll??ge())<un(!!e.def.boss)*c");
 const chrome = process.env.CHROME_PATH ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const order = NEW_YEAR_SCRIPT.bosses.map(boss => boss.id);
+const rare = NEW_YEAR_SCRIPT.rare.id;
 const natives = [...new Set(NEW_YEAR_SCRIPT.waves.flatMap(wave => wave.pool))];
 const shot = (page, name) => page.screenshot({ path: fileURLToPath(new URL(`new-year-${name}.png`, results)) });
 
@@ -52,7 +56,7 @@ const parts = {
       if (index !== t.We.length - 1 || !t.We[index].season) throw Error("The festival must be a seasonal stage after the saved indices");
       const c = t.make("swordsman");
       if (!t.Ym(c, index).unlocked) throw Error("The festival should be open to every character");
-      await t.start(c, undefined, { ...t.An, bank: 1 }, "newyear");
+      await t.solo(c, undefined, { ...t.An, bank: 1 }, "newyear");
       const w = t.getWorld(); await w.world3d.whenReady(); w.god = true;
       if (w.rareId || w.map.name !== "ama_fild01" || !w.walk || w.script.bgm !== "new_year") throw Error("Amatsu Field did not load");
       const [sx, sy] = w.script.start.map(cell => (cell + .5) * 32);
@@ -92,7 +96,7 @@ const parts = {
     assert.ok(midnight.healed > .55, JSON.stringify(midnight));
     assert.equal(midnight.speed, .12);
     assert.match(midnight.label, /^00:.*晴朗$/);
-    assert.deepEqual(midnight.mvp, ["incantation_samurai"]);
+    assert.deepEqual(midnight.mvp, ["kasa"]);
     await page.evaluate(() => { const w = window.__w; for (let i = 0; i < 40; i++) { w.state = "playing"; w.tick(.05); w.renderWorld?.(); } });
     await page.evaluate(() => window.__roTest.app.render());
     await shot(page, "midnight");
@@ -127,7 +131,7 @@ const parts = {
   async resume(page) {
     const report = await page.evaluate(async () => {
       const t = window.__roTest, c = t.make("swordsman", "new-year-resume");
-      await t.start(c, undefined, { ...t.An, bank: 1 }, "newyear");
+      await t.solo(c, undefined, { ...t.An, bank: 1 }, "newyear");
       let w = t.getWorld(); await w.world3d.whenReady(); w.god = true;
       const run = seconds => { for (let tick = 0; tick < seconds * 20; tick++) { w.state = "playing"; w.tick(.05); } };
       run(1);
@@ -136,7 +140,7 @@ const parts = {
       const saved = structuredClone(w.snapshot());
       saved.time = 850;
       t.close(); t.hideGameover();
-      await t.start(t.st(c.id), saved, saved.difficulty, "newyear");
+      await t.solo(t.st(c.id), saved, saved.difficulty, "newyear");
       w = t.getWorld(); await w.world3d.whenReady(); w.god = true;
       const announced = [], announce = w.events.onAnnounce;
       w.events.onAnnounce = text => { announced.push(text); return announce(text); };
@@ -151,10 +155,11 @@ const parts = {
   async skills(page) {
     return page.evaluate(async order => {
       const t = window.__roTest, c = t.make("swordsman", "new-year-skills");
-      await t.start(c, undefined, { ...t.An, bank: 1 }, "newyear");
+      await t.solo(c, undefined, { ...t.An, bank: 1 }, "newyear");
       const w = t.getWorld(); await w.world3d.whenReady(); w.god = true;
       const tick = () => { w.state = "playing"; w.tick(.05); for (const e of w.enemies) if (!e.dead && !e.def.boss) { e.hp = 0; w.killEnemy(e); } };
       const result = {};
+      w.rareBossDown = () => {}; // no arrival while the bosses are swapped
       for (const id of order) {
         for (const b of w.bosses) if (!b.dead) { b.hp = 0; w.killEnemy(b); }
         for (let i = 0; i < 20; i++) tick();
@@ -181,13 +186,61 @@ const parts = {
         result[id] = { name: t.translate(boss.def.name), skills: names.length, phases: phases.length };
       }
       return result;
-    }, order);
+    }, [...order, rare]);
+  },
+
+  // The amulet brings the samurai after the firebird, with its ritual, its firelocks and its capsule.
+  async rare(page) {
+    const report = await page.evaluate(async () => {
+      const t = window.__roTest, c = t.make("swordsman", "new-year-rare");
+      t.Yo({ ...t.Pt(), materials: { ...t.Pt().materials, 12311: 20, 6499: 0, 22891: 0 } });
+      t.controls.craft(6, 1);
+      if (t.Pt().materials[6499] !== 1 || t.Pt().materials[12311] !== 0) throw Error("Crafting an amulet went wrong");
+      let refused = false; try { t.controls.craft(6, 1); } catch { refused = true; }
+      if (!refused) throw Error("An amulet was crafted without fragments");
+      t.controls.light(true);
+      await t.solo(c, undefined, { ...t.An, bank: 1 }, "newyear");
+      const w = t.getWorld(); await w.world3d.whenReady(); w.god = true;
+      if (w.rareId !== "incantation_samurai" || t.Pt().materials[6499]) throw Error("The amulet did not bring the samurai");
+      const announced = [], announce = w.events.onAnnounce;
+      w.events.onAnnounce = text => { announced.push(text); return announce(text); };
+      const run = secs => { for (let i = 0; i < secs * 20; i++) { w.state = "playing"; w.tick(.05); } };
+      w.time = 838; w.waveTime = 838; w.nextBoss = 4; run(4);
+      const kasa = w.bosses.find(b => b.def.id === "kasa");
+      if (!kasa) throw Error("The firebird never came");
+      kasa.hp = 0; w.killEnemy(kasa);
+      let samurai = null, omen = 0;
+      for (let guard = 0; guard < 600 && !samurai; guard++) {
+        run(.05); omen = Math.max(omen, w.atmosphere.omen);
+        if (guard === 60) { w.renderWorld?.(); t.app.render(); window.__omen = document.querySelector("canvas")?.width; }
+        samurai = w.bosses.find(b => !b.dead && b.def.id === "incantation_samurai");
+      }
+      if (!samurai || omen < .5) throw Error("The samurai never came: " + omen);
+      const saved = structuredClone(w.snapshot()).festivalRare;
+      let firelocks = 0;
+      for (let i = 0; i < 20 * 90 && !firelocks; i++) { samurai.hp = samurai.maxHp; run(.05); firelocks = w.enemies.filter(e => !e.dead && e.def.id === "antique_firelock").length; }
+      Object.assign(window, { __w: w, __samurai: samurai, __run: run });
+      return { omen, firelocks, hp: samurai.maxHp, saved: Number.isFinite(saved?.at) && !!saved.position, announced };
+    });
+    assert.ok(report.firelocks > 0 && report.saved);
+    for (const text of ["怨靈之刃緩緩出鞘……", "元靈武士登場了！"]) assert.ok(report.announced.includes(text), JSON.stringify(report.announced));
+    await page.evaluate(() => { window.__w.renderWorld?.(); window.__roTest.app.render(); });
+    await shot(page, "samurai");
+    Object.assign(report, await page.evaluate(() => {
+      const t = window.__roTest, w = window.__w;
+      window.__samurai.hp = 0; w.killEnemy(window.__samurai);
+      const balls = [...w.runBalls];
+      window.__run(20); // the run is won and pays out by itself
+      return { balls, capsules: t.Pt().materials[22891] };
+    }));
+    assert.deepEqual(report.balls, [7, 8]); assert.equal(report.capsules, 1);
+    return report;
   },
 
   async gacha(page) {
     const report = await page.evaluate(async balls => {
       const t = window.__roTest;
-      t.Yo({ ...t.Pt(), materials: { ...t.Pt().materials, 23101: 36, 14408: 27, 12311: 0, 12018: 0 } });
+      t.Yo({ ...t.Pt(), materials: { ...t.Pt().materials, 23101: 36, 14408: 27, 22891: 18, 12311: 0, 12018: 0, 7023: 0 } });
       const out = {};
       for (const { index, item, fragment } of balls) {
         const got = [], total = t.Pt().materials[item];
@@ -199,18 +252,18 @@ const parts = {
       }
       return out;
     }, NEW_YEAR.balls);
-    assert.deepEqual(Object.values(report).map(ball => ball.looks), [9, 7]);
+    assert.deepEqual(Object.values(report).map(ball => ball.looks), [9, 6, 3]);
     for (const ball of Object.values(report)) assert.ok(ball.owned >= Math.floor(ball.looks * .5), JSON.stringify(report));
-    // The panel lists only these two balls, with no charm to craft, under its own title.
+    // The panel lists only these three balls and the amulet, under its own title.
     report.panel = await page.evaluate(panel => {
       const t = window.__roTest, q = selector => document.querySelector(selector);
-      t.Yo({ ...t.Pt(), materials: { ...t.Pt().materials, 23101: 9, 14408: 2, 12311: 45 } });
+      t.Yo({ ...t.Pt(), materials: { ...t.Pt().materials, 23101: 9, 14408: 2, 22891: 1, 12311: 45 } });
       t.openPanel(t.controls, () => {}, "gacha", panel);
       return { balls: document.querySelectorAll("#fe-gacha .gc-ball").length, head: q("#festival .fe-head").textContent,
-        noCharm: q('#festival .tab-btn[data-fe="inc"]').classList.contains("hidden") && q("#festival-inc").classList.contains("hidden"), theme: q("#festival .festival-window").dataset.festival,
+        charm: q('#festival .tab-btn[data-fe="inc"]').classList.contains("hidden") ? null : q('#festival .tab-btn[data-fe="inc"]').textContent, theme: q("#festival .festival-window").dataset.festival,
         xmas: q("#festival .festival-window").classList.contains("xmas") };
     }, NEW_YEAR.panel);
-    assert.deepEqual(report.panel, { balls: 2, head: "天津跨年祭跨年季 · 天津町", noCharm: true, theme: "new-year", xmas: false });
+    assert.deepEqual(report.panel, { balls: 3, head: "天津跨年祭跨年季 · 天津町", charm: "御守", theme: "new-year", xmas: false });
     await page.waitForTimeout(600);
     await shot(page, "panel");
     await page.locator('#fe-gacha [data-open="6"][data-n="9"]').click();
@@ -219,6 +272,9 @@ const parts = {
     await page.evaluate(() => { document.querySelector("#fe-reveal").click(); document.querySelector('#festival .tab-btn[data-fe="col"]').click(); });
     await page.waitForTimeout(1500);
     await shot(page, "collection");
+    await page.evaluate(() => document.querySelector('#festival .tab-btn[data-fe="inc"]').click());
+    await page.waitForTimeout(400);
+    await shot(page, "amulet");
     return report;
   },
 
@@ -228,7 +284,7 @@ const parts = {
       const t = window.__roTest, c = t.make("swordsman", "new-year-pets"), out = {};
       const enter = async pet => {
         t.save({ ...t.st(c.id), pet });
-        await t.start(t.st(c.id), undefined, { ...t.An, bank: 1 }, "newyear");
+        await t.solo(t.st(c.id), undefined, { ...t.An, bank: 1 }, "newyear");
         const w = t.getWorld(); await w.world3d.whenReady(); w.god = true;
         return w;
       };

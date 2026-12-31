@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "manifestHash": "0fb16ec68822660458cf10b6373067667ed3489cc6c39784695761972d33183e",
+  "manifestHash": "a000fe696528cbff26343e8ad82850219e51e24e4f375d7285cecf496dc2f76c",
   "silentMaps": [
     "prt_fild08",
     "prontera",
@@ -482,8 +482,8 @@
         ]
       },
       {
-        "file": "packs/entry-faces-af2f05616e68ac00.bin",
-        "sha256": "af2f05616e68ac00ec9751225a4d7ec13d61b189350415883ef819891b7cbc15",
+        "file": "packs/entry-faces-42e9a17d0a7b35c1.bin",
+        "sha256": "42e9a17d0a7b35c10c5762d62c2f4c9041beb793b401e950643a780561601251",
         "keys": [
           "hydrolancer",
           "hyegun",
@@ -497,6 +497,7 @@
           "isis",
           "kapha",
           "karakasa",
+          "kasa",
           "kavac",
           "khalitzburg",
           "killer_mantis",
@@ -564,14 +565,14 @@
           "npc_jeweler",
           "npc_kafra",
           "npc_king",
-          "npc_king_hurt",
-          "npc_knight"
+          "npc_king_hurt"
         ]
       },
       {
-        "file": "packs/entry-faces-08d51f2f1d5abb45.bin",
-        "sha256": "08d51f2f1d5abb454ddc6700d9a03b75d5a69559be056e4a452a0412ab426911",
+        "file": "packs/entry-faces-e9219364fce859cd.bin",
+        "sha256": "e9219364fce859cd566b3afaaf9b76ae28e271b5736d942af7747ae469c86677",
         "keys": [
+          "npc_knight",
           "npc_lab_director",
           "npc_lady",
           "npc_lady2",
@@ -734,8 +735,8 @@
       ]
     },
     "items": {
-      "file": "packs/entry-items-0191b52e538c4f3d.bin",
-      "sha256": "0191b52e538c4f3dbbe33227e1527119dbdd379502ab282ddadc1c3f81aec72a",
+      "file": "packs/entry-items-ba67f8329dc10b74.bin",
+      "sha256": "ba67f8329dc10b74533ec182e0393dde4303117b3fcd4a51a687f641aa896bcf",
       "keys": [
         "items/501.png",
         "items/502.png",
@@ -1086,6 +1087,7 @@
         "items/5464.png",
         "items/5473.png",
         "items/5498.png",
+        "items/5502.png",
         "items/5504.png",
         "items/5508.png",
         "items/5527.png",
@@ -1108,9 +1110,11 @@
         "items/6098.png",
         "items/6256.png",
         "items/6481.png",
+        "items/6499.png",
         "items/6599.png",
         "items/6600.png",
         "items/7019.png",
+        "items/7023.png",
         "items/7036.png",
         "items/7058.png",
         "items/7164.png",
@@ -1208,6 +1212,7 @@
         "items/14408.png",
         "items/18555.png",
         "items/18655.png",
+        "items/18661.png",
         "items/18671.png",
         "items/18677.png",
         "items/18691.png",
@@ -1251,6 +1256,7 @@
         "items/22682.png",
         "items/22685.png",
         "items/22847.png",
+        "items/22891.png",
         "items/23101.png",
         "items/25759.png",
         "items/25761.png",
@@ -1535,8 +1541,8 @@
     },
     "selection": {
       "roster": {
-        "file": "packs/entry-roster-6a4651434b0659ab.bin",
-        "sha256": "6a4651434b0659abec0868095556b9c3c924f6bd110a42236774765c49d82f1c",
+        "file": "packs/entry-roster-386252c846394ec2.bin",
+        "sha256": "386252c846394ec23aabb0dbf18b1a2a16f735baddf54abf843fff4d5dce658d",
         "keys": [
           "parts"
         ]
@@ -1830,29 +1836,29 @@
           ]
         },
         "acc1_f": {
-          "file": "packs/entry-pose-2ba09c8bab40ffa3.bin",
-          "sha256": "2ba09c8bab40ffa3a7e6c045bec581d8e233f3614b21ba2a88e5718413a08fb0",
+          "file": "packs/entry-pose-ef6de544cf110ff1.bin",
+          "sha256": "ef6de544cf110ff1f075888a2e8ab175c03ed9d60434b503f66563dda926d66b",
           "keys": [
             "parts"
           ]
         },
         "acc1_m": {
-          "file": "packs/entry-pose-b85a5df72eccacbe.bin",
-          "sha256": "b85a5df72eccacbe4bc9f5a8b5aa9bbdc1aaac13f6417a1cb17ccae402d46a8d",
+          "file": "packs/entry-pose-649e56d7b8a496c0.bin",
+          "sha256": "649e56d7b8a496c0821b0663ed1b93e3bcdd5b4472eaa33db68428f42df416df",
           "keys": [
             "parts"
           ]
         },
         "acc0_f": {
-          "file": "packs/entry-pose-e233f8b646003511.bin",
-          "sha256": "e233f8b646003511385659de0ffddcca1cbdf08e4ba2a8f0f78dd63afc262586",
+          "file": "packs/entry-pose-fd96fe6480d8a96d.bin",
+          "sha256": "fd96fe6480d8a96d38e8140849104188b28a60e34d005e08a9084eef89553f5b",
           "keys": [
             "parts"
           ]
         },
         "acc0_m": {
-          "file": "packs/entry-pose-3b538bf5eb987226.bin",
-          "sha256": "3b538bf5eb987226bd6d570db3e7e0ec0590b23bb8111ea202577a050277b2dc",
+          "file": "packs/entry-pose-697571b12cd8d955.bin",
+          "sha256": "697571b12cd8d95575f09ff0f819c27c1c495558cdbaa08feda53f53d0351db5",
           "keys": [
             "parts"
           ]
@@ -1875,7 +1881,7 @@
     }
   },
   "startup": {
-    "entries": 440,
+    "entries": 441,
     "packs": [
       {
         "file": "packs/startup-4a62953c832fc550.bin",
@@ -1886,8 +1892,8 @@
         "sha256": "7f30ad6e32f9c27eb8cd4eda0893c0cebb6a358b80c32a376e6c0dfe7eb752d8"
       },
       {
-        "file": "packs/startup-b8fee503227e80c4.bin",
-        "sha256": "b8fee503227e80c4fbb9311c6b2b37cf189352f5532d672b0cc3cccc61b539d2"
+        "file": "packs/startup-25392794a8ad3847.bin",
+        "sha256": "25392794a8ad384739449a5377f13962e183925215d94b725bcf31e2ed8b1510"
       },
       {
         "file": "packs/startup-f16b01a053cb3267.bin",

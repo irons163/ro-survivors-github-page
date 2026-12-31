@@ -32,6 +32,13 @@ const TEXTS = {
   "Sobres rojos": { en: "Red Envelopes", "zh-TW": "發紅包", "pt-BR": "Envelopes Vermelhos", ja: "お年玉" },
   "Rueda de fuego": { en: "Fire Wheel", "zh-TW": "火輪煙火", "pt-BR": "Roda de Fogo", ja: "回転花火" },
   "Gran traca": { en: "Grand Finale", "zh-TW": "煙火大會", "pt-BR": "Grande Queima de Fogos", ja: "花火大会" },
+  "Aliento abrasador": { en: "Scorching Breath", "zh-TW": "灼熱吐息", "pt-BR": "Sopro Abrasador", ja: "灼熱の息" },
+  "Picado ígneo": { en: "Blazing Dive", "zh-TW": "烈焰俯衝", "pt-BR": "Mergulho Flamejante", ja: "炎の急降下" },
+  "Plumas ardientes": { en: "Burning Plumes", "zh-TW": "火羽雨", "pt-BR": "Plumas Ardentes", ja: "火の羽" },
+  "Vuelo de llamas": { en: "Flame Flight", "zh-TW": "烈焰飛躍", "pt-BR": "Voo de Chamas", ja: "炎の飛翔" },
+  "Halo de fuego": { en: "Halo of Fire", "zh-TW": "炎環", "pt-BR": "Halo de Fogo", ja: "炎の輪" },
+  "Alas de fuego": { en: "Wings of Fire", "zh-TW": "火焰之翼", "pt-BR": "Asas de Fogo", ja: "炎の翼" },
+  "Primer alba": { en: "First Dawn", "zh-TW": "初日烈焰", "pt-BR": "Primeira Alvorada", ja: "初日の炎" },
   "Tajo relámpago": { en: "Lightning Draw", "zh-TW": "居合斬", "pt-BR": "Saque Relâmpago", ja: "居合斬り" },
   "Carga del guerrero": { en: "Warrior's Charge", "zh-TW": "武者突擊", "pt-BR": "Investida do Guerreiro", ja: "武者の突進" },
   "Talismanes malditos": { en: "Cursed Talismans", "zh-TW": "咒符", "pt-BR": "Talismãs Amaldiçoados", ja: "呪符" },
@@ -39,9 +46,25 @@ const TEXTS = {
   Fusileros: { en: "Firelocks", "zh-TW": "火槍隊出擊", "pt-BR": "Fuzileiros", ja: "鉄砲隊" },
   "Campanadas de medianoche": { en: "Midnight Bells", "zh-TW": "除夕鐘聲", "pt-BR": "Badaladas da Meia-Noite", ja: "除夜の鐘" },
   "Filo del nuevo año": { en: "Blade of the New Year", "zh-TW": "新年之刃", "pt-BR": "Lâmina do Ano-Novo", ja: "新年の刃" },
+  // The samurai's arrival.
+  "Una hoja maldita sale de su vaina…": { en: "A cursed blade leaves its sheath…", "zh-TW": "怨靈之刃緩緩出鞘……", "pt-BR": "Uma lâmina amaldiçoada deixa a bainha…", ja: "呪われた刃が鞘を離れる…" },
+  "¡Ha llegado el Samurai Specter!": { en: "The Samurai Specter has arrived!", "zh-TW": "元靈武士登場了！", "pt-BR": "O Samurai Specter chegou!", ja: "怨霊武士が現れた！" },
   // Gacha and the shrine maiden's panel.
   "Bolsa de la suerte": { en: "Spring Lucky Bag", "zh-TW": "迎春福袋", "pt-BR": "Sacola da Sorte", ja: "迎春福袋" },
   "Cápsula de Año Nuevo": { en: "New Year Capsule", "zh-TW": "元旦轉蛋", "pt-BR": "Cápsula de Ano-Novo", ja: "元旦カプセル" },
+  "Cápsula sellada": { en: "Sealed Capsule", "zh-TW": "封印轉蛋", "pt-BR": "Cápsula Selada", ja: "封印カプセル" },
+  Amuleto: { en: "Amulet", "zh-TW": "御守", "pt-BR": "Amuleto", ja: "お守り" },
+  "Amuleto del santuario": { en: "Shrine amulet", "zh-TW": "御守平安符", "pt-BR": "Amuleto do santuário", ja: "神社のお守り" },
+  "Llevar el amuleto": { en: "Carry the amulet", "zh-TW": "帶上御守", "pt-BR": "Levar o amuleto", ja: "お守りを持つ" },
+  "{name} lleva un amuleto del santuario.": { en: "{name} carries a shrine amulet.", "zh-TW": "{name}帶上了御守平安符。", "pt-BR": "{name} leva um amuleto do santuário.", ja: "{name}がお守りを持ちました。" },
+  "+{n} amuleto": { en: "+{n} amulet", "zh-TW": "御守 +{n}", "pt-BR": "+{n} amuleto", ja: "お守り +{n}" },
+  "Fragmentos: con ellos se hace un amuleto del santuario": { en: "Fragments: they make a shrine amulet", "zh-TW": "碎片：可以用來製作御守平安符",
+  "pt-BR": "Fragmentos: com eles se faz um amuleto do santuário", ja: "かけら：お守りの材料になります" },
+  "Lleva el amuleto con el check de encima de Jugar: se gasta uno al entrar y el Samurai Specter sale en el {p} de las partidas (sin amuleto, en el {q}). En grupo no hace falta: sale siempre y no se gasta amuleto.": {
+    en: "Carry the amulet with the check above Play: one is used when you enter and the Samurai Specter shows up in {p} of runs ({q} without one). A party needs none: it always shows up and no amulet is used.",
+    "zh-TW": "勾選「開始遊戲」上方的選項即可帶上御守：進場時消耗一個，元靈武士出現的機率變為 {p}（不帶御守為 {q}）。組隊時不需要御守：元靈武士一定會出現，也不會消耗御守。",
+    "pt-BR": "Leve o amuleto com o check acima de Jogar: gasta-se um ao entrar e o Samurai Specter aparece em {p} das partidas ({q} sem amuleto). Em grupo não precisa: ele sempre aparece e nenhum amuleto é gasto.",
+    ja: "「プレイ」の上のチェックでお守りを持つと、入場時に1つ使い、怨霊武士が {p} の確率で出現します（なしでは {q}）。パーティーでは不要です：怨霊武士は必ず出現し、お守りも使いません。" },
   "Temporada de Año Nuevo · Amatsu": { en: "New Year season · Amatsu", "zh-TW": "跨年季 · 天津町", "pt-BR": "Temporada de Ano-Novo · Amatsu", ja: "年越しシーズン · アマツ" },
   "Cada premio da un cosmético de su colección. Un cosmético repetido da un fragmento, que se guarda en tu cuenta.": {
     en: "Each prize gives a cosmetic from its collection. A duplicate gives a fragment, kept in your account.",
@@ -61,11 +84,11 @@ const TEXTS = {
 const NAMES = {
   "zh-TW": {
     Karakasa: "傘妖", "Mi Gao": "米糕", "Poison Toad": "牛蛙", Blazer: "火焰妖", "Firelock Soldier": "武士火槍兵", "Miyabi Doll": "米雅畢",
-    Shinobi: "火忍西怒畢", Tengu: "天狗", "New Year Doll": "新年娃娃", "Samurai Specter": "元靈武士",
+    Shinobi: "火忍西怒畢", Tengu: "天狗", "New Year Doll": "新年娃娃", Kasa: "火鳥", "Samurai Specter": "元靈武士",
   },
   ja: {
     Karakasa: "唐傘", "Mi Gao": "ミーガオ", "Poison Toad": "毒ガエル", Blazer: "ブレイザー", "Firelock Soldier": "鉄砲足軽", "Miyabi Doll": "雅人形",
-    Shinobi: "忍者", Tengu: "天狗", "New Year Doll": "新年人形", "Samurai Specter": "怨霊武士",
+    Shinobi: "忍者", Tengu: "天狗", "New Year Doll": "新年人形", Kasa: "カーサ", "Samurai Specter": "怨霊武士",
   },
 };
 
@@ -90,10 +113,15 @@ export const NEW_YEAR_ITEM_NAMES = Object.freeze({
   "Fox Mask": { "zh-TW": "狐狸面具", "pt-BR": "Máscara de Raposa", ja: "キツネのお面" },
   "Crow Tengu Mask": { "zh-TW": "烏鴉天狗面具", "pt-BR": "Máscara de Tengu Corvo", ja: "烏天狗の面" },
   "Wishing Cherry Blossom": { "zh-TW": "許願櫻", "pt-BR": "Cerejeira dos Desejos", ja: "祈願の桜" },
+  "Japanese Samurai Helm": { "zh-TW": "日本武士頭盔", "pt-BR": "Elmo de Samurai Japonês", ja: "武者の兜" },
+  "Necromancer's Hood": { "zh-TW": "降靈師的頭巾", "pt-BR": "Capuz do Necromante", ja: "ネクロマンサーのフード" },
   "Samurai Mask": { "zh-TW": "日本武士面具", "pt-BR": "Máscara de Samurai", ja: "武者の面頬" },
   "Tengu Scroll": { "zh-TW": "天狗卷軸", "pt-BR": "Pergaminho do Tengu", ja: "天狗の巻物" },
   "Spring Lucky Bag": { "zh-TW": "迎春福袋", "pt-BR": "Sacola da Sorte", ja: "迎春福袋" },
   "New Year Capsule": { "zh-TW": "元旦轉蛋", "pt-BR": "Cápsula de Ano-Novo", ja: "元旦カプセル" },
+  "Sealed Capsule": { "zh-TW": "封印轉蛋", "pt-BR": "Cápsula Selada", ja: "封印カプセル" },
+  "Blade Lost in Darkness": { "zh-TW": "斷柄之刀", "pt-BR": "Lâmina Perdida na Escuridão", ja: "闇に沈んだ刃" },
+  "Shrine Amulet": { "zh-TW": "御守平安符", "pt-BR": "Amuleto do Santuário", ja: "神社のお守り" },
   "Large Cherry Blossom Branch": { "zh-TW": "大型櫻花樹枝", "pt-BR": "Ramo Grande de Cerejeira", ja: "大きな桜の枝" },
   "Miyabi Doll Egg": { "zh-TW": "米雅畢寵物蛋", "pt-BR": "Ovo de Miyabi Doll", ja: "雅人形の卵" },
   "Shinobi Egg": { "zh-TW": "火忍西怒畢寵物蛋", "pt-BR": "Ovo de Shinobi", ja: "忍者の卵" },
@@ -106,7 +134,7 @@ export const NEW_YEAR_ITEM_NAMES = Object.freeze({
 export const NEW_YEAR_WIKI = Object.freeze({
   // The shrine maiden's entry in the south gate list.
   npc: [
-    "在城門正下方偏左，節慶主持人的對面。開迎春福袋與元旦轉蛋，或前往天津町參加跨年祭。",
+    "在城門正下方偏左，節慶主持人的對面。開福袋與轉蛋、製作御守，或前往天津町參加跨年祭。",
     "Just left of the gate path, across from the host. Open lucky bags and capsules or visit Amatsu.",
     "À esquerda do caminho do portão, em frente à anfitriã. Abra sacolas da sorte e cápsulas ou visite Amatsu.",
     "A la izquierda del camino de la puerta, frente a la anfitriona. Abre bolsas de la suerte y cápsulas o visita Amatsu.",
@@ -114,18 +142,18 @@ export const NEW_YEAR_WIKI = Object.freeze({
   ],
   // The stage's note in the expedition list.
   stage: [
-    "向神社巫女出發，沒有門檻，但魔物是 Lv 95–99，強度高於冰之洞窟。從除夕傍晚打到元旦日出：14:00 跨年，倒數結束時恢復 30% HP，並提高移動速度 12%，持續 60 秒。元靈武士在跨年的同時登場。",
-    "Depart with the Shrine Maiden. No requirement, but the monsters are Lv 95–99 and stronger than the Ice Dungeon's. The run goes from New Year's Eve at dusk to the first sunrise. Midnight strikes at 14:00: it restores 30% HP and gives 12% movement speed for 60 seconds, and the Samurai Specter appears.",
-    "Parta com a Donzela do Santuário. Não há requisito, mas os monstros são Nv. 95–99 e mais fortes que os da Caverna de Gelo. A partida vai do entardecer de 31 de dezembro ao primeiro nascer do sol. A meia-noite chega aos 14:00: recupera 30% do HP, dá 12% de velocidade de movimento por 60 segundos, e o Samurai Specter aparece.",
-    "Sal con la Doncella del santuario. No hay requisito, pero los monstruos son Nv. 95–99 y más fuertes que los de la Cueva de Hielo. La partida va del atardecer de Nochevieja al primer amanecer. La medianoche llega a los 14:00: recupera un 30% de HP y da un 12% de velocidad de movimiento durante 60 segundos, y aparece el Samurai Specter.",
-    "神社の巫女から出発します。入場条件はありませんが、モンスターは Lv 95–99 で、アイスダンジョンより強力です。大晦日の夕方から初日の出まで戦います。14:00 に年が明け、HP が30%回復し、60秒間移動速度が12%上がります。同時に怨霊武士が現れます。",
+    "向神社巫女出發，沒有門檻，但魔物是 Lv 95–99，強度高於冰之洞窟。從除夕傍晚打到元旦日出：14:00 跨年，倒數結束時恢復 30% HP，並提高移動速度 12%，持續 60 秒，火鳥同時登場。擊敗火鳥後，元靈武士有 20% 機率出現，帶上御守平安符或組隊時必定出現。",
+    "Depart with the Shrine Maiden. No requirement, but the monsters are Lv 95–99 and stronger than the Ice Dungeon's. The run goes from New Year's Eve at dusk to the first sunrise. Midnight strikes at 14:00: it restores 30% HP and gives 12% movement speed for 60 seconds, and Kasa appears. Once it falls, the Samurai Specter has a 20% chance to follow, or always with a shrine amulet or in a party.",
+    "Parta com a Donzela do Santuário. Não há requisito, mas os monstros são Nv. 95–99 e mais fortes que os da Caverna de Gelo. A partida vai do entardecer de 31 de dezembro ao primeiro nascer do sol. A meia-noite chega aos 14:00: recupera 30% do HP, dá 12% de velocidade de movimento por 60 segundos, e Kasa aparece. Ao derrotá-la, o Samurai Specter tem 20% de chance de surgir, ou sempre com um amuleto do santuário ou em grupo.",
+    "Sal con la Doncella del santuario. No hay requisito, pero los monstruos son Nv. 95–99 y más fuertes que los de la Cueva de Hielo. La partida va del atardecer de Nochevieja al primer amanecer. La medianoche llega a los 14:00: recupera un 30% de HP y da un 12% de velocidad de movimiento durante 60 segundos, y aparece Kasa. Al derrotarla, el Samurai Specter tiene un 20% de probabilidad de salir, o siempre con un amuleto del santuario o en grupo.",
+    "神社の巫女から出発します。入場条件はありませんが、モンスターは Lv 95–99 で、アイスダンジョンより強力です。大晦日の夕方から初日の出まで戦います。14:00 に年が明け、HP が30%回復し、60秒間移動速度が12%上がります。同時にカーサが現れます。倒すと20%の確率で怨霊武士が出現し、神社のお守りを持つかパーティーなら必ず出現します。",
   ],
   // The festivals chapter.
   festival: [
-    "找神社巫女開福袋與元旦轉蛋。火槍兵會在遠處射擊，優先靠近擊倒。",
-    "Open lucky bags and capsules with the Shrine Maiden. Firelock Soldiers shoot from afar, so close in on them.",
-    "Abra sacolas da sorte e cápsulas com a Donzela do Santuário. Os Firelock Soldiers atiram de longe: aproxime-se deles.",
-    "Abre bolsas de la suerte y cápsulas con la Doncella del santuario. Los Firelock Soldiers disparan de lejos: acércate a ellos.",
-    "神社の巫女のところで福袋や元旦カプセルを開けられます。鉄砲足軽は遠くから撃ってくるので、近づいて倒しましょう。",
+    "找神社巫女開福袋與轉蛋，重複造型的碎片可以做御守平安符。火槍兵會在遠處射擊，優先靠近擊倒。",
+    "Open lucky bags and capsules with the Shrine Maiden, and turn duplicate fragments into shrine amulets. Firelock Soldiers shoot from afar, so close in on them.",
+    "Abra sacolas da sorte e cápsulas com a Donzela do Santuário e troque os fragmentos por amuletos do santuário. Os Firelock Soldiers atiram de longe: aproxime-se deles.",
+    "Abre bolsas de la suerte y cápsulas con la Doncella del santuario y convierte los fragmentos en amuletos. Los Firelock Soldiers disparan de lejos: acércate a ellos.",
+    "神社の巫女のところで福袋やカプセルを開けられます。重複のかけらはお守りになります。鉄砲足軽は遠くから撃ってくるので、近づいて倒しましょう。",
   ],
 });

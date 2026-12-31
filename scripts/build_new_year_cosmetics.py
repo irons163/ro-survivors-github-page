@@ -28,11 +28,14 @@ COSMETICS = (
     # New Year Capsule: fireworks and Amatsu masks.
     (18940, "head_top", "Lifelike Fireworks Hat"), (19806, "head_top", "Flashy Romantic Hairpin"),
     (5069, "head_top", "Fox Mask"), (5933, "head_mid", "Crow Tengu Mask"), (20047, "head_mid", "Wishing Cherry Blossom"),
-    (5767, "head_low", "Samurai Mask"), (19112, "head_low", "Tengu Scroll"),
+    (19112, "head_low", "Tengu Scroll"),
+    # Sealed Capsule: the Samurai Specter's armour, and the hood of those who call the dead.
+    (18661, "head_top", "Japanese Samurai Helm"), (5502, "head_top", "Necromancer's Hood"), (5767, "head_low", "Samurai Mask"),
 )
-# Gacha materials: the two balls and the fragments a duplicate cosmetic leaves.
-MATERIALS = ((23101, "Spring Lucky Bag"), (14408, "New Year Capsule"),
-             (12311, "Large Cherry Blossom Branch"), (12018, "Firecracker"))
+# Gacha materials: the balls, the fragments a duplicate cosmetic leaves and the amulet they make.
+MATERIALS = ((23101, "Spring Lucky Bag"), (14408, "New Year Capsule"), (22891, "Sealed Capsule"),
+             (12311, "Large Cherry Blossom Branch"), (12018, "Firecracker"), (7023, "Blade Lost in Darkness"),
+             (6499, "Shrine Amulet"))
 TABLES = "grf-content/data/data/"
 RESOURCES, NAMES = TABLES + "idnum2itemresnametable.txt", TABLES + "idnum2itemdisplaynametable.txt"
 

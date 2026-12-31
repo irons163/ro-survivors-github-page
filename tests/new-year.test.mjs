@@ -18,7 +18,7 @@ const sha = bytes => createHash("sha256").update(bytes).digest("hex");
 const manifest = json("manifest.json"), folder = "maps/ama_fild01/";
 const provenance = json(folder + "import-provenance.json");
 const defs = new Map(NEW_YEAR_MONSTERS.map(def => [def.id, def]));
-const bosses = NEW_YEAR_SCRIPT.bosses.map(boss => boss.id);
+const rare = NEW_YEAR_SCRIPT.rare, bosses = [...NEW_YEAR_SCRIPT.bosses, rare].map(boss => boss.id);
 const main = readFileSync(new URL("../build/main-B5fPZH1M.js", assets), "utf8");
 const languages = ["en", "zh-TW", "pt-BR", "ja"];
 
@@ -59,7 +59,10 @@ test("every monster is Lv 95–99, has its sprite, traits, name and gear", () =>
 test("the stage keeps the festivals' schedule, one step above the Ice Dungeon", () => {
   // No duo at 12:00: the last two minutes of the year belong to the countdown.
   assert.deepEqual(NEW_YEAR_SCRIPT.bosses.map(boss => boss.t), [...new Set(XMAS_SCRIPT.bosses.map(boss => boss.t))].filter(t => t !== 720));
-  assert.equal(NEW_YEAR_SCRIPT.rare, undefined, "the samurai ends the run");
+  // The firebird is the MVP. The samurai is the rare boss, on the Snow Festival's terms.
+  assert.equal(NEW_YEAR_SCRIPT.bosses.at(-1).id, "kasa");
+  assert.deepEqual(rare, { ...XMAS_SCRIPT.rare, id: "incantation_samurai" });
+  assert.ok(defs.get(rare.id).hp > defs.get("kasa").hp && defs.get(rare.id).damage > defs.get("kasa").damage);
   assert.deepEqual(NEW_YEAR_SCRIPT.waves.map(({ from, to, perSecond, maxAlive }) => [from, to, perSecond, maxAlive]),
     XMAS_SCRIPT.waves.map(({ from, to, perSecond, maxAlive }) => [from, to, perSecond, maxAlive]));
   assert.ok(Math.abs(NEW_YEAR_SCRIPT.mobCurve.mult / ICE_STAGE.mobCurve.mult - 1.16) < 1e-9);
@@ -140,7 +143,8 @@ test("every skill, phase and text has all its translations", () => {
   assert.deepEqual(Object.keys(phases).sort(), [...bosses].sort());
   for (const id of bosses) names.push(...moves[id].map(move => move.name), ...phases[id].map(phase => phase.name));
   const { panel, npc, entry, balls } = NEW_YEAR;
-  names.push(panel.title, panel.subtitle, panel.hint, npc.name, npc.talk, entry.name, ...balls.map(ball => ball.name), NEW_YEAR.ballSource, NEW_YEAR.fragmentSource, NEW_YEAR.mapName);
+  names.push(panel.title, panel.subtitle, panel.hint, npc.name, npc.talk, entry.name, ...balls.map(ball => ball.name), NEW_YEAR.ballSource, NEW_YEAR.fragmentSource, NEW_YEAR.mapName,
+    panel.stockTab, panel.stockName, panel.stockLight, panel.stockMade, panel.fragments, panel.stockHint, NEW_YEAR.charm.used, NEW_YEAR.ritual.start, NEW_YEAR.ritual.done);
   for (const text of names) for (const lang of languages) assert.ok(NEW_YEAR_TRANSLATIONS[lang][text], `${text} ${lang}`);
   for (const table of languages) assert.deepEqual(Object.keys(NEW_YEAR_TRANSLATIONS[table]).filter(key => !NEW_YEAR_TRANSLATIONS[table][key]), []);
   for (const paragraph of Object.values(NEW_YEAR_WIKI)) { assert.equal(paragraph.length, 5); assert.ok(paragraph.every(Boolean)); }
@@ -148,17 +152,19 @@ test("every skill, phase and text has all its translations", () => {
 
 test("the gacha follows the Snow Festival's balls and only holds client cosmetics", () => {
   const ids = NEW_YEAR.balls.map(ball => ball.index);
-  assert.deepEqual(ids, [6, 7]);
+  assert.deepEqual(ids, [6, 7, 8]);
+  assert.deepEqual(NEW_YEAR.panel.balls, ids);
   for (const id of ids) { assert.ok(FESTIVAL_BALLS.includes(id)); assert.equal(festivalOfBall(id), NEW_YEAR); }
   const tables = { items: [], fragments: [], names: [], cards: [], bosses: {} };
   addFestivalBalls(tables);
   for (const id of bosses) assert.ok(ids.includes(tables.bosses[id]), id);
-  assert.deepEqual(ids.map(id => tables.cards[id]), [[], []]);
+  assert.deepEqual(ids.map(id => tables.cards[id]), [[], [], []]);
+  assert.deepEqual([tables.bosses.kasa, tables.bosses[rare.id]], [7, 8]);
   const imported = json("parts/equip/new-year-import-provenance.json");
   for (const output of imported.outputs) assert.equal(sha(read(output.file)), output.sha256, output.file);
   const slots = new Map(imported.items.map(item => [item.id, item.slot]));
   const taken = new Set(XMAS_COSMETICS.map(cosmetic => cosmetic.id));
-  assert.equal(new Set(NEW_YEAR.cosmetics.map(cosmetic => cosmetic.id)).size, 16);
+  assert.equal(new Set(NEW_YEAR.cosmetics.map(cosmetic => cosmetic.id)).size, 18);
   for (const { id, slot, ball } of NEW_YEAR.cosmetics) {
     assert.equal(slots.get(id), slot, id); assert.ok(ids.includes(ball)); assert.ok(!taken.has(id), id);
     for (const gender of ["m", "f"]) assert.equal(manifest.equipment.headgear[id][gender], `parts/equip/acc_${id}_${gender}.json`);
@@ -191,9 +197,11 @@ test("the four companions have their art, eggs, names and hints", () => {
 });
 
 test("a festival's charm is paid for with its own fragments and spent only when it is on", () => {
-  const withCharm = { ...NEW_YEAR, charm: { item: 6499, costs: { 6: 20, 7: 10 }, chance: 1 } };
+  assert.deepEqual(NEW_YEAR.charm.costs, { 6: 20, 7: 10, 8: 5 });
+  assert.deepEqual([NEW_YEAR.panel.stock, NEW_YEAR.panel.costs, NEW_YEAR.panel.rareChance], [6499, NEW_YEAR.charm.costs, rare.chance]);
+  const fragments = Object.fromEntries(NEW_YEAR.balls.map(ball => [ball.index, ball.fragment]));
   let stash = { materials: { 12311: 45, 25: 3 } };
-  const controls = festivalControls(withCharm, { stash: () => stash, save: next => { stash = next; }, info: () => ({}), roll() {}, fragments: { 6: 12311, 7: 12018 }, text: text => text });
+  const controls = festivalControls(NEW_YEAR, { stash: () => stash, save: next => { stash = next; }, info: () => ({}), roll() {}, fragments, text: text => text });
   assert.equal(controls.use(), false);
   controls.craft(6, 2);
   assert.deepEqual(stash.materials, { 12311: 5, 25: 3, 6499: 2 });
@@ -203,9 +211,9 @@ test("a festival's charm is paid for with its own fragments and spent only when 
   assert.equal(controls.use(), true); assert.equal(controls.use(), true); assert.equal(controls.use(), false);
   assert.equal(controls.lit(), false);
   assert.equal(stash.materials[6499], 0);
-  // The New Year Festival has no rare boss, so there is nothing to craft or use.
+  // In a festival without a rare boss there is nothing to craft or use.
   stash = { materials: { 12311: 45, 6499: 1 } };
-  const plain = festivalControls(NEW_YEAR, { stash: () => stash, save: next => { stash = next; }, info: () => ({}), roll() {}, fragments: { 6: 12311, 7: 12018 }, text: text => text });
+  const plain = festivalControls({ ...NEW_YEAR, charm: undefined }, { stash: () => stash, save: next => { stash = next; }, info: () => ({}), roll() {}, fragments, text: text => text });
   assert.throws(() => plain.craft(6, 1)); plain.light(true);
   assert.equal(plain.use(), false);
   assert.deepEqual(stash.materials, { 12311: 45, 6499: 1 });
