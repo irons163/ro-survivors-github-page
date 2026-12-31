@@ -62,8 +62,9 @@ test("all optional media match the shipped index, use independent keys and reduc
       // 400 000 bytes until the seven residents of Sphinx Dungeon B5, 410 000 until those of Turtle Island,
       // 425 000 until Phreeoni's desert, 430 000 until the four of the Ice Dungeon.
       // The eight of the Nameless Island Abbey take it to 460 000,
-      // and the New Year Festival's eleven monsters and shrine maiden to 480 000.
-      assert.ok(packed < 480000, "faces hold " + packed + " bytes");
+      // and the New Year Festival's eleven monsters and shrine maiden to 480 000,
+      // then its four companions to 490 000.
+      assert.ok(packed < 490000, "faces hold " + packed + " bytes");
     }
     else assert.ok(packed < original * 0.85 && list.length < used.size / 5);
   }

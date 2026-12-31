@@ -509,10 +509,11 @@ def build_map(client, target, name="moc_pryd06", map_id="pyramid", *, crop=None,
 
 
 def build_sprite(client,name,target,manifest,source=None,effect=False,sound_files=None,
-                 folder="pyramid",truecolor=False,states=None,front_only=False,clips=None):
+                 folder="pyramid",truecolor=False,states=None,front_only=False,clips=None,shrink=1):
     """clips: {state: (action group, first step, last step)}, extra states cut from a longer native action.
     front_only keeps only the first (south-facing) direction: for NPCs that never turn.
-    The lobby picks dirs[dir % len(dirs)], so a one-direction sheet works for any facing."""
+    The lobby picks dirs[dir % len(dirs)], so a one-direction sheet works for any facing.
+    shrink divides the drawing's size: for companions of very large monsters."""
     # Pet atlases sit directly in sprites/ while map actors are in sprites/<map>/.
     assets_root = target.parent if target.name == "sprites" else target.parent.parent
     source = source or f"data/sprite/몬스터/{name}"
@@ -565,6 +566,13 @@ def build_sprite(client,name,target,manifest,source=None,effect=False,sound_file
                 bbox = image.getbbox() or (0,0,1,1)
                 image = image.crop(bbox)
                 anchor = (-left-bbox[0],-top-bbox[1])
+                if shrink > 1:
+                    # The anchor stays on a whole pixel, so the steps don't shake.
+                    pad = tuple(-value % shrink for value in anchor)
+                    padded = Image.new("RGBA",(image.width+pad[0],image.height+pad[1]))
+                    padded.paste(image,pad)
+                    image = padded.convert("RGBa").reduce(shrink).convert("RGBA")
+                    anchor = tuple((value+extra)//shrink for value,extra in zip(anchor,pad))
                 key = (image.size,anchor,hashlib.sha256(image.tobytes()).digest())
                 if key not in lookup:
                     lookup[key] = len(rendered)

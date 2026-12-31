@@ -390,7 +390,11 @@
     "tengu": "sprites/new_year/tengu.json",
     "new_year_doll": "sprites/new_year/new_year_doll.json",
     "incantation_samurai": "sprites/new_year/incantation_samurai.json",
-    "npc_shrine_maiden": "sprites/new_year/npc_shrine_maiden.json"
+    "npc_shrine_maiden": "sprites/new_year/npc_shrine_maiden.json",
+    "miyabi_ningyo_pet": "sprites/miyabi_ningyo_pet.json",
+    "shinobi_pet": "sprites/shinobi_pet.json",
+    "new_year_doll_pet": "sprites/new_year_doll_pet.json",
+    "incantation_samurai_pet": "sprites/incantation_samurai_pet.json"
   },
   "icons": {
     "job_knight": "icons/job_knight.png",
@@ -13841,6 +13845,46 @@
         "From the New Year Festival in Amatsu: open it with the Shrine Maiden in the plaza.",
         "_______________________",
         "Weight: 0"
+      ]
+    },
+    "9048": {
+      "name": "Miyabi Doll Egg",
+      "slots": 0,
+      "icon": "items/9048.png",
+      "art": "items/9048_art.png",
+      "description": [
+        "An egg in which a Miyabi Doll rests. It drops in the New Year Festival.",
+        "Type: Monster Egg"
+      ]
+    },
+    "9044": {
+      "name": "Shinobi Egg",
+      "slots": 0,
+      "icon": "items/9048.png",
+      "art": "items/9048_art.png",
+      "description": [
+        "An egg in which a Shinobi rests. It drops in the New Year Festival.",
+        "Type: Monster Egg"
+      ]
+    },
+    "9038": {
+      "name": "New Year Doll Egg",
+      "slots": 0,
+      "icon": "items/9038.png",
+      "art": "items/9038_art.png",
+      "description": [
+        "An egg in which a New Year Doll rests. It drops in the New Year Festival.",
+        "Type: Monster Egg"
+      ]
+    },
+    "9152": {
+      "name": "Samurai Specter Egg",
+      "slots": 0,
+      "icon": "items/9048.png",
+      "art": "items/9048_art.png",
+      "description": [
+        "An egg in which a Samurai Specter rests. It drops in the New Year Festival.",
+        "Type: Monster Egg"
       ]
     }
   },

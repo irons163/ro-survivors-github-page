@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { FESTIVAL_BALLS, PARTY_DEFAULT_TRIP, PARTY_STAGES, validatePartyTrip } from "../ro-survivors-frontend-2026-12-02/standalone-party-protocol.js";
 import { NEW_YEAR, NEW_YEAR_GEAR_DROPS, NEW_YEAR_SCRIPT, newYear } from "../ro-survivors-frontend-2026-12-02/extensions/new-year/index.js";
-import { NEW_YEAR_MONSTERS, NEW_YEAR_TRAITS, newYearMoves } from "../ro-survivors-frontend-2026-12-02/extensions/new-year/monsters.js";
+import { NEW_YEAR_MONSTERS, NEW_YEAR_PETS, NEW_YEAR_TRAITS, newYearMoves } from "../ro-survivors-frontend-2026-12-02/extensions/new-year/monsters.js";
 import { BLESSING, Fireworks, MIDNIGHT, SUNRISE, applyNewYearSky, fireworkGap, newYearClock, newYearPhase } from "../ro-survivors-frontend-2026-12-02/extensions/new-year/sky.js";
 import { NEW_YEAR_ITEM_NAMES, NEW_YEAR_TRANSLATIONS, NEW_YEAR_WIKI } from "../ro-survivors-frontend-2026-12-02/extensions/new-year/texts.js";
 import { FESTIVALS, addFestivalBalls, applyFestivalSky, festivalControls, festivalOfBall, festivalOfStage, festivalStep } from "../ro-survivors-frontend-2026-12-02/standalone-festivals.js";
@@ -169,6 +169,25 @@ test("the gacha follows the Snow Festival's balls and only holds client cosmetic
     // The client's own name, without its costume tag and card slots.
     if (item.zh) assert.equal(NEW_YEAR_ITEM_NAMES[name]["zh-TW"], item.zh.replace(/^\(服飾\)|\[\d\]$/g, ""), name);
   }
+});
+
+test("the four companions have their art, eggs, names and hints", () => {
+  assert.equal(NEW_YEAR.pets, NEW_YEAR_PETS);
+  assert.deepEqual(NEW_YEAR_PETS.map(pet => [pet.id, pet.egg]), [["miyabi_ningyo", 9048], ["shinobi", 9044], ["new_year_doll", 9038], ["incantation_samurai", 9152]]);
+  for (const { id, egg, petName, hint } of NEW_YEAR_PETS) {
+    assert.equal(defs.get(id).name, petName);
+    assert.ok(defs.get(id).boss, id);
+    const sheet = json(manifest.sprites[id + "_pet"]), item = manifest.items[egg];
+    assert.deepEqual(Object.keys(sheet.actions), ["idle", "walk"], id);
+    assert.ok(read("sprites/" + sheet.image).length < 250_000, "companions are loaded in town");
+    assert.equal(item.name, petName + " Egg");
+    assert.ok(read(item.icon).length && read(item.art).length);
+    for (const lang of ["zh-TW", "pt-BR", "ja"]) assert.ok(NEW_YEAR_ITEM_NAMES[item.name]?.[lang], `${item.name} ${lang}`);
+    const hints = hint((...texts) => texts);
+    assert.equal(hints.length, 5);
+    assert.match(hints[2], new RegExp(`^在天津跨年祭擊敗${NEW_YEAR_TRANSLATIONS["zh-TW"][petName]}，`));
+  }
+  assert.equal(NEW_YEAR_ITEM_NAMES["New Year Doll Egg"]["zh-TW"], "新年娃娃寵物蛋");
 });
 
 test("a festival's charm is paid for with its own fragments and spent only when it is on", () => {

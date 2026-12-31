@@ -56,8 +56,8 @@ const TEXTS = {
     "pt-BR": "Vem de um cosmético repetido na gacha da Donzela do Santuário.", ja: "神社の巫女のガチャでコスチュームが重複すると手に入ります。" },
 };
 
-// zh-TW names from the client's navigation table (navi_mob_tw.lub). The New Year Doll
-// is not listed there. The Kapha already has its name in the game.
+// zh-TW names from the client's navigation table (navi_mob_tw.lub); the New Year Doll's comes from
+// its pet egg (item 9038). The Kapha already has its name in the game.
 const NAMES = {
   "zh-TW": {
     Karakasa: "傘妖", "Mi Gao": "米糕", "Poison Toad": "牛蛙", Blazer: "火焰妖", "Firelock Soldier": "武士火槍兵", "Miyabi Doll": "米雅畢",
@@ -95,6 +95,10 @@ export const NEW_YEAR_ITEM_NAMES = Object.freeze({
   "Spring Lucky Bag": { "zh-TW": "迎春福袋", "pt-BR": "Sacola da Sorte", ja: "迎春福袋" },
   "New Year Capsule": { "zh-TW": "元旦轉蛋", "pt-BR": "Cápsula de Ano-Novo", ja: "元旦カプセル" },
   "Large Cherry Blossom Branch": { "zh-TW": "大型櫻花樹枝", "pt-BR": "Ramo Grande de Cerejeira", ja: "大きな桜の枝" },
+  "Miyabi Doll Egg": { "zh-TW": "米雅畢寵物蛋", "pt-BR": "Ovo de Miyabi Doll", ja: "雅人形の卵" },
+  "Shinobi Egg": { "zh-TW": "火忍西怒畢寵物蛋", "pt-BR": "Ovo de Shinobi", ja: "忍者の卵" },
+  "New Year Doll Egg": { "zh-TW": "新年娃娃寵物蛋", "pt-BR": "Ovo de New Year Doll", ja: "新年人形の卵" },
+  "Samurai Specter Egg": { "zh-TW": "元靈武士寵物蛋", "pt-BR": "Ovo de Samurai Specter", ja: "怨霊武士の卵" },
   "Firecracker": { "zh-TW": "鞭炮", "pt-BR": "Bombinha", ja: "爆竹" },
 });
 

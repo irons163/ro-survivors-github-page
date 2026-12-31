@@ -902,6 +902,10 @@ export const PETS = {
   "aliza": {"stats":{"armor":2,"damageReduction":0.02,"potionMult":0.06,"skillHealMult":0.06},"points":{"1":14,"0.5":7,"0.75":11}},
   "zealotus": {"stats":{"damageMult":0.04,"critMult":0.05},"points":{"1":13,"0.5":6,"0.75":9}},
   "garm": {"stats":{"damageMult":0.04,"haste":0.03,"speedMult":0.04},"points":{"1":22,"0.5":11,"0.75":17}},
+  "miyabi_ningyo": {"stats":{"int":4,"castHaste":0.04},"points":{"1":[6,19,6,19,6,6,6,6,6,6,6,19,19,6,6,19,6,6,6,6,6,6,19],"0.5":[3,10,3,10,3,3,3,3,3,3,3,10,10,3,3,10,3,3,3,3,3,3,10],"0.75":[4,14,4,14,4,4,4,4,4,4,4,14,14,4,4,14,4,4,4,4,4,4,14]}},
+  "shinobi": {"stats":{"agi":4,"critChance":0.04},"points":{"1":16,"0.5":8,"0.75":12}},
+  "new_year_doll": {"stats":{"luk":4,"maxHpPct":0.05},"points":{"1":15,"0.5":8,"0.75":11}},
+  "incantation_samurai": {"stats":{"critChance":0.04,"critMult":0.08,"damageReduction":0.03},"points":{"1":19,"0.5":9,"0.75":14}},
 };
 export const PACE = {
   "jobs": {"swordsman":195,"mage":188.5,"archer":214.5,"acolyte":195,"thief":227.5,"merchant":188.5,"taekwon":208,"ninja":214.5,"gunslinger":201.5,"knight":195,"crusader":195,"wizard":188.5,"sage":188.5,"hunter":214.5,"bard":214.5,"priest":195,"monk":195,"assassin":227.5,"rogue":227.5,"blacksmith":188.5,"alchemist":188.5,"star_gladiator":208,"soul_linker":208},

@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "manifestHash": "bca0245d2d7662c12ad78da26d8c206836730ef93f2fe5855db2e50133a927e5",
+  "manifestHash": "0fb16ec68822660458cf10b6373067667ed3489cc6c39784695761972d33183e",
   "silentMaps": [
     "prt_fild08",
     "prontera",
@@ -482,14 +482,15 @@
         ]
       },
       {
-        "file": "packs/entry-faces-c489c2e97afaa35f.bin",
-        "sha256": "c489c2e97afaa35f4f1d8a1216d2d8da2df9d8f89a1565561f411c7eb08937f6",
+        "file": "packs/entry-faces-af2f05616e68ac00.bin",
+        "sha256": "af2f05616e68ac00ec9751225a4d7ec13d61b189350415883ef819891b7cbc15",
         "keys": [
           "hydrolancer",
           "hyegun",
           "hyegun_pet",
           "ice_titan",
           "incantation_samurai",
+          "incantation_samurai_pet",
           "increase_soil",
           "injustice",
           "iron_fist",
@@ -533,6 +534,7 @@
           "mimic",
           "minorous",
           "miyabi_ningyo",
+          "miyabi_ningyo_pet",
           "moonlight_pet",
           "mummy",
           "munak",
@@ -541,6 +543,7 @@
           "mystcase",
           "necromancer",
           "new_year_doll",
+          "new_year_doll_pet",
           "nightmare",
           "nine_tail",
           "nine_tail_pet",
@@ -562,20 +565,20 @@
           "npc_kafra",
           "npc_king",
           "npc_king_hurt",
-          "npc_knight",
+          "npc_knight"
+        ]
+      },
+      {
+        "file": "packs/entry-faces-08d51f2f1d5abb45.bin",
+        "sha256": "08d51f2f1d5abb454ddc6700d9a03b75d5a69559be056e4a452a0412ab426911",
+        "keys": [
           "npc_lab_director",
           "npc_lady",
           "npc_lady2",
           "npc_lantern_girl",
           "npc_librarian",
           "npc_maid",
-          "npc_minister"
-        ]
-      },
-      {
-        "file": "packs/entry-faces-a88ab5dbdb5c717f.bin",
-        "sha256": "a88ab5dbdb5c717fe0159a997053952c2635f21cc0b00276edddbf76a6c098f6",
-        "keys": [
+          "npc_minister",
           "npc_minstrel",
           "npc_noble",
           "npc_noble2",
@@ -642,6 +645,7 @@
           "savage_babe_acc",
           "savage_babe_pet",
           "shinobi",
+          "shinobi_pet",
           "side_winder",
           "siroma",
           "skel_archer",
@@ -667,7 +671,13 @@
           "stone_shooter",
           "strouf",
           "summon_mandragora",
-          "sword_fish",
+          "sword_fish"
+        ]
+      },
+      {
+        "file": "packs/entry-faces-7ed0cb796cf9d982.bin",
+        "sha256": "7ed0cb796cf9d982d4b8688847369fec48a1563987736ab058c0ff4389c38296",
+        "keys": [
           "t3_caster",
           "t3_totem",
           "tarou",
@@ -678,13 +688,7 @@
           "the_paper",
           "thief_bug",
           "thief_bug_egg",
-          "thief_bug_female"
-        ]
-      },
-      {
-        "file": "packs/entry-faces-6b7afa0be0d8e912.bin",
-        "sha256": "6b7afa0be0d8e91248a6857b0f7585bb3bfb0bf070dc0b64cd6315303dac81f6",
-        "keys": [
+          "thief_bug_female",
           "turtle_general",
           "vadon",
           "vagabond_wolf",
@@ -730,8 +734,8 @@
       ]
     },
     "items": {
-      "file": "packs/entry-items-2dfb0a393d46cbee.bin",
-      "sha256": "2dfb0a393d46cbee604472ef1e60fdd852f29e671b6157f514b20002f0fa0b60",
+      "file": "packs/entry-items-0191b52e538c4f3d.bin",
+      "sha256": "0191b52e538c4f3dbbe33227e1527119dbdd379502ab282ddadc1c3f81aec72a",
       "keys": [
         "items/501.png",
         "items/502.png",
@@ -1131,6 +1135,8 @@
         "items/9020.png",
         "items/9022.png",
         "items/9025.png",
+        "items/9038.png",
+        "items/9048.png",
         "items/9045.png",
         "items/9046.png",
         "items/9069.png",
@@ -1869,7 +1875,7 @@
     }
   },
   "startup": {
-    "entries": 436,
+    "entries": 440,
     "packs": [
       {
         "file": "packs/startup-4a62953c832fc550.bin",
@@ -1880,12 +1886,12 @@
         "sha256": "7f30ad6e32f9c27eb8cd4eda0893c0cebb6a358b80c32a376e6c0dfe7eb752d8"
       },
       {
-        "file": "packs/startup-3f313fee7d7e86bf.bin",
-        "sha256": "3f313fee7d7e86bf5907a3a793b3d9c8c35923f92fd649d6bc20470acfa95ac6"
+        "file": "packs/startup-b8fee503227e80c4.bin",
+        "sha256": "b8fee503227e80c4fbb9311c6b2b37cf189352f5532d672b0cc3cccc61b539d2"
       },
       {
-        "file": "packs/startup-baf6e8ce516a76e4.bin",
-        "sha256": "baf6e8ce516a76e405a907f15b1852ad846fe16bffdd273a761e372f7e29a26d"
+        "file": "packs/startup-f16b01a053cb3267.bin",
+        "sha256": "f16b01a053cb32679b7f998ab35c1bab425ecd9bca958d74d1d8b4e1402f80e4"
       }
     ]
   },

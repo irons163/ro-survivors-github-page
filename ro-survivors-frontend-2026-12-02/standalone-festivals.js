@@ -79,6 +79,18 @@ export function festivalControls(festival, kit) {
   });
 }
 
+// ── Companions ─────────────────────────────────────────────────────────────
+// register(id, egg, accessory, bonuses, evolvesFrom, extra) is the engine's pet table, and `stats`
+// its bonus constructors by stat name. The same monster in another stage never drops the egg.
+export function registerFestivalPets(register, stats) {
+  for (const { stage, pets = [] } of FESTIVALS) for (const { id, egg, bonuses, ...extra } of pets) {
+    register(id, egg, undefined, bonuses.map(([stat, amount]) => stats[stat](amount)), undefined, {
+      ...extra, festivalStage: stage,
+      canDrop: (game, enemy) => game.localStageLoot && game.stageId === stage && enemy.def.id === id && !!enemy.def.boss,
+    });
+  }
+}
+
 // ── Battle ─────────────────────────────────────────────────────────────────
 // kit: the engine's boss move library under readable names (docs/extensions.md).
 export function addFestivalMoves(kit, moves, phases) {

@@ -83,6 +83,7 @@ const mods = [p2p, fullarea, costumes, guide, pkArena, fieldStudy];
 | `traits` | 怪物的種族、屬性、體型。怪物本身、譯文與裝備掉落由同一個 MOD 的 `monsters`、`translations`、`gearDrops` 註冊。 |
 | `npc` | 噴泉廣場的位置與圖集。南門的位置加在 `standalone-town-services.js` 的 `TOWN_PLAZA_LAYOUT`。 |
 | `balls`、`ballBosses`、`cosmetics` | 轉蛋。編號接續前一個活動，`standalone-party-protocol.js` 的 `FESTIVAL_BALLS` 也要加上。`ballCards` 選填，沒有時只開出造型。 |
+| `pets` | 選填，`[{ id, egg, petName, scale, bonuses, hint }]`。`id` 是掉蛋的頭目，圖集是 `<id>_pet`，`bonuses` 為 `[能力, 數值]`。蛋只在本關由該頭目掉落。新增後執行 `npm run build:pk-arena`。 |
 | `charm`、`panel` | 保證稀有頭目出現的道具與 NPC 視窗。沒有稀有頭目時省略 `charm`，並設定 `panel.noIncense: true`。`panel.theme` 對應 CSS 的 `[data-festival]`。 |
 | `ritual` | 有稀有頭目時才需要，登場的演出與公告。 |
 | `moves(kit)` | 回傳 `{ moves, phases }`。`kit` 是引擎的招式：`skill`、`scatter`、`grid`、`leap`、`repeat`、`nova`、`cone`、`quadrants`、`zigzag`、`rhythm`、`safeCentre`、`charge`、`summon`、`rings`、`fallenLines`、`vortex`、`fireballs`、`teleport`、`presents`、`sticky`。 |

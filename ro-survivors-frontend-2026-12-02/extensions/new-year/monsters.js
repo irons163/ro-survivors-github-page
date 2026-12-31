@@ -1,3 +1,5 @@
+import { NEW_YEAR_TRANSLATIONS } from "./texts.js";
+
 // Amatsu residents (Lv 95–99) and the New Year Doll. The regulars keep the relative
 // stats of the other festivals' roles; NEW_YEAR_SCRIPT.mobCurve sets their real strength.
 export const NEW_YEAR_MONSTERS = Object.freeze([
@@ -25,6 +27,30 @@ export const NEW_YEAR_TRAITS = Object.freeze({
   tengu: ["demon", "earth", "large"], new_year_doll: ["formless", "fire", "medium"],
   incantation_samurai: ["demihuman", "shadow", "large"],
 });
+
+// The festival's companions. Each egg drops only from its own boss in this stage, at the usual 1%
+// boss rate times the loot multiplier. Three of the eggs are the client's; it has none for the
+// Samurai Specter, so 9152 is ours. Art: scripts/build-new-year-pets.py.
+// The stage's hint in the pet panel and the Wiki; `text` takes (es, en, zh-TW, pt-BR, ja).
+const hint = name => text => {
+  const [en, zh, pt, ja] = ["en", "zh-TW", "pt-BR", "ja"].map(lang => NEW_YEAR_TRANSLATIONS[lang][name] ?? name);
+  return text(
+    `Derrota a ${name} en el Festival de Año Nuevo: un 1% de probabilidad base de que caiga su huevo.`,
+    `Defeat ${en} in the New Year Festival for a 1% base chance to drop its egg.`,
+    `在天津跨年祭擊敗${zh}，有 1% 基礎機率掉落寵物蛋。`,
+    `Derrote ${pt} no Festival de Ano-Novo para ter 1% de chance base de obter o ovo.`,
+    `アマツ年越し祭で${ja}を倒すと、基本確率1%で卵をドロップします。`,
+  );
+};
+
+// bonuses: [stat, amount] at full loyalty, by the engine's stat names (registerFestivalPets).
+export const NEW_YEAR_PETS = Object.freeze([
+  { id: "miyabi_ningyo", egg: 9048, petName: "Miyabi Doll", scale: .85, bonuses: [["int", 4], ["castHaste", .04]] },
+  { id: "shinobi", egg: 9044, petName: "Shinobi", scale: .75, bonuses: [["agi", 4], ["critChance", .04]] },
+  { id: "new_year_doll", egg: 9038, petName: "New Year Doll", scale: .75, bonuses: [["luk", 4], ["maxHpPct", .05]] },
+  { id: "incantation_samurai", egg: 9152, petName: "Samurai Specter", scale: .85,
+    bonuses: [["critChance", .04], ["critMult", .08], ["damageReduction", .03]] },
+].map(pet => Object.freeze({ ...pet, hint: hint(pet.petName) })));
 
 // Boss skills and HP phases, built from the engine's own move library (standalone-festivals.js).
 // Names are the game's Spanish source strings.

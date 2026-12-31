@@ -1,6 +1,6 @@
 // Plays the New Year Festival (Amatsu Field) in isolated browser pages: the native map, the sky that
 // follows the battle clock, the countdown and its blessing, every boss in order with all its skills,
-// the shrine maiden's gacha, and a resumed battle.
+// the shrine maiden's gacha, the four companions, and a resumed battle.
 // `node tests/new-year-browser.mjs schedule skills` runs only those parts.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -28,14 +28,18 @@ const url = await new Promise((resolve, reject) => {
 
 // Test-only handles, added to the response in these isolated contexts only.
 const hook = `
-window.__roTest={OI,II,io,st,Pt,Yo,We,Ym,phases:aA,controls:festivalPanels.get("newyear"),owned:Jv,cosmeticsOf:dx,openPanel:x9,translate:d,app:Es,getWorld:()=>W,close:cl,start:Zi,An,settle:Pc,
+window.__roTest={OI,II,io,st,Pt,Yo,We,Ym,phases:aA,controls:festivalPanels.get("newyear"),owned:Jv,cosmeticsOf:dx,pets:Ln,petName:Aa,petTexts:vu,petHint:id=>$n[id].hint(S),itemName:kt,petFace:id=>Tt(Wo(id),1.5),charPanel:A3,save:io,openPanel:x9,translate:d,app:Es,getWorld:()=>W,close:cl,start:Zi,An,settle:Pc,
  hideGameover:()=>ve('gameover'),hideSplash:()=>Gt.hide(),
  make(job,id='new-year-test'){
   const c={...OI(job),id,name:'跨年測試',slot:0,job,look:{gender:'f',hair:1,hairColor:0,cloth:0},
    record:II(),createdAt:Date.now(),level:99,jobLevel:50};
   io(c);return st(id);
  }};`;
-const main = await readFile(new URL("../ro-survivors-frontend-2026-12-02/build/main-B5fPZH1M.js", import.meta.url), "utf8");
+const source = await readFile(new URL("../ro-survivors-frontend-2026-12-02/build/main-B5fPZH1M.js", import.meta.url), "utf8");
+// Lets the companions' part choose the egg roll.
+const eggRoll = "ge()<un(!!e.def.boss)*c";
+assert.equal(source.split(eggRoll).length, 2);
+const main = source.replace(eggRoll, "(window.__roTest.eggRoll??ge())<un(!!e.def.boss)*c");
 const chrome = process.env.CHROME_PATH ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const order = NEW_YEAR_SCRIPT.bosses.map(boss => boss.id);
 const natives = [...new Set(NEW_YEAR_SCRIPT.waves.flatMap(wave => wave.pool))];
@@ -215,6 +219,70 @@ const parts = {
     await page.evaluate(() => { document.querySelector("#fe-reveal").click(); document.querySelector('#festival .tab-btn[data-fe="col"]').click(); });
     await page.waitForTimeout(1500);
     await shot(page, "collection");
+    return report;
+  },
+
+  // Every egg through a real kill, the settlement that hatches it, and a run with each companion.
+  async pets(page) {
+    const report = await page.evaluate(async pets => {
+      const t = window.__roTest, c = t.make("swordsman", "new-year-pets"), out = {};
+      const enter = async pet => {
+        t.save({ ...t.st(c.id), pet });
+        await t.start(t.st(c.id), undefined, { ...t.An, bank: 1 }, "newyear");
+        const w = t.getWorld(); await w.world3d.whenReady(); w.god = true;
+        return w;
+      };
+      const run = (w, seconds) => { for (let tick = 0; tick < seconds * 20; tick++) { w.state = "playing"; w.tick(.05); } };
+      const kill = (w, id) => { const boss = w.spawnBoss(id, w.player.x + 150, w.player.y); boss.hp = 0; w.killEnemy(boss); };
+      const eggs = w => w.pickups.filter(p => p.kind === "egg" && !p.dead).map(p => p.ref);
+      let w = await enter(null);
+      const plain = { ...w.stats };
+      run(w, 1);
+      // An unlucky roll drops nothing, and Tengu has no companion.
+      t.eggRoll = 1; for (const { id } of pets) kill(w, id);
+      t.eggRoll = 0; kill(w, "tengu");
+      if (eggs(w).length) throw Error("Eggs that should not drop: " + eggs(w));
+      t.eggRoll = .0099999;
+      for (const { id, egg } of pets) {
+        kill(w, id); kill(w, id);
+        if (String(eggs(w)) !== String(egg)) throw Error(`${id} dropped ${eggs(w)}`);
+        const pickup = w.pickups.find(p => p.kind === "egg" && !p.dead);
+        w.collect(pickup); pickup.dead = true;
+      }
+      if (Object.keys(t.pets().pets).length) throw Error("Hatched before the settlement");
+      out.eggs = [...w.runEggs];
+      t.settle(true); t.close(); t.hideGameover();
+      for (const { id, egg } of pets) {
+        const intimacy = t.pets().pets[id]?.intimacy;
+        w = await enter(id);
+        const start = w.pet.x;
+        w.spawn = () => {}; w.player.x += 130; run(w, 2);
+        const kept = w.stats, gained = Object.keys(kept).filter(key => typeof kept[key] === "number" && Math.abs(kept[key] - plain[key]) > 1e-9);
+        out[id] = { intimacy, name: t.petName(id), egg: t.itemName(egg), hint: t.petHint(id), texts: t.petTexts(id, 1), gained,
+          face: !!t.petFace(id), height: Math.round(w.pet.sprite.texture.height * w.pet.sprite.scale.y),
+          follows: w.pet.x > start + 60 && Math.hypot(w.player.x - w.pet.x, w.player.y - w.pet.y) < 90, owned: w.noEgg.has(id) };
+        w.renderWorld?.(); t.app.render();
+        if (id !== pets.at(-1).id) { t.close(); t.hideGameover(); }
+      }
+      return out;
+    }, NEW_YEAR.pets.map(({ id, egg }) => ({ id, egg })));
+    await shot(page, "pet-samurai");
+    const names = { miyabi_ningyo: "米雅畢", shinobi: "火忍西怒畢", new_year_doll: "新年娃娃", incantation_samurai: "元靈武士" };
+    assert.deepEqual(report.eggs, NEW_YEAR.pets.map(pet => pet.egg));
+    for (const { id, bonuses } of NEW_YEAR.pets) {
+      const pet = report[id];
+      assert.equal(pet.intimacy, 250, id); assert.equal(pet.name, names[id]); assert.equal(pet.egg, names[id] + "寵物蛋");
+      assert.equal(pet.hint, `在天津跨年祭擊敗${names[id]}，有 1% 基礎機率掉落寵物蛋。`);
+      assert.equal(pet.texts.length, bonuses.length); assert.ok(pet.gained.length >= bonuses.length, JSON.stringify(pet));
+      assert.ok(pet.follows && pet.owned && pet.face, JSON.stringify(pet));
+      assert.ok(pet.height > 50 && pet.height < 130, `${id}: ${pet.height}`);
+    }
+    // The companions' panel, on the samurai.
+    await page.evaluate(() => { const t = window.__roTest; t.close(); t.hideGameover(); t.charPanel("new-year-pets"); });
+    await page.locator('#charpanel [data-tab="pets"]').click();
+    await page.locator('#cp-pets [data-pet="incantation_samurai"]').click();
+    await page.locator("#cp-pet-detail .pet-portrait img").evaluate(img => img.decode());
+    await shot(page, "pets-panel");
     return report;
   },
 

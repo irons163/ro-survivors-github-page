@@ -29,7 +29,7 @@
 
 ## 怪物
 
-中文名稱取自客戶端。客戶端的怪物表沒有「新年娃娃」，這是暫定名稱。
+中文名稱取自客戶端。「新年娃娃」不在怪物表中，名稱來自客戶端的寵物蛋（9038 新年娃娃魔物蛋）。
 
 | 怪物 | 代號 | Lv | 角色 |
 | --- | --- | --- | --- |
@@ -56,6 +56,19 @@
 
 碎片目前沒有用途，保留在帳號中。這一關沒有稀有頭目，擊敗元靈武士即過關。原本設計的魔羌、賀歲羊與御守留給春節活動，見[春節備用設計](spring-festival-goat.md)。
 
+## 寵物
+
+四位頭目各有一顆寵物蛋，只在本關由頭目本身掉落，基礎機率 1%，再乘上難度的掉寶倍率。定義是 [monsters.js](../ro-survivors-frontend-2026-12-02/extensions/new-year/monsters.js) 的 `NEW_YEAR_PETS`。
+
+| 寵物 | 蛋 | 忠誠時的加成 |
+| --- | --- | --- |
+| 米雅畢 | 9048 | INT +4、詠唱速度 4% |
+| 火忍西怒畢 | 9044 | AGI +4、爆擊率 4% |
+| 新年娃娃 | 9038 | LUK +4、最大 HP 5% |
+| 元靈武士 | 9152 | 爆擊率 4%、爆擊傷害 8%、受到傷害 -3% |
+
+前三顆是客戶端的原版蛋。客戶端沒有元靈武士的蛋，9152 是本作編號，圖示與米雅畢、火忍西怒畢相同。天狗沒有寵物。
+
 ## 素材
 
 原始檔取自本機客戶端，來源與雜湊值記在各目錄的 provenance 檔。重建方式：
@@ -68,12 +81,16 @@ python3 scripts/build-new-year-map.py --source <客戶端素材目錄>
 python3 scripts/build-new-year-cosmetics.py --source <客戶端素材目錄>
 ```
 
+```bash
+python3 scripts/build-new-year-pets.py --source <客戶端素材目錄>
+```
+
 素材或 `manifest.json` 有變動時，再執行 `npm run build:startup`。
 
 ## 組隊
 
-獎品編號 6–7 與關卡代號 `newyear` 由 `standalone-party-protocol.js` 驗證。南門的伺服器也使用這個檔案，正式站開放組隊前必須先更新伺服器，否則舊版會拒絕這個目的地。
+獎品編號 6–7 與關卡代號 `newyear` 由 `standalone-party-protocol.js` 驗證。南門的伺服器也使用這個檔案，正式站開放組隊前必須先更新伺服器，否則舊版會拒絕這個目的地。PK 場的寵物戰力表（`server/pk-arena-data.mjs`）也在伺服器上。
 
 ## 測試
 
-`npm run test:new-year` 檢查定義、素材與翻譯，再用瀏覽器實際打完整個時程、每位頭目的所有招式、轉蛋與讀檔續玩。`npm run test:new-year:party` 用兩個瀏覽器組隊，確認雙方在同一時刻跨年、各自拿到獎品。
+`npm run test:new-year` 檢查定義、素材與翻譯，再用瀏覽器實際打完整個時程、每位頭目的所有招式、轉蛋、寵物與讀檔續玩。`npm run test:new-year:party` 用兩個瀏覽器組隊，確認雙方在同一時刻跨年、各自拿到獎品。

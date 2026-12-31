@@ -4,7 +4,7 @@
 // standalone-festivals.js; docs/new-year-festival.md explains the design.
 import { ICE_GEAR, ICE_STAGE } from "../../standalone-ice-dungeon.js";
 import { TURTLE_GEAR } from "../../standalone-turtle-island.js";
-import { NEW_YEAR_MONSTERS, NEW_YEAR_TRAITS, newYearMoves } from "./monsters.js";
+import { NEW_YEAR_MONSTERS, NEW_YEAR_PETS, NEW_YEAR_TRAITS, newYearMoves } from "./monsters.js";
 import { NEW_YEAR_CUES, applyNewYearSky } from "./sky.js";
 import { NEW_YEAR_ITEM_NAMES, NEW_YEAR_TRANSLATIONS, NEW_YEAR_WIKI } from "./texts.js";
 
@@ -61,6 +61,7 @@ export const NEW_YEAR = Object.freeze({
     ...cosmetics(6, { head_top: [5392, 5458, 5575, 5673, 5768, 18834, 19804, 20284], head_low: [18712] }),
     ...cosmetics(7, { head_top: [18940, 19806, 5069], head_mid: [5933, 20047], head_low: [5767, 19112] }),
   ]),
+  pets: NEW_YEAR_PETS,
   itemNames: NEW_YEAR_ITEM_NAMES,
   ballSource: "Sale en: {ball}. Ábrela con la doncella del santuario de la plaza.",
   fragmentSource: "Sale al repetir un cosmético en la gacha de la doncella del santuario.",

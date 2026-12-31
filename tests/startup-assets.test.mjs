@@ -25,7 +25,7 @@ test('both compressed phases preserve original files and stay within transfer bu
   // those of the Turtle Palace to 605 000, Phreeoni's desert with his pet to 612 000, and the Ice Dungeon to 620 000.
   // The Nameless Island Abbey's eight residents and eight cards take it to 635 000,
   // and the New Year Festival's eleven monsters and shrine maiden to 648 000.
-  for (const [phase, budget] of [['startup', 648000], ['battle', 1200000]]) {
+  for (const [phase, budget] of [['startup', 650000], ['battle', 1200000]]) {
     const actual = new Map();
     let total = 0;
     for (const pack of index[phase].packs) {
