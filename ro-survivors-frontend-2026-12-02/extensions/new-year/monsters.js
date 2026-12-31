@@ -15,7 +15,8 @@ export const NEW_YEAR_MONSTERS = Object.freeze([
   { id: "shinobi", name: "Shinobi", level: 97, hp: 6_500_000, speed: 140, damage: 218, exp: 3200, radius: 34, scale: 1.8, boss: "mini" },
   { id: "tengu", name: "Tengu", level: 98, hp: 7_000_000, speed: 126, damage: 228, exp: 3400, radius: 38, scale: 1.7, boss: "mini" },
   { id: "new_year_doll", name: "New Year Doll", level: 98, hp: 7_400_000, speed: 110, damage: 235, exp: 3600, radius: 36, scale: 2.2, boss: "mini" },
-  { id: "kasa", name: "Kasa", level: 99, hp: 18_000_000, speed: 124, damage: 315, exp: 9000, radius: 46, scale: 1.4, boss: "mvp" },
+  // 25% more HP than Ktullanux.
+  { id: "kasa", name: "Kasa", level: 99, hp: 19_500_000, speed: 124, damage: 315, exp: 9000, radius: 46, scale: 1.4, boss: "mvp" },
   // The rare boss, as far above the MVP as Garm in the Snow Festival.
   { id: "incantation_samurai", name: "Samurai Specter", level: 99, hp: 32_000_000, speed: 130, damage: 355, exp: 12000, radius: 46, scale: 1.2, boss: "mvp" },
 ].map(def => Object.freeze(def.ranged ? { ...def, ranged: Object.freeze(def.ranged) } : def)));

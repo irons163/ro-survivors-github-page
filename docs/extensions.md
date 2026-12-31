@@ -79,7 +79,7 @@ const mods = [p2p, fullarea, costumes, guide, pkArena, fieldStudy];
 | 欄位 | 約定 |
 | --- | --- |
 | `id`、`stage` | 活動代號與關卡代號。存檔以選關清單的索引記錄進度，新活動一律加在 `FESTIVALS` 最後。 |
-| `map`、`mapName`、`script`、`entry` | 地圖、關卡腳本（波次、頭目、選填的稀有頭目 `rare`、`season: true`）與選關清單的項目。 |
+| `map`、`mapName`、`script`、`entry` | 地圖、關卡腳本（波次、頭目、選填的稀有頭目 `rare`、`season: true`）與選關清單的項目。角色經驗照一般關卡給：依同等級關卡設定 `jobCap`、`jobExp` 與 `mobExp`。 |
 | `traits` | 怪物的種族、屬性、體型。怪物本身、譯文與裝備掉落由同一個 MOD 的 `monsters`、`translations`、`gearDrops` 註冊。 |
 | `npc` | 噴泉廣場的位置與圖集。南門的位置加在 `standalone-town-services.js` 的 `TOWN_PLAZA_LAYOUT`。 |
 | `balls`、`ballBosses`、`cosmetics` | 轉蛋。編號接續前一個活動，`standalone-party-protocol.js` 的 `FESTIVAL_BALLS` 也要加上。`ballCards` 選填，沒有時只開出造型。 |

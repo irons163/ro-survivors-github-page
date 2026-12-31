@@ -28,7 +28,9 @@ const rare = { id: "incantation_samurai", t: MIDNIGHT + 6, chance: .2 };
 
 // Kept mutable like the engine's own stage scripts.
 export const NEW_YEAR_SCRIPT = {
-  map: MAP, bgm: "new_year", waves, runLength: 1020, mvpTime: 180, jobCap: 100, jobExp: 4, charExp: .02, season: true,
+  map: MAP, bgm: "new_year", waves, runLength: 1020, mvpTime: 180, season: true,
+  // A run gives as much EXP per minute as the Nameless Island Abbey (Lv 95–99) at the same difficulty.
+  jobCap: 100, jobExp: 4, mobExp: 4,
   // The foot of the bridge to the lake shrine, between its stone lanterns, in GAT cells.
   start: [174, 191],
   bosses, rare, bossLull: 15,

@@ -178,7 +178,9 @@ export const XMAS_WAVES = Object.freeze([
 // Same timings and fixed-difficulty season rules as the Lantern Festival, at tier 4 strength.
 // Kept mutable like the bundle's own stage scripts.
 export const XMAS_SCRIPT = {
-  map: "xmas_fild01", bgm: "xmas", waves: XMAS_WAVES, runLength: 1020, jobCap: 49, jobExp: 3, charExp: .02, season: true,
+  map: "xmas_fild01", bgm: "xmas", waves: XMAS_WAVES, runLength: 1020, season: true,
+  // A run gives as much EXP per minute as the Glast Heim Hall of Knights (Lv 68–72) at the same difficulty.
+  jobCap: 100, jobExp: 4, mobExp: 2.6,
   // The map centre is a dense pine wood; start on the open snowfield south-west of it.
   start: [103, 169],
   bosses: [

@@ -8,8 +8,10 @@ import { NEW_YEAR_MONSTERS, NEW_YEAR_PETS, NEW_YEAR_TRAITS, newYearMoves } from 
 import { BLESSING, Fireworks, MIDNIGHT, SUNRISE, applyNewYearSky, fireworkGap, newYearClock, newYearPhase } from "../ro-survivors-frontend-2026-12-02/extensions/new-year/sky.js";
 import { NEW_YEAR_ITEM_NAMES, NEW_YEAR_TRANSLATIONS, NEW_YEAR_WIKI } from "../ro-survivors-frontend-2026-12-02/extensions/new-year/texts.js";
 import { FESTIVALS, addFestivalBalls, applyFestivalSky, festivalControls, festivalOfBall, festivalOfStage, festivalStep } from "../ro-survivors-frontend-2026-12-02/standalone-festivals.js";
-import { ICE_STAGE } from "../ro-survivors-frontend-2026-12-02/standalone-ice-dungeon.js";
-import { XMAS_BALL_IDS, XMAS_COSMETICS, XMAS_SCRIPT } from "../ro-survivors-frontend-2026-12-02/standalone-xmas.js";
+import { ABBEY_MONSTERS, ABBEY_STAGE } from "../ro-survivors-frontend-2026-12-02/standalone-nameless-abbey.js";
+import { KNIGHTS_MONSTERS, KNIGHTS_STAGE } from "../ro-survivors-frontend-2026-12-02/standalone-glast-heim.js";
+import { ICE_MONSTERS, ICE_STAGE } from "../ro-survivors-frontend-2026-12-02/standalone-ice-dungeon.js";
+import { XMAS_BALL_IDS, XMAS_COSMETICS, XMAS_MONSTERS, XMAS_SCRIPT } from "../ro-survivors-frontend-2026-12-02/standalone-xmas.js";
 
 const assets = new URL("../ro-survivors-frontend-2026-12-02/assets/", import.meta.url);
 const read = path => readFileSync(new URL(path, assets));
@@ -61,6 +63,7 @@ test("the stage keeps the festivals' schedule, one step above the Ice Dungeon", 
   assert.deepEqual(NEW_YEAR_SCRIPT.bosses.map(boss => boss.t), [...new Set(XMAS_SCRIPT.bosses.map(boss => boss.t))].filter(t => t !== 720));
   // The firebird is the MVP. The samurai is the rare boss, on the Snow Festival's terms.
   assert.equal(NEW_YEAR_SCRIPT.bosses.at(-1).id, "kasa");
+  assert.equal(defs.get("kasa").hp, ICE_MONSTERS.find(def => def.id === "ktullanux").hp * 1.25);
   assert.deepEqual(rare, { ...XMAS_SCRIPT.rare, id: "incantation_samurai" });
   assert.ok(defs.get(rare.id).hp > defs.get("kasa").hp && defs.get(rare.id).damage > defs.get("kasa").damage);
   assert.deepEqual(NEW_YEAR_SCRIPT.waves.map(({ from, to, perSecond, maxAlive }) => [from, to, perSecond, maxAlive]),
@@ -73,6 +76,29 @@ test("the stage keeps the festivals' schedule, one step above the Ice Dungeon", 
   const map = json(folder + "map.json"), walk = read(folder + map.collision.file), [sx, sy] = NEW_YEAR_SCRIPT.start;
   for (let y = sy - 3; y <= sy + 3; y++) for (let x = sx - 3; x <= sx + 3; x++) assert.equal(walk[y * map.collision.w + x], 1, `${x},${y}`);
   assert.equal(map.lights.length, 15);
+});
+
+// EXP per minute of a run that kills every regular its waves spawn and every scheduled boss.
+function expPerMinute(script, monsters) {
+  const exp = new Map(monsters.map(def => [def.id, def.exp])), end = script.runLength;
+  const regulars = script.waves.reduce((sum, { from, to, perSecond, pool }) =>
+    sum + Math.max(0, Math.min(to, end) - from) * perSecond * pool.reduce((total, id) => total + exp.get(id), 0) / pool.length, 0);
+  return (regulars * script.mobExp + script.bosses.reduce((sum, { id }) => sum + exp.get(id), 0)) / (end / 60);
+}
+
+test("the festivals give a character the EXP of the regular stages of their level", () => {
+  for (const [script, monsters, peer, peerMonsters] of [
+    [NEW_YEAR_SCRIPT, NEW_YEAR_MONSTERS, ABBEY_STAGE, ABBEY_MONSTERS], [XMAS_SCRIPT, XMAS_MONSTERS, KNIGHTS_STAGE, KNIGHTS_MONSTERS],
+  ]) {
+    assert.equal(script.charExp, undefined, script.map);
+    assert.deepEqual([script.jobCap, script.jobExp], [peer.jobCap, peer.jobExp], script.map);
+    const ratio = expPerMinute(script, monsters) / expPerMinute(peer, peerMonsters);
+    assert.ok(Math.abs(ratio - 1) < .05, `${script.map}: ${ratio}`);
+  }
+  // The Lantern Festival shares Payon Cave's level, roles and EXP.
+  const stages = readFileSync(new URL("../build/soul_linker-JI7_ZzFw.js", assets), "utf8");
+  assert.match(stages, /louyang:\{map:"festival",bgm:"louyang",waves:vO,runLength:1020,jobCap:49,jobExp:3,season:!0/);
+  assert.doesNotMatch(stages, /charExp:\.\d/);
 });
 
 test("the sky goes from dusk through midnight to the first sunrise with the battle clock", () => {
