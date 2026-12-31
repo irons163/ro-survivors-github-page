@@ -30,8 +30,8 @@ const TEXTS = {
   "Rebote creciente": { en: "Growing Bounce", "zh-TW": "越彈越大", "pt-BR": "Quique Crescente", ja: "ふくらむ弾み" },
   "Mochi elástico": { en: "Stretchy Mochi", "zh-TW": "麻糬拉長", "pt-BR": "Mochi Elástico", ja: "のびるお餅" },
   "Pegado al mortero": { en: "Stuck to the Mortar", "zh-TW": "黏住就搗", "pt-BR": "Preso ao Pilão", ja: "臼にくっつけ" },
-  "Reparto de mochi": { en: "Sharing the Mochi", "zh-TW": "分年糕", "pt-BR": "Partilha do Mochi", ja: "お餅のおすそ分け" },
-  "Los 108 golpes": { en: "The 108 Strokes", "zh-TW": "除夕搗年糕", "pt-BR": "Os 108 Golpes", ja: "除夜の餅つき" },
+  "Reparto de mochi": { en: "Sharing the Mochi", "zh-TW": "分麻糬", "pt-BR": "Partilha do Mochi", ja: "お餅のおすそ分け" },
+  "Los 108 golpes": { en: "The 108 Strokes", "zh-TW": "除夕搗麻糬", "pt-BR": "Os 108 Golpes", ja: "除夜の餅つき" },
   "Aliento abrasador": { en: "Scorching Breath", "zh-TW": "灼熱吐息", "pt-BR": "Sopro Abrasador", ja: "灼熱の息" },
   "Picado ígneo": { en: "Blazing Dive", "zh-TW": "烈焰俯衝", "pt-BR": "Mergulho Flamejante", ja: "炎の急降下" },
   "Plumas ardientes": { en: "Burning Plumes", "zh-TW": "火羽雨", "pt-BR": "Plumas Ardentes", ja: "火の羽" },
@@ -79,12 +79,12 @@ const TEXTS = {
     "pt-BR": "Vem de um cosmético repetido na gacha da Donzela do Santuário.", ja: "神社の巫女のガチャでコスチュームが重複すると手に入ります。" },
 };
 
-// zh-TW names from the client's navigation table (navi_mob_tw.lub); the Rice Cake's comes from
-// its pet egg (item 9028) and モチリン is its name in Japan. The Kapha already has its name in the game.
+// zh-TW names from the client's navigation table (navi_mob_tw.lub); the Rice Cake is
+// 麻糬 on purpose: it is モチリン in Japan, and the client's 糕餅 (item 9028) reads as pastry. The Kapha already has its name in the game.
 const NAMES = {
   "zh-TW": {
     Karakasa: "傘妖", "Mi Gao": "米糕", "Poison Toad": "牛蛙", Blazer: "火焰妖", "Firelock Soldier": "武士火槍兵", "Miyabi Doll": "米雅畢",
-    Shinobi: "火忍西怒畢", Tengu: "天狗", "Rice Cake": "糕餅", Kasa: "火鳥", "Samurai Specter": "元靈武士",
+    Shinobi: "火忍西怒畢", Tengu: "天狗", "Rice Cake": "麻糬", Kasa: "火鳥", "Samurai Specter": "元靈武士",
   },
   ja: {
     Karakasa: "唐傘", "Mi Gao": "ミーガオ", "Poison Toad": "毒ガエル", Blazer: "ブレイザー", "Firelock Soldier": "鉄砲足軽", "Miyabi Doll": "雅人形",
@@ -125,7 +125,7 @@ export const NEW_YEAR_ITEM_NAMES = Object.freeze({
   "Large Cherry Blossom Branch": { "zh-TW": "大型櫻花樹枝", "pt-BR": "Ramo Grande de Cerejeira", ja: "大きな桜の枝" },
   "Miyabi Doll Egg": { "zh-TW": "米雅畢寵物蛋", "pt-BR": "Ovo de Miyabi Doll", ja: "雅人形の卵" },
   "Shinobi Egg": { "zh-TW": "火忍西怒畢寵物蛋", "pt-BR": "Ovo de Shinobi", ja: "忍者の卵" },
-  "Rice Cake Egg": { "zh-TW": "糕餅寵物蛋", "pt-BR": "Ovo de Rice Cake", ja: "モチリンの卵" },
+  "Rice Cake Egg": { "zh-TW": "麻糬寵物蛋", "pt-BR": "Ovo de Rice Cake", ja: "モチリンの卵" },
   "Samurai Specter Egg": { "zh-TW": "元靈武士寵物蛋", "pt-BR": "Ovo de Samurai Specter", ja: "怨霊武士の卵" },
   "Firecracker": { "zh-TW": "鞭炮", "pt-BR": "Bombinha", ja: "爆竹" },
 });

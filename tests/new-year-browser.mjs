@@ -323,7 +323,7 @@ const parts = {
       return out;
     }, NEW_YEAR.pets.map(({ id, egg }) => ({ id, egg })));
     await shot(page, "pet-samurai");
-    const names = { miyabi_ningyo: "米雅畢", shinobi: "火忍西怒畢", event_ricecake: "糕餅", incantation_samurai: "元靈武士" };
+    const names = { miyabi_ningyo: "米雅畢", shinobi: "火忍西怒畢", event_ricecake: "麻糬", incantation_samurai: "元靈武士" };
     assert.deepEqual(report.eggs, NEW_YEAR.pets.map(pet => pet.egg));
     for (const { id, bonuses } of NEW_YEAR.pets) {
       const pet = report[id];

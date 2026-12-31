@@ -219,7 +219,7 @@ test("the four companions have their art, eggs, names and hints", () => {
     assert.equal(hints.length, 5);
     assert.match(hints[2], new RegExp(`^在天津跨年祭擊敗${NEW_YEAR_TRANSLATIONS["zh-TW"][petName]}，`));
   }
-  assert.equal(NEW_YEAR_ITEM_NAMES["Rice Cake Egg"]["zh-TW"], "糕餅寵物蛋");
+  assert.equal(NEW_YEAR_ITEM_NAMES["Rice Cake Egg"]["zh-TW"], "麻糬寵物蛋");
 });
 
 test("a festival's charm is paid for with its own fragments and spent only when it is on", () => {
