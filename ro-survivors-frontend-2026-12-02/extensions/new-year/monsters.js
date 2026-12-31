@@ -1,0 +1,78 @@
+// Amatsu residents (Lv 95–99) and the New Year Doll. The regulars keep the relative
+// stats of the other festivals' roles; NEW_YEAR_SCRIPT.mobCurve sets their real strength.
+export const NEW_YEAR_MONSTERS = Object.freeze([
+  { id: "karakasa", name: "Karakasa", level: 95, hp: 3300, speed: 135, damage: 40, exp: 27, radius: 15 },
+  { id: "increase_soil", name: "Mi Gao", level: 95, hp: 3500, speed: 128, damage: 41, exp: 27, radius: 15 },
+  { id: "poison_toad", name: "Poison Toad", level: 96, hp: 4300, speed: 130, damage: 45, exp: 30, radius: 17 },
+  { id: "blazzer", name: "Blazer", level: 97, hp: 4300, speed: 120, damage: 48, exp: 31, radius: 17 },
+  { id: "antique_firelock", name: "Firelock Soldier", level: 97, hp: 3900, speed: 60, damage: 45, exp: 31, radius: 18,
+    ranged: { range: 380, cd: 2.8, warn: 0, windup: .3, radius: 0, fx: "fx_arrow", arrow: 540 } },
+  { id: "amatsu_kapha", name: "Kapha", sprite: "kapha", level: 98, hp: 5600, speed: 108, damage: 54, exp: 34, radius: 18 },
+  // Bosses sit one step above the Ice Dungeon's (5.4M, 6.5M and 15.6M HP).
+  { id: "miyabi_ningyo", name: "Miyabi Doll", level: 96, hp: 6_200_000, speed: 122, damage: 210, exp: 3000, radius: 34, scale: 1.8, boss: "mini" },
+  { id: "shinobi", name: "Shinobi", level: 97, hp: 6_500_000, speed: 140, damage: 218, exp: 3200, radius: 34, scale: 1.8, boss: "mini" },
+  { id: "tengu", name: "Tengu", level: 98, hp: 7_000_000, speed: 126, damage: 228, exp: 3400, radius: 38, scale: 1.7, boss: "mini" },
+  { id: "new_year_doll", name: "New Year Doll", level: 98, hp: 7_400_000, speed: 110, damage: 235, exp: 3600, radius: 36, scale: 2.2, boss: "mini" },
+  { id: "incantation_samurai", name: "Samurai Specter", level: 99, hp: 18_000_000, speed: 124, damage: 315, exp: 9000, radius: 46, scale: 1.2, boss: "mvp" },
+].map(def => Object.freeze(def.ranged ? { ...def, ranged: Object.freeze(def.ranged) } : def)));
+
+// Race, element and size, for the cards and skills that care.
+export const NEW_YEAR_TRAITS = Object.freeze({
+  karakasa: ["formless", "neutral", "small"], increase_soil: ["formless", "earth", "small"],
+  poison_toad: ["brute", "poison", "medium"], blazzer: ["demon", "fire", "medium"],
+  antique_firelock: ["undead", "undead", "medium"], amatsu_kapha: ["fish", "water", "medium"],
+  miyabi_ningyo: ["demon", "shadow", "medium"], shinobi: ["demihuman", "shadow", "medium"],
+  tengu: ["demon", "earth", "large"], new_year_doll: ["formless", "fire", "medium"],
+  incantation_samurai: ["demihuman", "shadow", "large"],
+});
+
+// Boss skills and HP phases, built from the engine's own move library (standalone-festivals.js).
+// Names are the game's Spanish source strings.
+export function newYearMoves(m) {
+  const grid = steps => steps.map(([dir, shift]) => ({ dir, shift }));
+  return {
+    moves: {
+      miyabi_ningyo: [
+        m.skill("Danza de abanicos", 9, 650, m.zigzag(5, 95, 900, .32, 1.8)),
+        m.skill("Pétalos afilados", 10, 650, m.scatter(8, 62, 1100, .2, 220, 1.7, "peach")),
+        m.skill("Hilos malditos", 7, 290, m.cone(280, .6, 1000, 2.2, "slash")),
+        m.skill("Paso fantasma", 12, 520, m.teleport(130, 1100, 2.2, "dark")),
+      ],
+      shinobi: [
+        m.skill("Lluvia de shuriken", 9, 650, m.scatter(9, 52, 950, .14, 230, 1.5, "slash")),
+        m.skill("Red de alambre", 14, 700, m.grid(grid([["v", 0], ["h", 0]]), 240, 84, 1000, 1100, 1.1, 1.8)),
+        m.skill("Paso de sombra", 11, 520, m.teleport(130, 1000, 2.2, "dark")),
+        m.skill("Corte veloz", 8, 520, m.charge(480, 84, 950, 2.2, "slash", { streak: true })),
+      ],
+      tengu: [
+        m.skill("Vendaval del abanico", 7, 320, m.cone(320, .6, 1000, 2.3, "slash")),
+        m.skill("Salto del tengu", 10, 600, m.repeat(3, 1, m.leap(95, 900, 1.9, "dust"))),
+        m.skill("Torbellino de hojas", 13, 300, m.safeCentre(110, 420, 1500, 2)),
+        m.skill("Lluvia de plumas", 10, 650, m.scatter(8, 62, 1050, .18, 220, 1.6, "holy")),
+      ],
+      new_year_doll: [
+        m.skill("Cohetes", 9, 700, m.fireballs(7, 60, 1100, .2, 220, 1.6, 2)),
+        m.skill("Ristra de petardos", 14, 750, m.grid(grid([["v", 0], ["h", 0], ["v", .5]]), 240, 90, 1000, 1100, 1.1, 1.8)),
+        m.skill("Sobres rojos", 13, 650, m.presents(6, 62, 1000, .2, 200, 1.5, 260)),
+        m.skill("Rueda de fuego", 11, 260, m.nova(225, 1200, 2, "blaze")),
+      ],
+      incantation_samurai: [
+        m.skill("Tajo relámpago", 7, 330, m.cone(320, .65, 1000, 2.5, "slash")),
+        m.skill("Carga del guerrero", 9, 560, m.charge(560, 110, 1000, 2.4, "dark", { streak: true })),
+        m.skill("Talismanes malditos", 10, 700, m.scatter(9, 70, 1100, .16, 240, 1.7, "dark")),
+        m.skill("Círculo de espadas", 13, 300, m.safeCentre(110, 430, 1500, 2)),
+        m.skill("Fusileros", 20, 700, m.summon("antique_firelock", 4)),
+      ],
+    },
+    phases: {
+      miyabi_ningyo: [{ at: .5, name: "Último baile", run: m.rings([170, 340, 510], 1.3, 2400, 2.2), haste: .6 }],
+      shinobi: [{ at: .5, name: "Cruz de acero", run: m.grid(grid([["v", 0], ["h", .5], ["v", .5], ["h", 0]]), 240, 84, 1000, 900, 1.1, 1.8), haste: .6 }],
+      tengu: [{ at: .5, name: "Ojo del tifón", run: m.vortex(3, 600, 100, 220, 2.6, "water"), haste: .6 }],
+      new_year_doll: [{ at: .5, name: "Gran traca", run: m.grid(grid([["v", 0], ["h", .5], ["v", .5], ["h", 0]]), 240, 90, 1000, 900, 1.1, 1.8), haste: .6 }],
+      incantation_samurai: [
+        { at: .66, name: "Campanadas de medianoche", run: m.rings([180, 360, 540, 720], 1.4, 2800, 2.4) },
+        { at: .33, name: "Filo del nuevo año", run: m.fallenLines(6, 820, 110, 1200, .45, 2.2), haste: .6 },
+      ],
+    },
+  };
+}

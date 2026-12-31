@@ -262,7 +262,7 @@ try{
   }
   await page.evaluate(()=>window.__servicesTest.arrive(0,0));await page.waitForTimeout(300);
   report.npcs=await page.evaluate(()=>window.__servicesTest.npcs());
-  assert.deepEqual(report.npcs.map(npc=>npc.id).sort(),['armory','captain','card-gacha','chronicle','costume-designer','event','festival','jeweler','librarian','petkeeper','pk-arena','postman','presets','smith','stylist','vendor','xmas']);
+  assert.deepEqual(report.npcs.map(npc=>npc.id).sort(),['armory','captain','card-gacha','chronicle','costume-designer','event','festival','jeweler','librarian','new-year','petkeeper','pk-arena','postman','presets','smith','stylist','vendor','xmas']);
   // East and west arcs mirror each other across the gate path.
   const at=Object.fromEntries(report.npcs.map(npc=>[npc.id,npc])),axis=(at.chronicle.x+at.captain.x)/2;
   const machine=at['card-gacha'];

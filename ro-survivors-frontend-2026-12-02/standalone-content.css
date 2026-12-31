@@ -957,6 +957,10 @@ body.in-shared-hunt #hud.has-battle-controls #speed-btn { display: none; }
 .festival-window.xmas .fe-splash {
   background: url(assets/stages/xmas.jpg) 50% 40% / cover no-repeat, #5d7ea8;
 }
+/* The shrine maiden's panel (New Year Festival). */
+.festival-window[data-festival="new-year"] .fe-splash {
+  background: url(assets/stages/newyear.jpg) 50% 40% / cover no-repeat, #1c2348;
+}
 
 .raid-tank-option {
   display:flex; flex:none; align-items:center; flex-wrap:wrap; gap:3px 8px;

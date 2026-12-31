@@ -524,6 +524,9 @@ def build_sprite(client,name,target,manifest,source=None,effect=False,sound_file
     directions = 1 if effect else 8
     if states is None:
         states = ("a0",) if effect else ("idle","walk","attack","hurt","die")
+    # Mi Gao (increase_soil) lacks the last direction of its death; show the previous one.
+    if not effect and len(actions) == len(states)*directions-1:
+        actions.append(actions[-1])
     rendered,lookup,exported = [],{},{}
     cuts = [(state,group,0,None) for group,state in enumerate(states)]
     cuts += [(state,group,first,last+1) for state,(group,first,last) in (clips or {}).items()]

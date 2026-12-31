@@ -1,0 +1,81 @@
+// New Year Festival (天津跨年祭): the seasonal stage after the Snow Festival, on the native Amatsu
+// Field (ama_fild01) with Lv 95–99 monsters. It keeps the festivals' waves, boss schedule and
+// fixed difficulty, one step above the Ice Dungeon. The engine reads this definition through
+// standalone-festivals.js; docs/new-year-festival.md explains the design.
+import { ICE_GEAR, ICE_STAGE } from "../../standalone-ice-dungeon.js";
+import { TURTLE_GEAR } from "../../standalone-turtle-island.js";
+import { NEW_YEAR_MONSTERS, NEW_YEAR_TRAITS, newYearMoves } from "./monsters.js";
+import { NEW_YEAR_CUES, applyNewYearSky } from "./sky.js";
+import { NEW_YEAR_ITEM_NAMES, NEW_YEAR_TRANSLATIONS, NEW_YEAR_WIKI } from "./texts.js";
+
+const STAGE = "newyear", MAP = "ama_fild01";
+
+// The other festivals' waves with Amatsu's residents. The last one is the crowd that counts down.
+const waves = [
+  { from: 0, to: 90, pool: ["karakasa", "increase_soil"], perSecond: 1.2, maxAlive: 55 },
+  { from: 90, to: 180, pool: ["karakasa", "increase_soil", "poison_toad"], perSecond: 2, maxAlive: 97 },
+  { from: 180, to: 330, pool: ["increase_soil", "poison_toad", "blazzer", "antique_firelock"], perSecond: 2.8, maxAlive: 138 },
+  { from: 330, to: 540, pool: ["poison_toad", "blazzer", "antique_firelock", "amatsu_kapha"], perSecond: 3.6, maxAlive: 193 },
+  { from: 540, to: 720, pool: ["blazzer", "amatsu_kapha", "antique_firelock", "karakasa"], perSecond: 4.6, maxAlive: 248 },
+  { from: 720, to: 1020, pool: ["amatsu_kapha", "blazzer", "poison_toad", "antique_firelock", "increase_soil"], perSecond: 7.7, maxAlive: 358 },
+];
+const bosses = [
+  { t: 150, id: "miyabi_ningyo" }, { t: 300, id: "shinobi" }, { t: 450, id: "tengu" }, { t: 600, id: "new_year_doll" },
+  { t: 840, id: "incantation_samurai" },
+];
+
+// Kept mutable like the engine's own stage scripts.
+export const NEW_YEAR_SCRIPT = {
+  map: MAP, bgm: "new_year", waves, runLength: 1020, mvpTime: 180, jobCap: 100, jobExp: 4, charExp: .02, season: true,
+  // The foot of the bridge to the lake shrine, between its stone lanterns, in GAT cells.
+  start: [174, 191],
+  bosses, bossLull: 15,
+  ramp: { hp: .104, damage: .3, gems: .25, full: 450, early: { hp: .24, until: 60 } },
+  // One step above the Ice Dungeon: 25% more HP and 16% more damage.
+  mobCurve: { ...ICE_STAGE.mobCurve, mult: ICE_STAGE.mobCurve.mult * 1.16, hpMult: ICE_STAGE.mobCurve.hpMult * 1.25 / 1.16 },
+  bossHp: Object.fromEntries(bosses.map(({ id }) => [id, NEW_YEAR_MONSTERS.find(def => def.id === id).hp])),
+  mobDmg: .75, gemExp: .42,
+};
+
+// Each regular drops the tables of the Ice Dungeon and Turtle Island monsters closest to its role.
+const GEAR = {
+  karakasa: ICE_GEAR.siroma, increase_soil: ICE_GEAR.cave_snowier, poison_toad: TURTLE_GEAR.island_rabbit,
+  blazzer: TURTLE_GEAR.heater, antique_firelock: ICE_GEAR.cave_gazeti, amatsu_kapha: ICE_GEAR.sasquatch,
+};
+export const NEW_YEAR_GEAR_DROPS = Object.freeze(Object.fromEntries(Object.entries(GEAR)
+  .map(([id, rows]) => [id, Object.freeze(rows.map(row => Object.freeze({ ...row })))])));
+
+const cosmetics = (ball, slots) => Object.entries(slots).flatMap(([slot, ids]) => ids.map(id => Object.freeze({ id, slot, ball })));
+
+export const NEW_YEAR = Object.freeze({
+  id: "new-year", stage: STAGE, map: MAP, mapName: "Campos de Amatsu", script: NEW_YEAR_SCRIPT, traits: NEW_YEAR_TRAITS,
+  entry: Object.freeze({ id: STAGE, name: "Festival de Año Nuevo", place: "Amatsu", levels: "95–99", tier: 4, gsMin: 0 }),
+  npc: Object.freeze({ id: "new-year", sprite: "npc_shrine_maiden", name: "Doncella del santuario", talk: "Hablar con la doncella del santuario", x: 657, y: 165, dir: 0 }),
+  // Gacha balls continue after the Snow Festival's 3–5. The four minibosses give the lucky bag.
+  balls: Object.freeze([
+    Object.freeze({ index: 6, item: 23101, fragment: 12311, name: "Bolsa de la suerte", glow: 0xff5a4d }),
+    Object.freeze({ index: 7, item: 14408, fragment: 12018, name: "Cápsula de Año Nuevo", glow: 0xffd45e }),
+  ]),
+  ballBosses: Object.freeze({ miyabi_ningyo: 6, shinobi: 6, tengu: 6, new_year_doll: 6, incantation_samurai: 7 }),
+  cosmetics: Object.freeze([
+    ...cosmetics(6, { head_top: [5392, 5458, 5575, 5673, 5768, 18834, 19804, 20284], head_low: [18712] }),
+    ...cosmetics(7, { head_top: [18940, 19806, 5069], head_mid: [5933, 20047], head_low: [5767, 19112] }),
+  ]),
+  itemNames: NEW_YEAR_ITEM_NAMES,
+  ballSource: "Sale en: {ball}. Ábrela con la doncella del santuario de la plaza.",
+  fragmentSource: "Sale al repetir un cosmético en la gacha de la doncella del santuario.",
+  // The shrine maiden's panel: the Festival Host's gacha and collection, for these balls only.
+  panel: Object.freeze({
+    theme: "new-year", balls: Object.freeze([6, 7]), noIncense: true,
+    title: "Festival de Año Nuevo", subtitle: "Temporada de Año Nuevo · Amatsu",
+    hint: "Cada premio da un cosmético de su colección. Un cosmético repetido da un fragmento, que se guarda en tu cuenta.",
+  }),
+  moves: newYearMoves,
+  sky: applyNewYearSky,
+  cues: NEW_YEAR_CUES,
+  wiki: NEW_YEAR_WIKI,
+});
+
+export const newYear = {
+  id: "new-year", apiVersion: 1, monsters: NEW_YEAR_MONSTERS, translations: NEW_YEAR_TRANSLATIONS, gearDrops: NEW_YEAR_GEAR_DROPS,
+};

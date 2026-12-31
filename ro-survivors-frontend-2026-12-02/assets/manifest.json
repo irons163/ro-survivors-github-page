@@ -379,7 +379,18 @@
     "flame_skull": "sprites/abbey_03/flame_skull.json",
     "necromancer": "sprites/abbey_03/necromancer.json",
     "fallen_bishop": "sprites/abbey_03/fallen_bishop.json",
-    "beelzebub": "sprites/abbey_03/beelzebub.json"
+    "beelzebub": "sprites/abbey_03/beelzebub.json",
+    "karakasa": "sprites/new_year/karakasa.json",
+    "increase_soil": "sprites/new_year/increase_soil.json",
+    "poison_toad": "sprites/new_year/poison_toad.json",
+    "blazzer": "sprites/new_year/blazzer.json",
+    "antique_firelock": "sprites/new_year/antique_firelock.json",
+    "miyabi_ningyo": "sprites/new_year/miyabi_ningyo.json",
+    "shinobi": "sprites/new_year/shinobi.json",
+    "tengu": "sprites/new_year/tengu.json",
+    "new_year_doll": "sprites/new_year/new_year_doll.json",
+    "incantation_samurai": "sprites/new_year/incantation_samurai.json",
+    "npc_shrine_maiden": "sprites/new_year/npc_shrine_maiden.json"
   },
   "icons": {
     "job_knight": "icons/job_knight.png",
@@ -2640,7 +2651,30 @@
     "abbey_03_chocho_stand1": "sounds/abbey_03/abbey_03_chocho_stand1.wav",
     "abbey_03_beelzebub__attack": "sounds/abbey_03/abbey_03_beelzebub__attack.wav",
     "abbey_03_chocho_attack": "sounds/chocho_attack.wav",
-    "abbey_03_chocho_die": "sounds/chocho_die.wav"
+    "abbey_03_chocho_die": "sounds/chocho_die.wav",
+    "new_year_karakasa_move": "sounds/new_year/new_year_karakasa_move.wav",
+    "new_year_karakasa_attack": "sounds/new_year/new_year_karakasa_attack.wav",
+    "new_year_karakasa_die": "sounds/new_year/new_year_karakasa_die.wav",
+    "new_year_increase_soil_stand": "sounds/new_year/new_year_increase_soil_stand.wav",
+    "new_year_increase_soil_move": "sounds/new_year/new_year_increase_soil_move.wav",
+    "new_year_increase_soil_attack": "sounds/new_year/new_year_increase_soil_attack.wav",
+    "new_year_increase_soil_damage": "sounds/new_year/new_year_increase_soil_damage.wav",
+    "new_year_increase_soil_die": "sounds/new_year/new_year_increase_soil_die.wav",
+    "new_year_roda_frog_stand": "sounds/roda_frog_stand.wav",
+    "new_year_roda_frog_attack1": "sounds/roda_frog_attack1.wav",
+    "new_year_roda_frog_damage": "sounds/roda_frog_damage.wav",
+    "new_year_roda_frog_die": "sounds/roda_frog_die.wav",
+    "new_year_blazzer_stand": "sounds/new_year/new_year_blazzer_stand.wav",
+    "new_year_blazzer_attack": "sounds/new_year/new_year_blazzer_attack.wav",
+    "new_year_antique_firelock_move": "sounds/new_year/new_year_antique_firelock_move.wav",
+    "new_year_antique_firelock_attack": "sounds/new_year/new_year_antique_firelock_attack.wav",
+    "new_year_antique_firelock_die": "sounds/new_year/new_year_antique_firelock_die.wav",
+    "new_year_tengu_stand1": "sounds/new_year/new_year_tengu_stand1.wav",
+    "new_year_tengu_stand2": "sounds/new_year/new_year_tengu_stand2.wav",
+    "new_year_tengu_move": "sounds/new_year/new_year_tengu_move.wav",
+    "new_year_tengu_attack": "sounds/new_year/new_year_tengu_attack.wav",
+    "new_year_tengu_damage2": "sounds/new_year/new_year_tengu_damage2.wav",
+    "new_year_tengu_die": "sounds/new_year/new_year_tengu_die.wav"
   },
   "bgm": {
     "field": "bgm/field.mp3",
@@ -2666,7 +2700,8 @@
     "xmas": "bgm/xmas.mp3",
     "tur_dun01": "bgm/tur_dun01.mp3",
     "sograt_desert": "bgm/sograt_desert.mp3",
-    "ice_dun03": "bgm/ice_dun03.mp3"
+    "ice_dun03": "bgm/ice_dun03.mp3",
+    "new_year": "bgm/new_year.mp3"
   },
   "maps": {
     "prt_fild08": "maps/prt_fild08/map.json",
@@ -2705,7 +2740,8 @@
     "tur_dun01": "maps/tur_dun01/map.json",
     "moc_fild17": "maps/moc_fild17/map.json",
     "ice_dun03": "maps/ice_dun03/map.json",
-    "nameless_abbey": "maps/nameless_abbey/map.json"
+    "nameless_abbey": "maps/nameless_abbey/map.json",
+    "ama_fild01": "maps/ama_fild01/map.json"
   },
   "characters": {
     "bodies": {
@@ -13574,6 +13610,238 @@
         "Join a successful dungeon boss hunt in Sograt Desert to receive Phreeoni’s egg at settlement if you do not own one yet.",
         "Type: Monster Egg"
       ]
+    },
+    "5392": {
+      "name": "Louyang New Year Hat",
+      "slots": 0,
+      "icon": "items/5392.png",
+      "description": [
+        "A New Year costume from the festival in Amatsu.",
+        "_______________________",
+        "Type: Costume",
+        "Position: Upper",
+        "Weight: 0"
+      ]
+    },
+    "5458": {
+      "name": "Pinwheel Hat",
+      "slots": 0,
+      "icon": "items/5458.png",
+      "description": [
+        "A New Year costume from the festival in Amatsu.",
+        "_______________________",
+        "Type: Costume",
+        "Position: Upper",
+        "Weight: 0"
+      ]
+    },
+    "5575": {
+      "name": "Rice Ball Hat",
+      "slots": 0,
+      "icon": "items/5575.png",
+      "description": [
+        "A New Year costume from the festival in Amatsu.",
+        "_______________________",
+        "Type: Costume",
+        "Position: Upper",
+        "Weight: 0"
+      ]
+    },
+    "5673": {
+      "name": "Hometown Cherry Blossom",
+      "slots": 0,
+      "icon": "items/5673.png",
+      "description": [
+        "A New Year costume from the festival in Amatsu.",
+        "_______________________",
+        "Type: Costume",
+        "Position: Upper",
+        "Weight: 0"
+      ]
+    },
+    "5768": {
+      "name": "Cherry Blossom Crown",
+      "slots": 0,
+      "icon": "items/5768.png",
+      "description": [
+        "A New Year costume from the festival in Amatsu.",
+        "_______________________",
+        "Type: Costume",
+        "Position: Upper",
+        "Weight: 0"
+      ]
+    },
+    "18834": {
+      "name": "Cherry Blossom Hairpin",
+      "slots": 0,
+      "icon": "items/18834.png",
+      "description": [
+        "A New Year costume from the festival in Amatsu.",
+        "_______________________",
+        "Type: Costume",
+        "Position: Upper",
+        "Weight: 0"
+      ]
+    },
+    "19804": {
+      "name": "Red Pinwheel Hairpin",
+      "slots": 0,
+      "icon": "items/19804.png",
+      "description": [
+        "A New Year costume from the festival in Amatsu.",
+        "_______________________",
+        "Type: Costume",
+        "Position: Upper",
+        "Weight: 0"
+      ]
+    },
+    "20284": {
+      "name": "Cherry Blossom Hat",
+      "slots": 0,
+      "icon": "items/20284.png",
+      "description": [
+        "A New Year costume from the festival in Amatsu.",
+        "_______________________",
+        "Type: Costume",
+        "Position: Upper",
+        "Weight: 0"
+      ]
+    },
+    "18712": {
+      "name": "Folding Fan in Mouth",
+      "slots": 0,
+      "icon": "items/18712.png",
+      "description": [
+        "A New Year costume from the festival in Amatsu.",
+        "_______________________",
+        "Type: Costume",
+        "Position: Lower",
+        "Weight: 0"
+      ]
+    },
+    "18940": {
+      "name": "Lifelike Fireworks Hat",
+      "slots": 0,
+      "icon": "items/18940.png",
+      "description": [
+        "A New Year costume from the festival in Amatsu.",
+        "_______________________",
+        "Type: Costume",
+        "Position: Upper",
+        "Weight: 0"
+      ]
+    },
+    "19806": {
+      "name": "Flashy Romantic Hairpin",
+      "slots": 0,
+      "icon": "items/19806.png",
+      "description": [
+        "A New Year costume from the festival in Amatsu.",
+        "_______________________",
+        "Type: Costume",
+        "Position: Upper",
+        "Weight: 0"
+      ]
+    },
+    "5069": {
+      "name": "Fox Mask",
+      "slots": 0,
+      "icon": "items/5069.png",
+      "description": [
+        "A New Year costume from the festival in Amatsu.",
+        "_______________________",
+        "Type: Costume",
+        "Position: Upper",
+        "Weight: 0"
+      ]
+    },
+    "5933": {
+      "name": "Crow Tengu Mask",
+      "slots": 0,
+      "icon": "items/5933.png",
+      "description": [
+        "A New Year costume from the festival in Amatsu.",
+        "_______________________",
+        "Type: Costume",
+        "Position: Middle",
+        "Weight: 0"
+      ]
+    },
+    "20047": {
+      "name": "Wishing Cherry Blossom",
+      "slots": 0,
+      "icon": "items/20047.png",
+      "description": [
+        "A New Year costume from the festival in Amatsu.",
+        "_______________________",
+        "Type: Costume",
+        "Position: Middle",
+        "Weight: 0"
+      ]
+    },
+    "5767": {
+      "name": "Samurai Mask",
+      "slots": 0,
+      "icon": "items/5767.png",
+      "description": [
+        "A New Year costume from the festival in Amatsu.",
+        "_______________________",
+        "Type: Costume",
+        "Position: Lower",
+        "Weight: 0"
+      ]
+    },
+    "19112": {
+      "name": "Tengu Scroll",
+      "slots": 0,
+      "icon": "items/19112.png",
+      "description": [
+        "A New Year costume from the festival in Amatsu.",
+        "_______________________",
+        "Type: Costume",
+        "Position: Lower",
+        "Weight: 0"
+      ]
+    },
+    "23101": {
+      "name": "Spring Lucky Bag",
+      "slots": 0,
+      "icon": "items/23101.png",
+      "description": [
+        "From the New Year Festival in Amatsu: open it with the Shrine Maiden in the plaza.",
+        "_______________________",
+        "Weight: 0"
+      ]
+    },
+    "14408": {
+      "name": "New Year Capsule",
+      "slots": 0,
+      "icon": "items/14408.png",
+      "description": [
+        "From the New Year Festival in Amatsu: open it with the Shrine Maiden in the plaza.",
+        "_______________________",
+        "Weight: 0"
+      ]
+    },
+    "12311": {
+      "name": "Large Cherry Blossom Branch",
+      "slots": 0,
+      "icon": "items/12311.png",
+      "description": [
+        "From the New Year Festival in Amatsu: open it with the Shrine Maiden in the plaza.",
+        "_______________________",
+        "Weight: 0"
+      ]
+    },
+    "12018": {
+      "name": "Firecracker",
+      "slots": 0,
+      "icon": "items/12018.png",
+      "description": [
+        "From the New Year Festival in Amatsu: open it with the Shrine Maiden in the plaza.",
+        "_______________________",
+        "Weight: 0"
+      ]
     }
   },
   "cards": {
@@ -16744,6 +17012,70 @@
       "5022": {
         "m": "parts/equip/acc_5022_m.json",
         "f": "parts/equip/acc_5022_f.json"
+      },
+      "5392": {
+        "m": "parts/equip/acc_5392_m.json",
+        "f": "parts/equip/acc_5392_f.json"
+      },
+      "5458": {
+        "m": "parts/equip/acc_5458_m.json",
+        "f": "parts/equip/acc_5458_f.json"
+      },
+      "5575": {
+        "m": "parts/equip/acc_5575_m.json",
+        "f": "parts/equip/acc_5575_f.json"
+      },
+      "5673": {
+        "m": "parts/equip/acc_5673_m.json",
+        "f": "parts/equip/acc_5673_f.json"
+      },
+      "5768": {
+        "m": "parts/equip/acc_5768_m.json",
+        "f": "parts/equip/acc_5768_f.json"
+      },
+      "18834": {
+        "m": "parts/equip/acc_18834_m.json",
+        "f": "parts/equip/acc_18834_f.json"
+      },
+      "19804": {
+        "m": "parts/equip/acc_19804_m.json",
+        "f": "parts/equip/acc_19804_f.json"
+      },
+      "20284": {
+        "m": "parts/equip/acc_20284_m.json",
+        "f": "parts/equip/acc_20284_f.json"
+      },
+      "18712": {
+        "m": "parts/equip/acc_18712_m.json",
+        "f": "parts/equip/acc_18712_f.json"
+      },
+      "18940": {
+        "m": "parts/equip/acc_18940_m.json",
+        "f": "parts/equip/acc_18940_f.json"
+      },
+      "19806": {
+        "m": "parts/equip/acc_19806_m.json",
+        "f": "parts/equip/acc_19806_f.json"
+      },
+      "5069": {
+        "m": "parts/equip/acc_5069_m.json",
+        "f": "parts/equip/acc_5069_f.json"
+      },
+      "5933": {
+        "m": "parts/equip/acc_5933_m.json",
+        "f": "parts/equip/acc_5933_f.json"
+      },
+      "20047": {
+        "m": "parts/equip/acc_20047_m.json",
+        "f": "parts/equip/acc_20047_f.json"
+      },
+      "5767": {
+        "m": "parts/equip/acc_5767_m.json",
+        "f": "parts/equip/acc_5767_f.json"
+      },
+      "19112": {
+        "m": "parts/equip/acc_19112_m.json",
+        "f": "parts/equip/acc_19112_f.json"
       }
     },
     "weapons": {

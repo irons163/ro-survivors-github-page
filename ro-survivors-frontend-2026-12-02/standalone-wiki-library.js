@@ -7,6 +7,7 @@ import { TURTLE_ID } from "./standalone-turtle-island.js";
 import { ICE_ID } from "./standalone-ice-dungeon.js";
 import { ABYSS_ID, ABYSS_LEVELS, ABYSS_BOSS_HIT } from "./standalone-abyss-lake.js";
 import { ABBEY_ID } from "./standalone-nameless-abbey.js";
+import { FESTIVALS, festivalOfStage } from "./standalone-festivals.js";
 import { glastAdvancement } from "./standalone-glast-heim-story.js";
 import { AWAKENING, AWAKENING_JOBS } from "./standalone-awakening.js";
 import { isRaidStage, PARTY_LIMIT, RAID_LIMIT, PARTY_STAGES } from "./standalone-party-protocol.js";
@@ -102,7 +103,8 @@ export function createWikiLibrary(data) {
       npc("npc_smith",t("鐵匠忽克連","Hollgrehenn", "Hollgrehenn","Hollgrehenn","ホルグレン"),t("精煉到 +4 安全。從 +5 起失敗會損毀裝備。","Refining is safe up to +4. Failure from +5 destroys the item.", "Refino seguro até +4. A partir do +5, uma falha destrói o item.","Refinar es seguro hasta +4. Desde +5, un fallo destruye el objeto.","+4までは安全に精錬できます。+5以降は失敗すると装備が壊れます。"),"gear") +
       npc("npc_jeweler",t("珠寶商","Jeweler", "Joalheiro","Joyero","宝石商"),t("粉碎、製作與鑲嵌 T3 以上裝備的寶石。","Break, craft and socket jewels for T3+ gear.", "Triture, crie e encaixe gemas em equipamentos T3 ou superiores.","Rompe, fabrica y engasta gemas para equipo T3+.","T3以上の装備用の宝石を分解、製作、装着できます。"),"jewels") +
       npc("npc_lantern_girl",t("節慶主持人","Festival Host", "Anfitriã do Festival","Anfitriona del Festival","灯籠祭りの案内人"),t("燈籠節與扭蛋。後方城牆旁是「特殊副本」。","Lantern Festival and capsules. Special Dungeons is by the wall behind her.", "Festival das Lanternas e cápsulas. A Masmorra especial fica junto ao muro atrás dela.","Festival de los Faroles y cápsulas. Las Mazmorras especiales están junto al muro, detrás de ella.","ランタン祭りとカプセル。特殊ダンジョンは後ろの壁際にあります。"),"special") +
-      npc(data.santa,t("聖誕老人","Santa Claus", "Papai Noel","Papá Noel","サンタクロース"),t("在節慶主持人右側。開禮物、製作許願襪或前往薑餅城。","To the right of the host. Open gifts, craft stockings or visit Lutie.", "À direita da anfitriã. Abra presentes, crie meias ou visite Lutie.","A la derecha de la anfitriona. Abre regalos, fabrica calcetines o visita Lutie.","案内人の右側です。プレゼントを開けたり、靴下を作ったり、ルティエに行ったりできます。"),"festival") + "</div>") +
+      npc(data.santa,t("聖誕老人","Santa Claus", "Papai Noel","Papá Noel","サンタクロース"),t("在節慶主持人右側。開禮物、製作許願襪或前往薑餅城。","To the right of the host. Open gifts, craft stockings or visit Lutie.", "À direita da anfitriã. Abra presentes, crie meias ou visite Lutie.","A la derecha de la anfitriona. Abre regalos, fabrica calcetines o visita Lutie.","案内人の右側です。プレゼントを開けたり、靴下を作ったり、ルティエに行ったりできます。"),"festival") +
+      FESTIVALS.map(({npc:host,wiki})=>npc(host.sprite,data.text(host.name),t(...wiki.npc),"festival")).join("") + "</div>") +
     box(t("南門左側｜角色服務","West side · Character services", "Oeste · Serviços para personagens","Lado oeste · Servicios de personaje","西側 · キャラクターのサービス"),'<div class="wk-npcs">' +
       npc("npc_minister",t("事蹟記錄者","Chronicler", "Cronista de Feitos","Cronista","年代記作家"),t("查成就，花事蹟點數解鎖技能封印、重抽、放逐、專注與復活。","View achievements and spend points on skill seals, rerolls, banish, focus and revival.", "Veja as conquistas e use os pontos para selar habilidades, sortear de novo, banir, focar ou reviver.","Consulta los logros y gasta puntos en sellar habilidades, repetir, descartar, enfocar y revivir.","実績を確認し、ポイントをスキル封印、引き直し、除外、集中、復活に使えます。"),"more") +
       npc("npc_petkeeper",t("寵物管理員","Pet Keeper", "Cuidadora de Mascotes","Cuidadora de pets","ペット飼育係"),t("購買寵物配件、進化忠誠的寵物。","Buy accessories or evolve loyal pets.", "Compre acessórios ou evolua mascotes leais.","Compra accesorios o evoluciona mascotas leales.","アクセサリーを買ったり、親密なペットを進化させたりできます。"),"pets") +
@@ -244,6 +246,7 @@ export function createWikiLibrary(data) {
     louyang:t("向節慶主持人出發。擊敗白素貞後有機會遇到稀有頭目。","Depart with the Festival Host. A rare boss can appear after White Lady.", "Parta com a Anfitriã do Festival. Um chefe raro pode aparecer após a Dama Branca.","Sal con la Anfitriona del Festival. Tras White Lady puede aparecer un jefe raro.","灯籠祭りの案内人から出発します。月夜花の後にレアボスが現れることがあります。"),
     xmas:t("向聖誕老人出發。冰面會滑行，雪盲時靠近亮著的聖誕樹或花圈。","Depart with Santa. Watch for slippery ice. Approach lit trees or wreaths to clear snow blindness.",
       "Parta com o Papai Noel. Cuidado com o gelo escorregadio. Aproxime-se das árvores ou guirlandas iluminadas para recuperar a visão.","Sal con Papá Noel. Cuidado con el hielo resbaladizo. Acércate a árboles o coronas iluminados para quitarte la ceguera de nieve.","サンタから出発します。滑る氷に注意してください。灯りのついたツリーやリースに近づくと雪盲が治ります。"),
+    ...Object.fromEntries(FESTIVALS.map(({stage,wiki})=>[stage,t(...wiki.stage)])),
   };
   function mapCard(s,indexing) {
     const raid = isRaidStage(s.id), supportsParty = raid || PARTY_STAGES.includes(s.id), supportsQuick = QUICK_PARTY_STAGES.includes(s.id);
@@ -376,24 +379,26 @@ export function createWikiLibrary(data) {
         "Quando leal, Aliza dá +2 de armadura, −2% de dano recebido e +6% de cura por habilidades e carne. O bônus de quem lança a cura vale para si e para os aliados. Regeneração e roubo de vida não mudam.","Aliza leal da +2 de armadura, −2% de daño recibido y +6% de curación de habilidades y carne. El bono del lanzador vale para él y sus aliados. La regeneración y el robo de vida no cambian.","親密なエリザは装甲+2、被ダメージ−2%、スキルと肉の回復+6%を与えます。使用者の効果は自分と仲間に適用されます。自然回復と吸血は変わりません。")) +
     `<div class="wk-links">${wikiLink("pets",mob(alice.id).name,alice.id)}${wikiLink("pets",t("愛麗莎","Aliza", "Aliza","Aliza","エリザ"),"aliza")}</div>`) + "</div>");
 
-  add("festival",t("季節活動","Festivals", "Festivais","Festivales","祭り"),t("燈籠節與薑餅城雪夜祭","Lantern & Snow Festivals", "Festivais das Lanternas e da Neve","Festivales de los Faroles y la Nieve","ランタン祭りと雪祭り"),data.santa,"xmas",()=>
-    p(t("噴泉廣場和南門都有節慶 NPC。組隊從隊伍選關出發，必定出現稀有頭目，不耗香或許願襪。單人可用同一種碎片製作保證出現的道具，出發前記得啟用。",
-      "Both festivals have NPCs at the plaza and South Gate. Choose the map in a party to guarantee the rare boss without spending incense or stockings. Solo players can craft and activate an item using one type of fragment.",
-        "Os NPCs dos dois festivais ficam na praça e no Portão Sul. Selecione o mapa em grupo para garantir o chefe raro sem gastar incenso ou meias. A sós, crie e ative um item usando um tipo de fragmento.","Ambos festivales tienen NPC en la plaza y la Puerta Sur. En grupo, elegir el mapa garantiza el jefe raro sin gastar incienso ni calcetines. En solitario puedes fabricar y activar un objeto con un tipo de fragmento.","どちらの祭りも広場と南門にNPCがいます。パーティでマップを選ぶと、お香や靴下を使わずにレアボスが必ず出ます。ソロでは1種類の欠片でアイテムを作って使えます。")) +
+  add("festival",t("季節活動","Festivals", "Festivais","Festivales","祭り"),t("燈籠節、薑餅城雪夜祭與天津跨年祭","Lantern, Snow & New Year Festivals", "Festivais das Lanternas, da Neve e de Ano-Novo","Festivales de los Faroles, la Nieve y Año Nuevo","ランタン祭り、雪祭り、年越し祭り"),data.santa,"xmas",()=>
+    p(t("噴泉廣場和南門都有節慶 NPC。燈籠節與雪夜祭有稀有頭目：組隊從隊伍選關出發必定出現，不耗香或許願襪。單人可用同一種碎片製作保證出現的道具，出發前記得啟用。",
+      "Every festival has an NPC at the plaza and South Gate. The Lantern and Snow Festivals have a rare boss: choose the map in a party to guarantee it without spending incense or stockings. Solo players can craft and activate an item using one type of fragment.",
+        "Os NPCs dos festivais ficam na praça e no Portão Sul. Os Festivais das Lanternas e da Neve têm um chefe raro: selecione o mapa em grupo para garanti-lo sem gastar incenso ou meias. A sós, crie e ative um item usando um tipo de fragmento.","Todos los festivales tienen NPC en la plaza y la Puerta Sur. Los Festivales de los Faroles y la Nieve tienen un jefe raro: en grupo, elegir el mapa lo garantiza sin gastar incienso ni calcetines. En solitario puedes fabricar y activar un objeto con un tipo de fragmento.","どの祭りも広場と南門にNPCがいます。ランタン祭りと雪祭りにはレアボスがいます。パーティでマップを選ぶと、お香や靴下を使わずに必ず出ます。ソロでは1種類の欠片でアイテムを作って使えます。")) +
     stages.filter(s=>s.season).map(s=>{
-      const snow = s.id==="xmas";
+      const snow = s.id==="xmas", festival = festivalOfStage(s.id);
       const balls = s.balls.map(data.ball);
-      const rareBoss = mob(s.rare.id).name;
-      return box(s.name, p(snow ?
+      const rareBoss = s.rare && mob(s.rare.id).name, looks = balls.reduce((n,b)=>n+b.looks,0);
+      return box(s.name, p(festival ? t(...festival.wiki.festival) : snow ?
         t("找聖誕老人開禮物或掛上許願襪。遇到卡崙先處理會自爆的幼犬。冰面會延長滑行距離，提早轉向。","Open gifts and hang a wish stocking with Santa. Kill Garm’s exploding pups first. Turn early on ice.",
           "Abra presentes e pendure uma meia dos desejos com o Papai Noel. Derrote primeiro os filhotes explosivos de Garm. Antecipe as curvas no gelo.","Abre regalos y cuelga un calcetín de los deseos con Papá Noel. Mata antes a las crías explosivas de Garm. En el hielo, gira con antelación.","サンタのところでプレゼントを開けたり、願いの靴下を吊るしたりできます。ガルムの爆発する子を先に倒してください。氷の上では早めに曲がりましょう。") :
         t("找節慶主持人開扭蛋或點香。擊敗蛇王還能解鎖 Shadow 染色。","Open capsules or light incense with the Festival Host. Defeat Evil Snake Lord for the Shadow dye.",
           "Abra cápsulas ou acenda incenso com a Anfitriã do Festival. Derrote o Rei Serpente para obter a tintura das sombras.","Abre cápsulas o enciende incienso con la Anfitriona del Festival. Derrota a Evil Snake Lord para conseguir el tinte Sombra.","灯籠祭りの案内人のところでカプセルを開けたり、お香を焚いたりできます。イビルスネークロードを倒すと「影」の染色が手に入ります。")) +
-        p(t(`單人擊敗${mob(s.mvp.id).name}後，${rareBoss}的基礎出現率為 ${percent(s.rare.chance)}。共有 ${balls.reduce((n,b)=>n+b.looks,0)} 件收藏造型。重複造型換成對應碎片。`,
-          `After defeating ${mob(s.mvp.id).name} solo, the base chance to face ${rareBoss} is ${percent(s.rare.chance)}. Collect ${balls.reduce((n,b)=>n+b.looks,0)} cosmetics. Duplicates become fragments.`,
-            `Após derrotar ${mob(s.mvp.id).name} a sós, a chance básica de enfrentar ${rareBoss} é de ${percent(s.rare.chance)}. Colecione ${balls.reduce((n,b)=>n+b.looks,0)} visuais. Os repetidos viram fragmentos.`,`Tras derrotar a ${mob(s.mvp.id).name} en solitario, la probabilidad base de enfrentarte a ${rareBoss} es del ${percent(s.rare.chance)}. Colecciona ${balls.reduce((n,b)=>n+b.looks,0)} cosméticos. Los repetidos se convierten en fragmentos.`,`ソロで${mob(s.mvp.id).name}を倒した後、${percent(s.rare.chance)}の基本確率で${rareBoss}が現れます。見た目は全${balls.reduce((n,b)=>n+b.looks,0)}種で、重複は欠片になります。`)) +
+        p(rareBoss ? t(`單人擊敗${mob(s.mvp.id).name}後，${rareBoss}的基礎出現率為 ${percent(s.rare.chance)}。共有 ${looks} 件收藏造型。重複造型換成對應碎片。`,
+          `After defeating ${mob(s.mvp.id).name} solo, the base chance to face ${rareBoss} is ${percent(s.rare.chance)}. Collect ${looks} cosmetics. Duplicates become fragments.`,
+            `Após derrotar ${mob(s.mvp.id).name} a sós, a chance básica de enfrentar ${rareBoss} é de ${percent(s.rare.chance)}. Colecione ${looks} visuais. Os repetidos viram fragmentos.`,`Tras derrotar a ${mob(s.mvp.id).name} en solitario, la probabilidad base de enfrentarte a ${rareBoss} es del ${percent(s.rare.chance)}. Colecciona ${looks} cosméticos. Los repetidos se convierten en fragmentos.`,`ソロで${mob(s.mvp.id).name}を倒した後、${percent(s.rare.chance)}の基本確率で${rareBoss}が現れます。見た目は全${looks}種で、重複は欠片になります。`) :
+          t(`共有 ${looks} 件收藏造型。重複造型換成對應碎片。`,`Collect ${looks} cosmetics. Duplicates become fragments.`,`Colecione ${looks} visuais. Os repetidos viram fragmentos.`,
+            `Colecciona ${looks} cosméticos. Los repetidos se convierten en fragmentos.`,`見た目は全${looks}種で、重複は欠片になります。`)) +
         balls.map(b=>`<div class="wk-reward" data-wk-entry><b>${image(b.icon)}${b.name}</b>
-          <small>${t("開出卡片","Card chance", "Chance de carta","Probabilidad de carta","カード率")} ${percent(b.rate)} · ${b.cost} ${t("碎片可製作 1 個","fragments per craft", "fragmentos por criação","fragmentos por fabricación","個の欠片で1回製作")}</small>
+          <small>${b.cards.length ? t("開出卡片","Card chance", "Chance de carta","Probabilidad de carta","カード率")+" "+percent(b.rate)+" · " : ""}${b.cost ? `${b.cost} ${t("碎片可製作 1 個","fragments per craft", "fragmentos por criação","fragmentos por fabricación","個の欠片で1回製作")}` : `${b.looks} ${t("件造型","cosmetics","visuais","cosméticos","種の見た目")}`}</small>
           <div class="wk-links">${b.cards.map(id=>wikiLink("cards",card(id),String(id))).join("")}</div></div>`).join("") +
         wikiLink("stages",s.name,s.id));
     }).join(""));

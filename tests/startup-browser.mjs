@@ -64,7 +64,8 @@ try {
     assert.ok(!paths.includes("/build/collision.wasm"), "no collision download on the title screen");
     assert.ok(!paths.some(path => /\/pk-arena\/(?!index\.js)/.test(path)), "the PK arena loads when its NPC is asked");
     // 9 100 000 until Phreeoni: 9 142 371 with his skills and the text of both bosses.
-    assert.ok(metrics.decodedBytes <= 9_200_000, "decoded title byte budget exceeded");
+    // 9 258 473 with the New Year Festival: its stage, texts in five languages, monsters and cosmetics.
+    assert.ok(metrics.decodedBytes <= 9_300_000, "decoded title byte budget exceeded");
     // 126: the Snow Festival module (standalone-xmas.js) registers its stage at startup.
     // 127: its cards (standalone-xmas-cards.js) register with the other monster cards.
     // 128: the raid menus (standalone-raid-menu.js) and interface text
@@ -90,7 +91,9 @@ try {
     // 142: the Ice Dungeon stage and its cards (standalone-ice-dungeon.js).
     // 143: the Nameless Island Abbey stage and its cards (standalone-nameless-abbey.js).
     // 144: with them the startup images and sounds need a fourth pack.
-    assert.ok(metrics.requests <= 144, "title request budget exceeded");
+    // 147: the New Year Festival MOD (extensions/new-year/) and the module that connects festivals
+    // to the engine (standalone-festivals.js) register the stage at startup.
+    assert.ok(metrics.requests <= 147, "title request budget exceeded");
     // Worker responses can appear as already decompressed in Resource Timing.
     if (serviceWorkers === "block") assert.ok(metrics.bytes <= 4_000_000, "compressed title byte budget exceeded");
     console.log(metrics);

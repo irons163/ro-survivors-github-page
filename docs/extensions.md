@@ -72,6 +72,27 @@ const mods = [p2p, fullarea, costumes, guide, pkArena, fieldStudy];
 
 [內建清單](../ro-survivors-frontend-2026-12-02/extensions/builtins.js) 管理金字塔、獸人村、迷宮森林、吉芬地下密穴及螞蟻地獄的擴充資料。吉芬的掉落依賴迷宮森林，提供跨模組範例。引擎的兩個既有建置檔仍負責串接遊戲狀態與繪圖，不需要為上述擴充點修改它們。
 
+## 季節關卡
+
+一個季節活動是一個物件，放在 `extensions/<id>/index.js`，再加入 [standalone-festivals.js](../ro-survivors-frontend-2026-12-02/standalone-festivals.js) 的 `FESTIVALS`。引擎從這份清單讀取關卡、NPC、轉蛋、招式與天空，新增活動不需要修改引擎。完整範例見[天津跨年祭](new-year-festival.md)。燈籠節與薑餅城雪夜祭早於這個介面，沿用各自的程式碼。
+
+| 欄位 | 約定 |
+| --- | --- |
+| `id`、`stage` | 活動代號與關卡代號。存檔以選關清單的索引記錄進度，新活動一律加在 `FESTIVALS` 最後。 |
+| `map`、`mapName`、`script`、`entry` | 地圖、關卡腳本（波次、頭目、選填的稀有頭目 `rare`、`season: true`）與選關清單的項目。 |
+| `traits` | 怪物的種族、屬性、體型。怪物本身、譯文與裝備掉落由同一個 MOD 的 `monsters`、`translations`、`gearDrops` 註冊。 |
+| `npc` | 噴泉廣場的位置與圖集。南門的位置加在 `standalone-town-services.js` 的 `TOWN_PLAZA_LAYOUT`。 |
+| `balls`、`ballBosses`、`cosmetics` | 轉蛋。編號接續前一個活動，`standalone-party-protocol.js` 的 `FESTIVAL_BALLS` 也要加上。`ballCards` 選填，沒有時只開出造型。 |
+| `charm`、`panel` | 保證稀有頭目出現的道具與 NPC 視窗。沒有稀有頭目時省略 `charm`，並設定 `panel.noIncense: true`。`panel.theme` 對應 CSS 的 `[data-festival]`。 |
+| `ritual` | 有稀有頭目時才需要，登場的演出與公告。 |
+| `moves(kit)` | 回傳 `{ moves, phases }`。`kit` 是引擎的招式：`skill`、`scatter`、`grid`、`leap`、`repeat`、`nova`、`cone`、`quadrants`、`zigzag`、`rhythm`、`safeCentre`、`charge`、`summon`、`rings`、`fallenLines`、`vortex`、`fireballs`、`teleport`、`presents`、`sticky`。 |
+| `sky(atmosphere, kit)` | 選填，調整這張地圖的天氣。可設定 `table`、`phase()`、`battleClock(time)` 與 `drawSky(dt, width, height)`。`kit` 提供 `graphics()`、`play()` 與 `weatherFx()`。 |
+| `cues` | 選填，`[{ at, run({ game, announce, text, play }) }]`。戰鬥時間經過 `at` 秒時執行一次，續玩不會重播。 |
+| `wiki` | Wiki 的 `npc`、`stage`、`festival` 三段文字，依序為繁中、英、葡、西、日。 |
+| `itemNames`、`ballSource`、`fragmentSource` | 物品名稱與來源說明。 |
+
+關卡代號也要加入 `PARTY_STAGES` 才能組隊，封面圖放在 `assets/stages/<stage>.jpg`。
+
 ## 自訂戰鬥場景
 
 `townNpcs` 的 `open(context)` 在玩家與 NPC 交談時執行。`context` 提供：

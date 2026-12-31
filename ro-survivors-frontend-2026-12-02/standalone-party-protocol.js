@@ -74,8 +74,8 @@ export function validatePartyProfile(value) {
 // replicated boss casts as the Lantern Festival.
 const extraExpeditions = ["pyramid","orc_village","labyrinth","glast_heim","geffen_dungeon","gl_knt01","gl_prison1","in_sphinx5","tur_dun01","ice_dun03"];
 // Festival boss balls carried in party battle packets: the Lantern Festival's 0–2 and
-// the Snow Festival's 3–5 (standalone-xmas.js XMAS_BALL_IDS).
-export const FESTIVAL_BALLS = Object.freeze([0,1,2,3,4,5]);
+// the Snow Festival's 3–5 (standalone-xmas.js XMAS_BALL_IDS) and the New Year Festival's 6–7.
+export const FESTIVAL_BALLS = Object.freeze([0,1,2,3,4,5,6,7]);
 // Only green stat jewels drop in battle. Each row is one roll, including
 // identical rolls, and the original position of its personal pickup.
 export function validPartyJewels(rows) {
@@ -84,7 +84,7 @@ export function validPartyJewels(rows) {
     && /^g\.(str|agi|vit|int|dex|luk)\.[0-4]$/.test(row[0])
     && row.slice(1).every(n => Number.isSafeInteger(n) && Math.abs(n) <= 1000000));
 }
-export const PARTY_STAGES = Object.freeze(["prontera","sewer","sunken","byalan","payon","payon_cave","prt_castle","geffen","goblin_camp","goblin_throne","louyang","xmas",...extraExpeditions]);
+export const PARTY_STAGES = Object.freeze(["prontera","sewer","sunken","byalan","payon","payon_cave","prt_castle","geffen","goblin_camp","goblin_throne","louyang","xmas","newyear",...extraExpeditions]);
 const partyStages = new Set(PARTY_STAGES);
 const challengeStages = new Set(["geffen","goblin_camp","goblin_throne",...extraExpeditions]);
 const challengeKeys = ["bossUp","revenge","totem","caster"];

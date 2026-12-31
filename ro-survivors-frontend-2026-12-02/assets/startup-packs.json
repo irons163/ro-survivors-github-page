@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "manifestHash": "d8935784824e6345cf98ef6110ca84190d851d555fc2024a73de1dd0f897f433",
+  "manifestHash": "bca0245d2d7662c12ad78da26d8c206836730ef93f2fe5855db2e50133a927e5",
   "silentMaps": [
     "prt_fild08",
     "prontera",
@@ -388,8 +388,8 @@
     },
     "morePortraits": [
       {
-        "file": "packs/entry-faces-b6e6352c1b015b86.bin",
-        "sha256": "b6e6352c1b015b86fb192c3d6e9384f6f0ce7f832a840ded9fddd2f9d757f9d8",
+        "file": "packs/entry-faces-7b99e7109c93ab90.bin",
+        "sha256": "7b99e7109c93ab90246fc5ee7be4a8363e1c586317188e0256875965a144561b",
         "keys": [
           "abysmal_knight",
           "acidus",
@@ -401,6 +401,7 @@
           "ancient_mummy",
           "angeling",
           "angeling_pet",
+          "antique_firelock",
           "antonio",
           "anubis",
           "argiope",
@@ -414,6 +415,7 @@
           "baphomet_jr",
           "beelzebub",
           "bigfoot",
+          "blazzer",
           "bon_gun",
           "bon_gun_acc",
           "bon_gun_pet",
@@ -476,21 +478,24 @@
           "homun_vanilmirth",
           "horong",
           "hunter_fly",
-          "hydra",
-          "hydrolancer"
+          "hydra"
         ]
       },
       {
-        "file": "packs/entry-faces-5b9f49c2700ddeb4.bin",
-        "sha256": "5b9f49c2700ddeb478a2619fc06645aca892d5a570ee2924806aa3c761779fe1",
+        "file": "packs/entry-faces-c489c2e97afaa35f.bin",
+        "sha256": "c489c2e97afaa35f4f1d8a1216d2d8da2df9d8f89a1565561f411c7eb08937f6",
         "keys": [
+          "hydrolancer",
           "hyegun",
           "hyegun_pet",
           "ice_titan",
+          "incantation_samurai",
+          "increase_soil",
           "injustice",
           "iron_fist",
           "isis",
           "kapha",
+          "karakasa",
           "kavac",
           "khalitzburg",
           "killer_mantis",
@@ -527,6 +532,7 @@
           "merman",
           "mimic",
           "minorous",
+          "miyabi_ningyo",
           "moonlight_pet",
           "mummy",
           "munak",
@@ -534,6 +540,7 @@
           "munak_pet",
           "mystcase",
           "necromancer",
+          "new_year_doll",
           "nightmare",
           "nine_tail",
           "nine_tail_pet",
@@ -562,7 +569,13 @@
           "npc_lantern_girl",
           "npc_librarian",
           "npc_maid",
-          "npc_minister",
+          "npc_minister"
+        ]
+      },
+      {
+        "file": "packs/entry-faces-a88ab5dbdb5c717f.bin",
+        "sha256": "a88ab5dbdb5c717fe0159a997053952c2635f21cc0b00276edddbf76a6c098f6",
+        "keys": [
           "npc_minstrel",
           "npc_noble",
           "npc_noble2",
@@ -571,15 +584,10 @@
           "npc_prince",
           "npc_prince2",
           "npc_princess",
-          "npc_princess_traveler"
-        ]
-      },
-      {
-        "file": "packs/entry-faces-915cb53a909e32fc.bin",
-        "sha256": "915cb53a909e32fc64c707e64543a85861ae1a4e6fda9bc970cdb960df88e74a",
-        "keys": [
+          "npc_princess_traveler",
           "npc_royalguard",
           "npc_santa",
+          "npc_shrine_maiden",
           "npc_smith",
           "npc_stylist",
           "npc_tower",
@@ -612,6 +620,7 @@
           "poison_spore",
           "poison_spore_acc",
           "poison_spore_pet",
+          "poison_toad",
           "poporing",
           "poporing_acc",
           "poporing_pet",
@@ -632,6 +641,7 @@
           "sasquatch",
           "savage_babe_acc",
           "savage_babe_pet",
+          "shinobi",
           "side_winder",
           "siroma",
           "skel_archer",
@@ -664,10 +674,17 @@
           "tarou_bite",
           "tarou_burrow",
           "tarou_plague",
+          "tengu",
           "the_paper",
           "thief_bug",
           "thief_bug_egg",
-          "thief_bug_female",
+          "thief_bug_female"
+        ]
+      },
+      {
+        "file": "packs/entry-faces-6b7afa0be0d8e912.bin",
+        "sha256": "6b7afa0be0d8e91248a6857b0f7585bb3bfb0bf070dc0b64cd6315303dac81f6",
+        "keys": [
           "turtle_general",
           "vadon",
           "vagabond_wolf",
@@ -686,13 +703,7 @@
           "xmas_goblin",
           "xmas_jakk",
           "xmas_orc",
-          "ygnizem"
-        ]
-      },
-      {
-        "file": "packs/entry-faces-ce639af36e8b34eb.bin",
-        "sha256": "ce639af36e8b34eba0520ad360ba57fcb909e37b31e93c09647867442e91063d",
-        "keys": [
+          "ygnizem",
           "zealotus",
           "zealotus_pet",
           "zerom",
@@ -719,8 +730,8 @@
       ]
     },
     "items": {
-      "file": "packs/entry-items-3e361ebafe8dd88c.bin",
-      "sha256": "3e361ebafe8dd88c1b4186910477a27d99cc820942128c20678feaa6d891ddd5",
+      "file": "packs/entry-items-2dfb0a393d46cbee.bin",
+      "sha256": "2dfb0a393d46cbee604472ef1e60fdd852f29e671b6157f514b20002f0fa0b60",
       "keys": [
         "items/501.png",
         "items/502.png",
@@ -1033,6 +1044,7 @@
         "items/5046.png",
         "items/5062.png",
         "items/5064.png",
+        "items/5069.png",
         "items/5087.png",
         "items/5088.png",
         "items/5089.png",
@@ -1061,10 +1073,12 @@
         "items/5381.png",
         "items/5382.png",
         "items/5384.png",
+        "items/5392.png",
         "items/5411.png",
         "items/5451.png",
         "items/5452.png",
         "items/5453.png",
+        "items/5458.png",
         "items/5464.png",
         "items/5473.png",
         "items/5498.png",
@@ -1074,14 +1088,19 @@
         "items/5528.png",
         "items/5531.png",
         "items/5554.png",
+        "items/5575.png",
         "items/5610.png",
+        "items/5673.png",
         "items/5678.png",
         "items/5738.png",
         "items/5742.png",
+        "items/5767.png",
+        "items/5768.png",
         "items/5811.png",
         "items/5867.png",
         "items/5870.png",
         "items/5911.png",
+        "items/5933.png",
         "items/6098.png",
         "items/6256.png",
         "items/6481.png",
@@ -1143,6 +1162,7 @@
         "items/10040.png",
         "items/11723.png",
         "items/12016.png",
+        "items/12018.png",
         "items/12114.png",
         "items/12202.png",
         "items/12203.png",
@@ -1158,6 +1178,7 @@
         "items/12279.png",
         "items/12299.png",
         "items/12303.png",
+        "items/12311.png",
         "items/12315.png",
         "items/12355.png",
         "items/12812.png",
@@ -1178,6 +1199,7 @@
         "items/13303.png",
         "items/13420.png",
         "items/13435.png",
+        "items/14408.png",
         "items/18555.png",
         "items/18655.png",
         "items/18671.png",
@@ -1185,36 +1207,45 @@
         "items/18691.png",
         "items/18703.png",
         "items/18707.png",
+        "items/18712.png",
         "items/18713.png",
         "items/18718.png",
         "items/18725.png",
         "items/18753.png",
+        "items/18834.png",
         "items/18893.png",
         "items/18903.png",
+        "items/18940.png",
         "items/19023.png",
         "items/19040.png",
         "items/19103.png",
+        "items/19112.png",
         "items/19413.png",
         "items/19465.png",
         "items/19543.png",
         "items/19685.png",
         "items/19686.png",
+        "items/19804.png",
+        "items/19806.png",
         "items/19955.png",
         "items/19976.png",
         "items/19998.png",
         "items/19999.png",
         "items/20033.png",
+        "items/20047.png",
         "items/20071.png",
         "items/20081.png",
         "items/20110.png",
         "items/20222.png",
         "items/20269.png",
+        "items/20284.png",
         "items/20450.png",
         "items/20490.png",
         "items/20813.png",
         "items/22682.png",
         "items/22685.png",
         "items/22847.png",
+        "items/23101.png",
         "items/25759.png",
         "items/25761.png",
         "items/25764.png",
@@ -1498,8 +1529,8 @@
     },
     "selection": {
       "roster": {
-        "file": "packs/entry-roster-5ef7cede79b8ef2b.bin",
-        "sha256": "5ef7cede79b8ef2bb99c1595bfd211063da74d9bd11f062cdd0dcc3f45ae3c2e",
+        "file": "packs/entry-roster-6a4651434b0659ab.bin",
+        "sha256": "6a4651434b0659abec0868095556b9c3c924f6bd110a42236774765c49d82f1c",
         "keys": [
           "parts"
         ]
@@ -1793,29 +1824,29 @@
           ]
         },
         "acc1_f": {
-          "file": "packs/entry-pose-9150cd67cbc5bb42.bin",
-          "sha256": "9150cd67cbc5bb420f9938ab7773c7519d602c0a1a88e6f8999e079da8c93e2b",
+          "file": "packs/entry-pose-2ba09c8bab40ffa3.bin",
+          "sha256": "2ba09c8bab40ffa3a7e6c045bec581d8e233f3614b21ba2a88e5718413a08fb0",
           "keys": [
             "parts"
           ]
         },
         "acc1_m": {
-          "file": "packs/entry-pose-e003d9979463ebfc.bin",
-          "sha256": "e003d9979463ebfcb4f752de6730e221afebdb16b1444a450362d9d70aba17a5",
+          "file": "packs/entry-pose-b85a5df72eccacbe.bin",
+          "sha256": "b85a5df72eccacbe4bc9f5a8b5aa9bbdc1aaac13f6417a1cb17ccae402d46a8d",
           "keys": [
             "parts"
           ]
         },
         "acc0_f": {
-          "file": "packs/entry-pose-75ffd3bfed93c59f.bin",
-          "sha256": "75ffd3bfed93c59fb50ed8820fa453609b8d63b3c093cd8aefdcf6639d123a43",
+          "file": "packs/entry-pose-e233f8b646003511.bin",
+          "sha256": "e233f8b646003511385659de0ffddcca1cbdf08e4ba2a8f0f78dd63afc262586",
           "keys": [
             "parts"
           ]
         },
         "acc0_m": {
-          "file": "packs/entry-pose-21defe85f84e3a13.bin",
-          "sha256": "21defe85f84e3a13b0982be10e8162ac0c4d8816944bd08679c19ae06653909d",
+          "file": "packs/entry-pose-3b538bf5eb987226.bin",
+          "sha256": "3b538bf5eb987226bd6d570db3e7e0ec0590b23bb8111ea202577a050277b2dc",
           "keys": [
             "parts"
           ]
@@ -1838,23 +1869,23 @@
     }
   },
   "startup": {
-    "entries": 424,
+    "entries": 436,
     "packs": [
       {
-        "file": "packs/startup-c72180435a9cf6e7.bin",
-        "sha256": "c72180435a9cf6e768d641214ec09451c2fd14383635da27050feba521ecf723"
+        "file": "packs/startup-4a62953c832fc550.bin",
+        "sha256": "4a62953c832fc5507d75c9903cd7e206e25e5c53354d0a0e6a971ef76ced99f2"
       },
       {
-        "file": "packs/startup-d5c49c4e197a1e41.bin",
-        "sha256": "d5c49c4e197a1e419963de2937c4113e6d7d18d1dc650b6e9cd548edad33f710"
+        "file": "packs/startup-7f30ad6e32f9c27e.bin",
+        "sha256": "7f30ad6e32f9c27eb8cd4eda0893c0cebb6a358b80c32a376e6c0dfe7eb752d8"
       },
       {
-        "file": "packs/startup-7c65dc17dc790a0f.bin",
-        "sha256": "7c65dc17dc790a0f3fc033d390e4f3d659f84087cc50633e52d7e500606fc8d7"
+        "file": "packs/startup-3f313fee7d7e86bf.bin",
+        "sha256": "3f313fee7d7e86bf5907a3a793b3d9c8c35923f92fd649d6bc20470acfa95ac6"
       },
       {
-        "file": "packs/startup-ea461d91ef5ebf80.bin",
-        "sha256": "ea461d91ef5ebf80f5ced4f51e9ebd5fd18f21658fff486631805282d5da628d"
+        "file": "packs/startup-baf6e8ce516a76e4.bin",
+        "sha256": "baf6e8ce516a76e405a907f15b1852ad846fe16bffdd273a761e372f7e29a26d"
       }
     ]
   },

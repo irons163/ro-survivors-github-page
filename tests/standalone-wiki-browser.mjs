@@ -129,7 +129,7 @@ try {
     }
     if (id==="run") assert.match(await detail.locator('[data-wk-key="banked-upgrades"]').innerText(),/深淵湖.*累積.*B 鍵.*隊長/);
     if (id==="stages") {
-      assert.equal(await detail.locator(".wk-map").count(),26);
+      assert.equal(await detail.locator(".wk-map").count(),27);
       const ice = detail.locator('[data-wk-key="ice_dun03"]');
       assert.match(await ice.innerText(),/烏龜將軍.*GS 730/);
       assert.deepEqual(await ice.locator(".wk-spawn time").allTextContents(),["3:00","6:00","9:00"]);
