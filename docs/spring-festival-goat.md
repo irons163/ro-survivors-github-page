@@ -6,6 +6,51 @@
 
 「賀歲羊」是暫定名稱，客戶端的怪物表沒有。其他中文名稱取自客戶端。
 
+## 從跨年祭移來的內容
+
+2026-12-31 查證後，下列三樣屬於農曆新年，已從跨年祭移除，留給春節活動。
+
+| 內容 | 編號 | 依據 |
+| --- | --- | --- |
+| 新年娃娃（怪物與寵物） | 蛋 9038 | iRO 2008 年農曆新年活動（2008-02-05 至 02-12）的寵物，見 [iRO Wiki](https://irowiki.org/wiki/Lunar_New_Year_Event_(2008/02/05)_~_(2008/02/12)) 與 rAthena 的 `npc/events/lunar_2008.txt` |
+| 迎春福袋 | 23101 | 客戶端說明：「迎接農曆春節，所精心設計的福袋。」 |
+| 洛陽的新年帽子 | 5392 | 韓文原名是農曆新年帽，客戶端說明提到活動期間打怪會掉紅包 |
+
+活動的故事可以沿用：老鼠偷走斐揚年糕店老奶奶的米袋，玩家搶回來，請她的兒子加工，再交給老奶奶，換到年糕與新年娃娃的蛋，之後還有機會得到紅包。
+
+### 新年娃娃
+
+曾在跨年祭試玩站擔任小頭目與寵物，2026-12-31 換成糕餅。設定如下，圖檔以 `새해인형` 重新匯入。
+
+```js
+{ id: "new_year_doll", name: "New Year Doll", level: 98, hp: 7_400_000, speed: 110, damage: 235, exp: 3600, radius: 36, scale: 2.2, boss: "mini" },
+new_year_doll: ["formless", "fire", "medium"],
+// pets
+{ id: "new_year_doll", egg: 9038, petName: "New Year Doll", scale: .75, bonuses: [["luk", 4], ["maxHpPct", .05]] },
+// moves
+new_year_doll: [
+  m.skill("Cohetes", 9, 700, m.fireballs(7, 60, 1100, .2, 220, 1.6, 2)),
+  m.skill("Ristra de petardos", 14, 750, m.grid(grid([["v", 0], ["h", 0], ["v", .5]]), 240, 90, 1000, 1100, 1.1, 1.8)),
+  m.skill("Sobres rojos", 13, 650, m.presents(6, 62, 1000, .2, 200, 1.5, 260)),
+  m.skill("Rueda de fuego", 11, 260, m.nova(225, 1200, 2, "blaze")),
+],
+// phases
+new_year_doll: [{ at: .5, name: "Gran traca", run: m.grid(grid([["v", 0], ["h", .5], ["v", .5], ["h", 0]]), 240, 90, 1000, 900, 1.1, 1.8), haste: .6 }],
+```
+
+```js
+Cohetes: { en: "Rockets", "zh-TW": "沖天炮", "pt-BR": "Rojões", ja: "ロケット花火" },
+"Ristra de petardos": { en: "Firecracker String", "zh-TW": "連環鞭炮", "pt-BR": "Bateria de Bombinhas", ja: "爆竹の連なり" },
+"Sobres rojos": { en: "Red Envelopes", "zh-TW": "發紅包", "pt-BR": "Envelopes Vermelhos", ja: "お年玉" },
+"Rueda de fuego": { en: "Fire Wheel", "zh-TW": "火輪煙火", "pt-BR": "Roda de Fogo", ja: "回転花火" },
+"Gran traca": { en: "Grand Finale", "zh-TW": "煙火大會", "pt-BR": "Grande Queima de Fogos", ja: "花火大会" },
+"New Year Doll Egg": { "zh-TW": "新年娃娃寵物蛋", "pt-BR": "Ovo de New Year Doll", ja: "新年人形の卵" },
+"Spring Lucky Bag": { "zh-TW": "迎春福袋", "pt-BR": "Sacola da Sorte", ja: "迎春福袋" },
+"Louyang New Year Hat": { "zh-TW": "洛陽的新年帽子", "pt-BR": "Chapéu de Ano-Novo de Louyang", ja: "洛陽の新年帽" },
+```
+
+怪物名稱：`New Year Doll` 為「新年娃娃」、「新年人形」。寵物蛋圖示是 `풍속성알`。圖書館員的外觀描述是 `[["粉紅", "紅"], "戴毛帽的女孩娃娃與幽靈"]`。
+
 ## 規則
 
 - 單人擊敗 MVP 後，魔羌有 20% 機率登場。帶上御守平安符必定登場，出發時消耗一個。組隊時必定登場，不消耗御守。

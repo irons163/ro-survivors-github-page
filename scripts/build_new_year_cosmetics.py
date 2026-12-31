@@ -20,8 +20,8 @@ from ro_client_assets import Client
 
 # (item id, slot, English name). Names in other languages live in extensions/new-year/texts.js.
 COSMETICS = (
-    # Spring Lucky Bag: New Year, cherry blossoms and festival stalls.
-    (5392, "head_top", "Louyang New Year Hat"), (5458, "head_top", "Pinwheel Hat"), (5575, "head_top", "Rice Ball Hat"),
+    # Wish Capsule: the shrine's foxes, cherry blossoms and festival stalls.
+    (20262, "head_top", "Fox Ear Bell Ribbon"), (5458, "head_top", "Pinwheel Hat"), (5575, "head_top", "Rice Ball Hat"),
     (5673, "head_top", "Hometown Cherry Blossom"), (5768, "head_top", "Cherry Blossom Crown"),
     (18834, "head_top", "Cherry Blossom Hairpin"), (19804, "head_top", "Red Pinwheel Hairpin"),
     (20284, "head_top", "Cherry Blossom Hat"), (18712, "head_low", "Folding Fan in Mouth"),
@@ -33,7 +33,7 @@ COSMETICS = (
     (18661, "head_top", "Japanese Samurai Helm"), (5502, "head_top", "Necromancer's Hood"), (5767, "head_low", "Samurai Mask"),
 )
 # Gacha materials: the balls, the fragments a duplicate cosmetic leaves and the amulet they make.
-MATERIALS = ((23101, "Spring Lucky Bag"), (14408, "New Year Capsule"), (22891, "Sealed Capsule"),
+MATERIALS = ((14712, "Wish Capsule"), (14408, "New Year Capsule"), (22891, "Sealed Capsule"),
              (12311, "Large Cherry Blossom Branch"), (12018, "Firecracker"), (7023, "Blade Lost in Darkness"),
              (6499, "Shrine Amulet"))
 TABLES = "grf-content/data/data/"

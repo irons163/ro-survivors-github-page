@@ -192,7 +192,7 @@ export function gameData({ looks, squares }) {
   // Both squares, from where the game puts everyone.
   const people = [{ id: "captain", name: d("Capitán de expediciones") }, ...southGateServices(squares.gacha, null, () => {}, [], { id: "postman", name: d("Cartero") }, extensions.townNpcs), { id: "tower", name: d("Guardián de la Torre") }, { id: "skilltest", name: uiText("技能測試場") }];
   const uses = { vendor: "賣掉裝備與卡片換卡普拉點數、購買精煉礦石", armory: "買武器、逛收藏商店", smith: "精煉裝備", jeweler: "粉碎、製作與鑲嵌寶石", chronicle: "看成就、解鎖技能封印與抽卡特權", petkeeper: "買寵物配件、進化寵物", presets: "儲存與切換整套素質、天賦、裝備、卡片與外觀",
-    stylist: "免費換髮型、髮色與染色", librarian: "看 Wiki、問 AI 圖書館員", postman: "收信、看公告、領附件、寫信給管理員", festival: "參加燈籠節、轉扭蛋", xmas: "開聖誕禮物、做許願襪、前往薑餅城", "new-year": "開福袋與元旦轉蛋、前往天津跨年祭", event: "特殊副本、世界王與螞蟻地獄、哥布靈營地防衛戰",
+    stylist: "免費換髮型、髮色與染色", librarian: "看 Wiki、問 AI 圖書館員", postman: "收信、看公告、領附件、寫信給管理員", festival: "參加燈籠節、轉扭蛋", xmas: "開聖誕禮物、做許願襪、前往薑餅城", "new-year": "開願望轉蛋與元旦轉蛋、前往天津跨年祭", event: "特殊副本、世界王與螞蟻地獄、哥布靈營地防衛戰",
     captain: "單人選關、續玩、組隊與快速組隊", "pk-arena": "報名 PK 場", "card-gacha": "用未鑲嵌的卡片和卡普拉點數抽卡", tower: "挑戰無盡之塔", skilltest: "測試技能傷害" };
   const side = (n, more, less) => Math.abs(n) < 1 ? "" : `${n > 0 ? more : less} ${Math.round(Math.abs(n))} 格`, spot = (x, y, up, down) => [side(x, "右", "左"), side(y, down, up)].filter(Boolean).join("、") || "旁邊";
   const { south, arrival, fountain } = squares;

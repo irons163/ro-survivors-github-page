@@ -904,7 +904,7 @@ export const PETS = {
   "garm": {"stats":{"damageMult":0.04,"haste":0.03,"speedMult":0.04},"points":{"1":22,"0.5":11,"0.75":17}},
   "miyabi_ningyo": {"stats":{"int":4,"castHaste":0.04},"points":{"1":[6,19,6,19,6,6,6,6,6,6,6,19,19,6,6,19,6,6,6,6,6,6,19],"0.5":[3,10,3,10,3,3,3,3,3,3,3,10,10,3,3,10,3,3,3,3,3,3,10],"0.75":[4,14,4,14,4,4,4,4,4,4,4,14,14,4,4,14,4,4,4,4,4,4,14]}},
   "shinobi": {"stats":{"agi":4,"critChance":0.04},"points":{"1":16,"0.5":8,"0.75":12}},
-  "new_year_doll": {"stats":{"luk":4,"maxHpPct":0.05},"points":{"1":15,"0.5":8,"0.75":11}},
+  "event_ricecake": {"stats":{"luk":4,"maxHpPct":0.05},"points":{"1":15,"0.5":8,"0.75":11}},
   "incantation_samurai": {"stats":{"critChance":0.04,"critMult":0.08,"damageReduction":0.03},"points":{"1":19,"0.5":9,"0.75":14}},
 };
 export const PACE = {

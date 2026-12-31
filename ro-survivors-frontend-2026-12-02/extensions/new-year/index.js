@@ -20,7 +20,7 @@ const waves = [
   { from: 720, to: 1020, pool: ["amatsu_kapha", "blazzer", "poison_toad", "antique_firelock", "increase_soil"], perSecond: 7.7, maxAlive: 358 },
 ];
 const bosses = [
-  { t: 150, id: "miyabi_ningyo" }, { t: 300, id: "shinobi" }, { t: 450, id: "tengu" }, { t: 600, id: "new_year_doll" },
+  { t: 150, id: "miyabi_ningyo" }, { t: 300, id: "shinobi" }, { t: 450, id: "tengu" }, { t: 600, id: "event_ricecake" },
   { t: MIDNIGHT, id: "kasa" },
 ];
 // The Samurai Specter may follow the firebird: always in a party, and in solo by chance or with an amulet.
@@ -58,15 +58,15 @@ export const NEW_YEAR = Object.freeze({
   id: "new-year", stage: STAGE, map: MAP, mapName: "Campos de Amatsu", script: NEW_YEAR_SCRIPT, traits: NEW_YEAR_TRAITS,
   entry: Object.freeze({ id: STAGE, name: "Festival de Año Nuevo", place: "Amatsu", levels: "95–99", tier: 4, gsMin: 0 }),
   npc: Object.freeze({ id: "new-year", sprite: "npc_shrine_maiden", name: "Doncella del santuario", talk: "Hablar con la doncella del santuario", x: 657, y: 165, dir: 0 }),
-  // Gacha balls continue after the Snow Festival's 3–5. The four minibosses give the lucky bag.
+  // Gacha balls continue after the Snow Festival's 3–5. The four minibosses give the wish capsule.
   balls: Object.freeze([
-    Object.freeze({ index: 6, item: 23101, fragment: 12311, name: "Bolsa de la suerte", glow: 0xff5a4d }),
+    Object.freeze({ index: 6, item: 14712, fragment: 12311, name: "Cápsula de los deseos", glow: 0xff9ec8 }),
     Object.freeze({ index: 7, item: 14408, fragment: 12018, name: "Cápsula de Año Nuevo", glow: 0xffd45e }),
     Object.freeze({ index: 8, item: 22891, fragment: 7023, name: "Cápsula sellada", glow: 0x7fe0c4 }),
   ]),
-  ballBosses: Object.freeze({ miyabi_ningyo: 6, shinobi: 6, tengu: 6, new_year_doll: 6, kasa: 7, incantation_samurai: 8 }),
+  ballBosses: Object.freeze({ miyabi_ningyo: 6, shinobi: 6, tengu: 6, event_ricecake: 6, kasa: 7, incantation_samurai: 8 }),
   cosmetics: Object.freeze([
-    ...cosmetics(6, { head_top: [5392, 5458, 5575, 5673, 5768, 18834, 19804, 20284], head_low: [18712] }),
+    ...cosmetics(6, { head_top: [20262, 5458, 5575, 5673, 5768, 18834, 19804, 20284], head_low: [18712] }),
     ...cosmetics(7, { head_top: [18940, 19806, 5069], head_mid: [5933, 20047], head_low: [19112] }),
     ...cosmetics(8, { head_top: [18661, 5502], head_low: [5767] }),
   ]),

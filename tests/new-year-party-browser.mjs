@@ -146,7 +146,7 @@ try{
   // The run pays each player's balls out.
   await host.page.evaluate(()=>window.__partyTest.end(true));
   for(const person of people)await person.page.locator("#gameover:not(.hidden)").waitFor();
-  report.paid=await Promise.all(people.map(person=>person.page.evaluate(()=>{const m=window.__partyTest.materials();return[23101,14408,22891].map(id=>m[id]);})));
+  report.paid=await Promise.all(people.map(person=>person.page.evaluate(()=>{const m=window.__partyTest.materials();return[14712,14408,22891].map(id=>m[id]);})));
   assert.deepEqual(report.paid,[[1,1,1],[1,1,1]]);
   assert.deepEqual(report.errors,[]);report.ok=true;
 }catch(error){

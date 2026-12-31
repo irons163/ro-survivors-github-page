@@ -1,6 +1,6 @@
 import { NEW_YEAR_TRANSLATIONS } from "./texts.js";
 
-// Amatsu residents (Lv 95–99) and the New Year Doll. The regulars keep the relative
+// Amatsu residents (Lv 95–99) and the rice cake of New Year's Eve. The regulars keep the relative
 // stats of the other festivals' roles; NEW_YEAR_SCRIPT.mobCurve sets their real strength.
 export const NEW_YEAR_MONSTERS = Object.freeze([
   { id: "karakasa", name: "Karakasa", level: 95, hp: 3300, speed: 135, damage: 40, exp: 27, radius: 15 },
@@ -14,7 +14,7 @@ export const NEW_YEAR_MONSTERS = Object.freeze([
   { id: "miyabi_ningyo", name: "Miyabi Doll", level: 96, hp: 6_200_000, speed: 122, damage: 210, exp: 3000, radius: 34, scale: 1.8, boss: "mini" },
   { id: "shinobi", name: "Shinobi", level: 97, hp: 6_500_000, speed: 140, damage: 218, exp: 3200, radius: 34, scale: 1.8, boss: "mini" },
   { id: "tengu", name: "Tengu", level: 98, hp: 7_000_000, speed: 126, damage: 228, exp: 3400, radius: 38, scale: 1.7, boss: "mini" },
-  { id: "new_year_doll", name: "New Year Doll", level: 98, hp: 7_400_000, speed: 110, damage: 235, exp: 3600, radius: 36, scale: 2.2, boss: "mini" },
+  { id: "event_ricecake", name: "Rice Cake", level: 98, hp: 7_400_000, speed: 110, damage: 235, exp: 3600, radius: 40, scale: 2.8, boss: "mini" },
   // 25% more HP than Ktullanux.
   { id: "kasa", name: "Kasa", level: 99, hp: 19_500_000, speed: 124, damage: 315, exp: 9000, radius: 46, scale: 1.4, boss: "mvp" },
   // The rare boss, as far above the MVP as Garm in the Snow Festival.
@@ -27,7 +27,7 @@ export const NEW_YEAR_TRAITS = Object.freeze({
   poison_toad: ["brute", "poison", "medium"], blazzer: ["demon", "fire", "medium"],
   antique_firelock: ["undead", "undead", "medium"], amatsu_kapha: ["fish", "water", "medium"],
   miyabi_ningyo: ["demon", "shadow", "medium"], shinobi: ["demihuman", "shadow", "medium"],
-  tengu: ["demon", "earth", "large"], new_year_doll: ["formless", "fire", "medium"],
+  tengu: ["demon", "earth", "large"], event_ricecake: ["formless", "neutral", "medium"],
   kasa: ["formless", "fire", "large"], incantation_samurai: ["demihuman", "shadow", "large"],
 });
 
@@ -50,7 +50,7 @@ const hint = name => text => {
 export const NEW_YEAR_PETS = Object.freeze([
   { id: "miyabi_ningyo", egg: 9048, petName: "Miyabi Doll", scale: .85, bonuses: [["int", 4], ["castHaste", .04]] },
   { id: "shinobi", egg: 9044, petName: "Shinobi", scale: .75, bonuses: [["agi", 4], ["critChance", .04]] },
-  { id: "new_year_doll", egg: 9038, petName: "New Year Doll", scale: .75, bonuses: [["luk", 4], ["maxHpPct", .05]] },
+  { id: "event_ricecake", egg: 9028, petName: "Rice Cake", scale: 1.3, bonuses: [["luk", 4], ["maxHpPct", .05]] },
   { id: "incantation_samurai", egg: 9152, petName: "Samurai Specter", scale: .85,
     bonuses: [["critChance", .04], ["critMult", .08], ["damageReduction", .03]] },
 ].map(pet => Object.freeze({ ...pet, hint: hint(pet.petName) })));
@@ -58,6 +58,18 @@ export const NEW_YEAR_PETS = Object.freeze([
 // Boss skills and HP phases, built from the engine's own move library (standalone-festivals.js).
 // Names are the game's Spanish source strings.
 export function newYearMoves(m) {
+  // Several moves as one, each at its own second. They stop if the boss dies or enters its next phase.
+  const sequence = (...steps) => (game, boss, ctx) => {
+    const phase = boss.tierFury, step = run => run(game, boss, ctx);
+    let end = 0;
+    for (const [at, run] of steps) {
+      if (at) game.schedule(at, () => { if (!boss.dead && boss.tierFury === phase) step(run); });
+      else end = step(run);
+    }
+    return Math.max(end, steps.at(-1)[0] + 1.3);
+  };
+  // One stroke of the mallet and the turn of the dough: strike near the boss, then around it.
+  const pound = (warn, gap) => m.rhythm(2, 165, 390, warn, gap, 1.9);
   const grid = steps => steps.map(([dir, shift]) => ({ dir, shift }));
   return {
     moves: {
@@ -79,11 +91,14 @@ export function newYearMoves(m) {
         m.skill("Torbellino de hojas", 13, 300, m.safeCentre(110, 420, 1500, 2)),
         m.skill("Lluvia de plumas", 10, 650, m.scatter(8, 62, 1050, .18, 220, 1.6, "holy")),
       ],
-      new_year_doll: [
-        m.skill("Cohetes", 9, 700, m.fireballs(7, 60, 1100, .2, 220, 1.6, 2)),
-        m.skill("Ristra de petardos", 14, 750, m.grid(grid([["v", 0], ["h", 0], ["v", .5]]), 240, 90, 1000, 1100, 1.1, 1.8)),
-        m.skill("Sobres rojos", 13, 650, m.presents(6, 62, 1000, .2, 200, 1.5, 260)),
-        m.skill("Rueda de fuego", 11, 260, m.nova(225, 1200, 2, "blaze")),
+      event_ricecake: [
+        // Every bounce lands wider than the last.
+        m.skill("Rebote creciente", 9, 600, sequence([0, m.leap(75, 850, 1.7, "flour")], [1, m.leap(110, 900, 1.9, "flour")], [2.1, m.leap(150, 1050, 2.2, "flour")])),
+        // It stretches past the player and snaps back.
+        m.skill("Mochi elástico", 11, 560, sequence([0, m.charge(560, 80, 950, 2, "flour", { streak: true })], [1.5, m.charge(560, 80, 700, 2, "flour", { streak: true })])),
+        // Sticky dough underfoot, and then the whole rice cake on top.
+        m.skill("Pegado al mortero", 14, 650, sequence([0, m.sticky(4, 80, 1000, .15, 190, 4, .45, 1.4)], [1.9, m.leap(135, 1200, 2.3, "flour")])),
+        m.skill("Reparto de mochi", 18, 700, m.summon("increase_soil", 5)),
       ],
       kasa: [
         m.skill("Aliento abrasador", 7, 340, m.cone(330, .6, 1000, 2.4, "blaze")),
@@ -104,7 +119,9 @@ export function newYearMoves(m) {
       miyabi_ningyo: [{ at: .5, name: "Último baile", run: m.rings([170, 340, 510], 1.3, 2400, 2.2), haste: .6 }],
       shinobi: [{ at: .5, name: "Cruz de acero", run: m.grid(grid([["v", 0], ["h", .5], ["v", .5], ["h", 0]]), 240, 84, 1000, 900, 1.1, 1.8), haste: .6 }],
       tengu: [{ at: .5, name: "Ojo del tifón", run: m.vortex(3, 600, 100, 220, 2.6, "water"), haste: .6 }],
-      new_year_doll: [{ at: .5, name: "Gran traca", run: m.grid(grid([["v", 0], ["h", .5], ["v", .5], ["h", 0]]), 240, 90, 1000, 900, 1.1, 1.8), haste: .6 }],
+      // The pounding speeds up like the last of the 108 bells.
+      event_ricecake: [{ at: .5, name: "Los 108 golpes", haste: .6,
+        run: sequence([0, pound(1000, 1)], [2.1, pound(900, .85)], [3.9, pound(800, .7)], [5.4, pound(700, .6)]) }],
       kasa: [
         { at: .66, name: "Alas de fuego", run: m.quadrants(3, 520, 1100, .45, 2.3) },
         // A spiral of fireballs that opens around the player.

@@ -113,7 +113,7 @@ const parts = {
       const balls = [...w.runBalls];
       const after = t.Pt().materials, gained = id => (after[id] ?? 0) - (before[id] ?? 0);
       const mvps = t.st(window.__character.id).mvpsDefeated ?? [];
-      return { label, balls, gained: [gained(23101), gained(14408)], mvps, seen: window.__seen, labels: window.__labels, strength: window.__strength, announced: window.__announced };
+      return { label, balls, gained: [gained(14712), gained(14408)], mvps, seen: window.__seen, labels: window.__labels, strength: window.__strength, announced: window.__announced };
     }, order.at(-1));
     assert.deepEqual(end.seen.map(boss => boss.id), order);
     assert.deepEqual(end.balls, [6, 6, 6, 6, 7]);
@@ -240,7 +240,7 @@ const parts = {
   async gacha(page) {
     const report = await page.evaluate(async balls => {
       const t = window.__roTest;
-      t.Yo({ ...t.Pt(), materials: { ...t.Pt().materials, 23101: 36, 14408: 27, 22891: 18, 12311: 0, 12018: 0, 7023: 0 } });
+      t.Yo({ ...t.Pt(), materials: { ...t.Pt().materials, 14712: 36, 14408: 27, 22891: 18, 12311: 0, 12018: 0, 7023: 0 } });
       const out = {};
       for (const { index, item, fragment } of balls) {
         const got = [], total = t.Pt().materials[item];
@@ -257,7 +257,7 @@ const parts = {
     // The panel lists only these three balls and the amulet, under its own title.
     report.panel = await page.evaluate(panel => {
       const t = window.__roTest, q = selector => document.querySelector(selector);
-      t.Yo({ ...t.Pt(), materials: { ...t.Pt().materials, 23101: 9, 14408: 2, 22891: 1, 12311: 45 } });
+      t.Yo({ ...t.Pt(), materials: { ...t.Pt().materials, 14712: 9, 14408: 2, 22891: 1, 12311: 45 } });
       t.openPanel(t.controls, () => {}, "gacha", panel);
       return { balls: document.querySelectorAll("#fe-gacha .gc-ball").length, head: q("#festival .fe-head").textContent,
         charm: q('#festival .tab-btn[data-fe="inc"]').classList.contains("hidden") ? null : q('#festival .tab-btn[data-fe="inc"]').textContent, theme: q("#festival .festival-window").dataset.festival,
@@ -323,7 +323,7 @@ const parts = {
       return out;
     }, NEW_YEAR.pets.map(({ id, egg }) => ({ id, egg })));
     await shot(page, "pet-samurai");
-    const names = { miyabi_ningyo: "米雅畢", shinobi: "火忍西怒畢", new_year_doll: "新年娃娃", incantation_samurai: "元靈武士" };
+    const names = { miyabi_ningyo: "米雅畢", shinobi: "火忍西怒畢", event_ricecake: "糕餅", incantation_samurai: "元靈武士" };
     assert.deepEqual(report.eggs, NEW_YEAR.pets.map(pet => pet.egg));
     for (const { id, bonuses } of NEW_YEAR.pets) {
       const pet = report[id];

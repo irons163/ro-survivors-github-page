@@ -382,7 +382,6 @@
     "beelzebub": "sprites/abbey_03/beelzebub.json",
     "miyabi_ningyo_pet": "sprites/miyabi_ningyo_pet.json",
     "shinobi_pet": "sprites/shinobi_pet.json",
-    "new_year_doll_pet": "sprites/new_year_doll_pet.json",
     "incantation_samurai_pet": "sprites/incantation_samurai_pet.json",
     "karakasa": "sprites/new_year/karakasa.json",
     "increase_soil": "sprites/new_year/increase_soil.json",
@@ -392,10 +391,11 @@
     "miyabi_ningyo": "sprites/new_year/miyabi_ningyo.json",
     "shinobi": "sprites/new_year/shinobi.json",
     "tengu": "sprites/new_year/tengu.json",
-    "new_year_doll": "sprites/new_year/new_year_doll.json",
+    "event_ricecake": "sprites/new_year/event_ricecake.json",
     "kasa": "sprites/new_year/kasa.json",
     "incantation_samurai": "sprites/new_year/incantation_samurai.json",
-    "npc_shrine_maiden": "sprites/new_year/npc_shrine_maiden.json"
+    "npc_shrine_maiden": "sprites/new_year/npc_shrine_maiden.json",
+    "event_ricecake_pet": "sprites/event_ricecake_pet.json"
   },
   "icons": {
     "job_knight": "icons/job_knight.png",
@@ -2680,6 +2680,7 @@
     "new_year_tengu_attack": "sounds/new_year/new_year_tengu_attack.wav",
     "new_year_tengu_damage2": "sounds/new_year/new_year_tengu_damage2.wav",
     "new_year_tengu_die": "sounds/new_year/new_year_tengu_die.wav",
+    "new_year_event_ricecake_damage": "sounds/new_year/new_year_event_ricecake_damage.wav",
     "new_year_kasa_attack": "sounds/new_year/new_year_kasa_attack.wav",
     "new_year_kasa_die": "sounds/new_year/new_year_kasa_die.wav"
   },
@@ -13618,18 +13619,6 @@
         "Type: Monster Egg"
       ]
     },
-    "5392": {
-      "name": "Louyang New Year Hat",
-      "slots": 0,
-      "icon": "items/5392.png",
-      "description": [
-        "A New Year costume from the festival in Amatsu.",
-        "_______________________",
-        "Type: Costume",
-        "Position: Upper",
-        "Weight: 0"
-      ]
-    },
     "5458": {
       "name": "Pinwheel Hat",
       "slots": 0,
@@ -13810,16 +13799,6 @@
         "Weight: 0"
       ]
     },
-    "23101": {
-      "name": "Spring Lucky Bag",
-      "slots": 0,
-      "icon": "items/23101.png",
-      "description": [
-        "From the New Year Festival in Amatsu: open it with the Shrine Maiden in the plaza.",
-        "_______________________",
-        "Weight: 0"
-      ]
-    },
     "14408": {
       "name": "New Year Capsule",
       "slots": 0,
@@ -13867,16 +13846,6 @@
       "art": "items/9048_art.png",
       "description": [
         "An egg in which a Shinobi rests. It drops in the New Year Festival.",
-        "Type: Monster Egg"
-      ]
-    },
-    "9038": {
-      "name": "New Year Doll Egg",
-      "slots": 0,
-      "icon": "items/9038.png",
-      "art": "items/9038_art.png",
-      "description": [
-        "An egg in which a New Year Doll rests. It drops in the New Year Festival.",
         "Type: Monster Egg"
       ]
     },
@@ -13942,6 +13911,38 @@
         "From the New Year Festival in Amatsu: open it with the Shrine Maiden in the plaza.",
         "_______________________",
         "Weight: 0"
+      ]
+    },
+    "20262": {
+      "name": "Fox Ear Bell Ribbon",
+      "slots": 0,
+      "icon": "items/20262.png",
+      "description": [
+        "A New Year costume from the festival in Amatsu.",
+        "_______________________",
+        "Type: Costume",
+        "Position: Upper",
+        "Weight: 0"
+      ]
+    },
+    "14712": {
+      "name": "Wish Capsule",
+      "slots": 0,
+      "icon": "items/14712.png",
+      "description": [
+        "From the New Year Festival in Amatsu: open it with the Shrine Maiden in the plaza.",
+        "_______________________",
+        "Weight: 0"
+      ]
+    },
+    "9028": {
+      "name": "Rice Cake Egg",
+      "slots": 0,
+      "icon": "items/9028.png",
+      "art": "items/9028_art.png",
+      "description": [
+        "An egg in which a Rice Cake rests. It drops in the New Year Festival.",
+        "Type: Monster Egg"
       ]
     }
   },
@@ -17114,10 +17115,6 @@
         "m": "parts/equip/acc_5022_m.json",
         "f": "parts/equip/acc_5022_f.json"
       },
-      "5392": {
-        "m": "parts/equip/acc_5392_m.json",
-        "f": "parts/equip/acc_5392_f.json"
-      },
       "5458": {
         "m": "parts/equip/acc_5458_m.json",
         "f": "parts/equip/acc_5458_f.json"
@@ -17185,6 +17182,10 @@
       "5502": {
         "m": "parts/equip/acc_5502_m.json",
         "f": "parts/equip/acc_5502_f.json"
+      },
+      "20262": {
+        "m": "parts/equip/acc_20262_m.json",
+        "f": "parts/equip/acc_20262_f.json"
       }
     },
     "weapons": {

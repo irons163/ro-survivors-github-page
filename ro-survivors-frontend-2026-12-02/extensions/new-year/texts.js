@@ -27,11 +27,11 @@ const TEXTS = {
   "Torbellino de hojas": { en: "Leaf Whirlwind", "zh-TW": "落葉旋風", "pt-BR": "Redemoinho de Folhas", ja: "木の葉つむじ" },
   "Lluvia de plumas": { en: "Feather Rain", "zh-TW": "羽毛雨", "pt-BR": "Chuva de Penas", ja: "羽根の雨" },
   "Ojo del tifón": { en: "Eye of the Typhoon", "zh-TW": "颱風眼", "pt-BR": "Olho do Tufão", ja: "台風の目" },
-  Cohetes: { en: "Rockets", "zh-TW": "沖天炮", "pt-BR": "Rojões", ja: "ロケット花火" },
-  "Ristra de petardos": { en: "Firecracker String", "zh-TW": "連環鞭炮", "pt-BR": "Bateria de Bombinhas", ja: "爆竹の連なり" },
-  "Sobres rojos": { en: "Red Envelopes", "zh-TW": "發紅包", "pt-BR": "Envelopes Vermelhos", ja: "お年玉" },
-  "Rueda de fuego": { en: "Fire Wheel", "zh-TW": "火輪煙火", "pt-BR": "Roda de Fogo", ja: "回転花火" },
-  "Gran traca": { en: "Grand Finale", "zh-TW": "煙火大會", "pt-BR": "Grande Queima de Fogos", ja: "花火大会" },
+  "Rebote creciente": { en: "Growing Bounce", "zh-TW": "越彈越大", "pt-BR": "Quique Crescente", ja: "ふくらむ弾み" },
+  "Mochi elástico": { en: "Stretchy Mochi", "zh-TW": "麻糬拉長", "pt-BR": "Mochi Elástico", ja: "のびるお餅" },
+  "Pegado al mortero": { en: "Stuck to the Mortar", "zh-TW": "黏住就搗", "pt-BR": "Preso ao Pilão", ja: "臼にくっつけ" },
+  "Reparto de mochi": { en: "Sharing the Mochi", "zh-TW": "分年糕", "pt-BR": "Partilha do Mochi", ja: "お餅のおすそ分け" },
+  "Los 108 golpes": { en: "The 108 Strokes", "zh-TW": "除夕搗年糕", "pt-BR": "Os 108 Golpes", ja: "除夜の餅つき" },
   "Aliento abrasador": { en: "Scorching Breath", "zh-TW": "灼熱吐息", "pt-BR": "Sopro Abrasador", ja: "灼熱の息" },
   "Picado ígneo": { en: "Blazing Dive", "zh-TW": "烈焰俯衝", "pt-BR": "Mergulho Flamejante", ja: "炎の急降下" },
   "Plumas ardientes": { en: "Burning Plumes", "zh-TW": "火羽雨", "pt-BR": "Plumas Ardentes", ja: "火の羽" },
@@ -50,7 +50,7 @@ const TEXTS = {
   "Una hoja maldita sale de su vaina…": { en: "A cursed blade leaves its sheath…", "zh-TW": "怨靈之刃緩緩出鞘……", "pt-BR": "Uma lâmina amaldiçoada deixa a bainha…", ja: "呪われた刃が鞘を離れる…" },
   "¡Ha llegado el Samurai Specter!": { en: "The Samurai Specter has arrived!", "zh-TW": "元靈武士登場了！", "pt-BR": "O Samurai Specter chegou!", ja: "怨霊武士が現れた！" },
   // Gacha and the shrine maiden's panel.
-  "Bolsa de la suerte": { en: "Spring Lucky Bag", "zh-TW": "迎春福袋", "pt-BR": "Sacola da Sorte", ja: "迎春福袋" },
+  "Cápsula de los deseos": { en: "Wish Capsule", "zh-TW": "願望轉蛋", "pt-BR": "Cápsula dos Desejos", ja: "願いのカプセル" },
   "Cápsula de Año Nuevo": { en: "New Year Capsule", "zh-TW": "元旦轉蛋", "pt-BR": "Cápsula de Ano-Novo", ja: "元旦カプセル" },
   "Cápsula sellada": { en: "Sealed Capsule", "zh-TW": "封印轉蛋", "pt-BR": "Cápsula Selada", ja: "封印カプセル" },
   Amuleto: { en: "Amulet", "zh-TW": "御守", "pt-BR": "Amuleto", ja: "お守り" },
@@ -79,16 +79,16 @@ const TEXTS = {
     "pt-BR": "Vem de um cosmético repetido na gacha da Donzela do Santuário.", ja: "神社の巫女のガチャでコスチュームが重複すると手に入ります。" },
 };
 
-// zh-TW names from the client's navigation table (navi_mob_tw.lub); the New Year Doll's comes from
-// its pet egg (item 9038). The Kapha already has its name in the game.
+// zh-TW names from the client's navigation table (navi_mob_tw.lub); the Rice Cake's comes from
+// its pet egg (item 9028) and モチリン is its name in Japan. The Kapha already has its name in the game.
 const NAMES = {
   "zh-TW": {
     Karakasa: "傘妖", "Mi Gao": "米糕", "Poison Toad": "牛蛙", Blazer: "火焰妖", "Firelock Soldier": "武士火槍兵", "Miyabi Doll": "米雅畢",
-    Shinobi: "火忍西怒畢", Tengu: "天狗", "New Year Doll": "新年娃娃", Kasa: "火鳥", "Samurai Specter": "元靈武士",
+    Shinobi: "火忍西怒畢", Tengu: "天狗", "Rice Cake": "糕餅", Kasa: "火鳥", "Samurai Specter": "元靈武士",
   },
   ja: {
     Karakasa: "唐傘", "Mi Gao": "ミーガオ", "Poison Toad": "毒ガエル", Blazer: "ブレイザー", "Firelock Soldier": "鉄砲足軽", "Miyabi Doll": "雅人形",
-    Shinobi: "忍者", Tengu: "天狗", "New Year Doll": "新年人形", Kasa: "カーサ", "Samurai Specter": "怨霊武士",
+    Shinobi: "忍者", Tengu: "天狗", "Rice Cake": "モチリン", Kasa: "カーサ", "Samurai Specter": "怨霊武士",
   },
 };
 
@@ -99,7 +99,7 @@ export const NEW_YEAR_TRANSLATIONS = Object.freeze(Object.fromEntries(["en", "zh
 
 // Item names (manifest English → other languages); zh-TW from the client's item table.
 export const NEW_YEAR_ITEM_NAMES = Object.freeze({
-  "Louyang New Year Hat": { "zh-TW": "洛陽的新年帽子", "pt-BR": "Chapéu de Ano-Novo de Louyang", ja: "洛陽の新年帽" },
+  "Fox Ear Bell Ribbon": { "zh-TW": "狐狸耳朵鈴鐺髮帶", "pt-BR": "Laço de Sino com Orelhas de Raposa", ja: "狐耳の鈴リボン" },
   "Pinwheel Hat": { "zh-TW": "風車帽子", "pt-BR": "Chapéu de Cata-vento", ja: "風車の帽子" },
   "Rice Ball Hat": { "zh-TW": "御飯糰帽子", "pt-BR": "Chapéu de Onigiri", ja: "おにぎり帽" },
   "Hometown Cherry Blossom": { "zh-TW": "憂鄉之櫻", "pt-BR": "Cerejeira da Terra Natal", ja: "故郷の桜" },
@@ -117,7 +117,7 @@ export const NEW_YEAR_ITEM_NAMES = Object.freeze({
   "Necromancer's Hood": { "zh-TW": "降靈師的頭巾", "pt-BR": "Capuz do Necromante", ja: "ネクロマンサーのフード" },
   "Samurai Mask": { "zh-TW": "日本武士面具", "pt-BR": "Máscara de Samurai", ja: "武者の面頬" },
   "Tengu Scroll": { "zh-TW": "天狗卷軸", "pt-BR": "Pergaminho do Tengu", ja: "天狗の巻物" },
-  "Spring Lucky Bag": { "zh-TW": "迎春福袋", "pt-BR": "Sacola da Sorte", ja: "迎春福袋" },
+  "Wish Capsule": { "zh-TW": "願望轉蛋", "pt-BR": "Cápsula dos Desejos", ja: "願いのカプセル" },
   "New Year Capsule": { "zh-TW": "元旦轉蛋", "pt-BR": "Cápsula de Ano-Novo", ja: "元旦カプセル" },
   "Sealed Capsule": { "zh-TW": "封印轉蛋", "pt-BR": "Cápsula Selada", ja: "封印カプセル" },
   "Blade Lost in Darkness": { "zh-TW": "斷柄之刀", "pt-BR": "Lâmina Perdida na Escuridão", ja: "闇に沈んだ刃" },
@@ -125,7 +125,7 @@ export const NEW_YEAR_ITEM_NAMES = Object.freeze({
   "Large Cherry Blossom Branch": { "zh-TW": "大型櫻花樹枝", "pt-BR": "Ramo Grande de Cerejeira", ja: "大きな桜の枝" },
   "Miyabi Doll Egg": { "zh-TW": "米雅畢寵物蛋", "pt-BR": "Ovo de Miyabi Doll", ja: "雅人形の卵" },
   "Shinobi Egg": { "zh-TW": "火忍西怒畢寵物蛋", "pt-BR": "Ovo de Shinobi", ja: "忍者の卵" },
-  "New Year Doll Egg": { "zh-TW": "新年娃娃寵物蛋", "pt-BR": "Ovo de New Year Doll", ja: "新年人形の卵" },
+  "Rice Cake Egg": { "zh-TW": "糕餅寵物蛋", "pt-BR": "Ovo de Rice Cake", ja: "モチリンの卵" },
   "Samurai Specter Egg": { "zh-TW": "元靈武士寵物蛋", "pt-BR": "Ovo de Samurai Specter", ja: "怨霊武士の卵" },
   "Firecracker": { "zh-TW": "鞭炮", "pt-BR": "Bombinha", ja: "爆竹" },
 });
@@ -134,11 +134,11 @@ export const NEW_YEAR_ITEM_NAMES = Object.freeze({
 export const NEW_YEAR_WIKI = Object.freeze({
   // The shrine maiden's entry in the south gate list.
   npc: [
-    "在城門正下方偏左，節慶主持人的對面。開福袋與轉蛋、製作御守，或前往天津町參加跨年祭。",
-    "Just left of the gate path, across from the host. Open lucky bags and capsules or visit Amatsu.",
-    "À esquerda do caminho do portão, em frente à anfitriã. Abra sacolas da sorte e cápsulas ou visite Amatsu.",
-    "A la izquierda del camino de la puerta, frente a la anfitriona. Abre bolsas de la suerte y cápsulas o visita Amatsu.",
-    "門の道の左側、案内人の向かいです。福袋やカプセルを開けたり、アマツに行ったりできます。",
+    "在城門正下方偏左，節慶主持人的對面。開轉蛋、製作御守，或前往天津町參加跨年祭。",
+    "Just left of the gate path, across from the host. Open capsules or visit Amatsu.",
+    "À esquerda do caminho do portão, em frente à anfitriã. Abra cápsulas ou visite Amatsu.",
+    "A la izquierda del camino de la puerta, frente a la anfitriona. Abre cápsulas o visita Amatsu.",
+    "門の道の左側、案内人の向かいです。カプセルを開けたり、アマツに行ったりできます。",
   ],
   // The stage's note in the expedition list.
   stage: [
@@ -150,10 +150,10 @@ export const NEW_YEAR_WIKI = Object.freeze({
   ],
   // The festivals chapter.
   festival: [
-    "找神社巫女開福袋與轉蛋，重複造型的碎片可以做御守平安符。火槍兵會在遠處射擊，優先靠近擊倒。",
-    "Open lucky bags and capsules with the Shrine Maiden, and turn duplicate fragments into shrine amulets. Firelock Soldiers shoot from afar, so close in on them.",
-    "Abra sacolas da sorte e cápsulas com a Donzela do Santuário e troque os fragmentos por amuletos do santuário. Os Firelock Soldiers atiram de longe: aproxime-se deles.",
-    "Abre bolsas de la suerte y cápsulas con la Doncella del santuario y convierte los fragmentos en amuletos. Los Firelock Soldiers disparan de lejos: acércate a ellos.",
-    "神社の巫女のところで福袋やカプセルを開けられます。重複のかけらはお守りになります。鉄砲足軽は遠くから撃ってくるので、近づいて倒しましょう。",
+    "找神社巫女開轉蛋，重複造型的碎片可以做御守平安符。火槍兵會在遠處射擊，優先靠近擊倒。",
+    "Open capsules with the Shrine Maiden, and turn duplicate fragments into shrine amulets. Firelock Soldiers shoot from afar, so close in on them.",
+    "Abra cápsulas com a Donzela do Santuário e troque os fragmentos por amuletos do santuário. Os Firelock Soldiers atiram de longe: aproxime-se deles.",
+    "Abre cápsulas con la Doncella del santuario y convierte los fragmentos en amuletos. Los Firelock Soldiers disparan de lejos: acércate a ellos.",
+    "神社の巫女のところでカプセルを開けられます。重複のかけらはお守りになります。鉄砲足軽は遠くから撃ってくるので、近づいて倒しましょう。",
   ],
 });

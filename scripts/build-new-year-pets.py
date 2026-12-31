@@ -18,10 +18,10 @@ UI = "data/texture/유저인터페이스/"
 # Companion, monster sprite, egg item, English egg name and the client's egg picture. The client has
 # eggs for the first three (idnum2itemresnametable.txt). It has none for the Samurai Specter, so the
 # number is ours and it uses the shadow egg, like the other two shadow monsters.
-SHADOW, WIND = "암속성알", "풍속성알"
+SHADOW, NEUTRAL = "암속성알", "무속성알"
 PETS = (("miyabi_ningyo", "miyabi_ningyo", "9048", "Miyabi Doll", SHADOW),
         ("shinobi", "shinobi", "9044", "Shinobi", SHADOW),
-        ("new_year_doll", "새해인형", "9038", "New Year Doll", WIND),
+        ("event_ricecake", "event_ricecake", "9028", "Rice Cake", NEUTRAL),
         ("incantation_samurai", "incantation_samurai", "9152", "Samurai Specter", SHADOW))
 
 
