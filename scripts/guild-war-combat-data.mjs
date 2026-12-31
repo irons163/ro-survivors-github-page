@@ -41,11 +41,8 @@ function stunProfile(id,adv,w){
     return {stun,stunChance};
   }
 }
-// Siege play runs these shields on a timer, so their duration upgrade still works
-// there. The main game keeps them until spent and offers no duration.
-const siegeUpgrades={safety_wall:["cd","duration"],kaupe:["cd","duration"]};
-// Eternal Wall keeps its old siege effect until the battle service can be redeployed.
-const siegeModifiers={"priest.0.s2af":{skill:"safety_wall",per:{duration:1}}};
+// Kaupe still expires in PK and guild war. Safety Wall lasts until spent.
+const siegeUpgrades={kaupe:["cd","duration"]};
 export function combatData({skills,actions,advanced,weapons,talents,items,neutral,first,second,registry}){
   const profiles={},modifiers={},upgrades={};
   for(const id of new Set([...weapons.map(w=>w.attack),...Object.keys(actions)])){
@@ -81,7 +78,6 @@ export function combatData({skills,actions,advanced,weapons,talents,items,neutra
     if(!upgrades[id].length)upgrades[id]=["cd"];
   }
   for(const [id,t] of Object.entries(talents)){
-    if(siegeModifiers[id]){modifiers[id]=siegeModifiers[id];continue;}
     const rows=[],hits=[];
     for(let rank=1;rank<=t.maxRank;rank++){
       const s=neutral({ext:neutral({})});

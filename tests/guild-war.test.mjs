@@ -12,7 +12,7 @@ import {warLoadout} from "../ro-survivors-frontend-2026-12-02/standalone-guild-w
 import {sniperTree} from "./fixtures/guild-war-sniper.mjs";
 import {warNoticeText} from "../ro-survivors-frontend-2026-12-02/standalone-town-war-news.js";
 import {warStanding} from "../ro-survivors-frontend-2026-12-02/standalone-guild-war-ranking.js";
-import {freshBuild,warBuild,warStats,STANDARD,WAR_JOBS,WAR_CARDS,WAR_MONSTERS,WAR_WEAPONS,WAR_ACTIONS,WAR_TALENTS,warSkillPool,warSkillSelection,gearOptions,warSlots,skillFits,equipWeapon,equipOffhand,warCards,cardType,cardList,cardCapacity,validWarTalents,HOUR,METAL_HP,WAR_RESTART_MS,METAL_PROTECTION_MS,PVP_RATIO,WAR_PROTOCOL,CENTER,CELL} from "../ro-survivors-frontend-2026-12-02/standalone-guild-war-rules.js";
+import {freshBuild,warBaseStats,warBuild,warStats,STANDARD,WAR_JOBS,WAR_CARDS,WAR_MONSTERS,WAR_WEAPONS,WAR_ACTIONS,WAR_TALENTS,warSkillPool,warSkillSelection,gearOptions,warSlots,skillFits,equipWeapon,equipOffhand,warCards,cardType,cardList,cardCapacity,validWarTalents,HOUR,METAL_HP,WAR_RESTART_MS,METAL_PROTECTION_MS,PVP_RATIO,WAR_PROTOCOL,CENTER,CELL} from "../ro-survivors-frontend-2026-12-02/standalone-guild-war-rules.js";
 
 const hero={name:"守衛",look:{job:"swordsman",gender:"m",equip:{weapon:1252}},cards:[4147],level:99};
 const user=(id,guild=id)=>({seat:id,guild,name:guild,emblem:1});
@@ -49,11 +49,12 @@ test("each corner is walkable, connected to the metal and drawn only once per pa
   const first=one();
   arena.control(first.id,{t:"native",life:1,seq:1,x:first.spawn[1]+10,y:first.spawn[2]});
   arena.leave(first.id);
-  assert.equal(arena.join(user("solo"),hero,build(),0,true).spawn[1],first.spawn[1]+10);
-  assert.equal(draws,5);
-  const second=one();
+  const resumed=arena.join(user("solo"),hero,build(),0,true);
+  assert.ok(resumed.spawn[1]>84*CELL&&resumed.spawn[2]<21*CELL);
   assert.equal(draws,6);
-  assert.ok(first.spawn[1]<56*CELL&&second.spawn[1]>84*CELL);
+  const second=one();
+  assert.equal(draws,7);
+  assert.ok(first.spawn[1]<56*CELL&&second.spawn[1]<56*CELL&&second.spawn[2]>75*CELL);
   assert.equal(second.id,first.id);
 });
 
@@ -94,7 +95,7 @@ test("war loadout survives a fresh module and is isolated by membership and job"
   loadout.save(draft,123);
   assert.equal(loadout.read().start,123,"a confirmed partial kit is retained on reentry");
   const key=[...data.keys()][0];
-  for(const bad of [{...kit,cards:[4147,4147]},{...kit,skills:["unknown"]},{...kit,level:20},{...kit,gear:{}}]){
+  for(const bad of [{...kit,cards:[4147,4147]},{...kit,skills:["unknown"]},{...kit,level:100},{...kit,gear:{}}]){
     data.set(key,JSON.stringify({build:bad,start:0}));
     assert.equal(loadout.read(),null);
   }
@@ -139,7 +140,7 @@ test("five guild war records keep independent builds without copying the round o
   assert.equal(reload("two","hunter",storage,"m").readRecord(1),null);
   assert.equal(reload("one","archer",storage,"m").readRecord(1),null);
   for(const i of [0,-1,1.5,6,"1"])assert.throws(()=>memory.saveRecord(i,"bad",kit),RangeError);
-  assert.throws(()=>memory.saveRecord(1,"bad",{...kit,level:20}));
+  assert.throws(()=>memory.saveRecord(1,"bad",{...kit,level:100}));
   assert.equal(memory.readRecord(1).name,"測試1");
   memory.saveRecord(2,"",freshBuild("hunter"));
   assert.equal(memory.readRecord(2).name,"配置 2");
@@ -246,6 +247,8 @@ test("guild war uses the current Tower pools and all distinct monster cards, inc
   // Eight Nameless Island Abbey cards.
   assert.deepEqual([4145,4435,4436,4437,4438,4439,4440,4441].map(id=>WAR_CARDS[id].slot),
     ["accessory","shoes","accessory","accessory","headgear","shield","weapon","shoes"]);
+  assert.deepEqual(WAR_CARDS[4145], {slot:"accessory",mvp:true,stats:{castHaste:.15,haste:.05,magicDamage:.05}});
+  assert.deepEqual(WAR_CARDS[4440], {slot:"weapon",stats:{int:4,magicDamage:.05}});
   assert.equal(Object.keys(WAR_CARDS).length,208);
 });
 
@@ -542,7 +545,9 @@ test("legacy drafts, records and server snapshots retain the first accessory and
   assert.equal(createGuildWar(opts).join(user("legacy"),hero,kit,0,true).id,id);
 });
 
-test("new siege weapons use native attack, defense and job restrictions, with one representative per type",()=>{
+// Compare weapon damage with the same STR and DEX as the original reference kits.
+const referenceHero={level:60,stats:warBaseStats(30)};
+test("siege weapon stats match the loadout display and respect job and shield restrictions",()=>{
   for(const [jobs,expected] of [
     [["swordsman","knight","crusader"],[0,9,10,11,18,19,20]],
     [["merchant","blacksmith","alchemist"],[4,5,12,18,21]],
@@ -554,8 +559,8 @@ test("new siege weapons use native attack, defense and job restrictions, with on
   }
   assert.deepEqual(gearOptions("bard","weapon","m"),[1,15,18]);
   assert.deepEqual(gearOptions("bard","weapon","f"),[1,16,18]);
-  for(const [index,atk,matk=0] of [[0,32],[10,43],[9,33],[11,44],[5,34],[12,45],[7,36],[22,39],[23,42],[2,12,31],[14,12,30],[13,40]]){
-    const w=WAR_WEAPONS[index],job=w.jobs[0],kit=freshBuild(job);
+  for(const [index,atk,matk=0] of [[0,32],[10,70],[9,33],[11,74],[5,34],[12,78],[7,36],[22,39],[23,42],[2,12,31],[14,12,30],[13,40]]){
+    const w=WAR_WEAPONS[index],job=w.jobs[0],kit=freshBuild(job,referenceHero);
     equipWeapon(kit,index);
     const stats=warStats(job,kit);
     assert.equal(stats.attack,100+atk,w.name);
@@ -592,7 +597,7 @@ test("each added weapon gets its native attack and legal shield pairing on the b
 });
 
 test("assassins may mix daggers and one-handed swords, preserving both hands' cards and using the main attack",()=>{
-  const kit=freshBuild("assassin"),profile={name:"雙刃",look:{job:"assassin",gender:"f"}};
+  const kit=freshBuild("assassin",referenceHero),profile={name:"雙刃",look:{job:"assassin",gender:"f"}};
   equipWeapon(kit,3);
   equipOffhand(kit,"offhand",3);
   kit.cards=[4291,4625];
@@ -617,7 +622,7 @@ test("assassins may mix daggers and one-handed swords, preserving both hands' ca
 });
 
 test("assassins can equip a second dagger, keep four sockets per hand and trade only the offhand for a shield",()=>{
-  const kit=freshBuild("assassin"), dagger=3;
+  const kit=freshBuild("assassin",referenceHero), dagger=3;
   assert.equal(cardCapacity(warSlots(kit.gear)),16);
   equipWeapon(kit,dagger);
   kit.cards=[4146,4625,4291,4004,4021,4123,4006,4002,4010];
@@ -1274,7 +1279,7 @@ test("the PvP ratio applies before a player cap that is separate from the metal'
 });
 
 for(const mode of ["online","rejoin during countdown","rejoin after countdown","leave just before revival","Osiris card"]){
-  test("revive at the exact death position: "+mode,()=>{
+  test("revive in place if online, at a corner on re-entry: "+mode,()=>{
     let at=0;
     const arena=createLedger({now:()=>at,random:()=>0});
     const kit=build(),instant=mode==="Osiris card";
@@ -1295,7 +1300,8 @@ for(const mode of ["online","rejoin during countdown","rejoin after countdown","
       at+=2000;
     }
     const checkAlive=target=>{
-      assert.deepEqual(target.slice(1,4),[...position,spawn[3]]);
+      const expected=instant||mode==="online"?position:spawn.slice(1,3);
+      assert.deepEqual(target.slice(1,4),[...expected,spawn[3]]);
       assert.equal(target[5],0);
       assert.equal(target[6],2);
     };
@@ -1305,6 +1311,15 @@ for(const mode of ["online","rejoin during countdown","rejoin after countdown","
       const revived=arena.join(user("b"),hero,kit,0,true);
       lethalHits(arena,arena.join(user("a"),hero,build(),0),revived,ms=>at+=ms);
       assert.equal(row()[5],at+7000,"an instant card revive did not add a death");
+      arena.leave(id);
+      at+=3000;
+      assert.deepEqual(join(),{error:"respawning",retryAfterMs:4000});
+      at+=4000;
+      const returned=join();
+      assert.deepEqual(returned.spawn.slice(1,3),spawn.slice(1,3));
+      assert.equal(arena.player(id).revive,0);
+      lethalHits(arena,arena.join(user("a"),hero,build(),0),returned,ms=>at+=ms);
+      assert.equal(row()[5],at+10000,"leaving does not restore the card or reset the next death");
       return;
     }
     const due=at+7000;
@@ -1356,7 +1371,7 @@ function lethalHits(arena,attacker,victim,advance,seq=0){
   return seq;
 }
 
-test("leaving allows a new kit without refilling health or changing the job, guild or life",t=>{
+test("leaving allows a new job and kit without refilling health or changing guild or life",t=>{
   const dir=mkdtempSync(join(tmpdir(),"war-loadout-"));
   let at=0;
   const options={file:join(dir,"war.json"),now:()=>at,random:()=>0};
@@ -1373,14 +1388,34 @@ test("leaving allows a new kit without refilling health or changing the job, gui
   at+=1000;
   const hp=arena.tick().entities.find(row=>row[0]===b.id)[3];
   assert.ok(hp>0&&hp<b.spawn[3]);
+  const hunter={name:"獵人",look:{job:"archer",promotion:"hunter",gender:"f"}};
+  const marksman={level:90,stats:{str:12,agi:54,vit:46,int:38,dex:85,luk:20}};
+  const bow={...freshBuild("hunter",marksman),skills:["double_strafe"]};
+  const switchJob=(reconnect=false)=>arena.join(user("b"),hunter,bow,0,reconnect);
   assert.equal(enter(revised).error,"locked");
+  assert.equal(switchJob().error,"locked");
   arena.leave(b.id);
   assert.equal(enter(revised,true).error,"locked");
+  assert.equal(switchJob(true).error,"locked");
   assert.equal(enter({...revised,cards:[4147,4147]}).error,"build");
   assert.equal(arena.join(user("b","a"),hero,revised,0).error,"switched");
-  assert.equal(arena.join(user("b"),{name:"獵人",look:{job:"hunter",gender:"m"}},freshBuild("hunter"),0).error,"locked");
+  assert.equal(arena.roster().find(row=>row.id===b.id).name,hero.name);
+  assert.equal(arena.join(user("b"),hunter,{...bow,level:1},0).error,"build");
+  const switched=switchJob();
+  assert.equal(switched.id,b.id);
+  assert.equal(arena.player(b.id).build.level,marksman.level);
+  assert.deepEqual(arena.player(b.id).build.stats,marksman.stats);
+  assert.equal(switched.profile.name,hunter.name);
+  assert.equal(switched.profile.look.job,"hunter");
+  assert.deepEqual(switched.progress.kit,["atk_bow","double_strafe"]);
+  assert.equal(switched.spawn[3],Math.ceil(hp/b.spawn[3]*warStats("hunter",bow).mhp));
+  assert.deepEqual(switched.rollKit,b.rollKit);
+  assert.deepEqual(switchJob(true).profile,switched.profile);
+  arena.leave(b.id);
   const next=enter(revised);
   assert.equal(next.id,b.id);
+  assert.equal(next.profile.name,hero.name);
+  assert.deepEqual(arena.player(b.id).build.stats,revised.stats);
   assert.equal(next.spawn[6],b.spawn[6]);
   assert.equal(next.rollSeed,b.rollSeed);
   assert.deepEqual(next.rollKit,b.rollKit);
@@ -1395,7 +1430,30 @@ test("leaving allows a new kit without refilling health or changing the job, gui
   assert.equal(enter(revised,true).spawn[3],next.spawn[3]);
 });
 
-test("changing cards cannot refresh a spent revive or skip a death timer",()=>{
+test("identical gear still applies the new job's card bonus and a same-job character's name",t=>{
+  const dir=mkdtempSync(join(tmpdir(),"war-switch-"));
+  const file=join(dir,"war.json");
+  const arena=createGuildWar({file,now:()=>1000});
+  t.after(()=>{arena.close();rmSync(dir,{recursive:true,force:true});});
+  // The same rod and Rideword card are valid on both jobs.
+  const kit={...freshBuild("mage"),cards:[4185]};
+  const enter=(job,name)=>arena.join(user("seat"),{name,look:{job,gender:"m"}},kit,0);
+  const saved=()=>new Map(JSON.parse(readFileSync(file,"utf8")).seats).get("seat");
+  const mage=enter("mage","法師甲");
+  assert.equal(enter("priest","牧師甲").error,"locked");
+  arena.leave(mage.id);
+  const priest=enter("priest","牧師甲");
+  assert.equal(priest.id,mage.id);
+  assert.equal(saved().stats.armor,warStats("mage",kit).armor+1);
+  arena.leave(priest.id);
+  const other=enter("priest","牧師乙");
+  assert.equal(other.id,mage.id);
+  assert.equal(other.profile.name,"牧師乙");
+  assert.equal(arena.roster()[0].name,other.profile.name);
+  assert.equal(saved().name,other.profile.name);
+});
+
+test("changing characters or cards cannot refresh a spent revive or skip a death timer",()=>{
   let at=0;
   const arena=createLedger({now:()=>at,random:()=>0});
   const enter=cards=>arena.join(user("b"),hero,{...build(),cards},0);
@@ -1407,9 +1465,10 @@ test("changing cards cannot refresh a spent revive or skip a death timer",()=>{
   const bare=enter([]);
   assert.equal(bare.spawn[6],2);
   arena.leave(bare.id);
-  const equipped=enter([4144]);
+  const hunter={name:"追風獵人",look:{job:"hunter",gender:"m"}};
+  const equipped=arena.join(user("b"),hunter,{...freshBuild("hunter"),cards:[4144]},0);
   hit(equipped);
-  arena.tick();
+  assert.ok(arena.tick().events.some(e=>e.kind==="kill"&&e.victim===hunter.name));
   arena.leave(equipped.id);
   assert.deepEqual(enter([]),{error:"respawning",retryAfterMs:7000});
   at+=7000;
@@ -1501,14 +1560,30 @@ test("the sender reports actual captures for live XP and final merit via separat
   const {arena}=guildWarFromEnv(env);
   const {id,spawn}=arena.join(user("a"),hero,build(),HOUR);
   const journal=JSON.parse(readFileSync(env.GUILD_WAR_FILE));
-  // Restore a player standing at the crystal for a real server-computed bash.
-  journal.seats[0][1].x=CENTER.x;journal.seats[0][1].y=CENTER.y;
+  // The player must walk back from the newly assigned corner before the last hit.
   journal.round.hp=1;arena.close();
   writeFileSync(env.GUILD_WAR_FILE,JSON.stringify(journal));
   const live=guildWarFromEnv(env).arena;
   t.after(()=>{live.close();rmSync(dir,{recursive:true,force:true});});
-  live.join(user("a"),hero,build(),HOUR,true);
-  live.control(id,{t:"native",life:spawn[6],seq:1,actions:[{skill:"bash",target:0,life:0}]});
+  const {spawn:[,x,y]}=live.join(user("a"),hero,build(),HOUR,true);
+  const queue=[{x,y,path:[]}],seen=new Set();
+  let seq=0;
+  for(const step of queue){
+    const {x,y,path}=step,key=x+","+y;
+    if(seen.has(key)||!allowedPoint(x,y))continue;
+    seen.add(key);
+    if(Math.hypot(x-CENTER.x,y-CENTER.y)<CELL){
+      for(const point of path){
+        at+=250;
+        live.control(id,{t:"native",life:spawn[6],seq:++seq,...point});
+      }
+      break;
+    }
+    for(const point of [{x:x+CELL,y},{x:x-CELL,y},{x,y:y+CELL},{x,y:y-CELL}])
+      queue.push({...point,path:[...path,point]});
+  }
+  assert.ok(seq>0);
+  live.control(id,{t:"native",life:spawn[6],seq:++seq,actions:[{skill:"bash",target:0,life:0}]});
   assert.ok(!JSON.stringify([live.tick(),live.status(),live.roster()]).includes(secret));
   assert.ok(!readFileSync(env.GUILD_WAR_FILE,"utf8").includes(secret));
   await live.flushProgress();
@@ -2134,11 +2209,10 @@ test("a server-controlled MVP guards only the holder, with no friendly hits, con
   assert.equal(guardian.kind,"osiris");
   arena.close();
   const journal=JSON.parse(readFileSync(file));
-  // Put both reconnecting players in melee range, on the same tile.
-  for(const [,seat] of journal.seats){seat.x=CENTER.x;seat.y=CENTER.y+64;}
   writeFileSync(file,JSON.stringify(journal));
   arena=createLedger(options);
   const ally=ready(home),foe=ready(away);
+  for(const id of [ally,foe])Object.assign(arena.player(id),{x:CENTER.x,y:CENTER.y+64});
   assert.equal(arena.castSkill(home,"guardian"),"used");
   const mob=state=>state.entities.find(row=>row[0]===guardian.id);
   at+=2500;

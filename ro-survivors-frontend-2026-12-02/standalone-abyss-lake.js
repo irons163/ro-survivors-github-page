@@ -23,10 +23,10 @@ export const ABYSS_FLOORS = Object.freeze([
 // gear, which is all but certain from the standard level up. With "blink" every floor
 // boss also learns RAID_BLINK.
 export const ABYSS_LEVELS = Object.freeze([
-  { name: "簡單", note: "略高於五人強度", count: 2.5, hp: 5, boss: 8, damage: 2, loot: 1 },
-  { name: "標準", note: "約五人強度的 2 倍", count: 2.5, hp: 8.2, boss: 13.4, damage: 2.5, loot: 2 },
-  { name: "困難", note: "約五人強度的 3 倍", count: 2.5, hp: 11.6, boss: 18.8, damage: 3.2, loot: 3, rolls: 1 },
-  { name: "噩夢", note: "約五人強度的 4 倍", count: 2.5, hp: 16.5, boss: 26.7, damage: 4.2, loot: 5, rolls: 2, blink: true },
+  { name: "簡單", note: "略高於五人強度", count: 2.5, hp: 5, boss: 8, damage: 2, baseExp: 1.5, loot: 1 },
+  { name: "標準", note: "約五人強度的 2 倍", count: 2.5, hp: 8.2, boss: 13.4, damage: 2.5, baseExp: 2, loot: 2 },
+  { name: "困難", note: "約五人強度的 3 倍", count: 2.5, hp: 11.6, boss: 18.8, damage: 3.2, baseExp: 2.5, loot: 3, rolls: 1 },
+  { name: "噩夢", note: "約五人強度的 4 倍", count: 2.5, hp: 16.5, boss: 26.7, damage: 4.2, baseExp: 3, loot: 5, rolls: 2, blink: true },
 ].map(Object.freeze));
 // The boss fades, comes back beside its target and strikes a circle around itself.
 // The target starts near the middle, so fury never shortens this warning: a hero at

@@ -4,7 +4,7 @@ import {createLedger} from "./fixtures/guild-war-ledger.mjs";
 import {walkPace,pickLoot} from "../server/guild-war-combat.mjs";
 import {walkRate,WALK_MAX} from "../server/walking.mjs";
 import {freshBuild,warStats,CENTER} from "../ro-survivors-frontend-2026-12-02/standalone-guild-war-rules.js";
-import {chestHand} from "../ro-survivors-frontend-2026-12-02/standalone-guild-war-rolls.js";
+import {chestHand,lootStats} from "../ro-survivors-frontend-2026-12-02/standalone-guild-war-rolls.js";
 
 const STEP=85; // the browser reports this often
 function field(t,job="swordsman",patch={}){
@@ -49,6 +49,13 @@ test("an honest player is never refused, also on a connection that stalls",t=>{
     for(const step of [STEP,200,600])assert.equal(game.walk(pace,10000,step).refused,0,job+" every "+step+" ms");
   }
 });
+test("wind artifact rounds the combined speed percentage before adding potions",()=>{
+  const speed=(...vals)=>lootStats({deity:{item:"g_wind",vals},potion:{item:"p_speed",vals:[.15]}}).speedMult;
+  assert.equal(speed(13),.15+.07);
+  assert.equal(speed(13,13),.15+.13);
+  assert.equal(speed(18),.15+.09);
+});
+
 test("speed from gear, cards and battle loot raises the limit with the real speed",t=>{
   const slow=field(t),quick=field(t,"swordsman",{gear:{...freshBuild("swordsman").gear,garment:1,shoes:1}});
   assert.ok(Math.abs(walkPace(quick.p)-walkPace(slow.p)-195*((warStats("swordsman",quick.build).speedMult??0)-(warStats("swordsman",slow.build).speedMult??0)))<1e-9);

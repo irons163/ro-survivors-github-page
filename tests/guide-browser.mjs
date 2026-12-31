@@ -304,7 +304,7 @@ try {
     // Every katar and every place, without the model.
     await ask("哪裡可以打拳刃");
     assert.equal(await last.getAttribute("data-status"), "answered");
-    assert.equal(await last.locator(".guide-block").first().locator("li").count(), 6);
+    assert.equal(await last.locator(".guide-block").first().locator("li").count(), 9);
     assert.match(await last.innerText(), /秘刃 闇嘯[^]*冰靈拳刃[^\n]*水靈龜[^]*收藏商店/u);
     assert.ok(await page.locator(".guide-log").evaluate(el => el.scrollWidth <= el.clientWidth));
     await shot("list");

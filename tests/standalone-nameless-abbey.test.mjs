@@ -9,6 +9,7 @@ import {
   registerAbbeyCards, abbeyDamageFactor, controlTime,
 } from "../ro-survivors-frontend-2026-12-02/standalone-nameless-abbey.js";
 import { ABYSS_GEAR, ABYSS_LEVELS, ABYSS_MONSTERS, ABYSS_STAGE } from "../ro-survivors-frontend-2026-12-02/standalone-abyss-lake.js";
+import { ICE_MONSTERS, ICE_STAGE } from "../ro-survivors-frontend-2026-12-02/standalone-ice-dungeon.js";
 import { PRISON_GEAR } from "../ro-survivors-frontend-2026-12-02/standalone-glast-heim.js";
 import { usesSweptMovement } from "../ro-survivors-frontend-2026-12-02/standalone-pyramid.js";
 import { ABBEY_RAID, PARTY_STAGES } from "../ro-survivors-frontend-2026-12-02/standalone-party-protocol.js";
@@ -111,6 +112,20 @@ test("five steps above Abyss Lake, with the same party levels and local names fo
   }
 });
 
+test("abbey EXP exceeds Ice Dungeon for every ordinary monster and each corresponding boss", () => {
+  assert.ok(stage.mobExp > ICE_STAGE.mobExp);
+  const iceMax = Math.max(...ICE_MONSTERS.filter(m => !m.boss).map(m => m.exp * ICE_STAGE.mobExp));
+  for (const mob of monsters.filter(m => !m.boss)) {
+    assert.ok(mob.exp * stage.mobExp > iceMax, mob.id);
+  }
+  // Bosses award their own EXP without the ordinary monster multiplier.
+  for (const [i, { id }] of stage.bosses.entries()) {
+    const boss = monsters.find(m => m.id === id);
+    const iceBoss = ICE_MONSTERS.find(m => m.id === ICE_STAGE.bosses[i].id);
+    assert.ok(boss.exp > iceBoss.exp, id);
+  }
+});
+
 test("the abbey repeats only Zealotus's Mysteltainn from the two expeditions before it", () => {
   const before = new Set([PRISON_GEAR, ABYSS_GEAR].flatMap(gear => Object.values(gear).flat()).map(drop => drop.id));
   assert.deepEqual(Object.values(gear).flat().map(drop => drop.id).filter(id => before.has(id)), [1138]);
@@ -170,13 +185,13 @@ test("every boss skill leaves ground to stand on", () => {
 test("the eight abbey cards use their client IDs, slots and effects", () => {
   const cards = {}, stat = key => amount => [key, amount];
   registerAbbeyCards((id, monster, slot, bonuses) => { cards[id] = [monster, slot, ...bonuses]; }, {
-    int: stat("int"), crit: stat("crit"), meat: stat("meat"), cast: stat("cast"), hpPct: stat("hpPct"),
+    int: stat("int"), crit: stat("crit"), meat: stat("meat"), cast: stat("cast"), haste: stat("haste"), hpPct: stat("hpPct"),
     extra: (key, describe) => amount => [key, amount, describe(amount)], text: (...languages) => languages,
   });
   assert.deepEqual(Object.fromEntries(Object.entries(cards).map(([id, [monster, slot, ...bonuses]]) =>
     [id, [monster, slot, ...bonuses.map(([key, amount]) => key + ":" + amount)]])), {
-    4145: ["beelzebub", "accessory", "cast:0.15", "magicDamage:0.05"], 4441: ["fallen_bishop", "shoes", "magicDamage:0.06"],
-    4440: ["necromancer", "weapon", "int:1", "magicDamage:0.05"], 4435: ["zombie_slaughter", "shoes", "humanDamage:0.03", "killHeal:3", "hpPct:0.03"],
+    4145: ["beelzebub", "accessory", "cast:0.15", "haste:0.05", "magicDamage:0.05"], 4441: ["fallen_bishop", "shoes", "magicDamage:0.06"],
+    4440: ["necromancer", "weapon", "int:4", "magicDamage:0.05"], 4435: ["zombie_slaughter", "shoes", "humanDamage:0.03", "killHeal:3", "hpPct:0.03"],
     4436: ["ragged_zombie", "accessory", "humanDamage:0.05", "crit:0.03"], 4437: ["hell_poodle", "accessory", "crit:0.02", "meat:0.2"],
     4438: ["banshee", "headgear", "soulDamage:0.15"], 4439: ["flame_skull", "shield", "controlResist:0.3"],
   });

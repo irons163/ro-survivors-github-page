@@ -386,7 +386,10 @@ export function createWarCombat({players,targets,level,random,record,strike,onDa
       }
       case "auto_guard":apply(12,{autoguard:.25+(s.guardCap??0)});break;
       case "mirror_image":apply(8,{charges:3});break;
-      case "safety_wall":apply(6,{charges:3+(s.wallHits??0)});break;
+      case "safety_wall":
+        // Recasting refreshes the pool. Keep a finite deadline for saved battles.
+        p.effects[id]={from:at,until:Number.MAX_SAFE_INTEGER,charges:3+(s.wallHits??0)};
+        break;
       case "kaupe":apply(10,{charges:3+(s.kaupeCharges??0)});break;
       case "hindsight":apply(10,{hindsight:1});break;
       case "detecting":apply(6,{damage:s.detectDamage??0,crit:s.detectCrit??0});break;

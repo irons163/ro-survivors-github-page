@@ -64,6 +64,26 @@ window.__presetTest={
    return {branches:chosenSpecializations(hero),talents:hero.talents,learned:loadout.learned,
      advanced:loadout.advancedSkills,seals:hero.sealedSkills,kafra:Ho(),capacity:Yu(wa(),skillSealPerk.id)};
  },
+ // Four katars were daggers before: old saves and presets can pair one with a shield or a second weapon.
+ oldKatars(job){
+   const id="preset-"+job;
+   io({...OI(job,true),id,slot:2,name:job,job,promotion:job==="thief"?undefined:job,level:99,jobLevel:50,
+     look:{gender:"m",hair:1,hairColor:0,cloth:0},record:II(),createdAt:Date.now()});
+   // The bag is shared, so each job brings its own three pieces.
+   const hero=st(id),ids={dagger:1207,katar:1265,shield:2104},own=name=>job+"-"+name,name=uid=>uid?.replace(job+"-","");
+   for(const [key,item] of Object.entries(ids))hero.inventory.push({...Lh(item,ig(item,4)),uid:own(key),quality:4,tier:4,affixes:[],cards:[4035]});
+   io(hero);
+   // Name a starter weapon by its item, since it has a random uid.
+   const now=()=>{const {equipped,inventory}=st(id),main=inventory.find(item=>item.uid===equipped.weapon);
+     return [ids[name(equipped.weapon)]?name(equipped.weapon):main?.itemId,name(equipped.shield)];};
+   const worn=(weapon,shield)=>{
+     const all=Tn();all.find(h=>h.id===id).equipped={weapon:own(weapon),shield:own(shield)};sd(all);
+     return [...now(),Object.keys(ids).every(key=>st(id).inventory.find(item=>item.uid===own(key))?.cards[0]===4035)];};
+   const preset=(weapon,shield)=>{const c=st(id),notes=w9(c,{...v9(c),e:{weapon:[own(weapon),ids[weapon]],shield:[own(shield),ids[shield]]}});
+     return [...now(),notes.length];};
+   return {saves:[worn("katar","shield"),worn("dagger","katar"),worn("dagger","shield")],
+     presets:[preset("katar","shield"),preset("dagger","katar"),preset("dagger","shield")]};
+ },
  async expedition(){
    cl();
    await Zi(st("preset-knight"),undefined,An,"prontera");
@@ -257,6 +277,15 @@ try {
   assert.deepEqual(await load(4), current, "old job presets cannot change the new job's build or seals");
   await close();
   report.specializationsAndSeals = true;
+  assert.deepEqual(await page.evaluate(() => window.__presetTest.oldKatars("assassin")), {
+    saves: [["katar", undefined, true], ["dagger", undefined, true], ["dagger", "shield", true]],
+    presets: [["katar", undefined, 1], ["dagger", undefined, 1], ["dagger", "shield", 0]],
+  }, "the main weapon stays, the other piece goes back to the bag");
+  for (const job of ["thief", "rogue"]) assert.deepEqual(await page.evaluate(job => window.__presetTest.oldKatars(job), job), {
+    saves: [[1201, "shield", true], ["dagger", undefined, true], ["dagger", "shield", true]],
+    presets: [[1201, "shield", 1], ["dagger", undefined, 1], ["dagger", "shield", 0]],
+  }, `${job}: a katar goes back to the bag and is never replaced by bare hands`);
+  report.oldKatarSavesAndPresets = true;
 
   await open("preset-bob");
   // A full browser storage disk must show failure, never a false success.

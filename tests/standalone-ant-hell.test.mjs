@@ -115,7 +115,7 @@ test("Maya's companion keeps the queen's native idle and walk cycles in its own 
 });
 
 test("Maya owners roll one available item with the world hunt's 4:3:3 weights", () => {
-  const rolls = [0, .39999, .4, .69999, .7, .99999].map(value => worldBossGear(defaultLoot("world"), () => value));
+  const rolls = [0, .39999, .4, .69999, .7, .99999].map(value => worldBossGear(defaultLoot("world", BOSSES.maya), () => value));
   assert.deepEqual(rolls, [2234, 2234, 2235, 2235, 2615, 2615]);
   for (const id of new Set(rolls)) {
     assert.ok(read(manifest.items[id].icon).length);
@@ -180,7 +180,7 @@ test("Ant Hell text exists in every game language", () => {
 });
 
 test("a burrow drops her world loot by chance, picked by weight", () => {
-  const loot = defaultLoot("world"), sure = { ...loot, burrow: 100 };
+  const loot = defaultLoot("world", BOSSES.maya), sure = { ...loot, burrow: 100 };
   const seq = values => { let i = 0; return () => values[i++ % values.length]; };
   // With the first roll passing, the second picks by weight (Tiara 4, Crown 3, Safety Ring 3).
   assert.equal(worldBossBurrowItem(sure, seq([.99, 0])), 2234);

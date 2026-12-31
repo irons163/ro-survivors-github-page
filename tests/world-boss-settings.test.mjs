@@ -554,3 +554,99 @@ test("the game shows, draws and accepts the hunt's own table, and an older or br
   await run.flush();
   assert.equal(run.lastHitReward,1207);
 });
+
+test("the same boss has independent, persistent skill settings in each mode",t=>{
+  let now=noon+minute;
+  const file=fileFor(t), make=()=>createWorldBoss({now:()=>now,mode:"world",startMinute:0,file});
+  const world=make(), dungeon=createWorldBoss({now:()=>now});
+  assert.equal(read(world).boss,"phreeoni");
+  assert.equal(read(dungeon).event.boss,"phreeoni");
+  const defaults=read(world).skillFields;
+  for(const {key,value} of defaults)assert.equal(read(world).rules[key],value);
+  const before=dungeon.view().event.skills;
+  assert.deepEqual(before.moves[4],{cd:16,secs:4,pull:.6,damage:8});
+  const patch={phreeoniPhase2:100,phreeoniPhase3:50,swallowCd:9.5,swallowDamage:2.4,
+    swallowSecs:3,swallowPull:90,casting:150,whirlSecs:9,whirlCd:15,stoneSecs:2.5};
+  set(world,patch);
+  assert.equal(world.view().event.phase,2);
+  const {skills}=world.view().event;
+  assert.equal(skills.casting,1.5);
+  assert.deepEqual(skills.moves[4],{cd:9.5,secs:3,pull:.9,damage:2.4});
+  assert.equal(skills.moves[5].cd,27);
+  assert.equal(skills.moves[3].secs,2.5);
+  assert.deepEqual(dungeon.view().event.skills,before);
+  set(dungeon,{swallowSecs:7,casting:70});
+  assert.equal(dungeon.view().event.skills.casting,.7);
+  assert.equal(world.view().event.skills.moves[4].secs,3);
+  set(world,{phreeoniPhase2:55});
+  assert.equal(world.view().event.phase,2,"lowering the threshold cannot repeat a transformation");
+  const old=read(world);
+  old.rules={...old.rules};
+  for(const {key} of defaults)delete old.rules[key];
+  assert.equal(world.manage("old",{version:old.version,mode:"now",rules:old.rules}).rules.swallowCd,9.5);
+  set(world,{swallowCd:40},"at",now+2*minute);
+  world.save();
+  const restarted=make();
+  assert.deepEqual(restarted.view().event.skills,skills);
+  assert.equal(restarted.view().event.phase,2);
+  now+=3*minute;
+  assert.equal(restarted.view().event.skills.moves[4].cd,40);
+  assert.equal(dungeon.view().event.skills.moves[4].cd,16);
+});
+
+test("reject invalid skill ranges, precision and reversed phase thresholds",()=>{
+  const boss=createWorldBoss({now:()=>noon+minute}), {rules,version}=read(boss);
+  for (const bad of [{phreeoniPhase3:66},{phreeoniPhase2:32},{phreeoniPhase3:1.5},{swallowPull:-1},
+    {tongueCd:0},{burrowLastDamage:1.51},{whirlSecs:30},{stoneSecs:"3"},{swallowDamage:Infinity}]){
+    assert.equal(boss.manage("operator",{mode:"now",version,rules:{...rules,...bad}}).error,"invalid");
+  }
+});
+
+test("world and dungeon use separate real-time victory bands when calculating the next pool",()=>{
+  let now=noon+minute;
+  const make=mode=>createWorldBoss({mode,startMinute:0,firstPool:100000,now:()=>now});
+  const world=make("world"),dungeon=make("dungeon");
+  set(world,{growBefore:7.5,goal:10,grow:40,shrink:10,rateFirst:5000,rateMax:5000});
+  set(dungeon,{growBefore:2,goal:5.5,grow:15,shrink:30,rateFirst:5000,rateMax:5000});
+  assert.equal(world.view().event.max,100000);
+  now=noon+6*minute;
+  for(const boss of [world,dungeon]){
+    for(let i=0;i<100&&!boss.view().event.result;i++){
+      boss.report({...user,key:user.key+i,seq:1,points:10000});
+    }
+    assert.equal(boss.view().event.result,"defeated");
+  }
+  assert.deepEqual([read(world).pool,read(dungeon).pool],[140000,70000]);
+});
+
+test("a legacy snapshot derives the lower cutoff from each saved goal, including queued changes",t=>{
+  let now=noon+minute;
+  const file=fileFor(t),make=()=>createWorldBoss({file,now:()=>now});
+  const original=make();
+  set(original,{goal:8});
+  set(original,{goal:11},"at",now+minute);
+  original.save();
+  const saved=JSON.parse(readFileSync(file)),c=saved.bossControl;
+  for(const action of [c,...c.queue,...c.history]){
+    for(const rules of [action.rules,action.prior])if(rules)delete rules.growBefore;
+  }
+  writeFileSync(file,JSON.stringify(saved));
+  const boss=make(),s=read(boss);
+  assert.equal(s.rules.growBefore,7.2);
+  assert.equal(s.history[0].prior.growBefore,7.2);
+  assert.equal(s.queue[0].rules.growBefore,9.9);
+  now+=2*minute;
+  assert.equal(read(boss).rules.growBefore,9.9);
+  set(boss,{growBefore:4.1,goal:8});
+  const {rules,version}=read(boss),{growBefore,...old}=rules;
+  assert.equal(boss.manage("operator",{mode:"now",version,rules:{...old,attack:250}}).rules.growBefore,4.1);
+  assert.equal(read(make()).rules.growBefore,4.1);
+});
+
+test("the dashboard rejects ambiguous or invalid automatic HP adjustments",()=>{
+  const boss=createWorldBoss({now:()=>noon+minute}),{rules,version}=read(boss);
+  for(const change of [{growBefore:0},{growBefore:5},{growBefore:5.1},{growBefore:2.25},
+    {growBefore:"2"},{growBefore:null},{goal:11.22},{grow:300.5},{shrink:-1}]){
+    assert.equal(boss.manage("operator",{mode:"now",version,rules:{...rules,...change}}).error,"invalid");
+  }
+});

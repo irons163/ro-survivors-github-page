@@ -276,7 +276,7 @@ function mountPhone() {
   const buffs = byId("buffs");
   for (const bar of [items, byId("skillbar"), buffs]) {
     bar.addEventListener("click", event => {
-      const slot = event.target.closest("[data-skill],[data-item],[data-buff],.run-slot.empty:not(.pending)");
+      const slot = event.target.closest("[data-skill],[data-item],[data-buff],[data-card-cooldown],.run-slot.empty:not(.pending)");
       if (!slot) {
         if (activeSlot) closeDetails();
         return;

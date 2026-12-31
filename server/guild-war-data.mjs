@@ -1012,7 +1012,7 @@ export const modifiers = {
   "priest.0.s2a1": {"stats":[{"wallHits":1},{"wallHits":2},{"wallHits":3}]},
   "priest.0.s2a2": {"skill":"safety_wall","per":{"cd":0.08}},
   "priest.0.s2a3": {"stats":[{"step.speed.safety_wall":0.04},{"step.speed.safety_wall":0.08}]},
-  "priest.0.s2af": {"skill":"safety_wall","per":{"duration":1}},
+  "priest.0.s2af": {"stats":[{"wallHits":2}]},
   "priest.0.s2b1": {"stats":[{"wallHeal":0.02},{"wallHeal":0.04},{"wallHeal":0.06}]},
   "priest.0.s2b2": {"stats":[{"step.damage.safety_wall":0.03},{"step.damage.safety_wall":0.06},{"step.damage.safety_wall":0.09}]},
   "priest.0.s2b3": {"stats":[{"step.crit.safety_wall":0.02},{"step.crit.safety_wall":0.04}]},

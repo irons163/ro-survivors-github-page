@@ -38,7 +38,7 @@ const war = process.argv.includes("--war") ? {
   advance(ms){warOffset+=ms;},
   nextHour(){warOffset+=3600000;}
 } : null;
-const battle = createPartyServer({guildWar:war});
+const battle = createPartyServer({guildWar:war,battleEntry:war?{}:null});
 const server = spawn("python3", ["serve_local.py", "--no-browser", "--port", "0", "--party-server", await battle.listen()], {
   cwd: new URL("../", import.meta.url),
 });
@@ -380,6 +380,8 @@ async function device(url, viewport, hasTouch=false) {
       window.__warTown=()=>ce;
       window.__warDress=hat=>{
         jE([hat,1718]);VP(pc,"head_top",hat);VP(pc,"weapon",1718);
+        // Keep the two fighters close to the reference stats for the live combat sequence.
+        window.__warFixture={...friendScene().read(),level:60,stats:{str:29,agi:30,vit:31,int:30,dex:30,luk:30}};
         return Qs(st(pc)).headTop;
       };
       window.__warPortraitMatches=()=>{

@@ -670,7 +670,7 @@ const additionalSkills = [
   },
   {
     id: "advanced_preserve", source: "ST_PRESERVE", icon: "st_preserve", name: "Preserve",
-    description: ["Repeat one learned attack skill at 65% power. A direct strike is used until another attack is learned.", "以 65% 威力追加施放一個已學攻擊技能。尚無其他攻擊技能時會直接打擊目標。"],
+    description: ["Repeat your earliest learned, enabled attack skill at 65% power. Excludes basic attacks and advanced skills. Strike directly if none qualify or the selected skill cannot be cast.", "依取得順序，以 65% 威力追加施放第一個啟用中的攻擊技能（普通攻擊與進階二轉技能除外）。若沒有符合的技能或該招無法施放，則直接打擊目標。"],
     type: "single", tags: ["physical", "single", "neutral"],
     range: 380, damage: 55, cooldown: 10, color: 0xabcdb8, sound: "ef_soulstrike",
     cast({ enemy, point, show, hit, imitate }) {
@@ -783,7 +783,7 @@ const skillsPtBR = {
   RG_CLOSECONFINE: ["Confinamento", "Imobiliza inimigos comuns ao redor por 1,2 s e reduz a velocidade dos inimigos em 50% por 1,8 s."],
   ST_REJECTSWORD: ["Rejeitar Espada", "Por 5 segundos, reduza o dano recebido em 12% e reflita 35% do dano base do agressor ao sofrer um golpe."],
   ST_FULLSTRIP: ["Remoção Total", "Marca os alvos por 4 segundos. Inimigos comuns recebem 15% a mais de dano e chefes, 8%."],
-  ST_PRESERVE: ["Preservar", "Repete uma habilidade de ataque aprendida com 65% da potência. Usa um golpe direto até você aprender outro ataque."],
+  ST_PRESERVE: ["Preservar", "Repete com 65% da potência a primeira habilidade de ataque aprendida que estiver ativa. Ignora ataques básicos e habilidades avançadas. Se nenhuma se qualificar ou a escolhida não puder ser usada, ataca diretamente."],
   ST_CHASEWALK: ["Espreitar", "Oculta você por 3 segundos e aumenta a velocidade de movimento em 20%."],
   RG_STRIPARMOR: ["Remover Armadura", "Expõe um grupo por 4 segundos. Inimigos comuns recebem 10% a mais de dano e chefes, 6%."],
   WS_CARTTERMINATION: ["Choque do Carrinho", "Esmaga o alvo com o carrinho. O alvo central recebe 50% a mais de dano."],
@@ -1023,22 +1023,18 @@ export function registerAdvancedSkills(registry, Weapon, { text, ring, decal, so
       };
       const imitate = () => {
         if (visualOnly) return false;
+        // Scripted attacks such as Back Stab and Graffiti deal damage without cfg.dmg.
         const copied = game.weapons.find(weapon => weapon.id !== game.basicAttack && !game.disabledSkills?.has(weapon.id) &&
-          !isAdvancedSkill(weapon.id) && weapon.type !== "buff" && weapon.cfg?.dmg);
+          !isAdvancedSkill(weapon.id) && weapon.type !== "buff" && weapon.aspects().includes("dmg"));
         if (!copied) return false;
         const copiedAim = copied.aim(game);
         if (!copiedAim) return false;
         // Transfer Preserve's mastery/upgrades while retaining the copied skill's own attack power.
         const power = this.power(game);
         const strength = power > 0 && skill.damage > 0 ? damage / (skill.damage * power) : 0;
-        const boost = 0.65 * strength, previousPoisonScale = copied.poisonPowerScale;
-        copied.poisonPowerScale = boost;
-        try { copied.fireBoosted(game, copiedAim, boost); }
-        finally {
-          if (previousPoisonScale === undefined) delete copied.poisonPowerScale;
-          else copied.poisonPowerScale = previousPoisonScale;
-        }
-        return true;
+        const boost = 0.65 * strength;
+        // Keep the skill's combat identity. Only the damage meter needs to know it was copied.
+        return copied.fireBoosted(game, copiedAim, boost, { poisonPowerScale: boost, preserved: true });
       };
       // These STRs belong to individual recipients. Reuse this cast's existing
       // eligibility checks, including its line-of-sight and extra-target rules.

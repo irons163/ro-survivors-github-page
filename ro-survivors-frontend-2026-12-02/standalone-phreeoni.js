@@ -1,8 +1,8 @@
-// Sograt Desert (moc_fild17) and Phreeoni, a dungeon boss for the hourly hunt.
+// Sograt Desert (moc_fild17) and Phreeoni, shared and dungeon hunts.
 // Design: docs/phreeoni-boss-design.md. The rules of the hunt itself (shared HP,
 // points, burrows, prizes) are in standalone-world-boss.js.
 
-import { BOSSES, WORLD_BOSS_PHASES, WORLD_BOSS_RUN_SECS } from "./standalone-world-boss-protocol.js";
+import { BOSSES, PHREEONI, SOGRAT_BOSS_AT, WORLD_BOSS_PHASES, WORLD_BOSS_RUN_SECS } from "./standalone-world-boss-protocol.js";
 import { ANT_NEST_SCRIPT } from "./standalone-ant-hell.js";
 
 export const SOGRAT_STAGE = BOSSES.phreeoni.stage;
@@ -50,8 +50,8 @@ export const SOGRAT_WAVES = Object.freeze([
   { from: 0, to: 1e9, pool: Object.freeze(["hode", "hode", "scorpion", "scorpion", "frilldora", "magnolia"]), perSecond: 2.5, maxAlive: 60 },
 ].map(Object.freeze));
 
-// Cells of the exported map (it starts at native column 94, 76 rows from the north).
-const HERO_AT = Object.freeze([80, 115]), BOSS_AT = Object.freeze([92, 115]);
+// Start 12 cells west of the fixed spawn, even on a late join after the boss has moved.
+const HERO_AT = Object.freeze([SOGRAT_BOSS_AT[0] - 12, SOGRAT_BOSS_AT[1]]);
 export const SOGRAT_SCRIPT = {
   ...ANT_NEST_SCRIPT,
   map: "moc_fild17", bgm: SOGRAT_STAGE, start: [...HERO_AT], waves: SOGRAT_WAVES, mobLevels: SOGRAT_MOB_LEVELS,
@@ -59,32 +59,14 @@ export const SOGRAT_SCRIPT = {
 };
 export const SOGRAT_WORLD_LAYOUT = Object.freeze({
   runLength: WORLD_BOSS_RUN_SECS,
-  start: HERO_AT, mvpAt: BOSS_AT, bosses: Object.freeze([{ t: 0, id: "phreeoni" }]),
+  start: HERO_AT, mvpAt: SOGRAT_BOSS_AT, bosses: Object.freeze([{ t: 0, id: "phreeoni" }]),
   waves: SOGRAT_WAVES, mobHp: .35, fullStart: true, keepWaves: true, eliteEvery: 15, worldRun: true,
 });
 
-// Times are game seconds. A hunt runs at a fixed 2x pace, so they pass twice as fast.
-export const PHREEONI = Object.freeze({
-  tongue: Object.freeze({ cooldown: 6, reach: 550, width: 90, warning: 1, damage: 1.8, slowSecs: .8, perHode: .1, maxHodes: 3 }),
-  quake: Object.freeze({ cooldown: 11, radius: 58, gap: 130, warning: 1, second: .8, damage: 1.7 }),
-  burrow: Object.freeze({ cooldown: 14, warning: 1.1, dive: .45, open: .35, sink: .25, rest: 1.5, bursts: Object.freeze([
-    Object.freeze({ radius: 95, damage: 1.6 }), Object.freeze({ radius: 95, damage: 1.6 }), Object.freeze({ radius: 130, damage: 2.2 }),
-  ]) }),
-  stone: Object.freeze({ cooldown: 20, radius: 200, warning: 4, secs: 6 }),
-  // The fan opens `back` px behind his middle, so that all of his body is inside:
-  // standing on him is no way out. reach and bite are measured from his middle.
-  swallow: Object.freeze({
-    cooldown: 16, secs: 4, reach: 480, half: 40 * Math.PI / 180, back: 122, bite: 170, damage: 8, push: 180,
-    pull: .6, hodePull: 300, mouth: 1.5, blink: 1,
-  }),
-  whirl: Object.freeze({ cooldown: 12, warning: 1, secs: 6, radius: 190, tick: .5, damage: 1.7, dizzy: 2 }),
-  fury: Object.freeze({ damage: 1.3, speed: 1.3, haste: .7, tint: 0xff9a90 }),
-  // No swallow or whirlwind right after the tongue slowed someone. A hero turned to
-  // stone gets no such mercy: he follows up with whatever is ready.
-  guard: 2,
-});
+export { PHREEONI };
 
 export function phreeoniPhase(boss) {
+  if (boss.huntPhase) return boss.huntPhase;
   const share = boss.worldShare ?? boss.hp / boss.maxHp;
   return share <= WORLD_BOSS_PHASES.enraged ? 3 : share <= WORLD_BOSS_PHASES.eggs ? 2 : 1;
 }
@@ -99,8 +81,10 @@ export function quakeBoard(x, y, gap = PHREEONI.quake.gap) {
 
 const angleBetween = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 
-const swallowFan = ({ x, y }, angle, reach) => {
-  const { back, half } = PHREEONI.swallow;
+const swallowFan = ({ x, y, def }, angle, reach) => {
+  const { half } = PHREEONI.swallow;
+  // A world hunt can enlarge the body. Keep its full radius inside the warning.
+  const back = Math.max(PHREEONI.swallow.back, (def?.radius ?? 0) / Math.sin(half));
   return { kind: "cone", x: x - Math.cos(angle) * back, y: y - Math.sin(angle) * back, ang: angle, r: reach + back, half };
 };
 
@@ -135,8 +119,10 @@ export function createPhreeoniSkills(native) {
     return index < 0 ? null : target => brain.cast(game, index, target ?? { mid: 0, pos: () => ({ x: boss.x, y: boss.y }) });
   };
 
+  // Read once at cast time. A change during a warning must not change its hit.
+  const ruleFor = (base, cast) => cast.move ? { ...base, ...cast.move } : base;
   function tongue(game, boss, cast) {
-    const { reach, width, warning, damage, slowSecs, perHode } = PHREEONI.tongue;
+    const { reach, width, warning, damage, slowSecs, perHode } = ruleFor(PHREEONI.tongue, cast);
     const { x, y } = cast.aim(), angle = Math.atan2(y - boss.y, x - boss.x);
     const line = lane(game, boss, angle, reach, width), power = damage * (1 + perHode * (boss.eaten ?? 0));
     boss.eaten = 0;
@@ -152,7 +138,7 @@ export function createPhreeoniSkills(native) {
   }
 
   function quake(game, boss, cast) {
-    const { radius, warning, second, damage } = PHREEONI.quake, { x, y } = cast.aim();
+    const { radius, warning, second, damage } = ruleFor(PHREEONI.quake, cast), { x, y } = cast.aim();
     turn(boss, x, y);
     boss.setState("attack");
     quakeBoard(x, y).forEach((wave, index) => game.schedule(index * second, () => {
@@ -165,6 +151,7 @@ export function createPhreeoniSkills(native) {
 
   function burrow(game, boss, cast) {
     const { bursts, warning, dive, open, sink: down, rest } = PHREEONI.burrow;
+    const powers = cast.move;
     const under = () => { boss.hiddenUntil = game.time + 60; };
     const hide = secs => { under(); sink(game, boss, secs * 1000); };
     const step = warning + open + down;
@@ -174,7 +161,7 @@ export function createPhreeoniSkills(native) {
     bursts.forEach(({ radius, damage }, index) => game.schedule(dive + index * step, () => {
       if (stopped || gone(boss)) return;
       const { x, y } = cast.aim();
-      warn(game, boss, { kind: "circle", x, y, r: radius }, warning * 1000, () => hit(game, boss, damage), () => {
+      warn(game, boss, { kind: "circle", x, y, r: radius }, warning * 1000, () => hit(game, boss, powers ? (index === bursts.length - 1 ? powers.last : powers.damage) : damage), () => {
         if (gone(boss)) return;
         boss.x = x; boss.y = y;
         boss.view.alpha = 1; boss.sprite.y = 0;
@@ -194,7 +181,7 @@ export function createPhreeoniSkills(native) {
   }
 
   function stone(game, boss, cast) {
-    const { radius, warning, secs } = PHREEONI.stone, { x, y } = cast.aim();
+    const { radius, warning, secs } = ruleFor(PHREEONI.stone, cast), { x, y } = cast.aim();
     turn(boss, x, y);
     boss.setState("attack");
     warn(game, boss, { kind: "circle", x, y, r: radius }, warning * 1000, () => petrify(game, secs), () => dust(game, x, y, radius, true));
@@ -202,7 +189,7 @@ export function createPhreeoniSkills(native) {
   }
 
   function swallow(game, boss, cast) {
-    const rule = PHREEONI.swallow, aim = cast.aim();
+    const rule = ruleFor(PHREEONI.swallow, cast), aim = cast.aim();
     const angle = Math.atan2(aim.y - boss.y, aim.x - boss.x), { x, y } = boss;
     const wind = swallowFan(boss, angle, rule.reach), bite = swallowFan(boss, angle, rule.bite);
     // Only the red area bites. The sandy one shows how far he draws people in.
@@ -273,11 +260,12 @@ export function createPhreeoniSkills(native) {
     // Eaten, not killed: no experience and no drops.
     for (const enemy of caught) enemy.setState("dead");
     const count = Math.min(PHREEONI.tongue.maxHodes, caught.length);
-    if (count) follow(game, boss, MEALS[count - 1])?.(game.bossTarget(boss));
+    if (game.wbRun?.arena) boss.eaten = count;
+    else if (count) follow(game, boss, MEALS[count - 1])?.(game.bossTarget(boss));
   }
 
-  function whirl(game, boss) {
-    const { warning, secs, radius, tick, damage, dizzy } = PHREEONI.whirl;
+  function whirl(game, boss, cast = {}) {
+    const { warning, secs, radius, tick, damage, dizzy } = ruleFor(PHREEONI.whirl, cast);
     const area = { kind: "circle", x: boss.x, y: boss.y, r: radius }, ground = zone(game, area), begun = game.time;
     ground.alpha = 0;
     // Only his brain is locked: the enemy loop goes on walking him to a hero.
@@ -353,26 +341,26 @@ export const SOGRAT_TEXT = Object.freeze({
   "zh-TW": Object.freeze({
     "Desierto de Sograt": "蘇克拉特沙漠",
     Phreeoni: "皮里恩", Hode: "霍德", Scorpion: "蠍子", Frilldora: "傘蜥", Magnolia: "瑪格諾利亞",
-    "Lengüetazo": "巨舌鞭打", "Impulso celestial": "崩裂術", "Asalto de arena": "鑽沙突襲", "Mirada pétrea": "石化", "¡Petrificado! (6 s)": "石化（6 秒）",
+    "Lengüetazo": "巨舌鞭打", "Impulso celestial": "崩裂術", "Asalto de arena": "鑽沙突襲", "Mirada pétrea": "石化", "¡Petrificado! ({secs} s)": "石化（{secs} 秒）",
     "Gran bocado": "大口吞食", "Torbellino de lengua": "巨舌旋風",
     "Hode ×1": "吞下霍德 ×1", "Hode ×2": "吞下霍德 ×2", "Hode ×3": "吞下霍德 ×3", Hambre: "飢餓", Gula: "暴食",
   }),
   en: Object.freeze({
     "Desierto de Sograt": "Sograt Desert",
-    "Lengüetazo": "Tongue Lash", "Impulso celestial": "Heaven's Drive", "Asalto de arena": "Sand Assault", "Mirada pétrea": "Petrify", "¡Petrificado! (6 s)": "Petrified (6s)",
+    "Lengüetazo": "Tongue Lash", "Impulso celestial": "Heaven's Drive", "Asalto de arena": "Sand Assault", "Mirada pétrea": "Petrify", "¡Petrificado! ({secs} s)": "Petrified ({secs}s)",
     "Gran bocado": "Big Swallow", "Torbellino de lengua": "Tongue Whirlwind",
     "Hode ×1": "Ate Hode ×1", "Hode ×2": "Ate Hode ×2", "Hode ×3": "Ate Hode ×3", Hambre: "Hunger", Gula: "Gluttony",
   }),
   "pt-BR": Object.freeze({
     "Desierto de Sograt": "Deserto de Sograt",
-    "Lengüetazo": "Linguada", "Impulso celestial": "Fúria da Terra", "Asalto de arena": "Ataque da Areia", "Mirada pétrea": "Petrificar", "¡Petrificado! (6 s)": "Petrificado (6 s)",
+    "Lengüetazo": "Linguada", "Impulso celestial": "Fúria da Terra", "Asalto de arena": "Ataque da Areia", "Mirada pétrea": "Petrificar", "¡Petrificado! ({secs} s)": "Petrificado ({secs} s)",
     "Gran bocado": "Grande Bocada", "Torbellino de lengua": "Redemoinho de Língua",
     "Hode ×1": "Engoliu Hode ×1", "Hode ×2": "Engoliu Hode ×2", "Hode ×3": "Engoliu Hode ×3", Hambre: "Fome", Gula: "Gula",
   }),
   ja: Object.freeze({
     "Desierto de Sograt": "ソグラト砂漠",
     Phreeoni: "フリオニ", Hode: "ホード", Scorpion: "スコーピオン", Frilldora: "フリルドラ", Magnolia: "マグノリア",
-    "Lengüetazo": "巨大な舌打ち", "Impulso celestial": "ヘヴンズドライブ", "Asalto de arena": "砂中強襲", "Mirada pétrea": "石化", "¡Petrificado! (6 s)": "石化（6秒）",
+    "Lengüetazo": "巨大な舌打ち", "Impulso celestial": "ヘヴンズドライブ", "Asalto de arena": "砂中強襲", "Mirada pétrea": "石化", "¡Petrificado! ({secs} s)": "石化（{secs}秒）",
     "Gran bocado": "大飲み込み", "Torbellino de lengua": "舌の竜巻",
     "Hode ×1": "ホードを飲み込んだ ×1", "Hode ×2": "ホードを飲み込んだ ×2", "Hode ×3": "ホードを飲み込んだ ×3", Hambre: "空腹", Gula: "暴食",
   }),

@@ -404,19 +404,15 @@ export function mountBattleControls({ game, enabled, text, getSpeed, setSpeed,
     if (sellOpen) placeSellMenu();
   }
   update();
-  // Portrait phones stack the strip under the buff icons, which wrap onto more rows as buffs
-  // accumulate; follow their bottom edge so the strip never covers them.
-  const buffs = hud?.querySelector("#buffs");
-  const clearBuffs = () => {
-    if (!buffs || !hud) return;
-    const hudTop = hud.getBoundingClientRect().top, rect = buffs.getBoundingClientRect();
-    root.style.setProperty("--battle-controls-top", rect.height > 0 ? `${Math.ceil(rect.bottom - hudTop + 6)}px` : "0px");
-  };
-  let buffWatch = null;
-  if (buffs && typeof ResizeObserver === "function") {
-    buffWatch = new ResizeObserver(clearBuffs);
-    buffWatch.observe(buffs);
-    clearBuffs();
+  // In narrow portrait windows the controls sit under the clock. Its height
+  // also includes the optional finish and level-up buttons.
+  const timer = hud?.querySelector("#timer-box");
+  let timerWatch;
+  if (timer && typeof ResizeObserver === "function") {
+    const measureTimer = () => root.style.setProperty("--battle-timer-height", timer.offsetHeight + "px");
+    timerWatch = new ResizeObserver(measureTimer);
+    timerWatch.observe(timer);
+    measureTimer();
   }
   return {
     update,
@@ -433,6 +429,6 @@ export function mountBattleControls({ game, enabled, text, getSpeed, setSpeed,
       done();
       return true;
     },
-    destroy() { menuEvents.abort(); sellMenu.remove(); buffWatch?.disconnect(); root.style.removeProperty("--battle-controls-top"); root.hidden = true; root.replaceChildren(); hud?.classList.remove("has-battle-controls"); },
+    destroy() { menuEvents.abort(); sellMenu.remove(); timerWatch?.disconnect(); root.style.removeProperty("--battle-timer-height"); root.hidden = true; root.replaceChildren(); hud?.classList.remove("has-battle-controls"); },
   };
 }

@@ -77,7 +77,7 @@ export function guildWarFromEnv(env){
 
 // All members of all guilds join the same arena. Only accept an opaque,
 // single-use token from the game client, never a client-supplied guild ID.
-export function mountGuildWar({arena,redeem,removals,castleEmblems,crystal,cardsUrl},{allowedOrigin,limited,clientAddress,rateNow,warRoom,warWaiting,artifacts}){
+export function mountGuildWar({arena,redeem,removals,castleEmblems,crystal,cardsUrl},{entry,allowedOrigin,limited,clientAddress,rateNow,warRoom,warWaiting,artifacts}){
   const stopCards=cardsUrl&&watchWarCards(cardsUrl,arena.updateCards);
   const sockets=new WebSocketServer({noServer:true,maxPayload:16384,perMessageDeflate:false});
   let closed=false,failedSync=false,failedCastles=false;
@@ -141,6 +141,7 @@ export function mountGuildWar({arena,redeem,removals,castleEmblems,crystal,cards
   }
   function welcome(ws,user,start,joined,status){
     const old=connections.get(user.seat);
+    entry?.joined(ws.battleEntry);
     ws.seat=user.seat;ws.guild=user.guild;ws.round=start;ws.epoch=status.epoch;ws.id=joined.id;
     ws.user=user;
     connections.set(user.seat,ws);
@@ -172,7 +173,7 @@ export function mountGuildWar({arena,redeem,removals,castleEmblems,crystal,cards
   }
   // Wait for the whole live lobby before requesting short-lived account passes.
   // No waiting socket participates in combat or receives another player's kit.
-  function assemble(ws,msg){
+  function assemble(ws,msg,ip){
     const room=warRoom?.(msg.party);
     if(!room)return dismiss(ws,"party");
     if(msg.start!==arena.start)return dismiss(ws,"ended");
@@ -181,12 +182,15 @@ export function mountGuildWar({arena,redeem,removals,castleEmblems,crystal,cards
     if(status.restartAt)return dismiss(ws,"restarting");
     let group=waiting.get(room);
     if(group&&!validGroup(group)){cancel(group,"party");return dismiss(ws,"party");}
+    if(group?.peers.has(msg.party.mid))return dismiss(ws,"party");
+    const until=group?.until??rateNow()+120000;
+    if(entry&&!entry.waitForGuild(ws,msg.entry,ip,until))return dismiss(ws,"battle_expired");
+    ws.battleEntry=msg.entry;
     if(!group){
-      group={room,start:msg.start,epoch:arena.epoch,peers:new Map(),until:rateNow()+120000};
+      group={room,start:msg.start,epoch:arena.epoch,peers:new Map(),until};
       waiting.set(room,group);
       warWaiting(room,true);
     }
-    if(group.peers.has(msg.party.mid))return dismiss(ws,"party");
     ws.group=group;ws.proof=msg.party;
     group.peers.set(msg.party.mid,ws);
     const count=group.peers.size,total=room.members.size;
@@ -216,7 +220,8 @@ export function mountGuildWar({arena,redeem,removals,castleEmblems,crystal,cards
       if(arena.start===ws.round&&arena.battleEpoch===ws.epoch)arena.leave(ws.id);
     }
   }
-  sockets.on("connection",ws=>{
+  sockets.on("connection",(ws,request)=>{
+    const ip=clientAddress(request);
     ws.until=rateNow()+10000;
     ws.on("error",()=>{});
     ws.on("close",()=>detach(ws));
@@ -256,7 +261,7 @@ export function mountGuildWar({arena,redeem,removals,castleEmblems,crystal,cards
         return;
       }
       if(!ws.id&&msg.v!==WAR_PROTOCOL)return dismiss(ws,"upgrade");
-      if(!ws.id&&!ws.pending&&!ws.group&&msg.t==="party")return assemble(ws,msg);
+      if(!ws.id&&!ws.pending&&!ws.group&&msg.t==="party")return assemble(ws,msg,ip);
       const casting=ws.id&&msg.t==="skill";
       if(casting&&(!["recall","guardian"].includes(msg.skill)||limited("war:skill:"+ws.seat,1,5,10000))){
         ws.send(JSON.stringify({t:"skills",result:"rate",ack:true,skills:arena.skillInfo(ws.user)}));
@@ -291,6 +296,12 @@ export function mountGuildWar({arena,redeem,removals,castleEmblems,crystal,cards
               peer.send(JSON.stringify({t:"skills",skills:arena.skillInfo(peer.user)}));
           }
           return;
+        }
+        if(entry){
+          if(ws.group&&ws.battleEntry!==msg.entry)return cancel(ws.group,"battle_expired");
+          const denied=entry.attach(ws,msg.entry,"guild",ip,user.entry_seat??user.seat);
+          if(denied)return ws.group?cancel(ws.group,denied):dismiss(ws,denied);
+          ws.battleEntry=msg.entry;
         }
         if(ws.group){
           ws.entry={user,profile:msg.profile,build:msg.build};

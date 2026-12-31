@@ -304,7 +304,7 @@ try {
     throw Error("World boss entry did not start at the standard difficulty: " + JSON.stringify(entry));
   console.log("Blocked states:", JSON.stringify(blocked));
   const L = entry.layout, Q = entry.queen;
-  if (L.bossAt !== 0 || L.fromStart > 64 || L.start.join() !== "80,115" || !Q || Q.fromSpot > 120 || Q.scale !== 2 || Q.radius !== 78 || Q.drawn !== 2 || Q.attack !== 1 || !Q.hud)
+  if (L.bossAt !== 0 || L.fromStart > 64 || L.start.join() !== "86,107" || L.mvpAt.join() !== "98,107" || !Q || Q.fromSpot > 120 || Q.scale !== 2 || Q.radius !== 78 || Q.drawn !== 2 || Q.attack !== 1 || !Q.hud)
     throw Error("World layout: " + JSON.stringify({ L, Q }));
   if (entry.eliteEvery !== 15 || entry.afterQueen < 15)
     throw Error("The ant waves stopped during the hunt");

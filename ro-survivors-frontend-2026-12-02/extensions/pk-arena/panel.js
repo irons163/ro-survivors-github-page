@@ -1,4 +1,5 @@
 // The registration window of the PK arena manager NPC, and the way in for a party.
+import { enterBattle, leaveBattle, battleMessage } from "../../standalone-battle-entry.js";
 import { uiText } from "../../standalone-ui-text.js";
 import { PARTY_PK_ARENA_STAGE, validatePartyTrip } from "../../standalone-party-protocol.js";
 import { PK_CAP, PK_LEVEL_NAMES, PK_MAP, PK_TEAM_CAP, pkLevel, pkTag } from "./protocol.js";
@@ -10,10 +11,23 @@ import { arenaServer, arenaStatus, closedText } from "./service.js";
 const CHOICE_SECONDS = 20, REFRESH_MS = 15000;
 let dialog = null, visits = 0;
 
-const launch = (context, options) => context.launchScene({
+const launchScene = (context, options) => context.launchScene({
   ...PK_MAP, target: "orc_warrior", title: uiText("PK 場"), loading: uiText("正在前往 PK 場…"), startSkills: false,
   mount: (game, native) => mountArena({ game, native, heroId: context.character().id, ...options }),
 });
+
+async function launch(context, options) {
+  const {server} = options;
+  let access;
+  try {
+    const state=await arenaStatus(server);
+    access=await enterBattle(server,"pk",state.battleEntry);
+    if (!await launchScene(context,{...options,entry:access?.entry})) leaveBattle(server,access?.entry);
+  } catch (error) {
+    leaveBattle(server,access?.entry);
+    context.showDialog(uiText("PK 場"),battleMessage(error.message),[{label:uiText("確定"),primary:true}]);
+  }
+}
 
 let styled = false;
 function openable(id, markup) {

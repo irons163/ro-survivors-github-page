@@ -10,7 +10,7 @@ import { RAID_LEVELS, ABBEY_RAID, ABYSS_RAID, DARK_LORD_RAID, PARTY_STAGES, isRa
 class Engine {
   constructor({ me = 0, mates = [], replica = false, script = ABYSS_STAGE } = {}) {
     Object.assign(this, { time: 0, state: "playing", nextBoss: 0, mvpUntil: -1, mobDmg: 1, hp: 100, stats: { maxHp: 100 },
-      script, player: { x: 0, y: 0 }, enemies: [], bosses: [], pickups: [], buffs: new Map(), log: [], hurt: [],
+      script, charExp: {}, player: { x: 0, y: 0 }, enemies: [], bosses: [], pickups: [], buffs: new Map(), log: [], hurt: [],
       events: { onAnnounce: text => this.log.push(text) } });
     if (mates.length || replica) this.coop = { me, replica, started: true,
       mates: new Map(mates.map(id => [id, { hp: 1, avatar: { name: "隊友" + id, player: {} } }])) };
@@ -106,6 +106,18 @@ test("each level has one strength for any party, from five players up", () => {
     const { game } = run({}, [], { raid });
     assert.deepEqual([game.raid.scale, game.raid.loot, game.mobDmg], [level, level.loot, level.damage]);
   });
+});
+
+test("both floor raids use the same Base EXP bonuses in solo and party runs", () => {
+  for (const script of [ABYSS_STAGE, ABBEY_STAGE]) {
+    for (const [raid, multiplier] of [1.5, 2, 2.5, 3].entries()) {
+      for (const replica of [false, true]) {
+        const { game } = run({ script, replica, mates: replica ? [2] : [] }, [], { raid });
+        assert.equal(game.charExp.raidBaseMult, multiplier);
+        assert.equal(game.raid.scale.count, 2.5);
+      }
+    }
+  }
 });
 
 test("the threat rings show how close each member is to pulling the boss", () => {

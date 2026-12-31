@@ -109,6 +109,22 @@ try {
     const mult = hit => hit.damage / boss.damage;
     const fail = (name, data) => { throw Error(name + ": " + JSON.stringify(data)); };
 
+    // As in a dungeon, only the brain chooses casts. A live change during
+    // the inhale takes effect the next time, not in the middle of the bite.
+    ready(100);
+    boss.huntPhase = 2;
+    boss.huntSkills = {casting:1.5,moves:[]};
+    const bite = brain.skills.findIndex(s => s.name === "Gran bocado");
+    boss.huntSkills.moves[bite] = {cd:18,secs:2.5,pull:.7,damage:3.2};
+    if (!can("Gran bocado") || can("Torbellino de lengua")) fail("custom phase", {});
+    brain.phase=1; brain.gcd=0; brain.ready.fill(50); brain.ready[bite]=0;
+    brain.update(w,.05);
+    if (!boss.swallow || !near(brain.ready[bite],12)) fail("dungeon cooldown",brain.ready);
+    boss.huntSkills.moves[bite]={cd:5,secs:1,damage:1,pull:0};
+    step(2.3); if (hits.length) fail("changed while inhaling",hits);
+    step(.4); if (hits.length!==1 || !near(mult(hits[0]),3.2)) fail("custom bite",hits);
+    delete boss.huntSkills; delete boss.huntPhase;
+
     // The tongue: one hit after a second, then a slow.
     ready(200); let at = cast("Lengüetazo"); step(1.6);
     if (hits.length !== 1 || !near(mult(hits[0]), 1.8) || !near(hits[0].at - at, 1) || !(w.buffValue("slow") >= .85)) fail("tongue", { hits, slow: w.buffValue("slow") });

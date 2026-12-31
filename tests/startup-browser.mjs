@@ -57,6 +57,7 @@ try {
     const packed = paths.filter(path => path.startsWith("/assets/packs/"));
     assert.deepEqual(packed.sort(), index.startup.packs.map(pack => "/assets/" + pack.file).sort());
     assert.ok(!paths.includes("/standalone-town.js"));
+    assert.ok(!paths.some(path => /\/standalone-(stage-state|pyramid-status)\.js/.test(path)), "load checkpoint effects when entering the pyramid");
     assert.ok(!paths.some(path=>/^\/standalone-guild-(artifact|wearable)/.test(path)), "load rentals and costumes after the title screen");
     assert.ok(!paths.includes("/standalone-party-ui.js"), "the party menu loads at the south gate");
     assert.ok(!paths.includes("/standalone-party-chat.js"), "party chat loads when joining a battle");
@@ -71,6 +72,7 @@ try {
     // 129: the Abyss Lake stage and its cards (standalone-abyss-lake.js). The rules of its raid load with the run.
     assert.ok(!paths.includes("/standalone-abyss-raid.js"), "raid rules load when the run starts");
     assert.ok(!paths.includes("/standalone-dark-lord-raid.js"), "raid battles load when the run starts");
+    assert.ok(!paths.some(path => /^\/standalone-card-cooldowns\.(js|css)$/.test(path)), "card cooldowns load with the battle HUD");
     assert.ok(!paths.includes("/standalone-raid-threat.js"), "threat rings load with the raid HUD");
     // 130: battle pacing (standalone-battle-pace.js) is shared by the engine and the renderer.
     // 131: the Sphinx Dungeon B5 stage and its cards (standalone-sphinx.js).

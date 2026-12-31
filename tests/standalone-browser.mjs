@@ -7,10 +7,12 @@ import { chromium } from "playwright";
 import { STANDALONE_GEAR_IDS } from "../ro-survivors-frontend-2026-12-02/standalone-content.js";
 import { verifySkillJewels } from "./skill-jewels-browser.mjs";
 import { verifySkillDeitySplash } from "./skill-deity-browser.mjs";
+import { verifySecondJobTalents } from "./second-job-talents-browser.mjs";
 import { verifyTalentGates } from "./talent-gates-browser.mjs";
 import { verifyFalcon } from "./falcon-browser.mjs";
 import { verifyMount } from "./mount-browser.mjs";
 import { verifyStealth } from "./stealth-browser.mjs";
+import { verifyIntDish } from "./int-dish-browser.mjs";
 import { verifyKatarCrit } from "./katar-crit-browser.mjs";
 import { verifyInventoryEquip } from "./inventory-equip-browser.mjs";
 import { verifyCardScores, verifyMonsterCards } from "./monster-cards-browser.mjs";
@@ -54,7 +56,7 @@ window.__roTest={camera:ut,movementScale:pm,skillDeityMinimum:Hu.level,
  Rw,ao,ob,Rk,ub,Lh,ig,kn,X5,LG,Ta,RE,Cn,Qs,ox,I1,e3,sC,MI,Bc,ww,D5,b9,g9,$h,ug,Rc,Lv,
  achievements:aC,saveAchievements:ad,closeStylist:t3,
  talentTreeHtml:FA,talentTooltip:zf,
- skillTooltip:o4,runStats:()=>yt.runStats,
+ skillTooltip:o4,runStats:()=>yt.runStats,chestText:cf,
  showArmorer:VU,openCollection,collectionAdapters,createStandaloneCollectionStore,
  saveLocalJewelSocket,app:Es,scene:()=>re,getWorld:()=>W,close:cl,start:Zi,An,normalizeDifficulty:Sn,
  settle:Pc,hideGameover:()=>ve('gameover'),
@@ -258,7 +260,10 @@ try {
   console.log('Combat rules:',JSON.stringify(report.combatRules));
   report.skillDeitySplash = await verifySkillDeitySplash(page);
   console.log("Skill deity splash cases:", report.skillDeitySplash);
+  report.secondJobTalents = await verifySecondJobTalents(page);
+  console.log("Second job talent checks:", report.secondJobTalents);
   report.katarCrit = await verifyKatarCrit(page);
+  report.intDish = await verifyIntDish(page);
   report.stealth = await verifyStealth(page);
   console.log("Stealth:", JSON.stringify(report.stealth));
 

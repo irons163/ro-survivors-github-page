@@ -30,7 +30,7 @@ const chrome = process.env.CHROME_PATH ?? "/Applications/Google Chrome.app/Conte
 // At the gate the arena's clock stands still at 20:29:20 in Taiwan until the opening hours are checked.
 let pkClock = () => (24 + 20 - 8) * 36e5 + (29 * 60 + 20) * 1000;
 const artifactService=battleAccounts();
-const pkArena = createPkArena({ now: () => pkClock() }), app = createPartyServer({ pkArena, artifactService }), base = await app.listen();
+const pkArena = createPkArena({ now: () => pkClock() }), app = createPartyServer({ pkArena, artifactService, battleEntry:part==="gate"?{}:null }), base = await app.listen();
 function openAllDay() { const { version } = pkArena.manage("gm", { mode: "read" }); pkArena.manage("gm", { mode: "now", version, rules: { openFrom: 0, openUntil: 0 } }); pkClock = Date.now; }
 if (part === "arena") openAllDay();
 const town = JSON.parse(await readFile(new URL("standalone-town-config.json", frontend), "utf8")); town.chatRelay = { enabled: false };
@@ -79,7 +79,7 @@ const until = async (test, ms = 20000) => { const end = Date.now() + ms; for (;;
 const seat = name => [...pkArena.rooms.values()].flatMap(room => [...room.players.values()]).find(p => p.name === name);
 
 async function open(url, hero, viewport = { width: 1280, height: 850 }, extra = {}) {
-  const context = await browser.newContext({ viewport, serviceWorkers: "block", locale: "zh-TW", ...extra });
+  const context = await browser.newContext({ viewport, screen:{width:hero.early?1440:1920,height:1080}, serviceWorkers: "block", locale: "zh-TW", ...extra });
   await context.grantPermissions(["local-network-access"]).catch(() => {});
   const page = await context.newPage();
   page.setDefaultTimeout(20000);

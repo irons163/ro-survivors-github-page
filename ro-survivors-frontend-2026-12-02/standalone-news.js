@@ -74,11 +74,11 @@ export function renderSplashRelease(release, root = globalThis.document?.getElem
     const item = document.createElement("li");
     const text = change.replace(/^\[[^\]]+\]\s*/, "")
       .replace(/`([^`]+)`/g, "$1").replace(/\*\*([^*]+)\*\*/g, "$1");
-    const colon = text.search(/：|: /);
-    if (colon > 0) {
+    const separator = text.search(/：|: |　/);
+    if (separator > 0) {
       const topic = document.createElement("strong");
-      topic.textContent = text.slice(0, colon + 1);
-      item.append(topic, document.createTextNode(text.slice(colon + 1)));
+      topic.textContent = text.slice(0, separator + 1);
+      item.append(topic, document.createTextNode(text.slice(separator + 1)));
     } else item.textContent = text;
     list.append(item);
   }

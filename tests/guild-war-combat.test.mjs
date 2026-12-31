@@ -8,16 +8,19 @@ import {createWarCombat,prepareCombat,train,warSkillDamageMultiplier} from "../s
 import {defaults} from "../server/guild-war-settings.mjs";
 import {ADVANCED_SKILL_EFFECT_EXPECTATIONS} from "./advanced-skill-effect-expectations.mjs";
 import {profiles} from "../server/guild-war-data.mjs";
-import {WAR_PROTOCOL,freshBuild,equipWeapon,warStats,CENTER,METAL_HP,WAR_MONSTERS,WAR_ACTIONS,WAR_WEAPONS,WAR_TALENTS,WAR_JOBS} from "../ro-survivors-frontend-2026-12-02/standalone-guild-war-rules.js";
+import {WAR_PROTOCOL,freshBuild as newBuild,warBaseStats,equipWeapon,warStats,CENTER,METAL_HP,WAR_MONSTERS,WAR_ACTIONS,WAR_WEAPONS,WAR_TALENTS,WAR_JOBS} from "../ro-survivors-frontend-2026-12-02/standalone-guild-war-rules.js";
 import {advancedDamageScale,isAdvancedSkill} from "../ro-survivors-frontend-2026-12-02/standalone-advanced-skills.js";
 import {levelHand,addLevel,chestHand,addChest} from "../ro-survivors-frontend-2026-12-02/standalone-guild-war-rolls.js";
 
+// Keep the combat reference values independent of the character used to join.
+const freshBuild=job=>newBuild(job,{level:60,stats:warBaseStats(30)});
 const soldier=()=>({...freshBuild("swordsman"),skills:["bash","magnum","endure","hp_recovery"]});
 const user=(seat,guild=seat)=>({guild,seat,name:guild,emblem:1});
 const hero=job=>({name:"test",look:{job,gender:"f"}});
 function battle(t,{file,initial=defaults}={}){
-  let at=0,roll=.5,arena;
-  const start=()=>arena=createGuildWar({now:()=>at,random:()=>typeof roll==="function"?roll():roll,file,initial});
+  let at=0,roll=.5,arena,players;
+  const start=()=>arena=createGuildWar({now:()=>at,random:()=>typeof roll==="function"?roll():roll,file,initial,
+    combatFactory(context){players=context.players;return createWarCombat(context);}});
   start();
   t.after(()=>{arena.close();if(file)rmSync(dirname(file),{recursive:true,force:true});});
   function enter(seat,job="swordsman",build=soldier(),guild=seat,reconnect=false){
@@ -29,7 +32,7 @@ function battle(t,{file,initial=defaults}={}){
     return {...joined,send,cast:(skill,q,extra={})=>send({actions:[{skill,target:q?.id,life:q?.spawn[6],...extra}]}),
       hp:()=>arena.tick().entities.find(row=>row[0]===joined.id)[3]};
   }
-  return {enter,get arena(){return arena;},tick:()=>arena.tick(),time:n=>{at=n;},roll:n=>{roll=n;},
+  return {enter,place:(id,x,y)=>Object.assign(players.get(id),{x,y}),get arena(){return arena;},tick:()=>arena.tick(),time:n=>{at=n;},roll:n=>{roll=n;},
     restart:patch=>{arena.close();if(patch)patch();start();}};
 }
 function journal(){
@@ -371,12 +374,12 @@ test("real monster contact uses server range, defense and attack timer without a
   g.enter("a");
   const snapshot=JSON.parse(readFileSync(file));
   // A fresh deterministic gate is chosen by the engine at the first tick.
-  const seat=snapshot.seats[0][1];
-  seat.x=64.5*32;seat.y=37.5*32;
+  const gate=[64.5*32,37.5*32];
   g.restart(()=>writeFileSync(file,JSON.stringify(snapshot)));
   const game=g,p=game.enter("a","swordsman",soldier(),"a",true);
+  game.place(p.id,...gate);
   const mob=game.tick().entities.find(q=>q[0]<0);
-  assert.deepEqual(mob.slice(1,3),[seat.x,seat.y]);
+  assert.deepEqual(mob.slice(1,3),gate);
   game.time(2500);
   const hit=game.tick().events.find(e=>e.kind==="hurt");
   assert.equal(hit.from,mob[0]);
@@ -604,10 +607,9 @@ test("an attack on the Emperium uses the server basic power, current epoch and s
   const file=journal(),g=battle(t,{file});
   g.enter("a");
   const snapshot=JSON.parse(readFileSync(file));
-  const seat=snapshot.seats[0][1];
-  seat.x=CENTER.x;seat.y=CENTER.y+52;
   g.restart(()=>writeFileSync(file,JSON.stringify(snapshot)));
   const a=g.enter("a","swordsman",soldier(),"a",true);
+  g.place(a.id,CENTER.x,CENTER.y+52);
   const attack=life=>a.cast("atk_sword",null,{target:0,life,damage:1e9});
   attack(1);
   assert.equal(g.tick().hp,METAL_HP);
@@ -703,5 +705,23 @@ test("Taekwon kicks, Star Gladiator and Soul Linker skills carry their 6x damage
   for(const [id,damage] of Object.entries(base)){
     const bonus=["warmth_sun","new_moon_kick"].includes(id)?8:6;
     assert.ok(Math.abs(profiles[id].damage-damage*bonus)<1e-5,id);
+  }
+});
+
+for(const siege of [true,false])test((siege?"guild war":"PK")+" Safety Wall lasts until spent and Eternal Wall blocks two more hits",()=>{
+  for(const eternal of [false,true]){
+    const job="priest",build={...freshBuild(job),skills:["safety_wall"],talents:{"priest.0.s2":1,...eternal?{"priest.0.s2af":1}:{}}};
+    const stats=warStats(job,build);
+    const p={id:1,guild:1,look:{job},build,skills:build.skills,stats,mhp:stats.mhp,hp:100,
+      picks:[],rollSeed:0,ready:true,x:0,y:0,fields:{}};
+    prepareCombat(p,0,true);
+    const combat=createWarCombat({siege,players:new Map([[p.id,p]]),targets:()=>[],level:()=>1,random:()=>.9,record(){},strike(){}});
+    combat.cast(p,"safety_wall",null,1000);
+    const hits=eternal?5:3;
+    for(let i=0;i<hits;i++)assert.equal(combat.defend(p,500,16000+i,null),0);
+    assert.ok(combat.defend(p,500,16000+hits,null)>0);
+    combat.cast(p,"safety_wall",null,30000);
+    combat.cast(p,"safety_wall",null,60000);
+    assert.equal(p.effects.safety_wall.charges,hits,"refresh rather than stack");
   }
 });

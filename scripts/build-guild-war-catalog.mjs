@@ -20,14 +20,15 @@ const neutral = data => new Proxy(data,{get:(o,k)=>Object.hasOwn(o,k)?o[k]:0});
 // Keep existing wire indices. For each class use the first legal representative
 // of a weapon type, including non-starter items with broader class permissions.
 const issued=new Set();
+// The optional third field sets ATK for guild war only.
 const weapons=[
   [1101,"長劍"],[1701,"弩弓"],[1601,"法杖"],[1201,"短劍"],[1501,"戰鎚"],
   [1301,"戰斧"],[1803,"拳套"],[13101,"手槍"],[13301,"風魔手裏劍"],
-  [1402,"長槍"],[1117,"雙手劍"],[1452,"雙手長槍"],[1351,"雙手斧"],
+  [1402,"長槍"],[1117,"雙手劍",70],[1452,"雙手長槍",74],[1351,"雙手斧",78],
   [1252,"拳刃"],[1550,"魔法書"],[1901,"樂器"],[1950,"長鞭"],
   [1110,"單手劍"],[1202,"短劍"],[1302,"戰斧"],[1502,"戰鎚"],
   [1104,"單手劍"],[13150,"步槍"],[13156,"霰彈槍"],
-].map(([id,name])=>{
+].map(([id,name,siegeAtk])=>{
   const item=items[id], attack=basic(item.wtype);
   if(!skills[attack]||attack==="atk_fist")throw Error("Unknown attack for "+id);
   const jobs=itemJobs(item).filter(job=>{
@@ -40,7 +41,7 @@ const weapons=[
   const offhand=jobs.filter(job=>offhandTypes[job]?.includes(item.wtype));
   const {atk,matk}=equipmentBaseStats(item,1,0);
   return {id,name,attack,jobs,gender:item.gender,twoHanded:twoHanded(item)||undefined,
-    offhand:offhand.length?offhand:undefined,atk:Math.round(atk),matk:Math.round(matk)};
+    offhand:offhand.length?offhand:undefined,atk:siegeAtk??Math.round(atk),matk:Math.round(matk)};
 });
 const defense=Object.fromEntries(["headgear","shield","armor","garment","shoes"].map(slot=>
   [slot,equipmentBaseStats({slot:slot==="headgear"?"head_top":slot},1,0).def]));

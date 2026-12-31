@@ -480,8 +480,9 @@ test("a question for a kind of gear lists every item and every place in the Wiki
   }
   const katars = rag.modelContext({ question: "哪裡可以打拳刃" });
   assert.equal(katars.generation, "wiki");
-  assert.equal(katars.blocks[0].items.length, 6);
+  assert.equal(katars.blocks[0].items.length, 9);
   assert.match(katars.answer, /冰靈拳刃：.*烏賊.*闇●刺客.*水靈龜/u);
+  assert.match(katars.answer, /血拳刃：.*貝雷傑/u);
   for (const [said, kind] of [["披風", "披肩"], ["帽子", "頭部"], ["槍", "手槍"], ["劍", "雙手劍"], ["杖", "法杖"]])
     assert.ok(JSON.stringify(rag.lists.list(`${said}哪裡打`)?.blocks).includes(kind), said);
 });
@@ -490,7 +491,7 @@ test("one item or one stage narrows the list, and other questions are left to th
   assert.match(rag.answer({ question: "烏龜島掉什麼裝備" }).answer, /火靈拳刃：火焰龜/u);
   for (const doc of corpus.docs.filter(doc => ["equip", "cards"].includes(doc.section) && doc.key)) for (const { stage } of dropsOf(doc.text))
     assert.ok(rag.answer({ question: `${stage}掉什麼` }).answer.includes(doc.title.replace(/ ?🏮 ?/u, "・")), `${stage}: ${doc.title}`);
-  assert.match(rag.answer({ question: "血拳刃哪裡拿" }).answer, /收藏商店/u);
+  assert.match(rag.answer({ question: "卡塔勒拳刃哪裡拿" }).answer, /收藏商店/u);
   for (const question of ["弓箭手在哪轉職", "精煉有什麼風險？", "拳刃修練要怎麼點", "刺客初期適合打哪裡的拳刃", "哪把弓最好", "我現在能去哪打拳刃", "裝備哪裡掉", "弓箭手的技能有哪些"])
     assert.equal(rag.lists.list(question), null, question);
   assert.ok(!rag.retrieve("弓箭手的技能有哪些").some(doc => doc.section === "equip"));
@@ -498,7 +499,7 @@ test("one item or one stage narrows the list, and other questions are left to th
   assert.match(rag.lists.missing("冰靈拳刃哪裡刷比較好", "冰靈拳刃在柏伊亞嵐島", [cited]).block.items[0], /烏龜島/u);
   assert.equal(rag.lists.missing("冰靈拳刃好用嗎", "冰靈拳刃在柏伊亞嵐島", [cited]), null, "nobody asked where");
   const rest = rag.lists.missing("刺客初期適合打哪裡的拳刃", "建議冰靈拳刃", [cited]);
-  assert.equal(rest.block.items.length, 6);
+  assert.equal(rest.block.items.length, 9);
   assert.ok(rest.block.sources.every((index, i) => rest.block.items[i].startsWith(rest.sources[index].title.split(" 🏮")[0])));
 });
 

@@ -4,7 +4,7 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {createPartyServer} from "../server/party-server.mjs";
 import {defaults,nextSlot,currentSlot,validRules} from "../server/guild-war-settings.mjs";
-import {HOUR,WAR_PROTOCOL,freshBuild} from "../ro-survivors-frontend-2026-12-02/standalone-guild-war-rules.js";
+import {HOUR,WAR_PROTOCOL,freshBuild,warBaseStats} from "../ro-survivors-frontend-2026-12-02/standalone-guild-war-rules.js";
 import {mkdtempSync,rmSync,writeFileSync,readFileSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
@@ -15,7 +15,7 @@ import {on,once} from "node:events";
 const owner={id:"home",name:"城主",emblem:1};
 const hero={name:"訪客",look:{job:"swordsman",gender:"m"}};
 const visitor={name:"攻方",guild:"away",seat:"guest",emblem:3};
-const build={...freshBuild("swordsman"),skills:["bash","magnum","sword_dance","shield_bash"]};
+const build={...freshBuild("swordsman",{level:60,stats:warBaseStats(30)}),skills:["bash","magnum","sword_dance","shield_bash"]};
 const read=arena=>arena.manage("operator",{mode:"read"});
 function change(arena,patch,mode="now",due){
   const state=read(arena);

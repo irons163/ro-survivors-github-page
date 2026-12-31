@@ -40,6 +40,8 @@ export function guildDatabase(accounts,channels,reviewer,warAdmin) {
     pg("","-f","server/guild-admin-overview.sql");
     pg("","-f","server/guild-artifact-chest.sql");
     pg("","-f","server/guild-battle-artifacts.sql");
+    pg("","-f","server/battle-entry.sql");
+    pg("","-f","tests/battle-entry.sql");
     pg("","-f","server/guild-chest-announcement.sql");
     pg("","-f","tests/fixtures/guild-artifact-ledger.sql");
     pg("","-f","tests/guilds.sql");
@@ -74,6 +76,7 @@ export function guildDatabase(accounts,channels,reviewer,warAdmin) {
     ro_town_friend:"ro_town_friend((j->>'p_peer')::uuid,(j->>'p_contact')::uuid,false)",
     ro_town_contact:"ro_town_contact((j->>'p_peer')::uuid, coalesce((j->>'p_leave')::boolean,false))",
     ro_guild_action:"ro_guild_action(j->>'p_action',j->'p_data')",
+    ro_battle_pass:"ro_battle_pass((j->>'p_lease')::uuid)",
     ro_guild_war_pass:"ro_guild_war_pass()",
     ro_war_admin_identity:"ro_war_admin_identity()",
     ro_war_admin_pass:"ro_war_admin_pass()",

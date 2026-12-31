@@ -182,17 +182,47 @@ try {
   await page.getByRole("button",{name:"放棄並返回廣場"}).click();
   await town();
   assert.deepEqual(await snapshot(),before);
-  await page.evaluate(()=>window.practiceTest.setup());
-  await select.click();
-  await page.locator(".practice-actions .primary").click();
-  await card.waitFor();
-  await choose();
-  await page.evaluate(()=>window.practiceTest.tick(10));
-  assert.equal(await page.evaluate(()=>window.practiceTest.world().enemies[0].maxHp),50_000_000);
-  await page.keyboard.press("Escape");
-  assert.equal(await page.locator("#btn-quit").innerText(),"結束測試並返回廣場");
-  await page.locator("#btn-quit").click();
-  await town();
+  // One cast with 15 area cards. Count direct hits separately from deity follow-ups and DoTs.
+  for (const [id, expected] of [
+    ["heavens_drive",5], ["thunderstorm",7], ["arrow_rain",12], ["flaming_petals",4], ["ore_discovery",6],
+  ]) {
+    await page.evaluate(()=>window.practiceTest.setup());
+    await page.locator(`.practice-option[data-skill=${id}]`).click();
+    await page.locator(".practice-actions .primary").click();
+    await card.waitFor();
+    const pulses = await page.evaluate(skill=>{
+      const t = window.practiceTest, game = t.world();
+      t.stop();
+      for(let i=0;i<15;i++) {
+        const area = [...document.querySelectorAll(".practice-card strong")].find(el=>el.textContent==="範圍");
+        area.closest("button").click();
+      }
+      game.weapons[0].noRepeat = true; // A random echo would count a second cast.
+      const damage = game.damageEnemy;
+      let hits = 0, followUps = 0;
+      game.damageEnemy = function(target, amount, hit) {
+        const hp = target.hp;
+        const result = damage.call(this,target,amount,hit);
+        if(hit?.src===skill && target.hp<hp) {
+          if(hit.part) followUps++;
+          else hits++;
+        }
+        return result;
+      };
+      t.tick(160);
+      const target = game.enemies[0];
+      return {maxHp:target.maxHp, hits, followUps, loss:target.maxHp-target.hp, total:game.total};
+    },id);
+    assert.equal(pulses.maxHp,50_000_000);
+    assert.equal(pulses.hits,expected,id);
+    if(id==="thunderstorm") assert.equal(pulses.followUps,1,id);
+    if(id==="arrow_rain") assert.equal(pulses.followUps,10,id);
+    assert.equal(pulses.loss,pulses.total,id);
+    await page.keyboard.press("Escape");
+    assert.equal(await page.locator("#btn-quit").innerText(),"結束測試並返回廣場");
+    await page.locator("#btn-quit").click();
+    await town();
+  }
   assert.deepEqual(await page.evaluate(()=>window.saveMutations),[]);
   assert.deepEqual(await snapshot(),before);
   await page.evaluate(()=>window.practiceTest.setup());

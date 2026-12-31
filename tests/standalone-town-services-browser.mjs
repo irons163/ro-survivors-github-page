@@ -19,6 +19,9 @@ const main=await readFile(new URL('../ro-survivors-frontend-2026-12-02/build/mai
 const town=JSON.parse(await readFile(new URL('../ro-survivors-frontend-2026-12-02/standalone-town-config.json',import.meta.url),'utf8'));town.room+='-services-'+crypto.randomUUID().slice(0,8);town.chatRelay.enabled=false;
 const hook=`
 window.__servicesTest={lobby:()=>ce,world:()=>W,
+  seedGacha(){Yo({...Pt(),kafra:500_001,cards:{4001:40,4147:1,94147:1,94148:1}});},
+  cards:()=>Pt().cards,
+  kafra:()=>Pt().kafra,
   seedSmith(){
     const stash=Pt();
     for(const [uid,itemId,refine] of [['first',1105,0],['second',1105,0],['risky',2303,4]]){
@@ -54,6 +57,7 @@ window.__servicesTest={lobby:()=>ce,world:()=>W,
 // The overlay each NPC opens and the control that closes it again.
 const PANELS={
   postman:['#mailbox','#mb-close'],
+  'card-gacha':['#npc-dialog','#npc-options button:not(.primary)'],
   vendor:['#shop','#shop-close'],armory:['#npc-dialog','#npc-options button:last-child'],smith:['#smith','#smith-close'],
   jeweler:['#jeweler','#jw-close'],chronicle:['#chronicle','#chr-close'],petkeeper:['#petkeeper','#pk-close'],
   presets:['#presets','#ps-close'],stylist:['#stylist','#st-close'],librarian:['#wiki','#wk-close'],
@@ -213,6 +217,11 @@ async function verifyMobileChat(){
   await page.screenshot({path:fileURLToPath(new URL('mail-mobile.png',results)),animations:'disabled'});
   await page.locator('#mb-close').tap();
   await prompt.waitFor();
+  await page.evaluate(()=>window.__servicesTest.near('card-gacha'));
+  await page.locator('[data-town-service="card-gacha"]').tap();
+  await page.locator('#npc-dialog .cg-pick').waitFor();
+  await page.locator('#npc-options button:not(.primary)').tap();
+  await prompt.filter({hasText:'卡片轉蛋機'}).waitFor();
   await page.context().close();
   report.mobileChat=true;
 }
@@ -253,9 +262,11 @@ try{
   }
   await page.evaluate(()=>window.__servicesTest.arrive(0,0));await page.waitForTimeout(300);
   report.npcs=await page.evaluate(()=>window.__servicesTest.npcs());
-  assert.deepEqual(report.npcs.map(npc=>npc.id).sort(),['armory','captain','chronicle','costume-designer','event','festival','jeweler','librarian','petkeeper','pk-arena','postman','presets','smith','stylist','vendor','xmas']);
+  assert.deepEqual(report.npcs.map(npc=>npc.id).sort(),['armory','captain','card-gacha','chronicle','costume-designer','event','festival','jeweler','librarian','petkeeper','pk-arena','postman','presets','smith','stylist','vendor','xmas']);
   // East and west arcs mirror each other across the gate path.
   const at=Object.fromEntries(report.npcs.map(npc=>[npc.id,npc])),axis=(at.chronicle.x+at.captain.x)/2;
+  const machine=at['card-gacha'];
+  assert.ok(machine.x<at.stylist.x && at.petkeeper.y<machine.y && machine.y<at.stylist.y);
   for(const [west,east]of [['chronicle','captain'],['petkeeper','smith'],['stylist','jeweler'],['presets','vendor'],['librarian','armory']]){
     assert.ok(Math.abs((axis-at[west].x)-(at[east].x-axis))<1&&Math.abs(at[west].y-at[east].y)<1,`${west} mirrors ${east}`);
   }
@@ -266,6 +277,9 @@ try{
     if(id==='postman'){
       // From the arrival point, follow the name label to the postman.
       await page.locator('[data-town-service="postman"] .npc-alert').waitFor();
+    }else if(id==='card-gacha'){
+      // Approach the machine from the west edge of the arrival area.
+      await page.evaluate(()=>{window.__servicesTest.seedGacha();window.__servicesTest.arrive(-.5,0);});
     }else if(id==='event'){
       // Approach the dungeon from the gate path, past the festival host.
       await page.evaluate(([x,y])=>{
@@ -279,6 +293,28 @@ try{
     }
     await page.locator(`[data-town-service="${id}"]`).click();
     await page.locator(`${panel}:not(.hidden)`).waitFor({timeout:20000});
+    if(id==='card-gacha'){
+      const picker=page.locator('#npc-dialog .cg-pick');
+      assert.equal(await picker.locator('.cg-row').count(),2,'prize cards are not selectable');
+      await picker.locator('[data-sort="gs"]').click();
+      await picker.locator('.cg-exclude input').check();
+      assert.equal(await picker.locator('.cg-row:visible').count(),1);
+      await picker.locator('.cg-inspect').click();
+      assert.match(await picker.locator('.cg-details').innerText(),/護甲/);
+      await picker.locator('[data-card="4001"] [data-op="max"]').click();
+      assert.equal(await picker.locator('.cg-slots img').count(),40);
+      const primary=page.locator('#npc-options .primary');
+      await primary.click();
+      assert.equal(await page.evaluate(()=>window.__servicesTest.cards()[4001]),40);
+      assert.equal(await page.evaluate(()=>window.__servicesTest.kafra()),500_001);
+      await primary.click();
+      const reward=Number(await page.locator('.cg-result').getAttribute('data-reward'));
+      assert.ok(reward>0 && ![94147,94148].includes(reward));
+      assert.equal(await page.evaluate(()=>window.__servicesTest.kafra()),1);
+      const remaining={4147:1,94147:1,94148:1};
+      remaining[reward]=(remaining[reward]??0)+1;
+      assert.deepEqual(await page.evaluate(()=>window.__servicesTest.cards()),remaining);
+    }
     if(id==='postman'){
       assert.equal(await page.locator('#mb-support').count(),0,'guests see public notices only');
       assert.equal(await page.locator('#mailbox .ro-title').textContent(),'郵差');
@@ -310,6 +346,7 @@ try{
     if(id==='smith')await verifySmith(page);
     await page.screenshot({path:fileURLToPath(new URL(`panel-${id}.png`,results)),animations:'disabled'});
     await page.locator(close).click();await page.locator(panel).waitFor({state:'hidden'});
+    if(id==='card-gacha')await page.locator('#lobby-prompt').filter({hasText:'卡片轉蛋機'}).waitFor();
     if(id==='postman'){
       assert.equal(await page.locator('[data-town-service="postman"] .npc-alert').count(),0);
       assert.equal(await page.evaluate(()=>window.__servicesTest.lobby().near?.id),'postman','the next talk prompt still targets the postman');

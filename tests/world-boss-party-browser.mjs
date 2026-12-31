@@ -37,7 +37,7 @@ boss.report=(request,at)=>{
     samples.push({name:request.name,points:request.points,damage:request.rawDamage});
   return reply;
 };
-const battle=createPartyServer({worldBoss:boss}),battleURL=await battle.listen();
+const battle=createPartyServer({worldBoss:boss,battleEntry:{sitekey:"local-test",verify:async proof=>proof==="verified"}}),battleURL=await battle.listen();
 const server=spawn("python3",["serve_local.py","--no-browser","--port","0","--party-server",battleURL+"/"],{cwd:fileURLToPath(root)});
 const url=await new Promise((resolve,reject)=>{
   let output="";const timer=setTimeout(()=>reject(Error("Local game did not start")),10000);
@@ -67,6 +67,20 @@ async function person(name){
   await context.grantPermissions(["local-network-access"]);
   // These assertions check the Traditional Chinese announcements, independent of the browser locale.
   await context.addInitScript(() => localStorage.setItem("ro-survivors:settings", JSON.stringify({ lang: "zh-TW", muted: true })));
+  // Two guests on the same connection with matching device traits. Only the
+  // verification provider is stubbed. Use the real admission dialog and HTTP.
+  await context.addInitScript(()=>{
+    window.verified=0;
+    window.turnstile={
+      render(target,options){
+        if(options.sitekey!=="local-test"||options.action!=="battle_entry"||!target.closest("dialog[open]"))throw Error("Unexpected widget");
+        window.verified++;
+        options.callback("verified");
+        return "test";
+      },
+      remove(){},
+    };
+  });
   const page=await context.newPage();
   page.on("pageerror",error=>{report.errors.push(error.message);console.error(name,error.stack);});
   await page.route("**/build/main-B5fPZH1M.js",r=>r.fulfill({contentType:"text/javascript",body:main+hook}));
@@ -153,13 +167,25 @@ try{
       window.__wbParty.setSpeed(3);
       return{world:o.world,start:w.script.start,bossAt:w.script.bosses[0].t,standard:[o.count,o.hp,o.damage,o.speed,o.events].every(v=>v===1),
         speeds:[initial,afterSlow,window.__wbParty.speed(),o.pace],speedButton:!!document.querySelector('[data-battle-control="speed"]')};})));
-    for(const layout of report.layout)assert.deepEqual(layout,{world:1,start:[80,115],bossAt:0,standard:true,speeds:[2,2,2,2],speedButton:false},"world layout on both: "+JSON.stringify(report.layout));
+    for(const layout of report.layout)assert.deepEqual(layout,{world:1,start:[86,107],bossAt:0,standard:true,speeds:[2,2,2,2],speedButton:false},"world layout on both: "+JSON.stringify(report.layout));
 
     // No warm-up or test clock jump. Each replica receives the opening boss.
     for(const p of [host,mate])await p.page.waitForFunction(()=>!!window.__wbParty.maya()&&!!window.__wbParty.run()&&!!document.querySelector("#wb-hud"),null,{timeout:20000});
     return [host,mate];
   }
   const [host,mate]=await startHunt();
+  assert.equal(await leader.page.evaluate(()=>window.verified),1);
+  assert.equal(await member.page.evaluate(()=>window.verified),0);
+  // A second tab shares the signed installation code and cannot take a seat.
+  const duplicate=await leader.context.newPage();
+  const checkURL=new URL("battle-test.html",url).href;
+  await duplicate.route(checkURL,r=>r.fulfill({contentType:"text/html",body:"<!doctype html>"}));
+  await duplicate.goto(checkURL);
+  assert.equal(await duplicate.evaluate(async base=>{
+    const {enterBattle}=await import("./standalone-battle-entry.js");
+    return enterBattle(base,"dungeon",{}).then(()=>"allowed",error=>error.message);
+  },battleURL+"/world-boss"),"battle_device");
+  await duplicate.close();
   for(const p of [host,mate]){
     const left=await run(p,()=>window.__wbParty.run().left());
     assert.ok(left>870&&left<=900,"Both players start with fifteen minutes after Maya arrives: "+left);

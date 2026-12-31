@@ -113,6 +113,7 @@ export function validateLook(value, jobs, equipment) {
   if (value.promotion) result.promotion = value.promotion;
   if (isGuildArtifact(value.artifact)) result.artifact = value.artifact;
   if (value.peco === true) result.peco = true;
+  if (value.aura99 === true) result.aura99 = true;
   if (value.advancedOutfit === true) result.advancedOutfit = true;
   Object.assign(result, costumeFields(value));
   if (typeof value.pet === "string" && equipment?.pets?.has(value.pet)) result.pet = value.pet;

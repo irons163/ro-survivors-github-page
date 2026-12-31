@@ -14,7 +14,7 @@ import { BOSS_MODES, worldBossWindow, BOSSES, defaultLoot, worldBossLastHitItem 
 import { bossText, bossTitle, createWorldBossRun, worldBossPrizesHtml, mountWorldBossTicker, saveWorldBossRewards, worldBossPanelHtml, worldBossResultHtml, worldBossRewardName, worldBossServer } from "../ro-survivors-frontend-2026-12-02/standalone-world-boss.js";
 
 const zh = (es, en, text) => text, MINUTE = 6e4, NOON = Date.parse("2026-12-22T12:00:00+08:00");
-const PID = "player-aaaaaaaaaaaa", who = { kind: "anon", id: PID, name: "測試", job: "knight" };
+const PID = "player-aaaaaaaaaaaa", who = { boss: BOSS_MODES.world.boss, kind: "anon", id: PID, name: "測試", job: "knight" };
 
 test("the world boss hits three times as hard as the dungeon boss and is half as big again", () => {
   const { world, dungeon } = BOSS_MODES;
@@ -87,7 +87,7 @@ test("one service runs both without mixing points, claims, streams, settings or 
 });
 
 test("titles, addresses, rewards and local claims follow the event", async t => {
-  assert.equal(bossTitle("world", zh), "世界王：蟻后");
+  assert.equal(bossTitle("world", zh), "世界王：皮里恩");
   assert.equal(bossTitle("dungeon", zh), "副本王：皮里恩");
   const config = async () => ({ enabled: true, serverUrl: "https://battle.example/" });
   assert.equal(await worldBossServer(config), "https://battle.example/world-boss");
@@ -101,8 +101,8 @@ test("titles, addresses, rewards and local claims follow the event", async t => 
     assert.match(html, new RegExp(`前 ${rankLimit} 名`));
     assert.match(html, new RegExp(`${bossText(mode, zh).card} ${lastHitCard * 100}%`));
   }
-  assert.equal(worldBossLastHitItem(BOSSES.maya, { ...defaultLoot("world"), card: 20 }, () => .1), 4146);
-  assert.equal(worldBossLastHitItem(BOSSES.maya, { ...defaultLoot("world"), card: 5 }, () => .1), 2234);
+  assert.equal(worldBossLastHitItem(BOSSES.phreeoni, { ...defaultLoot("world"), card: 20 }, () => .1), 4121);
+  assert.equal(worldBossLastHitItem(BOSSES.phreeoni, { ...defaultLoot("world"), card: 5 }, () => .1), 2288);
 
   // The same player may claim a rank reward in each event.
   const kept = new Map();
@@ -160,7 +160,7 @@ test("a change of boss waits for the hunt in progress, and a page with another b
   const boss = make(), app = createPartyServer({ worldBoss: boss, now: () => now });
   t.after(async () => { await app.close(); rmSync(dir, { recursive: true, force: true }); });
   const base = await app.listen();
-  const post = body => fetch(base + "/world-boss", { method: "POST", headers: { "content-type": "application/json", origin: "http://127.0.0.1:8765" }, body: JSON.stringify({ ...who, ...body }) }).then(r => r.json());
+  const post = body => fetch(base + "/world-boss", { method: "POST", headers: { "content-type": "application/json", origin: "http://127.0.0.1:8765" }, body: JSON.stringify({ ...who, boss:undefined, ...body }) }).then(r => r.json());
   const hit = { run: "run-before-0001", seq: 2, points: 50 };
   now += 2000;
   // The old page (which names no boss) fights on; the new page waits.
@@ -190,12 +190,12 @@ test("the south gate shows a line for each event", () => {
   feeds.world.onState(open);
   feeds.dungeon.onState({ now, active: false, next: now + 9.5 * MINUTE, event: null });
   assert.equal(box.hidden, false);
-  assert.match(lines[0].textContent, /^世界王：蟻后出現中！ 50%/);
+  assert.match(lines[0].textContent, /^世界王：皮里恩出現中！ 50%/);
   assert.match(lines[1].textContent, /^副本王：皮里恩將於 .+ 出現/);
   feeds.dungeon.onNotice({ type: "open", event: "f", startsAt: now, endsAt: now + 30 * MINUTE, max: 200 });
   feeds.world.onNotice({ type: "escaped", at: now });
   assert.match(lines[1].textContent, /^副本王：皮里恩出現中！ 100%/);
-  assert.match(lines[0].textContent, /^世界王 · 蟻后退回巢穴深處/);
+  assert.match(lines[0].textContent, /^世界王 · 皮里恩潛回沙漠深處/);
   assert.match(said[0], /^副本王：皮里恩出現了/);
   ticker.destroy();
   assert.ok(feeds.world.closed && feeds.dungeon.closed && box.removed);

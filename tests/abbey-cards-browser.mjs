@@ -41,9 +41,9 @@ export async function verifyAbbeyCards(page) {
   assert.deepEqual(drops.misses, []);
   assert.deepEqual(drops.cards, names);
   for (const [id, text] of Object.entries({
-    4145: /\+15 (施法|詠唱)速度.*魔法傷害 \+5%/, 4435: /對人類系魔物和玩家的傷害 \+3%.*擊殺魔物時回復 3 HP.*最大 HP \+3%/, 4436: /人類系魔物和玩家的傷害 \+5%.*3%/,
+    4145: /\+15 (施法|詠唱)速度.*\+5 冷卻縮減.*魔法傷害 \+5%/, 4435: /對人類系魔物和玩家的傷害 \+3%.*擊殺魔物時回復 3 HP.*最大 HP \+3%/, 4436: /人類系魔物和玩家的傷害 \+5%.*3%/,
     4437: /2%.*20%/, 4438: /聖靈召喚、心靈爆破和念力連擊的傷害 \+15%/, 4439: /暈眩、沉默、緩速和石化時間 -30%/,
-    4440: /INT.*魔法傷害 \+5%/, 4441: /魔法傷害 \+6%/,
+    4440: /\+4 INT.*魔法傷害 \+5%/, 4441: /魔法傷害 \+6%/,
   })) assert.match(drops.texts[id], text);
 
   const result = await page.evaluate(() => {

@@ -473,7 +473,7 @@ export function pkNetwork(address) {
   return (tail ? [...head, ...Array(Math.max(0, 8 - head.length - tail.length)).fill("0"), ...tail] : head).slice(0, 4).join(":") + "::/64";
 }
 
-export function mountPkArena(arena, { allowedOrigin, limited, clientAddress, artifacts, joinsPerMinute = 60 }) {
+export function mountPkArena(arena, { entry, allowedOrigin, limited, clientAddress, artifacts, joinsPerMinute = 60 }) {
   const sockets = new WebSocketServer({ noServer: true, maxPayload: 16384, perMessageDeflate: false });
   const ticker = setInterval(() => arena.tick(), PK_TICK_MS);
   ticker.unref();
@@ -489,9 +489,9 @@ export function mountPkArena(arena, { allowedOrigin, limited, clientAddress, art
     if (!allowedOrigin(request.headers.origin) || limited("pk-arena:" + address, 1, joinsPerMinute, 60000)) {
       socket.write("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n"); socket.destroy(); return;
     }
-    sockets.handleUpgrade(request, socket, head, ws => connect(ws, address));
+    sockets.handleUpgrade(request, socket, head, ws => connect(ws, address, clientAddress(request)));
   }
-  function connect(ws, address) {
+  function connect(ws, address, ip) {
     let player = null, allowance = MESSAGE_BURST, countedAt = Date.now();
     const dismiss = reason => {
       if (ws.readyState !== WebSocket.OPEN) return;
@@ -524,6 +524,8 @@ export function mountPkArena(arena, { allowedOrigin, limited, clientAddress, art
       const kit = pkKit(profile.look, message.kit);
       if (kit.error) return dismiss(kit.error);
       clearTimeout(timer);
+      const denied = entry?.attach(ws,message.entry,"pk",ip,message.token);
+      if (denied) return dismiss(denied);
       const result = arena.join({ token: message.token, address, profile, kit, code, ticket,
         send(data) {
           if (ws.readyState !== WebSocket.OPEN) return;
@@ -533,6 +535,7 @@ export function mountPkArena(arena, { allowedOrigin, limited, clientAddress, art
         },
         close(reason) { player = null; dismiss(reason); } });
       if (result.error) return dismiss(result.error);
+      entry?.joined(message.entry);
       player = result.player;
       if (artifacts) ws.send(JSON.stringify({t:"battlePass"}));
     });

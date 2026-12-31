@@ -1,4 +1,156 @@
 {
+  "2.16.0": {
+    "en": [
+      "[New] On expeditions, check the top left for card cooldowns in seconds and the Osiris card’s auto-revive status. Tap the arrow to collapse the row or a card to see what triggers it.",
+      "[New] Guild War uses your character’s Base Lv to calculate stat points and copies all six stats by default. After leaving the battle, you can switch to another character on the same account.",
+      "[Change] Higher difficulties now grant more Base EXP in Nameless Island Abbey and Abyss Lake Underground Cave. All 8 monster types in the Abbey also grant more EXP.",
+      "[Change] The Beelzebub card now grants +5 cooldown reduction. The Necromancer card’s INT bonus rises from +1 to +4.",
+      "[Change] With Free Falcon, each basic hit has a base 15% chance to trigger a falcon attack. Every 3 points of LUK, including gear bonuses, raise that chance by 1 percentage point.",
+      "[Change] Each point of INT from dishes or stat allocation adds 2% poison damage to physical skills. Gear INT is excluded. Physical classes with poison skills can now find INT Dishes in chests.",
+      "[Change] Star Gladiators and Soul Linkers with Quick Spin start new expeditions with Lv.1 Tornado Kick.",
+      "[Change] Guild War’s standard two-handed weapons now have higher physical ATK. The sword has 70, the spear 74 and the axe 78.",
+      "[Fix] Jur, Katar, Infiltrator and Bloody Roar are once again two-handed katars exclusive to Assassins and Assassin Crosses. Weapons and shields you can no longer equip return to your inventory.",
+      "[Fix] Stalkers can now copy Back Stab and Graffiti with Preserve. Copied poison clouds deal 65% damage. Damage from Intimidate and Caltrops is now credited correctly."
+    ],
+    "es": [
+      "[Nuevo] En las expediciones, arriba a la izquierda verás la recarga de las cartas en segundos y el estado de la resurrección automática de la carta de Osiris. Toca la flecha para ocultar la fila o una carta para ver cómo se activa.",
+      "[Nuevo] En la guerra de gremios, los puntos de atributo dependen del nivel base de tu personaje. Por defecto se copian sus seis atributos. Tras salir de la batalla, puedes cambiar a otro personaje de la misma cuenta.",
+      "[Cambio] A mayor dificultad, más EXP base en la Abadía de la Isla sin Nombre y la Cueva subterránea del Lago del Abismo. Los 8 tipos de monstruos de la abadía también dan más EXP.",
+      "[Cambio] La carta de Belcebú ahora otorga +5 de reducción de recarga. La bonificación de INT de la carta de Necromancer sube de +1 a +4.",
+      "[Cambio] Con Halcón libre, cada golpe básico tiene una probabilidad base del 15% de activar el ataque del halcón. Cada 3 puntos de LUK, incluidos los del equipo, suman 1 punto porcentual.",
+      "[Cambio] Cada punto de INT de platos o asignado al personaje aumenta un 2% el daño de veneno de las habilidades físicas. No cuenta la INT del equipo. Las clases físicas con habilidades que envenenan también pueden encontrar platos de INT en cofres.",
+      "[Cambio] Los Star Gladiator y Soul Linker con Giro rápido empiezan las expediciones nuevas con Patada tornado de nivel 1.",
+      "[Cambio] En la guerra de gremios, las armas reglamentarias de dos manos ganan ataque físico. La espada sube a 70, la lanza a 74 y el hacha a 78.",
+      "[Arreglo] Jur, Katar, Infiltrator y Bloody Roar vuelven a ser katares de dos manos exclusivos de Asesinos y Assassin Cross. Las armas y los escudos que ya no puedas equipar vuelven a la mochila.",
+      "[Arreglo] Preservar ya copia Puñalada trasera y Grafiti. La nube venenosa copiada causa el 65% del daño. Se corrigió la atribución del daño de Intimidar y Abrojos."
+    ],
+    "pt-BR": [
+      "[Novo] Nas expedições, o canto superior esquerdo mostra a recarga das cartas em segundos e o estado da ressurreição automática da carta de Osíris. Toque na seta para recolher a barra ou na carta para ver como ativá-la.",
+      "[Novo] Na guerra de guildas, os pontos de atributo dependem do nível de base do seu personagem. Por padrão, os seis atributos dele são copiados. Ao sair da batalha, você pode trocar de personagem na mesma conta.",
+      "[Ajuste] Quanto maior a dificuldade, mais EXP de base na Abadia da Ilha sem Nome e na Caverna Subterrânea do Lago do Abismo. Os 8 tipos de monstros da abadia também dão mais EXP.",
+      "[Ajuste] A carta de Belzebu agora concede +5 de redução de recarga. O bônus de INT da carta de Necromante passou de +1 para +4.",
+      "[Ajuste] Com Falcão Livre, cada acerto de ataque básico tem uma chance base de 15% de fazer o falcão atacar. A cada 3 pontos de LUK, incluindo os bônus dos equipamentos, a chance sobe 1 ponto percentual.",
+      "[Ajuste] Cada ponto de INT obtido com pratos ou distribuído pelo jogador aumenta em 2% o dano de veneno das habilidades físicas. A INT dos equipamentos não conta. Classes físicas com habilidades que envenenam também podem achar pratos de INT nos baús.",
+      "[Ajuste] Mestres Taekwon e Espiritualistas com Giro Rápido começam novas expedições com Chute do Tornado no nível 1.",
+      "[Ajuste] Na guerra de guildas, as armas padrão de duas mãos ganharam ataque físico. A espada passou para 70, a lança para 74 e o machado para 78.",
+      "[Correção] Jur, Katar, Infiltrador e Rugido Sangrento voltam a ser katares de duas mãos exclusivos de Mercenários e Algozes. Armas e escudos que você não pode mais equipar voltam à mochila.",
+      "[Correção] Preservar já copia Apunhalar e Graffiti. A nuvem de veneno copiada causa 65% do dano. Corrigimos a atribuição do dano de Rapto e Estrepes."
+    ],
+    "ja": [
+      "[新規] 遠征中は画面の左上にカードのクールタイムの残り秒数と、オシリスカードの自動復活の状態を表示します。左の矢印で折りたたみ、カードをタップすると発動条件を確認できます。",
+      "[新規] ギルド戦では出撃キャラクターのBase Lvに応じてステータスポイントが決まり、初期設定ではそのキャラクターの6つのステータスを引き継ぎます。退場後は同じアカウントの別キャラクターに切り替えられます。",
+      "[調整] 名もなき島の修道院とアビスレイク地下洞窟では難易度が高いほどBase EXPが増えます。修道院のモンスター全8種の経験値も増えました。",
+      "[調整] ベルゼブブカードにクールタイム短縮+5を追加しました。ネクロマンサーカードのINT補正は+1から+4に上がりました。",
+      "[調整] ハンターの「自由な鷹」で通常攻撃の命中時に鷹が自動攻撃する基本確率は15%です。装備補正を含むLUKが3増えるごとに発動率が1ポイント上がります。",
+      "[調整] 料理とステータス振り分けで得たINTに応じて、物理スキルの毒ダメージが1ポイントあたり2%増えます。装備のINTは対象外です。毒を与えるスキルを持つ物理職も宝箱からINT料理を入手できます。",
+      "[調整] 「速攻スピン」を習得した拳聖とソウルリンカーは、新しい遠征の開始時から「旋風蹴り」Lv.1を使えます。",
+      "[調整] ギルド戦の支給武器の物理攻撃力を、両手剣は70、両手槍は74、両手斧は78に引き上げました。",
+      "[修正] ジュル、カタール、インフィルトレイター、ブラッディロアをアサシンとアサシンクロス専用の両手カタールに戻しました。装備できなくなった武器や盾はバッグに戻ります。",
+      "[修正] チェイサーの「プリザーブ」でバックスタブとグラフィティを複製できます。複製した毒霧の威力を65%にし、インティミデイトとマキビシのダメージ集計を修正しました。"
+    ]
+  },
+  "2.15.1": {
+    "en": [
+      "[Change] The cost of a Card Gacha draw has gone from 10 cards to 40 loose cards and 500,000 Kafra Points. Each draw gives you 1 random card.",
+      "[Improvement] Sort cards by quantity, GS for your current class or tier. Use “Fill” to add copies of the same card up to 40 in total. Tap a card image to preview its effects.",
+      "[Improvement] “Exclude MVPs” removes any MVP cards you’ve selected for the draw. You can still draw MVP cards at the same odds."
+    ],
+    "es": [
+      "[Cambio] El coste de cada tirada de la Máquina de cartas pasa de 10 cartas a 40 cartas sueltas y 500.000 puntos Kafra. Recibes 1 carta al azar.",
+      "[Mejora] Ordena las cartas por cantidad, GS de tu clase actual o nivel T. Pulsa «Llenar» para añadir copias de la misma carta hasta llegar a 40. Toca la imagen de una carta para ver sus efectos.",
+      "[Mejora] Al marcar «Excluir MVP», se quitan de la selección las cartas MVP que habías elegido. Puedes seguir obteniendo cartas MVP con la misma probabilidad."
+    ],
+    "pt-BR": [
+      "[Ajuste] O custo de cada sorteio na Máquina de cartas passou de 10 cartas para 40 cartas não equipadas e 500.000 pontos Kafra. Você recebe 1 carta aleatória.",
+      "[Melhoria] Ordene as cartas por quantidade, GS da sua classe atual ou nível T. Toque em “Encher” para adicionar cópias da mesma carta até completar 40. Toque na imagem de uma carta para ver seus efeitos.",
+      "[Melhoria] A opção “Excluir MVP” retira da seleção as cartas MVP que você já escolheu. A chance de ganhar cartas MVP continua a mesma."
+    ],
+    "ja": [
+      "[調整] カードガチャの費用がカード10枚から、装備に挿していないカード40枚と50万カプラポイントに変わりました。ランダムで1枚獲得できます。",
+      "[改善] 所持枚数、現在の職業でのGS、ティアのいずれかでカードを並べ替えられます。「補充」で合計40枚まで同じカードを追加できます。カードの画像をタップすると効果を確認できます。",
+      "[改善] 「MVPを除外」にチェックを入れると、選択済みのMVPカードが投入リストから外れます。MVPカードは引き続き同じ確率で出現します。"
+    ]
+  },
+  "2.15.0": {
+    "en": [
+      "[New] Nameless Island Abbey (Lv 95–99) is a large expedition for 1–5 players with no entry requirements. Explore 3 floors, face the MVP Beelzebub and collect 8 new cards.",
+      "[New] At the Card Gacha in Fountain Plaza or the South Gate, trade 10 cards for 1 random card. Every card has the same odds, including MVP cards. There’s no pity system.",
+      "[New] At Base Lv 99, a blue and white aura appears at your feet in the South Gate and Fountain Plaza. Turn off effects to hide it.",
+      "[Change] When a basic attack triggers Divest Weapon through Reflex Divest, the target takes an extra 60% of that attack’s damage.",
+      "[Improvement] The combat panel, party skill list and results now show separate DPS for the original skill and the Stalker’s Preserve copy. The copy still hits at 65% power.",
+      "[Improvement] In Guild War, Emergency Call now revives fallen guild members faster, right where they fell.",
+      "[Fix] Each hit of Heaven’s Drive, Thunderstorm, Arrow Rain, Flaming Petals and Ore Discovery now reaches every enemy in the area at that moment. Damage per hit is unchanged.",
+      "[Fix] With the right talents, Back Stab, New Moon Kick and the Knight’s and Crusader’s charge skills now reset their cooldowns even when they kill on cast.",
+      "[Fix] With New Moon, each of Full Moon Kick’s 2 hits now deals 30% extra damage. Area bonuses on affected skills work even without splash damage.",
+      "[Fix] Poison bonuses no longer affect burn damage. Chain Hunt keeps the remaining time when it transfers a mark. With Hunting Order, killing a marked target resets the falcon’s targeting cooldown."
+    ],
+    "es": [
+      "[Nuevo] La Abadía de la Isla sin Nombre (Nv. 95–99) es una gran expedición para 1–5 jugadores sin requisitos de entrada. Recorre 3 plantas, enfréntate al MVP Belcebú y reúne 8 cartas nuevas.",
+      "[Nuevo] En la Máquina de cartas de la Plaza de la Fuente o la Puerta Sur, cambia 10 cartas por 1 al azar. Todas tienen la misma probabilidad, incluidas las MVP. No hay premio garantizado.",
+      "[Nuevo] Al alcanzar el nivel base 99, aparece un aura azul y blanca a tus pies en la Puerta Sur y la Plaza de la Fuente. Desactiva los efectos para ocultarla.",
+      "[Cambio] Cuando Despojo reflejo activa Despojar arma, el objetivo original recibe un daño adicional del 60% del daño de ese ataque básico.",
+      "[Mejora] El panel de combate, la lista de habilidades del grupo y los resultados separan el DPS de la habilidad original y el de la copia de Preservar. La copia mantiene el 65% de la potencia.",
+      "[Mejora] En la guerra de gremios, Llamada de emergencia ahora revive más rápido a los miembros del gremio en el lugar donde cayeron.",
+      "[Arreglo] Cada golpe de Impulso celestial, Tormenta eléctrica, Aguacero de flechas, Pétalos llameantes y Hallar mineral alcanza a todos los enemigos que estén en el área en ese momento. El daño por golpe no cambia.",
+      "[Arreglo] Con los talentos correspondientes, Puñalada trasera, Patada de luna nueva y las cargas de caballeros y cruzados reinician su tiempo de reutilización incluso si matan al activarse.",
+      "[Arreglo] Con Luna nueva, los 2 golpes de Patada de luna llena reciben el 30% de daño adicional. Las bonificaciones de alcance de las habilidades afectadas ya funcionan sin daño por salpicadura.",
+      "[Arreglo] Las bonificaciones de veneno ya no aumentan el daño por quemadura. Cacería en cadena conserva el tiempo restante al transferir la marca. Con Orden de caza, matar al objetivo marcado reinicia la espera del halcón para buscar otro."
+    ],
+    "pt-BR": [
+      "[Novo] A Abadia sem Nome (Nv. 95–99) é uma grande expedição para 1–5 jogadores, sem requisitos de entrada. Explore 3 andares, enfrente o MVP Belzebu e colete 8 novas cartas.",
+      "[Novo] Na Máquina de cartas da Praça da Fonte ou do Portão Sul, troque 10 cartas por 1 aleatória. Todas têm a mesma chance, inclusive as MVP. Não há prêmio garantido.",
+      "[Novo] Ao atingir o nível de base 99, uma aura azul e branca aparece aos seus pés no Portão Sul e na Praça da Fonte. Desative os efeitos para ocultá-la.",
+      "[Ajuste] Quando Remoção Reflexa ativa Remover Arma, o alvo original sofre dano adicional equivalente a 60% do dano daquele ataque básico.",
+      "[Melhoria] O painel de combate, a lista de habilidades do grupo e os resultados mostram separadamente o DPS da habilidade original e o da cópia de Preservar. A cópia mantém 65% da potência.",
+      "[Melhoria] Na guerra de guildas, Chamado de Emergência agora revive os membros da guilda mais rápido no local onde caíram.",
+      "[Correção] Cada golpe de Fúria da Terra, Tempestade de Raios, Chuva de Setas, Pétalas Flamejantes e Encontrar Minério agora acerta todos os inimigos que estiverem na área naquele momento. O dano por golpe não mudou.",
+      "[Correção] Com os talentos correspondentes, Apunhalar, Eclipse Lunar e as investidas de Cavaleiros e Templários reiniciam a recarga mesmo ao eliminar um inimigo no instante da ativação.",
+      "[Correção] Com Lua Nova, os 2 golpes de Chute Lunar recebem o bônus de 30% de dano. Os bônus de alcance das habilidades afetadas já funcionam mesmo sem o efeito de dano em área.",
+      "[Correção] Bônus de veneno não aumentam mais o dano de queimadura. Caçada em Cadeia preserva o tempo restante ao transferir a marca. Com Ordem de Caça, eliminar o alvo marcado zera a recarga da busca do falcão por outro alvo."
+    ],
+    "ja": [
+      "[新規] 大型遠征「名もなき島の修道院」（Lv 95～99）が登場。1～5人で挑戦でき、入場条件はありません。全3フロアを進み、MVPのベルゼブブに挑んで、新カード8種を集めましょう。",
+      "[新規] 噴水広場と南門のカードガチャでは、カード10枚でランダムに1枚引けます。MVPカードを含めて各カードの排出率は同じで、天井はありません。",
+      "[新規] Base Lv 99になると、南門と噴水広場で足元に青白いオーラが現れます。エフェクトをオフにすると非表示になります。",
+      "[調整] 「反射のストリップ」で「ストリップウェポン」が発動すると、通常攻撃の対象にその攻撃のダメージの60%を追加で与えます。",
+      "[改善] 戦闘パネル、パーティーのスキル一覧、リザルトで、元のスキルとチェイサーの「プリザーブ」で複製したスキルのDPSを個別に表示します。複製時の威力は65%のままです。",
+      "[改善] ギルド戦の「緊急招集」で、倒れたメンバーがその場で復活するまでの時間を短縮しました。",
+      "[修正] ヘヴンズドライブ、サンダーストーム、アローレイン、紅炎華、鉱石発見が、攻撃のたびにその時点で範囲内にいる敵全員に当たるようになりました。各ヒットのダメージは変わりません。",
+      "[修正] 対応するタレントを取得すると、バックスタブ、朔月脚、ナイトとクルセイダーの突進スキルで発動直後に敵を倒した場合も、クールタイムがリセットされます。",
+      "[修正] 「新月」取得時、満月脚の2回の攻撃にそれぞれ30%のダメージボーナスが適用されます。一部スキルの範囲拡大も、飛散効果なしで反映されます。",
+      "[修正] 毒のボーナスが燃焼ダメージに適用される問題を修正しました。「連鎖する狩り」はマークを移す際に残り時間を引き継ぎ、「狩りの号令」はマークした敵を倒すと鷹の索敵クールタイムをリセットします。"
+    ]
+  },
+  "2.14.1": {
+    "en": [
+      "[Change] Phreeoni is now the World Boss. Scores, rankings and prizes stay separate for each hunt. Get out of the red zone before his bite hits everyone inside.",
+      "[Fix] Safety Wall in Guild War and PK Arena lasts until it blocks 3 hits, or 5 with Eternal Wall.",
+      "[Change] Guild War entries and reconnects start in a corner. Stay on the field to revive in place. Leaving keeps the countdown and does not restore spent revives.",
+      "[Change] World Boss, Dungeon Boss, PK Arena and Guild War share one entry limit. Only one character per account or browser can fight at a time. Your spot is held for 60 seconds after a disconnect. Players sharing a network may need to complete a human verification check.",
+      "[Improvement] Update the game before entering. Guests can still join World Boss, Dungeon Boss and PK Arena. Guild War requires guild membership."
+    ],
+    "es": [
+      "[Cambio] Phreeoni es el nuevo jefe mundial. Cada cacería tiene sus propios puntos, clasificación y premios. Su mordisco alcanza a todos en la zona roja.",
+      "[Arreglo] En guerra de gremios y Arena PK, Safety Wall dura hasta bloquear 3 golpes, o 5 con Muro eterno.",
+      "[Cambio] Al entrar o reconectarte en la guerra de gremios apareces en una esquina. Si te quedas, revives donde caíste. Salir no reinicia la cuenta ni recupera resurrecciones.",
+      "[Cambio] Jefe mundial, jefe de mazmorra, Arena PK y guerra de gremios comparten un límite de un personaje por cuenta o navegador a la vez. Si te desconectas, se reserva tu plaza durante 60 segundos. Si compartes red, quizá debas completar una verificación.",
+      "[Mejora] Actualiza el juego antes de entrar. Los invitados pueden seguir luchando contra ambos jefes y en la Arena PK. Para la guerra de gremios debes pertenecer a un gremio."
+    ],
+    "pt-BR": [
+      "[Ajuste] Phreeoni é o novo chefe mundial. Cada caçada tem pontuação, classificação e prêmios separados. A mordida atinge todos na área vermelha.",
+      "[Correção] Na guerra de guildas e na Arena PK, Safety Wall dura até bloquear 3 golpes, ou 5 com a melhoria final.",
+      "[Ajuste] Ao entrar ou se reconectar na guerra de guildas, você aparece em um canto. Se ficar, revive onde caiu. Sair mantém a contagem e não repõe ressurreições usadas.",
+      "[Ajuste] Chefe mundial, chefe de masmorra, Arena PK e guerra de guildas compartilham o limite de um personagem por conta ou navegador de cada vez. Se você se desconectar, sua vaga fica reservada por 60 segundos. Quem compartilha a rede pode precisar passar por uma verificação.",
+      "[Melhoria] Atualize o jogo antes de entrar. Visitantes ainda podem enfrentar os dois chefes e participar da Arena PK. A guerra de guildas exige participação em uma guilda."
+    ],
+    "ja": [
+      "[調整] ワールドボスにフリオニが登場！討伐点、順位、報酬はダンジョンボスと別です。赤い範囲内の全員が噛みつきの対象になります。",
+      "[修正] ギルド戦と PK 場のセイフティウォールは3回防ぐまで持続し、最終才能で5回になります。",
+      "[調整] ギルド戦の入場・再接続時は四隅のいずれかから開始します。場内に残るとその場で復活します。退出しても待ち時間と復活回数はリセットされません。",
+      "[調整] ワールドボス、ダンジョンボス、PK 場、ギルド戦を通じて、同じアカウントまたはブラウザーから同時に参戦できるのは1キャラクターまでです。切断後は60秒間、参加枠を確保します。同じ回線を使っている場合は認証を求められることがあります。",
+      "[改善] 入場前にゲームを更新してください。ゲストも引き続き両ボスと PK 場に参加できます。ギルド戦にはギルドへの所属が必要です。"
+    ]
+  },
   "2.14.0": {
     "en": [
       "[New] Visit the Chronicler of Deeds in the Fountain Plaza or at the South Gate and choose “Skill seals”. Slots cost 10, 20 and 30 deed points in that order. You can also seal starting skills granted by talents.",

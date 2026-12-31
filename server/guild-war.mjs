@@ -6,7 +6,7 @@ import {existsSync,readFileSync,writeFileSync,renameSync} from "node:fs";
 import {validGuildPixels} from "../ro-survivors-frontend-2026-12-02/standalone-guild-war-emblem.js";
 import {createHash,randomInt} from "node:crypto";
 import {CENTER,HOUR,WAR_RESTART_MS,DEFENDER_PRIORITY_MS,CELL,HALL,WAR_MAP,WAR_PROTOCOL,WAR_GUARDIANS,WAR_MONSTERS,WAR_WEAPONS,warAppearance,warBuild,warStats,
-  freshBuild,restoreWarAccessories,gearOptions,skillFits,equipWeapon,equipOffhand,warSkillSelection,warXpNext,guaranteedChests,chestLimit}
+  characterAllocation,freshBuild,restoreWarAccessories,gearOptions,skillFits,equipWeapon,equipOffhand,warSkillSelection,warXpNext,guaranteedChests,chestLimit}
   from "../ro-survivors-frontend-2026-12-02/standalone-guild-war-rules.js";
 import {PARTY_LIMIT,validatePartyProfile} from "../ro-survivors-frontend-2026-12-02/standalone-party-protocol.js";
 
@@ -41,7 +41,7 @@ const kinds=Object.keys(WAR_MONSTERS);
 // A previous deployment allowed unlearned skills. Keep the seat, point
 // allocation and HP ratio. Only replace slots invalidated by the new rules.
 function migrateSeat(p,catalog){
-  const {job,gender}=p.look, old=p.build, next=freshBuild(job);
+  const {job,gender}=p.look, old=p.build, next=freshBuild(job,old);
   next.skills=old.skills;
   next.talents=old.talents??{};
   next.spec=old.spec??null;
@@ -311,6 +311,12 @@ export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=
       if(!Number.isSafeInteger(p.deaths)||p.deaths<0)throw Error("Invalid guild war death count");
       if(!Object.hasOwn(p.build.gear,"accessory2")){
         restoreWarAccessories(p.build);
+        dirty=true;
+      }
+      // A pre-v12 seat has no allocation. It is offline until a new client
+      // submits its character's build. Preserve HP ratio and all timers.
+      if(!Object.hasOwn(p.build,"stats")&&!Object.hasOwn(p.build,"level")){
+        Object.assign(p.build,characterAllocation());
         dirty=true;
       }
       const normalized=warBuild(p.look.job,p.build,p.look.gender,cards.active);
@@ -649,8 +655,7 @@ export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=
     p.x=(x+.5+[0,-1,1][slot])*CELL;
     p.y=(y+.5)*CELL;
   }
-  // A downed seat cannot move. Its last accepted position is also its
-  // revival position, even if the player reconnects after the countdown.
+  // Reviving without leaving keeps the death position. Admission always assigns a corner.
   function beginLife(p,at) {
     p.hp=p.mhp;p.face=0;p.respawn=0;p.protect=at+2200;p.life=(p.life||0)+1;
     p.attack=0;p.lastMove=at;
@@ -666,10 +671,10 @@ export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=
     const look=warAppearance(job,clean.look,build.gear);
     const old=seats.get(user.seat);
     if(old&&old.guild!==user.guild)return {error:"switched"};
-    // A fresh deployment can change equipment and talents after leaving.
-    // An existing connection or an automatic resume must use its original kit.
-    const changed=old&&JSON.stringify(old.build)!==JSON.stringify(build);
-    if(old&&(old.look.job!==job||(changed&&(reconnect||(!old.offline&&players.has(old.id)))))){
+    // Different jobs can have identical issued kits. Rebuild either way on
+    // fresh entry, but never switch a live or automatically resumed loadout.
+    const changed=old&&(old.look.job!==job||JSON.stringify(old.build)!==JSON.stringify(build));
+    if(changed&&(reconnect||(!old.offline&&players.has(old.id)))){
       return {error:"locked",build:old.build,job:old.look.job};
     }
     return {user,clean,job,look,build,old,changed};
@@ -744,7 +749,7 @@ export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=
     let p=old;
     if(!p||p.waiting) {
       const stats=warStats(job,build,cards.active);
-      p={id:old?.id??++serial,life:old?.life??0,name:clean.name,guild:user.guild,build,stats,mhp:stats.mhp,
+      p={id:old?.id??++serial,life:old?.life??0,guild:user.guild,build,stats,mhp:stats.mhp,
         deaths:old?.deaths??0,revive:stats.revives||0};
       beginLife(p,at);
       seats.set(user.seat,p);
@@ -760,14 +765,15 @@ export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=
       p.stats=stats;
       p.build=build;
     }
-    if(corner)assignSpawnPoint(p,corner,slot);
+    assignSpawnPoint(p,corner,slot);
     if(p.rollSeed===undefined){
       p.rollSeed=randomInt(0x100000000);
       p.picks=[];
       p.gems={};
       p.boxes={};
     }
-    // Display layers and eligible skills always follow the admitted equipment.
+    // The seat belongs to the account. Identity follows the current character.
+    p.name=clean.name;
     p.look=look;
     p.skills=warSkillSelection(job,build,clean.look.gender).equipped;
     p.offline=0;p.ready=false;p.seq=0;p.lastPacket=at;p.lastMove=at;
@@ -870,10 +876,10 @@ export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=
     }
     const old=seatsToJoin[0].old;
     if(reconnect&&(!old||old.waiting))return {error:"restarted"};
-    const resume=entries.length===1&&old&&!old.waiting&&(reconnect||old.respawn);
-    const corner=resume?null:drawCorner();
-    // Persist new builds and roll sequences together before welcoming any member.
-    const needsSave=seatsToJoin.some(seat=>seat.changed||seat.old?.rollSeed===undefined);
+    // Draw once per successful admission, including reconnects and returns after death.
+    const corner=drawCorner();
+    // Save name-only switches too, even when both characters use the same kit.
+    const needsSave=seatsToJoin.some(({old,clean,changed})=>old?.rollSeed===undefined||changed||old.name!==clean.name);
     const joined=seatsToJoin.map((seat,i)=>admit(seat,at,corner,i));
     if(needsSave)persist();
     return failed?{error:"unavailable"}:{joined};
@@ -1163,8 +1169,7 @@ export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=
     if(!failed){
       for(const p of players.values()){
         if(p.offline&&p.offline<=at){players.delete(p.id);revision++;continue;}
-        // During the five-second disconnect grace period, leave the revival
-        // to admit() so a late exit cannot turn it into a fresh corner spawn.
+        // A disconnected seat starts its next life only when it is admitted.
         if(!p.offline&&p.respawn&&at>=p.respawn)beginLife(p,at);
         if(!p.offline&&living(p)&&p.ready){
           const hp=p.hp;

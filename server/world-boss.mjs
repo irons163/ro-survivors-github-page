@@ -1,4 +1,4 @@
-import {bossWindow,completeBossRules,initialBossRules,isHuntGear,manualBoss,rateOf,strengthOf,tuningOf,validBossRules} from "./world-boss-settings.mjs";
+import {bossWindow,completeBossRules,initialBossRules,isHuntGear,manualBoss,rateOf,phaseOf,skillFields,skillsOf,strengthOf,tuningOf,validBossRules} from "./world-boss-settings.mjs";
 import { logContributions, mergeContributions, recordContribution } from "./world-boss-contributions.mjs";
 import { readFileSync, writeFileSync, renameSync } from "node:fs";
 import { createWorldBossHistory } from "./world-boss-history.mjs";
@@ -6,7 +6,7 @@ import { ITEMS, NAMES } from "./pk-arena-data.mjs";
 import {
   WORLD_BOSS_FIRST_POOL, WORLD_BOSS_POOL_SCALE, WORLD_BOSS_REPORT_SECS, WORLD_BOSS_DEFAULT_TIMES,
   WORLD_BOSS_DEFAULT_MINUTES, WORLD_BOSS_NOTICE_MINUTES, WORLD_BOSS_NOTICES, WORLD_BOSS_FEED_KEEP, WORLD_BOSS_FEED_SHOWN, WORLD_BOSS_LOW_SHARE, WORLD_BOSS_BURROW_BONUS,
-  worldBossShare, worldBossPhase, worldBossPointLimit, worldBossWholePoints, worldBossWindow, nextWorldBossPool, WORLD_BOSS_CROWD_POINTS, WORLD_BOSS_FIRST_PART, WORLD_BOSS_MIN_PART, worldBossLastHitItem, worldBossGear, defaultLoot, BOSSES, BOSS_MODES, FIRST_BOSS,
+  worldBossShare, worldBossPointLimit, worldBossWholePoints, worldBossWindow, nextWorldBossPool, WORLD_BOSS_CROWD_POINTS, WORLD_BOSS_FIRST_PART, WORLD_BOSS_MIN_PART, worldBossLastHitItem, worldBossGear, defaultLoot, BOSSES, BOSS_MODES, FIRST_BOSS,
 } from "../ro-survivors-frontend-2026-12-02/standalone-world-boss-protocol.js";
 
 // A boss event: one shared pool of hunt points per scheduled hunt. The service
@@ -143,6 +143,8 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
     if (!event || event.result) return;
     event.prizes = ctl.rules.prizes;
     event.loot = customLoot();
+    event.skills = skillsOf(ctl.rules,event.boss);
+    event.phase = phase();
     event.result = result;
     event.endedAt = at;
     // Pin the pending change to the actual end if a hunt was shortened or
@@ -174,7 +176,12 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
   const customLoot = () => event.boss === BOSS_MODES[mode].boss ? ctl.rules.loot : null;
   const sentLoot = () => event.result ? event.loot ?? null : customLoot();
   const loot = () => sentLoot() ?? defaultLoot(mode, BOSSES[event.boss]);
-  const version = () => [ctl.cursor,ctl.activeId,event?.id??"-",event?.result??"live"].join("/");
+  const currentBoss = () => active() ? event.boss : BOSS_MODES[mode].boss;
+  // Raising a threshold can unlock a phase now. Lowering it cannot undo a
+  // transformation already seen by hunters or apply the fury buff twice.
+  const phase = (share=worldBossShare(event.left,event.max)) =>
+    Math.max(event.phase??1,phaseOf(ctl.rules,event.boss,share));
+  const version = () => [currentBoss(),ctl.cursor,ctl.activeId,event?.id??"-",event?.result??"live"].join("/");
   const effective = job => job.mode==="next" && active() && job.after===event.id ? event.endsAt : job.due;
   const sortQueue = () => ctl.queue.sort((a,b)=>effective(a)-effective(b)||a.id-b.id);
   function openHunt(slot){
@@ -186,6 +193,7 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
   }
   function apply(job,at){
     const previous=ctl.rules;
+    if(active())event.phase=phase();
     const rules=ctl.rules=job.rules;
     ctl.activeId=job.id;
     // Changing a timetable cannot open a partial hunt in a past time slot.
@@ -212,6 +220,7 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
         }
         if(event.part)event.part=rules.hp;
       }
+      event.phase=phase();
       if(rules.duration!==previous.duration)event.endsAt=Math.max(at,event.startsAt+rules.duration*60000);
     } else if(rules.schedule==="manual"){
       const slot=manualBoss(at,rules);
@@ -338,8 +347,9 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
       tick(at);
     }
     return {version:version(),now:at,open:active(),activeId:ctl.activeId,rules:ctl.rules,
+      boss:currentBoss(),skillFields:skillFields(currentBoss()),
       nextStart:forecast(at)?.startsAt??null,canQueueNext:active()||!!nextSlot(at),pool,adaptive:ctl.adaptive,adaptivePart:ctl.adaptivePart,
-      event:event && {id:event.id,start:event.startsAt,end:event.endsAt,max:event.max,left:Math.round(event.left),
+      event:event && {id:event.id,boss:event.boss,start:event.startsAt,end:event.endsAt,max:event.max,left:Math.round(event.left),
         players:ranking().length,result:event.cancelled?"cancelled":event.result},
       queue:ctl.queue.map(q=>({...q,effectiveAt:effective(q)})),history:ctl.history,
       defaultLoot:defaultLoot(mode),
@@ -357,7 +367,8 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
   // plays: the boss in the caller's game. A hunt for another one is not open to
   // them: after a change of boss an old page waits instead of fighting for nothing,
   // and a new page waits for the last hunt of the old boss to end.
-  function view(key = null, at = now(), plays = event?.boss) {
+  function view(key = null, at = now(), plays) {
+    // A tick can open a different boss. Resolve the default after the rollover.
     tick(at);
     plays ??= event?.boss;
     const scheduleChanges=[],next=forecast(at,scheduleChanges);
@@ -369,7 +380,8 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
     const own = key ? event.players.get(resolve(key)) : null;
     return { ...base,
       event: { id: event.id, boss: event.boss, ...(event.cancelled?{cancelled:true}:{}), startsAt: event.startsAt, endsAt: event.endsAt, max: event.max, left: Math.round(event.left),
-        share, phase: worldBossPhase(share), strength: { attack: ctl.rules.attack / 100, size: ctl.rules.size / 100 }, ...(prizes()?{}:{prizes:false}), ...(sentLoot()?{loot:sentLoot()}:{}), result: event.result, endedAt: event.endedAt, lastHit: event.lastHit,
+        share, phase: event.result && event.phase ? event.phase : phase(share), skills: event.skills ?? skillsOf(ctl.rules,event.boss),
+        strength: { attack: ctl.rules.attack / 100, size: ctl.rules.size / 100 }, ...(prizes()?{}:{prizes:false}), ...(sentLoot()?{loot:sentLoot()}:{}), result: event.result, endedAt: event.endedAt, lastHit: event.lastHit,
         players: ranked.length, top: ranked.slice(0, 10).map(({ name, job, points }) => ({ name, job, points: worldBossWholePoints(points) })),
         feed: (event.feed ?? []).slice(-WORLD_BOSS_FEED_SHOWN).map(({ key: who, ...entry }) =>
           key && who !== undefined ? { ...entry, mine: who === resolve(key) } : entry) },
@@ -431,7 +443,7 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
       if (++event.parts > 1) { event.left += event.part * worldBossShare(event.left, event.max); event.max += event.part; }
     }
     const pooled = Math.min(accepted, event.left);
-    const phase = worldBossPhase(worldBossShare(event.left, event.max));
+    const previousPhase = phase();
     run.points += accepted; player.points += accepted; player.pooled += pooled; event.left -= pooled;
     recordContribution(player, { points, rawDamage, limit, accepted, pooled });
     const burrowed = accepted >= WORLD_BOSS_BURROW_BONUS ? burrows : 0;
@@ -442,12 +454,27 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
       event.winningReport = { key, run: runId, seq };
       finish("defeated", at, player);
     } else {
-      const share = worldBossShare(event.left, event.max), next = worldBossPhase(share);
-      if (next > phase) say("phase", at, player, { phase: next });
+      const share = worldBossShare(event.left, event.max), next = event.phase = phase(share);
+      if (next > previousPhase) say("phase", at, player, { phase: next });
       if (!event.low && share <= WORLD_BOSS_LOW_SHARE) { event.low = true; say("low", at, player); }
     }
     return { accepted, pooled, reason: accepted < points ? "capped" : "ok",
       ...event.lastHit ? { lastHitReward: event.lastHit.reward } : {} };
+  }
+
+  // Eligibility for the personal participation drop. An active, verified
+  // entry may contribute only support, so zero damage remains eligible.
+  function claimParticipation({key,run,eventId,claimId}, at=now()) {
+    tick(at);
+    if(event?.result!=="defeated"||event.id!==eventId||!event.prizes)return {status:"ineligible"};
+    const owner=resolve(key);
+    const receipts=event.participation??=[];
+    const prior=receipts.find(row=>resolve(row.key)===owner);
+    if(prior)return {status:prior.run===run&&prior.claimId===claimId?"replayed":"claimed"};
+    receipts.push({key:owner,run,claimId});
+    dirty=true;
+    try{saveSnapshot();}catch{receipts.pop();return {status:"unavailable"};}
+    return {status:"granted"};
   }
 
   // Keep check, draw and snapshot synchronous. Only retries of the original
@@ -500,5 +527,5 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
     return true;
   }
 
-  return { mode, manage, view, report, claimRankReward, link, tick, save, subscribe, history, registerRun, get pool() { return pool; }, get strength() { return strengthOf(ctl.rules); } };
+  return { mode, manage, view, report, claimRankReward, claimParticipation, link, tick, save, subscribe, history, registerRun, get defeated() { return event?.result === "defeated"; }, get pool() { return pool; }, get strength() { return strengthOf(ctl.rules); } };
 }

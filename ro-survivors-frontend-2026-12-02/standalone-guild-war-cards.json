@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "protocol": 11,
+  "protocol": 12,
   "cards": {
     "4001": {
       "slot": "armor",
@@ -611,6 +611,7 @@
       "mvp": true,
       "stats": {
         "castHaste": 0.15,
+        "haste": 0.05,
         "magicDamage": 0.05
       }
     },
@@ -1274,7 +1275,7 @@
     "4440": {
       "slot": "weapon",
       "stats": {
-        "int": 1,
+        "int": 4,
         "magicDamage": 0.05
       }
     },

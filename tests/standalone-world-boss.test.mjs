@@ -920,8 +920,8 @@ test("the south gate ticker and chat lines read the stream", async () => {
   assert.match(worldBossTickerText({ now: at, active: false, next: at + 9 * 6e4, event: null }, at, zh), /^副本王：皮里恩將於 .+ 出現 · 剩 9:00$/);
   assert.match(worldBossNoticeText({ type: "soon", startsAt: NOON }, zh), /^副本王：皮里恩將於 .+ 出現，到特殊副本參加討伐！$/);
   assert.equal(worldBossNoticeText({ type: "open" }, zh), "副本王：皮里恩出現了！到特殊副本參加討伐！");
-  assert.equal(worldBossTickerText(open, at, zh, "world"), "世界王：蟻后出現中！ 65% · 42:00 · 到特殊副本參加");
-  assert.equal(worldBossNoticeText({ type: "open" }, zh, "world"), "世界王：蟻后出現了！到特殊副本參加討伐！");
+  assert.equal(worldBossTickerText(open, at, zh, "world"), "世界王：皮里恩出現中！ 65% · 42:00 · 到特殊副本參加");
+  assert.equal(worldBossNoticeText({ type: "open" }, zh, "world"), "世界王：皮里恩出現了！到特殊副本參加討伐！");
   assert.equal(worldBossNoticeText({ type: "phase", phase: 3 }, zh), "副本王 · 全服皮里恩進入暴食！");
   for (const [reward, item] of [[4121,"皮里恩卡片"], [2288,"整人面具"], [2248,"牛仔帽"], [2615,"防禦戒指"], [2604,"防禦手套"], [1219,"長柄短劍"]]) {
     const lastHit = { name: "小明", reward }, expected = `副本王 · 全服已擊敗皮里恩！ 最後一擊: 小明，獲得[${item}]`;
@@ -1120,7 +1120,7 @@ test("no client roll on network, legacy server or invalid claim replies, and reg
 });
 
 test("the last hit has one card slot and three equal gear slots in ten", () => {
-  const samples = Array.from({ length: 100 }, (_, i) => worldBossLastHitItem(BOSSES.maya, defaultLoot("world"), () => i / 100));
+  const samples = Array.from({ length: 100 }, (_, i) => worldBossLastHitItem(BOSSES.maya, defaultLoot("world", BOSSES.maya), () => i / 100));
   assert.deepEqual([4146,2234,2235,2615].map(id => samples.filter(v => v === id).length), [10,30,30,30]);
 });
 
@@ -1402,4 +1402,15 @@ test("a zero-credit receipt is final and a replaced run cannot send new points",
   await run.settle();
   assert.deepEqual(submitted, [[1,600,"ok"],[2,500,"capped"],[3,60,"replaced"]]);
   assert.equal(boss.view(KEY).me.points,601);
+});
+
+test("custom automatic HP cutoffs include both endpoints and zero adjustments retain exact HP",()=>{
+  const next=(ms,extra={})=>nextWorldBossPool(100037,{
+    result:"defeated",minutes:ms/60000,growBefore:3.5,goal:8.2,grow:.3,shrink:.1,...extra
+  });
+  assert.deepEqual([209999,210000,330000,492000,492001].map(ms=>next(ms)),
+    [130000,100037,100037,100037,90100]);
+  assert.equal(next(1000,{grow:0}),100037);
+  assert.equal(next(600000,{shrink:0}),100037);
+  assert.equal(next(600000,{result:"escaped",players:0,share:1}),100037);
 });

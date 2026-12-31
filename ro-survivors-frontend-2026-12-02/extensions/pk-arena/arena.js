@@ -11,6 +11,7 @@ import {
 import { arenaName } from "../../standalone-world-boss-arena.js";
 import { aimAtLocked, playerAt, createReticle } from "./targets.js";
 import { bestUpgrade, ordered, saveChoice, skillPlan, stillFits, upgradeHands } from "./picks.js";
+import { battleMessage } from "../../standalone-battle-entry.js";
 import { createHud } from "./hud.js";
 
 const LAG_MS = 150, KEEP_MS = 400, GIVE_UP_MS = 45000, IDLE_MS = 300000, NEAR = 1100;
@@ -40,7 +41,7 @@ function drawFloor({ w, mask }) {
 
 // ticket: this member's place in the party's room. Without one the player is alone.
 // last: the choice to use again, or null to choose anew.
-export function mountArena({ game: g, native, server, code = null, ticket = null, heroId, last = null, WebSocketImpl = globalThis.WebSocket, clock = () => performance.now() }) {
+export function mountArena({ game: g, native, server, entry, code = null, ticket = null, heroId, last = null, WebSocketImpl = globalThis.WebSocket, clock = () => performance.now() }) {
   const people = new Map(), byTarget = new Map(), mates = new Map(), stands = new Map();
   g.guildPeers=people;
   const token = Array.from(crypto.getRandomValues(new Uint8Array(24)), n => (n % 36).toString(36)).join("");
@@ -198,12 +199,13 @@ export function mountArena({ game: g, native, server, code = null, ticket = null
     const url = new URL(server + "/socket"); url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
     let socket; try { socket = new WebSocketImpl(url.href); } catch { return again(); }
     ws = socket;
-    socket.onopen = () => socket.send(JSON.stringify({ t: "hello", v: PK_PROTOCOL, token, code, ticket, kit: native.kit, profile: { name: arenaName(native.name), look: native.look } }));
+    socket.onopen = () => socket.send(JSON.stringify({ t: "hello", v: PK_PROTOCOL, token, code, ticket, entry, kit: native.kit, profile: { name: arenaName(native.name), look: native.look } }));
     socket.onmessage = event => { if (ws === socket && !ended) { let message; try { message = JSON.parse(event.data); } catch { return; } receive(message); } };
     socket.onclose = event => {
       if (ws !== socket) return;
       ws = null; if (online) lostAt = clock(); online = false;
-      if (FINAL[event.reason]) finish(uiText(FINAL[event.reason])); else again();
+      if (event.reason?.startsWith("battle_")) finish(battleMessage(event.reason));
+      else if (FINAL[event.reason]) finish(uiText(FINAL[event.reason])); else again();
     };
   }
   function again() {

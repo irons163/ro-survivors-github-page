@@ -126,6 +126,7 @@ try {
   await leader.locator("#sd-detail").filter({ hasText: "五人強度" }).waitFor();
   assert.equal(await leader.locator("#sd-detail [data-raid-tank]").count(), 0);
   await leader.locator('#sd-detail [data-raid-raid="3"]').click();
+  assert.match(await leader.locator('#sd-detail [data-out="raid"]').textContent(), /經驗增加/);
   await leader.locator('#sd-detail [data-raid-pace="2"]').click();
   await leader.locator('#sd-detail [data-bank="0"][aria-pressed="true"]').waitFor();
   assert.match(await leader.locator('#sd-detail [data-out="bank"]').textContent(), /不會暫停/);
@@ -163,6 +164,15 @@ try {
       g.difficulty.pace, g.raid.loot, Math.round(g.mobDmg / .7 * 100) / 100];
   });
   assert.deepEqual(setup, pages.map(page => [stageId, 26.7, 0, page === leader, 1, true, 2, 5, 4.2]));
+
+  // Nightmare triples Base EXP on every client. Job EXP keeps the normal stage rate.
+  const rewards = await each(() => {
+    const { charExp } = window.raidTest.world();
+    const sample = Object.assign(Object.create(Object.getPrototypeOf(charExp)), charExp);
+    sample.kill(sample.level, 100);
+    return [sample.base - charExp.base, Math.round(sample.job - charExp.job)];
+  });
+  assert.deepEqual(rewards, pages.map(() => [300, 510]));
 
   // The leader's shared XP and chest must wait until the leader opens the bank.
   assert.deepEqual(await each(() => window.raidTest.world().banking), pages.map(() => true));

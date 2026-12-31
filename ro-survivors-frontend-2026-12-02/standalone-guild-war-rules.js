@@ -12,7 +12,7 @@ export const WAR_MAP = "prt_throne";
 export const CELL = 32;
 export const CENTER = Object.freeze({id:0,x:70*CELL,y:50*CELL});
 export const HALL = Object.freeze({x0:50*CELL,x1:90*CELL-1,y0:15*CELL,y1:100*CELL-1});
-export const WAR_PROTOCOL = 11;
+export const WAR_PROTOCOL = 12;
 // Siege stats are independent of expedition difficulty and the shared loot pool.
 export const WAR_GUARDIANS = Object.freeze({
   orc_hero:{name:"獸人英雄",hp:48000,damage:75,speed:96},
@@ -165,14 +165,40 @@ export function equipWeapon(build,weapon,catalog=WAR_CARDS){
   if(WAR_WEAPONS[weapon].twoHanded)equipOffhand(build,null,undefined,catalog);
   else if(!WAR_WEAPONS[weapon].offhand||build.gear.offhand===undefined)equipOffhand(build,"shield",build.gear.shield??0,catalog);
 }
-export function freshBuild(job) {
+// Use the same cumulative cost as the character sheet. The shared battlefield
+// level and the character's job level never grant allocation points.
+export const WAR_ATTRIBUTES=Object.freeze(["str","agi","vit","int","dex","luk"]);
+export const warStatCost=value=>2+Math.floor((value-1)/10);
+function cumulative(initial,cost){
+  const table=[0,initial];
+  for(let n=1;n<99;n++)table.push(table[n]+cost(n));
+  return table;
+}
+const budget=cumulative(48,n=>3+Math.floor(n/5)),spent=cumulative(0,warStatCost);
+export const warBudget=level=>budget[level];
+export const warSpent=stats=>WAR_ATTRIBUTES.reduce((sum,k)=>sum+spent[stats[k]],0);
+export const warBaseStats=(value=1)=>Object.fromEntries(WAR_ATTRIBUTES.map(k=>[k,value]));
+export function validWarStats(level,stats){
+  return Number.isInteger(level)&&level>=1&&level<=99&&!!stats&&typeof stats==="object"&&
+    !Array.isArray(stats)&&Object.keys(stats).length===WAR_ATTRIBUTES.length&&
+    WAR_ATTRIBUTES.every(k=>Object.hasOwn(stats,k)&&Number.isInteger(stats[k])&&stats[k]>=1&&stats[k]<=99)&&
+    warSpent(stats)<=warBudget(level);
+}
+// Copy only permanent, assigned attributes. Equipment, buffs and the hero
+// object itself must never be written into a local preset or join packet.
+export function characterAllocation(character){
+  const level=Number.isInteger(character?.level)?Math.min(99,Math.max(1,character.level)):1;
+  const stats=Object.fromEntries(WAR_ATTRIBUTES.map(k=>[k,character?.stats?.[k]??1]));
+  return {level,stats:validWarStats(level,stats)?stats:warBaseStats()};
+}
+export function freshBuild(job,character) {
   const def=WAR_JOBS[job], weapon=Object.values(WAR_WEAPONS).findIndex(w=>w.id===def.weapon);
   const gear={weapon};
   for(const slot of Object.keys(warSlots(gear)))if(slot!=="weapon")gear[slot]=gearOptions(job,slot)[0];
   if(gear.armor===SCOUT)Object.assign(gear,{headgear:1,armor:1,garment:1,shoes:1});
   if(gear.armor===CASTER)Object.assign(gear,{headgear:1,accessory:1});
   gear.accessory2=gear.accessory===0?1:0;
-  return {skills:[],gear,cards:[],accessory2Cards:[],talents:{},spec:null};
+  return {...characterAllocation(character),skills:[],gear,cards:[],accessory2Cards:[],talents:{},spec:null};
 }
 
 // The game bundle stays out of the server. Use its exported branch thresholds,
@@ -234,9 +260,9 @@ export function warSkillSelection(job,build,gender,limit=WAR_JOBS[job].limit){
 }
 // Only manual choices cross the wire. The server always derives the fixed slots.
 export function warDraft(job, input, gender, catalog=WAR_CARDS) {
-  if (!Object.hasOwn(WAR_JOBS,job) || !input || Object.keys(input).some(k=>!["skills","gear","cards","offhandCards","accessory2Cards","talents","spec","advancedJob","secondarySpec"].includes(k))) return null;
+  if (!Object.hasOwn(WAR_JOBS,job) || !input || Object.keys(input).some(k=>!["level","stats","skills","gear","cards","offhandCards","accessory2Cards","talents","spec","advancedJob","secondarySpec"].includes(k))) return null;
   const {skills,gear,cards,offhandCards,accessory2Cards,talents,spec,advancedJob,secondarySpec}=input, def=WAR_JOBS[job];
-  if(!validWarTalents(job,talents,spec,gender,input))return null;
+  if(!validWarStats(input.level,input.stats)||!validWarTalents(job,talents,spec,gender,input))return null;
   if(!gear||Array.isArray(gear)||!Number.isInteger(gear.weapon)||!WAR_WEAPONS[gear.weapon])return null;
   const slots=warSlots(gear);
   if(Object.keys(gear).length!==Object.keys(slots).length||
@@ -260,7 +286,7 @@ export function warDraft(job, input, gender, catalog=WAR_CARDS) {
     counts[key]=(counts[key]??0)+1;
     if(!slots[key]||counts[key]>slots[key][1])return null;
   }
-  return {skills:[...skills],gear:Object.fromEntries(Object.keys(slots).map(k=>[k,gear[k]])),
+  return {...characterAllocation(input),skills:[...skills],gear:Object.fromEntries(Object.keys(slots).map(k=>[k,gear[k]])),
     cards:[...cards],accessory2Cards:[...accessory2Cards],...slots.offhand?{offhandCards:[...offhandCards]}:{},talents:Object.fromEntries(Object.entries(talents).sort()),spec,
     ...advancedJob?{advancedJob}:{},...secondarySpec!=null?{secondarySpec}:{}};
 }
@@ -277,7 +303,12 @@ export function warStats(job,build,catalog=WAR_CARDS) {
   const add = values=>{for (const [key,n] of Object.entries(values)) s[key]=(s[key]??0)+n;};
   for (const [slot,variant] of Object.entries(build.gear)) add(STANDARD[slot==="offhand"?"weapon":slot][variant][2]);
   for (const id of warCards(build)) add(catalog[id].stats);
-  return warTotals(job,s,build.talents);
+  // Combat and PK share a base of 30. Apply the difference once, before
+  // derived stats, so gear, talents, chests and rentals still stack normally.
+  for(const k of WAR_ATTRIBUTES)s[k]=(s[k]??0)+build.stats[k]-30;
+  const total=warTotals(job,s,build.talents);
+  total.attack=Math.max(0,total.attack);
+  return total;
 }
 // Bonuses from any gear to combat stats. The PK arena brings the player's own.
 export function warMaxHp(s){

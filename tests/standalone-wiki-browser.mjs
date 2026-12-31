@@ -89,8 +89,11 @@ try {
     if (id==="skills") {
       assert.equal(await detail.locator("[data-pane-tab]").count(),24);
       assert.equal(await detail.locator(".wk-advanced").count(),78);
-      for (const skill of ["storm_gust","lord_of_vermilion","meteor_storm"]) {
-        const desc = await detail.locator(`[data-wk-key="wizard-${skill}"] .wk-skill-desc`).textContent();
+      for (const key of [
+        "wizard-storm_gust","wizard-lord_of_vermilion","wizard-meteor_storm","sage-heavens_drive",
+        "mage-thunderstorm","archer-arrow_rain","ninja-flaming_petals","blacksmith-ore_discovery",
+      ]) {
+        const desc = await detail.locator(`[data-wk-key="${key}"] .wk-skill-desc`).textContent();
         assert.match(desc,/每一擊.*所有敵人/);
         assert.doesNotMatch(desc,/隨機落在/);
       }

@@ -183,9 +183,6 @@ body.in-standalone-party-battle #picker .pk-ribbon span { top: 10px; right: -40p
   body.in-standalone-party-battle #hud > #lobby-chat #chat-log { min-height: 0; max-height: 48px; }
   body.in-standalone-party-battle #hud > #lobby-chat.open #chat-log { max-height: min(160px, 30vh); }
 }
-@media (max-width: 720px) and (orientation: portrait) {
-  body.in-standalone-party-battle #battle-controls { top: max(230px, var(--battle-controls-top, 0px)); }
-}
 /* Short landscape: the chat sits bottom left, right of its corner toggle and left of
    the centred skill bar; standalone-party-chat.js lifts it if a long bar reaches it. */
 @media (min-width: 600px) and (max-height: 500px) {
@@ -412,6 +409,9 @@ body.in-standalone-party-battle #picker .pk-ribbon span { top: 10px; right: -40p
     top: calc(var(--col-t, 8px) + var(--mm-height, var(--col-w, 112px)) + 110px);
     /* Match the minimap column width exactly. */
     width: var(--col-w, 112px);
+  }
+  html:not(.phone-ui) #hud.has-battle-controls #party-loot-feed {
+    --loot-right: calc(var(--col-r) + 56px + 8px);
   }
   .phone-ui #hud:has(#minimap-body[hidden]) #party-loot-feed { top: calc(var(--ph-top) + 106px); }
   .party-loot-text b { font-size: 11px; }

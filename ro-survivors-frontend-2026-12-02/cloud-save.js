@@ -256,6 +256,7 @@ async function writeBackup(client, owner, revision, save) {
 
 // Automated actions must recheck the current lease before spending more items.
 // Guest saves remain available offline, including on sites without cloud saves.
+export let requestEntryPass = async () => null;
 export let canContinueCloudPlay = () => true;
 export let playerMailbox = () => null;
 // Proof of sign-in for a service of the game. Null for guests. A fork never
@@ -360,6 +361,14 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
   canContinueCloudPlay = () => !user || (navigator.onLine &&
     (!play || (play.valid() && !play.blocked() && !play.transferring())) &&
     (!syncState || syncState.key === "synced" || syncState.key === "syncBusy"));
+  requestEntryPass = async () => {
+    if (!user || guestMode) return null;
+    const lease = play?.friendLease();
+    if (!lease) throw Error("battle_login");
+    const pass = check(await client.rpc("ro_battle_pass", {p_lease:lease}));
+    if (!pass || lease !== play.friendLease()) throw Error("battle_login");
+    return pass;
+  };
   playerSession = () => {
     if (!user || guestMode) return null;
     if (config.delegated) return {officialSite};

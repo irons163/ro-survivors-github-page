@@ -403,6 +403,24 @@ body:has(:is(#shop, #smith, #charpanel):not(.hidden)) .sp-top {
 }
 #minimap-toggle .mm-map { width: 26px; height: 26px; stroke-width: 1.7; }
 #minimap:has(#minimap-body[hidden]) #dps-toggle { left: -32px; bottom: 10px; }
+/* Leave room for the battle controls beside the minimap and the centered timer. */
+#hud.has-battle-controls #dps {
+  right: calc(var(--col-r, 12px) + var(--col-w, 160px) + 72px);
+}
+#dps:has(.dps-copy) { width: 268px; }
+@media (max-width: 1180px) {
+  #hud #dps { top: 94px; }
+}
+/* Keep both skill names visible when the damage figures need their own line. */
+.dps-list .dps-row.dps-copy {
+  flex-wrap: wrap;
+  height: auto;
+  min-height: 19px;
+  row-gap: 0;
+  padding-block: 2px;
+}
+.dps-copy .dps-val { margin-left: auto; }
+.go-dps .dps-row.dps-copy { min-height: 24px; }
 html:not(.phone-ui) #minimap .ro-title {
   display: flex;
   flex-direction: column;
@@ -422,10 +440,13 @@ html:not(.phone-ui) #minimap .ro-title {
   html.touch:not(.phone-ui) body:has(#hud:not(.hidden)) .tc-pause { right: 180px; }
 }
 @media (max-width: 720px), (max-height: 500px) {
-  html:not(.phone-ui) #hud { --mm-height: calc(var(--col-w) + 32px); }
+  html:not(.phone-ui) #hud {
+    --mm-height: calc(var(--col-w) + 32px);
+    --timer-top: calc(var(--col-t) + var(--mm-height) + 5px);
+  }
   html.touch:not(.phone-ui) #hud { --mm-height: calc(var(--col-w) + 42px); }
   html:not(.phone-ui) #hud:has(#minimap-body[hidden]) { --mm-height: 44px; }
-  html:not(.phone-ui) #hud #timer-box { top: calc(var(--col-t) + var(--mm-height) + 5px); }
+  html:not(.phone-ui) #hud #timer-box { top: var(--timer-top); }
 }
 
 /* Wrap the four quality buttons together below the hint on narrow screens. */
@@ -640,13 +661,15 @@ body:not(.in-standalone-party-battle) #hud.has-battle-controls #speed-btn { disp
   }
 }
 @media (max-width: 720px) and (orientation: portrait) {
-  #battle-controls {
+  /* Use the minimap column. Buffs and teammates can change on the left
+     without moving the controls. Leave the item and skill rows clear. */
+  html:not(.phone-ui) #hud #battle-controls {
     --battle-target: 44px;
     --battle-row: 32px;
-    --battle-controls-y: max(108px, var(--battle-controls-top, 0px));
+    --battle-controls-y: calc(var(--timer-top) + var(--battle-timer-height, 104px) + 8px);
     top: var(--battle-controls-y);
-    left: max(8px, env(safe-area-inset-left));
-    right: auto;
+    right: var(--col-r);
+    max-height: max(76px, 100dvh - var(--battle-controls-y) - 112px);
   }
 }
 

@@ -351,8 +351,8 @@ export async function mountSouthGateTown({ lobby, area, three, camera, tileSize,
           const peer = lobby.others.get(peerId);
           if (disposed || !peer) return;
           // A cosmetic-only change keeps the current sprite, animation and pose.
-          const previous = { ...peer.look, artifact: undefined };
-          if (JSON.stringify(previous) === JSON.stringify({ ...nextLook, artifact: undefined })) peer.look = nextLook;
+          const spriteKey = ({artifact, aura99, ...parts}) => JSON.stringify(parts);
+          if (spriteKey(peer.look) === spriteKey(nextLook)) peer.look = nextLook;
           else peer.setLook(nextLook);
         },
         onStatus: value => { if (!disposed && generation === bootGeneration) ui.status(value); },

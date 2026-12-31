@@ -15,7 +15,7 @@ export async function verifyKatarCrit(page) {
       return item.uid;
     };
     const percent = chance => Math.round(chance * 1000) / 10;
-    const gear = Object.fromEntries([1252, 1254, 1256, 1258, 1262, 1207].map(id => [id, add(id)]));
+    const gear = Object.fromEntries([1252, 1254, 1256, 1258, 1262, 1265, 1207].map(id => [id, add(id)]));
     const rates = Object.keys(gear).map(id => {
       c.equipped.weapon = gear[id];
       return [Number(id), percent(t.equippedStats(c).critChance)];
@@ -80,7 +80,7 @@ export async function verifyKatarCrit(page) {
       t.close();
     }
   });
-  assert.deepEqual(result.rates, [[1207, 3.3], [1252, 14.6], [1254, 6.6], [1256, 6.6], [1258, 6.6], [1262, 18.6]]);
+  assert.deepEqual(result.rates, [[1207, 3.3], [1252, 14.6], [1254, 6.6], [1256, 6.6], [1258, 6.6], [1262, 18.6], [1265, 16.6]]);
   assert.deepEqual(result.panel, ["爆擊 (拳刃 ×2)", "14.6%", "14.6%"]);
   assert.deepEqual(result.base, [48.6, 48.6, 48.6]);
   assert.deepEqual(result.before, [true, false]);

@@ -17,16 +17,17 @@ export const ABBEY_FLOORS = Object.freeze([
   { title: "無名島修道院 地下2樓", name: "Abadía sin Nombre B2", x0: 750, y0: 80, size: 70, start: [782, 109] },
 ].map(({ size, ...floor }) => Object.freeze({ ...floor, x1: floor.x0 + size, y1: floor.y0 + size })));
 
+// Follow Ice Dungeon's EXP progression (+0.4 to mobExp and about 23% per boss).
 export const ABBEY_MONSTERS = [
-  { id: "hell_poodle", name: "Hell Poodle", level: 95, hp: 2700, speed: 162, damage: 40, exp: 21, radius: 14 },
-  { id: "flame_skull", name: "Flame Skull", level: 95, hp: 3000, speed: 150, damage: 42, exp: 22, radius: 14 },
-  { id: "ragged_zombie", name: "Ragged Zombie", level: 96, hp: 5700, speed: 104, damage: 52, exp: 26, radius: 19, undead: true },
-  { id: "zombie_slaughter", name: "Zombie Slaughter", level: 97, hp: 6400, speed: 96, damage: 56, exp: 28, radius: 21, undead: true },
-  { id: "banshee", name: "Banshee", level: 98, hp: 4300, speed: 112, damage: 49, exp: 27, radius: 18,
+  { id: "hell_poodle", name: "Hell Poodle", level: 95, hp: 2700, speed: 162, damage: 40, exp: 30, radius: 14 },
+  { id: "flame_skull", name: "Flame Skull", level: 95, hp: 3000, speed: 150, damage: 42, exp: 31, radius: 14 },
+  { id: "ragged_zombie", name: "Ragged Zombie", level: 96, hp: 5700, speed: 104, damage: 52, exp: 32, radius: 19, undead: true },
+  { id: "zombie_slaughter", name: "Zombie Slaughter", level: 97, hp: 6400, speed: 96, damage: 56, exp: 34, radius: 21, undead: true },
+  { id: "banshee", name: "Banshee", level: 98, hp: 4300, speed: 112, damage: 49, exp: 35, radius: 18,
     ranged: { range: 340, cd: 4.4, warn: 1.3, windup: .3, radius: 50, fx: "fx_pyramid_blackbubble" } },
-  { id: "necromancer", name: "Necromancer", level: 97, hp: 7_200_000, speed: 114, damage: 281, exp: 2320, radius: 62, scale: 2.6, boss: "mini", undead: true, lootRolls: 2, uniqueLoot: true },
-  { id: "fallen_bishop", name: "Fallen Bishop Hibram", level: 98, hp: 8_800_000, speed: 116, damage: 322, exp: 2820, radius: 66, scale: 2.7, boss: "mini", lootRolls: 2, uniqueLoot: true },
-  { id: "beelzebub", name: "Beelzebub", level: 99, hp: 17_500_000, speed: 126, damage: 381, exp: 7250, radius: 84, scale: 2.3, boss: "mvp", lootRolls: 4, uniqueLoot: true },
+  { id: "necromancer", name: "Necromancer", level: 97, hp: 7_200_000, speed: 114, damage: 281, exp: 3250, radius: 62, scale: 2.6, boss: "mini", undead: true, lootRolls: 2, uniqueLoot: true },
+  { id: "fallen_bishop", name: "Fallen Bishop Hibram", level: 98, hp: 8_800_000, speed: 116, damage: 322, exp: 4000, radius: 66, scale: 2.7, boss: "mini", lootRolls: 2, uniqueLoot: true },
+  { id: "beelzebub", name: "Beelzebub", level: 99, hp: 17_500_000, speed: 126, damage: 381, exp: 10200, radius: 84, scale: 2.3, boss: "mvp", lootRolls: 4, uniqueLoot: true },
 ];
 
 export const ABBEY_TRAITS = {
@@ -49,7 +50,7 @@ export const ABBEY_GATE = Object.freeze({ secs: 90, leave: 3, radius: 2.6, warn:
 
 export const ABBEY_STAGE = {
   // The extracted client has no music, so the abbey shares the Glast Heim theme.
-  map: "nameless_abbey", bgm: "glast_heim", runLength: 720, mvpTime: 300, jobCap: 100, jobExp: 4, mobExp: 4.4,
+  map: "nameless_abbey", bgm: "glast_heim", runLength: 720, mvpTime: 300, jobCap: 100, jobExp: 4, mobExp: 5,
   syncWaveStats: true,
   start: ABBEY_FLOORS[0].start,
   // The five-player levels are shared by every expedition with floors.
@@ -111,7 +112,7 @@ export const PULSE_STRIKE = Object.freeze({ radii: [200, 370, 540], beat: 750, w
 const soulSkills = new Set(["soul_strike", "napalm", "advanced_napalm_vulcan"]);
 
 // No penalties: the battle service refuses card tables with negative HP.
-export function registerAbbeyCards(define, { int, crit, meat, cast, hpPct, extra, text }) {
+export function registerAbbeyCards(define, { int, crit, meat, cast, haste, hpPct, extra, text }) {
   const percent = amount => Math.round(amount * 100) + "%";
   const magic = extra("magicDamage", amount => text(
     `Daño mágico +${percent(amount)}`, `Magic damage +${percent(amount)}`,
@@ -120,9 +121,9 @@ export function registerAbbeyCards(define, { int, crit, meat, cast, hpPct, extra
     `Daño a monstruos semihumanos y jugadores +${percent(amount)}`, `Damage to Demi-Human monsters and players +${percent(amount)}`,
     `對人類系魔物和玩家的傷害 +${percent(amount)}`, `Dano a monstros Semi-Humanos e jogadores +${percent(amount)}`,
     `人間型モンスターとプレイヤーへのダメージ +${percent(amount)}`));
-  define(4145, "beelzebub", "accessory", [cast(.15), magic(.05)]);
+  define(4145, "beelzebub", "accessory", [cast(.15), haste(.05), magic(.05)]);
   define(4441, "fallen_bishop", "shoes", [magic(.06)]);
-  define(4440, "necromancer", "weapon", [int(1), magic(.05)]);
+  define(4440, "necromancer", "weapon", [int(4), magic(.05)]);
   define(4435, "zombie_slaughter", "shoes", [
     human(.03),
     extra("killHeal", amount => text(
