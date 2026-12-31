@@ -65,7 +65,7 @@ const parts = {
       w.events.onAnnounce = text => { announced.push([Math.round(w.time), text]); return announce(text); };
       window.__run = seconds => { for (let tick = 0; tick < seconds * 20; tick++) { w.state = "playing"; w.tick(.05); } };
       const labels = { start: w.atmosphere.label() };
-      if (w.atmosphere.lights.length !== 15) throw Error("The stone lanterns should light up at night");
+      if (w.atmosphere.lights.length !== 9) throw Error("The stone lanterns should light up at night");
       window.__run(140);
       const mobs = w.enemies.filter(e => !e.dead && !e.def.boss);
       const strays = [...new Set(mobs.map(e => e.def.id))].filter(id => !natives.includes(id));

@@ -75,7 +75,21 @@ test("the stage keeps the festivals' schedule, one step above the Ice Dungeon", 
   // The run starts on open ground.
   const map = json(folder + "map.json"), walk = read(folder + map.collision.file), [sx, sy] = NEW_YEAR_SCRIPT.start;
   for (let y = sy - 3; y <= sy + 3; y++) for (let x = sx - 3; x <= sx + 3; x++) assert.equal(walk[y * map.collision.w + x], 1, `${x},${y}`);
-  assert.equal(map.lights.length, 15);
+  assert.deepEqual(map.start, NEW_YEAR_SCRIPT.start);
+  assert.equal(map.lights.length, 9);
+});
+
+test("only the lake shrine and its shore are open; the land around them is scenery", () => {
+  assert.deepEqual(provenance.map.sourceBoundsGAT, [50, 6, 290, 240]);
+  const { file, w, h } = json(folder + "map.json").collision, walk = read(folder + file), [left, top] = provenance.map.sourceBoundsGAT;
+  assert.equal(walk.length, w * h);
+  const open = (x, y) => walk[(y - top) * w + x - left] === 1;
+  // Cells of the native map: the bridge, the shrine and both shores.
+  for (const [x, y] of [[174, 140], [174, 95], [174, 75], [110, 172], [240, 170]]) assert.ok(open(x, y), `${x},${y}`);
+  // The lake, the meadow behind it and the road south of the shore.
+  for (const [x, y] of [[130, 120], [215, 120], [240, 90], [174, 215], [265, 170]]) assert.ok(!open(x, y), `${x},${y}`);
+  assert.equal(walk.reduce((sum, cell) => sum + cell, 0), provenance.map.walkableCells);
+  assert.ok(provenance.map.walkableCells < 10_000);
 });
 
 // EXP per minute of a run that kills every regular its waves spawn and every scheduled boss.

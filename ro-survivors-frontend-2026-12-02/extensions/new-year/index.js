@@ -31,8 +31,8 @@ export const NEW_YEAR_SCRIPT = {
   map: MAP, bgm: "new_year", waves, runLength: 1020, mvpTime: 180, season: true,
   // A run gives as much EXP per minute as the Nameless Island Abbey (Lv 95–99) at the same difficulty.
   jobCap: 100, jobExp: 4, mobExp: 4,
-  // The foot of the bridge to the lake shrine, between its stone lanterns, in GAT cells.
-  start: [174, 191],
+  // The foot of the bridge to the lake shrine, between its stone lanterns, in GAT cells of the cropped map.
+  start: [124, 185],
   bosses, rare, bossLull: 15,
   ramp: { hp: .104, damage: .3, gems: .25, full: 450, early: { hp: .24, until: 60 } },
   // One step above the Ice Dungeon: 25% more HP and 16% more damage.
