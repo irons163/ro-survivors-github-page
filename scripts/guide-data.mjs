@@ -117,7 +117,7 @@ export function gameData({ looks, squares }) {
     let weapon = null;
     if (typeof skill.create === "function") try { weapon = skill.create(); } catch { weapon = null; }
     if (weapon) {
-      const numbers = [], cooldown = weapon.cdBase ?? weapon.cooldown?.(), damage = weapon.cfg?.dmg?.(1) * (weapon.dmgScale ?? 1);
+      const numbers = [], cooldown = weapon.cdBase ?? weapon.cooldown?.(), damage = weapon.cfg?.dmg?.(1) * (weapon.dmgScale ?? 1) / (weapon.cfg?.hitsPerTick ?? 1);
       if (cooldown > 0) numbers.push(`基礎冷卻 ${round(cooldown, 2)} 秒`);
       if (damage > 0) numbers.push(`每擊基礎傷害 ${round(damage, 1)}`);
       for (const effect of weapon.effects ?? []) if (effect.fmt && Number.isFinite(effect.base)) numbers.push(`${d(effect.label)} ${amount(effect, effect.base)}${effect.max ? `（上限 ${amount(effect, effect.max)}）` : ""}`);
